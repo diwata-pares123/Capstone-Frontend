@@ -1,0 +1,364 @@
+import { useState } from 'react'
+
+const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets = [] }) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  return (
+    <>
+      <style>{`
+        .navbar {
+          display: flex;
+          align-items: center;
+          justify-content: flex-start;
+          padding: 0 2.5rem;
+          height: 72px;
+          box-sizing: border-box;
+          background: rgba(0, 79, 73, 0.95);
+          border-bottom: 1px solid rgba(255,255,255,0.1);
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          z-index: 1000;
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        .navbar__spacer {
+          display: block;
+          height: 72px;
+          box-sizing: border-box;
+        }
+
+        .navbar__brand {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          text-decoration: none;
+          cursor: pointer;
+        }
+
+        .navbar__logo {
+          width: 40px;
+          height: 40px;
+        }
+
+        .navbar__brand-text {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #c9a96e;
+          letter-spacing: 1px;
+        }
+
+        .navbar__links {
+          display: flex;
+          align-items: center;
+          gap: 2.5rem;
+          list-style: none;
+          margin: 0;
+          padding: 0;
+        }
+
+        .navbar__right {
+          display: flex;
+          align-items: center;
+          gap: 2rem;
+          list-style: none;
+          margin: 0 0 0 auto;
+          padding: 0;
+        }
+
+        .navbar__item {
+          position: relative;
+          margin: 0;
+          padding: 0;
+        }
+
+        .navbar__link {
+          background: none;
+          border: none;
+          font-size: 1rem;
+          color: #fff;
+          cursor: pointer;
+          padding: 0.25rem 0;
+          margin: 0;
+          position: relative;
+          font-family: inherit;
+          transition: color 0.2s;
+          display: flex;
+          align-items: center;
+          gap: 0.25rem;
+        }
+
+        .navbar__link:hover {
+          color: #c9a96e;
+        }
+
+        .navbar__link--active {
+          font-weight: 600;
+          color: #c9a96e;
+        }
+
+        .navbar__link--cta {
+          font-weight: 500;
+        }
+
+        .navbar__actions {
+          display: flex;
+          align-items: center;
+          gap: 0.35rem;
+        }
+
+        .navbar__actions-divider {
+          color: rgba(255,255,255,0.5);
+          font-size: 0.85rem;
+          user-select: none;
+        }
+
+        .navbar__dropdown {
+          position: absolute;
+          top: calc(100% + 0.5rem);
+          left: 0;
+          background: #fff;
+          border-radius: 8px;
+          box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+          padding: 0.75rem 0;
+          min-width: 220px;
+          z-index: 1001;
+          opacity: 0;
+          visibility: hidden;
+          transform: translateY(-4px);
+          transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .navbar__dropdown--wide {
+          min-width: 420px;
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 0.25rem;
+          padding: 1rem;
+        }
+
+        .navbar__item:hover .navbar__dropdown {
+          opacity: 1;
+          visibility: visible;
+          transform: translateY(0);
+        }
+
+        .navbar__dropdown-title {
+          font-size: 0.75rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: #888;
+          padding: 0.25rem 1.25rem 0.5rem;
+          pointer-events: none;
+        }
+
+        .navbar__dropdown-item {
+          background: none;
+          border: none;
+          text-align: left;
+          padding: 0.5rem 1.25rem;
+          margin: 0;
+          font-size: 0.95rem;
+          color: #333;
+          cursor: pointer;
+          font-family: inherit;
+          transition: background 0.15s, color 0.15s;
+          white-space: nowrap;
+        }
+
+        .navbar__dropdown-item:hover {
+          background: #f4f4f4;
+          color: #0b3c3f;
+        }
+
+        .navbar__dropdown-item--muted {
+          color: #888;
+          cursor: default;
+        }
+
+        .navbar__dropdown-item--muted:hover {
+          background: transparent;
+          color: #888;
+        }
+
+        .navbar__menu-btn {
+          display: none;
+          background: none;
+          border: none;
+          cursor: pointer;
+          color: #fff;
+          margin: 0;
+          padding: 0;
+        }
+
+        @media (max-width: 768px) {
+          .navbar {
+            padding: 0 1.25rem;
+            height: 64px;
+          }
+
+          .navbar__spacer {
+            height: 64px;
+          }
+
+          .navbar__links {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #004F49;
+            flex-direction: column;
+            padding: 1rem 1.25rem;
+            gap: 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+          }
+
+          .navbar__right {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #004F49;
+            flex-direction: column;
+            padding: 0 1.25rem 1rem;
+            gap: 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+          }
+
+          .navbar__links.open,
+          .navbar__right.open {
+            display: flex;
+          }
+
+          .navbar__menu-btn {
+            display: block;
+          }
+
+          .navbar__dropdown {
+            display: none !important;
+          }
+        }
+      `}</style>
+
+      <nav className="navbar">
+        <div className="navbar__brand" onClick={onBrandClick}>
+          <img src="/logo.png" alt="Pawsitive Logo" className="navbar__logo" />
+          <span className="navbar__brand-text">{brandText}</span>
+        </div>
+
+        {/* Desktop right group: Nav links + Cart + Sign in/up */}
+        <ul className={`navbar__right ${mobileMenuOpen ? 'open' : ''}`}>
+          {links && links.map((link) => (
+            <li className="navbar__item" key={link.label}>
+              <button
+                className={`navbar__link ${link.active ? 'navbar__link--active' : ''}`}
+                onClick={() => { setMobileMenuOpen(false); link.onClick() }}
+              >
+                {link.label}
+              </button>
+
+              {link.dropdown && link.dropdown.length > 0 && (
+                <div className={`navbar__dropdown ${link.dropdown.length > 4 ? 'navbar__dropdown--wide' : ''}`}>
+                  {link.dropdown.map((item) => (
+                    <button
+                      key={item.label}
+                      className="navbar__dropdown-item"
+                      onClick={() => { setMobileMenuOpen(false); item.onClick() }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {link.label === 'My Pet' && (
+                <div className="navbar__dropdown">
+                  <div className="navbar__dropdown-title">My Pets</div>
+                  {pets && pets.length > 0 ? (
+                    pets.map((pet, idx) => (
+                      <span key={idx} className="navbar__dropdown-item navbar__dropdown-item--muted">
+                        {pet.name || pet}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="navbar__dropdown-item navbar__dropdown-item--muted">No pets added yet</span>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+          {rightLinks && rightLinks.map((link) => (
+            <li className="navbar__item" key={link.label}>
+              {link.label === 'Cart' ? (
+                <button
+                  className={`navbar__link ${link.active ? 'navbar__link--active' : ''}`}
+                  onClick={() => { setMobileMenuOpen(false); link.onClick() }}
+                  aria-label="Cart"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="9" cy="21" r="1"></circle>
+                    <circle cx="20" cy="21" r="1"></circle>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                  </svg>
+                </button>
+              ) : (
+                <button
+                  className={`navbar__link ${link.active ? 'navbar__link--active' : ''}`}
+                  onClick={() => { setMobileMenuOpen(false); link.onClick() }}
+                >
+                  {link.label}
+                </button>
+              )}
+            </li>
+          ))}
+          {rightAction && (
+            Array.isArray(rightAction) ? (
+              <li className="navbar__actions">
+                {rightAction.map((action, idx) => (
+                  <>
+                    {idx > 0 && <span className="navbar__actions-divider">/</span>}
+                    <button
+                      key={idx}
+                      className="navbar__link navbar__link--cta"
+                      onClick={() => { setMobileMenuOpen(false); action.onClick() }}
+                    >
+                      {action.label}
+                    </button>
+                  </>
+                ))}
+              </li>
+            ) : (
+              <li>
+                <button
+                  className="navbar__link navbar__link--cta"
+                  onClick={() => { setMobileMenuOpen(false); rightAction.onClick() }}
+                >
+                  {rightAction.label}
+                </button>
+              </li>
+            )
+          )}
+        </ul>
+
+        <button className="navbar__menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Toggle menu">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </nav>
+      <div className="navbar__spacer" />
+    </>
+  )
+}
+
+export default Navbar

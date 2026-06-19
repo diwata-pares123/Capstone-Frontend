@@ -1,0 +1,539 @@
+import { useEffect, useRef } from 'react'
+
+const PawlorPage = ({ onSwitchToServices, isAuthenticated }) => {
+  const revealRefs = useRef([])
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible')
+          }
+        })
+      },
+      { threshold: 0.1, rootMargin: '0px 0px -50px 0px' }
+    )
+    revealRefs.current.forEach((el) => el && observer.observe(el))
+    return () => observer.disconnect()
+  }, [])
+
+  const addToRefs = (el) => {
+    if (el && !revealRefs.current.includes(el)) revealRefs.current.push(el)
+  }
+
+  return (
+    <>
+      <style>{`
+        :root {
+          --teal: #0b3c3f;
+          --teal-light: #164f52;
+          --teal-dark: #061d1e;
+          --gold: #c9a96e;
+          --gold-light: #d4b87e;
+          --cream: #faf8f5;
+          --white: #ffffff;
+          --text: #333333;
+          --text-light: #666666;
+          --shadow-sm: 0 2px 8px rgba(11,60,63,0.08);
+          --shadow-md: 0 8px 24px rgba(11,60,63,0.12);
+          --shadow-lg: 0 16px 40px rgba(11,60,63,0.15);
+          --radius-sm: 12px;
+          --radius-md: 16px;
+          --radius-lg: 24px;
+        }
+
+        @keyframes float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-15px); }
+        }
+
+        @keyframes fadeInUp {
+          from { opacity: 0; transform: translateY(30px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        .reveal {
+          opacity: 0;
+          transform: translateY(30px);
+          transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .reveal.is-visible {
+          opacity: 1;
+          transform: translateY(0);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        .pawlor-page {
+          min-height: 100vh;
+          background: var(--cream);
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          color: var(--text);
+        }
+
+        /* ========== HERO ========== */
+        .pawlor-hero {
+          position: relative;
+          background: linear-gradient(135deg, var(--teal-dark) 0%, var(--teal) 50%, var(--teal-light) 100%);
+          color: var(--white);
+          padding: 4rem 2rem;
+          text-align: center;
+          overflow: hidden;
+        }
+
+        .pawlor-hero__blob {
+          position: absolute;
+          border-radius: 50%;
+          filter: blur(80px);
+          opacity: 0.12;
+        }
+
+        .pawlor-hero__blob--1 {
+          width: 400px; height: 400px;
+          background: var(--gold);
+          top: -20%; right: -5%;
+          animation: float 8s ease-in-out infinite;
+        }
+
+        .pawlor-hero__blob--2 {
+          width: 300px; height: 300px;
+          background: var(--white);
+          bottom: -20%; left: -5%;
+          animation: float 10s ease-in-out infinite reverse;
+        }
+
+        .pawlor-hero__content {
+          position: relative;
+          z-index: 1;
+          max-width: 800px;
+          margin: 0 auto;
+          animation: fadeInUp 0.8s ease-out;
+        }
+
+        .pawlor-hero__title {
+          font-size: 3.2rem;
+          font-weight: 800;
+          margin-bottom: 1rem;
+          letter-spacing: -1px;
+        }
+
+        .pawlor-hero__subtitle {
+          font-size: 1.2rem;
+          color: rgba(255,255,255,0.8);
+          line-height: 1.6;
+        }
+
+        /* ========== CONTENT ========== */
+        .pawlor-content {
+          max-width: 1000px;
+          margin: 0 auto;
+          padding: 4rem 2rem;
+        }
+
+        .section {
+          margin-bottom: 3.5rem;
+          opacity: 0;
+          transform: translateY(30px);
+          transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .section.reveal.is-visible {
+          opacity: 1;
+          transform: translateY(0);
+        }
+
+        .section__title {
+          font-size: 2rem;
+          font-weight: 800;
+          color: var(--teal);
+          margin-bottom: 1.5rem;
+          border-left: 4px solid var(--gold);
+          padding-left: 1rem;
+        }
+
+        .section__text {
+          font-size: 1.05rem;
+          line-height: 1.8;
+          color: var(--text-light);
+          margin-bottom: 1.5rem;
+        }
+
+        /* ========== FEATURES GRID ========== */
+        .features-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+          gap: 1.5rem;
+          margin-top: 2rem;
+        }
+
+        .feature-card {
+          background: var(--white);
+          border-radius: var(--radius-md);
+          padding: 1.5rem;
+          box-shadow: var(--shadow-sm);
+          border-left: 4px solid var(--gold);
+          transition: all 0.3s ease;
+        }
+
+        .feature-card:hover {
+          transform: translateY(-5px);
+          box-shadow: var(--shadow-md);
+        }
+
+        .feature-card__icon {
+          width: 40px;
+          height: 40px;
+          background: rgba(201,169,110,0.15);
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--gold);
+          margin-bottom: 1rem;
+          font-size: 1.5rem;
+        }
+
+        .feature-card__title {
+          font-size: 1.1rem;
+          font-weight: 700;
+          color: var(--teal);
+          margin-bottom: 0.5rem;
+        }
+
+        .feature-card__desc {
+          font-size: 0.9rem;
+          color: var(--text-light);
+          line-height: 1.6;
+        }
+
+        /* ========== PRICING ========== */
+        .pricing-table {
+          background: var(--white);
+          border-radius: var(--radius-md);
+          overflow: hidden;
+          box-shadow: var(--shadow-md);
+          margin-top: 2rem;
+        }
+
+        .pricing-table table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 1rem;
+        }
+
+        .pricing-table th {
+          background: var(--teal);
+          color: var(--white);
+          padding: 1rem 1.5rem;
+          text-align: left;
+          font-weight: 700;
+        }
+
+        .pricing-table td {
+          padding: 1rem 1.5rem;
+          border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .pricing-table tr:last-child td {
+          border-bottom: none;
+        }
+
+        .pricing-table tr:nth-child(even) {
+          background: rgba(201,169,110,0.05);
+        }
+
+        /* ========== CTA ========== */
+        .pawlor-cta {
+          background: linear-gradient(135deg, var(--teal), var(--teal-light));
+          color: var(--white);
+          border-radius: var(--radius-lg);
+          padding: 2.5rem;
+          text-align: center;
+          margin-top: 3rem;
+        }
+
+        .pawlor-cta__title {
+          font-size: 1.8rem;
+          font-weight: 800;
+          margin-bottom: 0.75rem;
+        }
+
+        .pawlor-cta__text {
+          font-size: 1.05rem;
+          color: rgba(255,255,255,0.8);
+          margin-bottom: 1.5rem;
+          line-height: 1.6;
+        }
+
+        .button-group {
+          display: flex;
+          gap: 1rem;
+          justify-content: center;
+          flex-wrap: wrap;
+        }
+
+        .btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          border: none;
+          border-radius: 999px;
+          padding: 0.85rem 2rem;
+          font-size: 1rem;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+          transition: all 0.3s;
+        }
+
+        .btn-primary {
+          background: var(--gold);
+          color: var(--teal-dark);
+        }
+
+        .btn-primary:hover {
+          transform: translateY(-2px);
+          box-shadow: var(--shadow-lg);
+        }
+
+        .btn-secondary {
+          background: var(--white);
+          color: var(--teal);
+          border: 2px solid var(--white);
+        }
+
+        .btn-secondary:hover {
+          background: transparent;
+          color: var(--white);
+        }
+
+        .btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .btn-primary:disabled {
+          background: var(--gold);
+        }
+
+        .btn-primary:disabled:hover {
+          transform: none;
+          box-shadow: var(--shadow-sm);
+        }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 768px) {
+          .pawlor-hero {
+            padding: 3rem 1.5rem;
+          }
+
+          .pawlor-hero__title {
+            font-size: 2.2rem;
+          }
+
+          .pawlor-content {
+            padding: 2.5rem 1.5rem;
+          }
+
+          .section__title {
+            font-size: 1.5rem;
+          }
+
+          .pricing-table th,
+          .pricing-table td {
+            padding: 0.75rem;
+            font-size: 0.85rem;
+          }
+
+          .button-group {
+            flex-direction: column;
+          }
+
+          .btn {
+            width: 100%;
+          }
+        }
+      `}</style>
+
+      <div className="pawlor-page">
+        {/* HERO */}
+        <section className="pawlor-hero">
+          <div className="pawlor-hero__blob pawlor-hero__blob--1" />
+          <div className="pawlor-hero__blob pawlor-hero__blob--2" />
+          <div className="pawlor-hero__content">
+            <h1 className="pawlor-hero__title">Pawlor</h1>
+            <p className="pawlor-hero__subtitle">Professional Pet Grooming Excellence</p>
+          </div>
+        </section>
+
+        {/* CONTENT */}
+        <main className="pawlor-content">
+          {/* Overview */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">About Pawlor</h2>
+            <p className="section__text">
+              At Pawlor, we believe that grooming is more than just a spa treatment—it's an essential part of your pet's 
+              overall health and happiness. Our team of certified professional groomers uses only premium, pet-safe products 
+              and the latest grooming techniques to ensure your furry friend leaves our salon looking and feeling their absolute best.
+            </p>
+            <p className="section__text">
+              With years of experience handling pets of all breeds, sizes, and temperaments, we create a calm, stress-free 
+              environment where your pets feel safe and cared for. From routine maintenance to breed-specific styling, we're 
+              dedicated to maintaining your pet's hygiene and enhancing their natural beauty.
+            </p>
+          </section>
+
+          {/* Services */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Our Grooming Services</h2>
+            <div className="features-grid">
+              <div className="feature-card">
+                <div className="feature-card__icon">🛁</div>
+                <h3 className="feature-card__title">Full Spa Treatment</h3>
+                <p className="feature-card__desc">Luxurious bath with premium shampoos, deep conditioning, and therapeutic massage</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">✂️</div>
+                <h3 className="feature-card__title">Breed-Specific Styling</h3>
+                <p className="feature-card__desc">Expert haircuts tailored to your pet's breed standards and your preferences</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">💅</div>
+                <h3 className="feature-card__title">Nail Care</h3>
+                <p className="feature-card__desc">Professional nail trimming and filing to maintain healthy paw health</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">👂</div>
+                <h3 className="feature-card__title">Ear Cleaning</h3>
+                <p className="feature-card__desc">Gentle ear cleaning and maintenance to prevent infections and issues</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">😁</div>
+                <h3 className="feature-card__title">Dental Care</h3>
+                <p className="feature-card__desc">Teeth cleaning and oral hygiene treatments for fresh breath and healthy gums</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">✨</div>
+                <h3 className="feature-card__title">De-shedding Treatment</h3>
+                <p className="feature-card__desc">Specialized treatment to reduce shedding and keep coats healthy and vibrant</p>
+              </div>
+            </div>
+          </section>
+
+          {/* Pricing */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Service Pricing</h2>
+            <div className="pricing-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Service</th>
+                    <th>Small Pets (Under 10 kg)</th>
+                    <th>Medium Pets (10-25 kg)</th>
+                    <th>Large Pets (25+ kg)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Full Spa Treatment</td>
+                    <td>₱800</td>
+                    <td>₱1,200</td>
+                    <td>₱1,500</td>
+                  </tr>
+                  <tr>
+                    <td>Haircut & Styling</td>
+                    <td>₱600</td>
+                    <td>₱900</td>
+                    <td>₱1,200</td>
+                  </tr>
+                  <tr>
+                    <td>Nail Trimming</td>
+                    <td>₱200</td>
+                    <td>₱250</td>
+                    <td>₱300</td>
+                  </tr>
+                  <tr>
+                    <td>Ear Cleaning</td>
+                    <td>₱250</td>
+                    <td>₱300</td>
+                    <td>₱350</td>
+                  </tr>
+                  <tr>
+                    <td>De-shedding Treatment</td>
+                    <td>₱400</td>
+                    <td>₱600</td>
+                    <td>₱800</td>
+                  </tr>
+                  <tr>
+                    <td>Complete Package (All Services)</td>
+                    <td>₱1,400</td>
+                    <td>₱2,100</td>
+                    <td>₱2,800</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Why Choose */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Why Choose Pawlor?</h2>
+            <div className="features-grid">
+              <div className="feature-card">
+                <div className="feature-card__icon">👨‍💼</div>
+                <h3 className="feature-card__title">Certified Groomers</h3>
+                <p className="feature-card__desc">Our team consists of certified professional groomers with extensive training</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">🧴</div>
+                <h3 className="feature-card__title">Premium Products</h3>
+                <p className="feature-card__desc">We only use hypoallergenic, pet-safe grooming products</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">😌</div>
+                <h3 className="feature-card__title">Stress-Free Experience</h3>
+                <p className="feature-card__desc">Calm environment with gentle handling techniques</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">🏥</div>
+                <h3 className="feature-card__title">Health Conscious</h3>
+                <p className="feature-card__desc">We monitor your pet's skin and coat health during every session</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">⏰</div>
+                <h3 className="feature-card__title">Quick Turnaround</h3>
+                <p className="feature-card__desc">Efficient service without compromising on quality</p>
+              </div>
+              <div className="feature-card">
+                <div className="feature-card__icon">❤️</div>
+                <h3 className="feature-card__title">Pet Lovers</h3>
+                <p className="feature-card__desc">We genuinely care about your pet's wellbeing</p>
+              </div>
+            </div>
+          </section>
+
+          {/* CTA */}
+          <div className="pawlor-cta reveal" ref={addToRefs}>
+            <h2 className="pawlor-cta__title">Ready to Pamper Your Pet?</h2>
+            <p className="pawlor-cta__text">
+              Book a grooming session today and let your furry friend experience the Pawlor difference
+            </p>
+            <div className="button-group">
+              <button className="btn btn-primary" disabled={!isAuthenticated}>
+                Book Grooming Session
+              </button>
+              <button className="btn btn-secondary" onClick={onSwitchToServices}>
+                View All Services
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    </>
+  )
+}
+
+export default PawlorPage
