@@ -11,7 +11,8 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
   ]
 
   const services = [
-    { title: 'Pet Hotel & Daycare', image: '/pethotel.png', desc: 'A cozy home away from home with premium boarding and supervised daily care.', icon: 'hotel' },
+    { title: 'Pet Hotel', image: '/pethotel.png', desc: 'A cozy home away from home with premium boarding and 24/7 staff monitoring.', icon: 'hotel' },
+    { title: 'Pet Daycare', image: '/petdaycare.png', desc: 'A fun, safe, and supervised daytime environment for your pet to play and socialize.', icon: 'daycare' },
     { title: 'Pet Grooming', image: '/petgrooming.png', desc: 'Professional grooming to keep your pets looking and feeling their best.', icon: 'groom' },
     { title: 'Pet Training', image: '/pettraining.png', desc: 'Expert trainers using positive reinforcement for lasting good behavior.', icon: 'train' },
     { title: 'Vet Consultation', image: '/vetconsultation.png', desc: 'Licensed veterinarians providing compassionate, expert medical care.', icon: 'vet' },
@@ -956,7 +957,7 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
 
         /* ========== WHY CHOOSE US ========== */
         .landing-choose {
-          background: linear-gradient(135deg, var(--teal), var(--teal-light));
+          background: var(--teal);
           padding: 5rem 2rem;
           position: relative;
           overflow: hidden;
@@ -995,8 +996,8 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
         }
 
         .landing-choose__item {
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.08);
+          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.12);
           border-radius: var(--radius-md);
           overflow: hidden;
           cursor: pointer;
@@ -1004,13 +1005,13 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
         }
 
         .landing-choose__item:hover {
-          background: rgba(255,255,255,0.07);
-          border-color: rgba(255,255,255,0.12);
+          background: rgba(255,255,255,0.06);
+          border-color: rgba(255,255,255,0.18);
         }
 
         .landing-choose__item--open {
-          background: rgba(255,255,255,0.08);
-          border-color: rgba(201,169,110,0.25);
+          background: rgba(255,255,255,0.06);
+          border-color: rgba(255,255,255,0.18);
         }
 
         .landing-choose__header {
@@ -1021,10 +1022,11 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
         }
 
         .landing-choose__icon {
-          width: 40px;
-          height: 40px;
+          width: 42px;
+          height: 42px;
           border-radius: 12px;
-          background: rgba(201,169,110,0.15);
+          background: rgba(255,255,255,0.08);
+          border: 1px solid rgba(255,255,255,0.12);
           color: var(--gold);
           display: flex;
           align-items: center;
@@ -1040,7 +1042,7 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
         }
 
         .landing-choose__arrow {
-          color: rgba(255,255,255,0.4);
+          color: rgba(255,255,255,0.5);
           flex-shrink: 0;
           transition: transform 0.3s;
         }
@@ -1817,7 +1819,7 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
             <div className="section-label">About Us</div>
             <h2 className="landing-about__title">At Pawsitive, <span>comfort</span> comes first.</h2>
             <p className="landing-about__text">
-              It's a <strong>safe and welcoming place</strong> where pawbabies can stay, play, and receive professional care. From our boutique Pet Hotel and active Daycare to expert Grooming, Hands-on Training, and essential Pet Supplies.
+              It's a <strong>safe and welcoming place</strong> where pawbabies can stay, play, and receive professional care. From our boutique Pet Hotel (Pawtel) and active Daycare (Pawtect) to expert Grooming, Hands-on Training, and essential Pet Supplies.
             </p>
             <p className="landing-about__text">
               They're looked after in a way that <strong>feels like home</strong>, even when you're away.

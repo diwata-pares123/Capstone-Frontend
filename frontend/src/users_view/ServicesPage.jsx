@@ -14,11 +14,20 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService }) => {
     {
       key: 'pawtel',
       title: 'Pawtel',
-      desc: 'Pet Hotel & Daycare',
+      desc: 'Pet Hotel',
       longDesc: 'A cozy home away from home with premium boarding suites, supervised play areas, and 24/7 staff monitoring for your peace of mind.',
       icon: 'hotel',
       img: '/pethotel.png',
       features: ['Private Suites', 'Supervised Playtime', '24/7 Monitoring'],
+    },
+    {
+      key: 'daycare',
+      title: 'Pawtect',
+      desc: 'Pet Daycare',
+      longDesc: 'A fun, safe, and supervised daytime environment where your pet can socialize, play, and relax while you are away.',
+      icon: 'daycare',
+      img: '/petdaycare.png',
+      features: ['Group Play Sessions', 'Supervised Socialization', 'Rest Areas'],
     },
     {
       key: 'pawvide',
@@ -76,6 +85,10 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService }) => {
       if (onGoToService) {
         onGoToService('shop')
       }
+    } else if (serviceKey === 'daycare') {
+      if (onGoToService) {
+        onGoToService('pawtel')
+      }
     } else if (onGoToService) {
       onGoToService(serviceKey)
     }
@@ -98,6 +111,13 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService }) => {
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
             <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+        )
+      case 'daycare':
+        return (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="5" />
+            <path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42m12.72-12.72 1.42-1.42" />
           </svg>
         )
       case 'shop':

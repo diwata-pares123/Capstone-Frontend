@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets = [] }) => {
+const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets = [], userName = '' }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   return (
@@ -108,6 +108,37 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
           display: flex;
           align-items: center;
           gap: 0.35rem;
+        }
+
+        .navbar__user {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          color: #fff;
+          font-size: 0.95rem;
+          font-weight: 600;
+          cursor: pointer;
+          background: none;
+          border: none;
+          font-family: inherit;
+          padding: 0.25rem 0.5rem;
+          border-radius: 999px;
+          transition: background 0.2s, color 0.2s;
+        }
+
+        .navbar__user:hover {
+          color: #c9a96e;
+          background: rgba(255, 255, 255, 0.1);
+        }
+
+        .navbar__user-name {
+          white-space: nowrap;
+        }
+
+        @media (max-width: 768px) {
+          .navbar__user-name {
+            display: none;
+          }
         }
 
         .navbar__actions-divider {
@@ -338,10 +369,17 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
             ) : (
               <li>
                 <button
-                  className="navbar__link navbar__link--cta"
+                  className="navbar__user"
                   onClick={() => { setMobileMenuOpen(false); rightAction.onClick() }}
+                  aria-label={rightAction.label || 'Profile'}
                 >
-                  {rightAction.label}
+                  {rightAction.icon === 'user' && (
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  )}
+                  {userName && <span className="navbar__user-name">Hello, {userName}</span>}
                 </button>
               </li>
             )

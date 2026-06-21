@@ -75,10 +75,9 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems 
         .petprofile-hero {
           background: linear-gradient(135deg, var(--teal-dark) 0%, var(--teal) 50%, var(--teal-light) 100%);
           color: var(--white);
-          padding: 3rem 2rem;
+          padding: 2rem;
           position: relative;
           overflow: hidden;
-          text-align: center;
         }
 
         .petprofile-hero__back {
@@ -126,24 +125,98 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems 
         }
 
         .petprofile-hero__content {
-          max-width: 600px;
+          max-width: 720px;
           margin: 0 auto;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1.5rem;
+          position: relative;
+          z-index: 1;
         }
 
-        .petprofile-hero__emoji {
-          font-size: 3.5rem;
-          margin-bottom: 1rem;
+        .petprofile-hero__image {
+          width: 100px;
+          height: 100px;
+          border-radius: 50%;
+          background: var(--white);
+          border: 4px solid rgba(255,255,255,0.3);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 3rem;
+          flex-shrink: 0;
+          overflow: hidden;
+        }
+
+        .petprofile-hero__image img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+        .petprofile-hero__info {
+          flex: 0 1 auto;
+          min-width: 180px;
         }
 
         .petprofile-hero__title {
           font-size: 2.5rem;
           font-weight: 800;
-          margin-bottom: 0.5rem;
+          margin-bottom: 0.25rem;
         }
 
         .petprofile-hero__breed {
           font-size: 1.1rem;
-          opacity: 0.9;
+          color: rgba(255,255,255,0.85);
+          margin-bottom: 0.5rem;
+        }
+
+        .petprofile-hero__id {
+          font-size: 1rem;
+          color: rgba(255,255,255,0.7);
+          font-weight: 500;
+        }
+
+        .petprofile-hero__qr {
+          width: 100px;
+          height: 100px;
+          border-radius: var(--radius-sm);
+          background: var(--white);
+          border: 1px solid rgba(255,255,255,0.3);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          overflow: hidden;
+        }
+
+        .petprofile-hero__qr img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+
+        .petprofile-hero__qr-placeholder {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: repeating-linear-gradient(
+            45deg,
+            #f8f8f8,
+            #f8f8f8 4px,
+            #eeeeee 4px,
+            #eeeeee 8px
+          );
+          color: var(--text-muted);
+        }
+
+        .petprofile-hero__qr-placeholder svg {
+          width: 40px;
+          height: 40px;
+          opacity: 0.5;
         }
 
         .petprofile-container {
@@ -302,6 +375,19 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems 
           .petprofile-grid {
             grid-template-columns: 1fr;
           }
+          .petprofile-hero__content {
+            flex-direction: column;
+            gap: 1rem;
+            text-align: center;
+          }
+          .petprofile-hero__image {
+            width: 100px;
+            height: 100px;
+          }
+          .petprofile-hero__qr {
+            width: 80px;
+            height: 80px;
+          }
           .petprofile-hero__title {
             font-size: 2rem;
           }
@@ -331,9 +417,32 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems 
             <span>Delete</span>
           </button>
           <div className="petprofile-hero__content">
-            <div className="petprofile-hero__emoji">{petEmoji(pet.type)}</div>
-            <h1 className="petprofile-hero__title">{pet.name}</h1>
-            <p className="petprofile-hero__breed">{pet.breed}</p>
+            <div className="petprofile-hero__image">
+              {pet.image ? (
+                <img src={pet.image} alt={pet.name} />
+              ) : (
+                <span>{petEmoji(pet.type)}</span>
+              )}
+            </div>
+            <div className="petprofile-hero__info">
+              <h1 className="petprofile-hero__title">{pet.name}</h1>
+              <p className="petprofile-hero__breed">Breed: {pet.breed}</p>
+              <p className="petprofile-hero__id">ID: {pet.id}</p>
+            </div>
+            <div className="petprofile-hero__qr">
+              {pet.qrCode ? (
+                <img src={pet.qrCode} alt="QR Code" />
+              ) : (
+                <div className="petprofile-hero__qr-placeholder">
+                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                  </svg>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -389,6 +498,10 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems 
                 <div className="petprofile-item">
                   <span className="petprofile-item__label">Medications</span>
                   <span className="petprofile-item__value">{pet.medications}</span>
+                </div>
+                <div className="petprofile-item">
+                  <span className="petprofile-item__label">Disability</span>
+                  <span className="petprofile-item__value">{pet.disability || 'None'}</span>
                 </div>
               </div>
             </div>
