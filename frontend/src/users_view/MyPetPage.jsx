@@ -47,7 +47,6 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
   const [formData, setFormData] = useState({
     name: '',
     breed: '',
-    id: '',
     birthdate: '',
     age: '',
     sex: '',
@@ -56,6 +55,9 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
     dietaryRestrictions: '',
     allergies: '',
     medications: '',
+    disability: '',
+    image: '',
+    qrCode: '',
     temperament: '',
     triggers: '',
     socialPreference: '',
@@ -88,18 +90,34 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
     setFormData({ ...formData, [name]: value })
   }
 
+  const handleFileChange = (e) => {
+    const { name, files } = e.target
+    if (files && files[0]) {
+      const reader = new FileReader()
+      reader.onload = (event) => {
+        setFormData((prev) => ({ ...prev, [name]: event.target.result }))
+      }
+      reader.readAsDataURL(files[0])
+    }
+  }
+
   const handleSavePet = () => {
-    const requiredFields = ['name', 'breed', 'id', 'birthdate', 'age', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
+    const requiredFields = ['name', 'breed', 'birthdate', 'age', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
     const missingFields = requiredFields.filter(field => !formData[field])
-    
+
     if (missingFields.length > 0) {
       alert('Please fill in all required fields')
       return
     }
-    
+
+    const petId = `PET-${Math.random().toString(36).substr(2, 9).toUpperCase()}`
+    const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`Pet ID: ${petId} | Name: ${formData.name}`)}`
+
     if (onAddPet) {
       onAddPet({
         ...formData,
+        id: petId,
+        qrCode: qrCodeUrl,
         type: selectedPetType
       })
     }
@@ -108,7 +126,6 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
     setFormData({
       name: '',
       breed: '',
-      id: '',
       birthdate: '',
       age: '',
       sex: '',
@@ -117,6 +134,9 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
       dietaryRestrictions: '',
       allergies: '',
       medications: '',
+      disability: '',
+      image: '',
+      qrCode: '',
       temperament: '',
       triggers: '',
       socialPreference: '',
@@ -376,9 +396,9 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
 
         /* Pet Grid */
         .mypet-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 1.5rem;
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
         }
 
         .pet-card {
@@ -390,103 +410,112 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
           cursor: pointer;
           position: relative;
+          display: flex;
+          align-items: center;
+          padding: 1rem 1.5rem;
+          gap: 1.5rem;
         }
 
         .pet-card:hover {
-          transform: translateY(-6px);
-          box-shadow: var(--shadow-lg);
+          transform: translateY(-3px);
+          box-shadow: var(--shadow-md);
           border-color: rgba(201,169,110,0.15);
         }
 
-        .pet-card__banner {
-          height: 90px;
-          position: relative;
-        }
-
-        .pet-card__banner-bg {
-          position: absolute;
-          inset: 0;
-          opacity: 0.9;
-        }
-
-        .pet-card__avatar {
-          width: 72px;
-          height: 72px;
+        .pet-card__image {
+          width: 80px;
+          height: 80px;
           border-radius: 50%;
-          background: var(--white);
-          border: 4px solid var(--white);
-          position: absolute;
-          bottom: -36px;
-          left: 1.25rem;
+          background: linear-gradient(135deg, var(--cream), #f0ece4);
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 2rem;
-          box-shadow: var(--shadow-sm);
+          font-size: 2.5rem;
+          flex-shrink: 0;
+          border: 2px solid rgba(11,60,63,0.08);
+          overflow: hidden;
         }
 
-        .pet-card__body {
-          padding: 2.75rem 1.25rem 1.25rem;
+        .pet-card__image img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+        .pet-card__info {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
         }
 
         .pet-card__name {
-          font-size: 1.2rem;
-          font-weight: 700;
+          font-size: 1.35rem;
+          font-weight: 800;
           color: var(--text);
-          margin-bottom: 0.15rem;
+          line-height: 1.2;
         }
 
-        .pet-card__meta {
-          font-size: 0.85rem;
+        .pet-card__breed {
+          font-size: 0.95rem;
           color: var(--text-light);
-          margin-bottom: 0.75rem;
+          font-weight: 500;
         }
 
-        .pet-card__tags {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0.4rem;
-          margin-bottom: 1rem;
-        }
-
-        .pet-card__tag {
-          font-size: 0.72rem;
-          font-weight: 600;
-          padding: 0.25rem 0.6rem;
-          border-radius: 999px;
-          background: rgba(11,60,63,0.06);
-          color: var(--teal);
-        }
-
-        .pet-card__footer {
+        .pet-card__id {
           display: flex;
           align-items: center;
-          justify-content: space-between;
-          border-top: 1px solid rgba(0,0,0,0.06);
-          padding-top: 0.75rem;
+          gap: 0.5rem;
+          font-size: 1rem;
+          color: var(--text);
+          font-weight: 500;
         }
 
-        .pet-card__appt {
-          font-size: 0.8rem;
+        .pet-card__id-label {
           color: var(--text-light);
+          font-weight: 400;
         }
 
-        .pet-card__appt strong {
-          color: var(--teal);
-        }
-
-        .pet-card__health {
+        .pet-card__qr {
+          width: 80px;
+          height: 80px;
+          border-radius: var(--radius-sm);
+          background: var(--white);
+          border: 1px solid var(--border);
           display: flex;
           align-items: center;
-          gap: 0.35rem;
-          font-size: 0.85rem;
-          font-weight: 700;
+          justify-content: center;
+          flex-shrink: 0;
+          overflow: hidden;
         }
 
-        .pet-card__health-dot {
-          width: 10px;
-          height: 10px;
-          border-radius: 50%;
+        .pet-card__qr img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+
+        .pet-card__qr-placeholder {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: repeating-linear-gradient(
+            45deg,
+            #f8f8f8,
+            #f8f8f8 4px,
+            #eeeeee 4px,
+            #eeeeee 8px
+          );
+          color: var(--text-muted);
+        }
+
+        .pet-card__qr-placeholder svg {
+          width: 32px;
+          height: 32px;
+          opacity: 0.5;
         }
 
         /* Add Pet Card */
@@ -591,15 +620,25 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           box-shadow: 0 8px 20px rgba(201,169,110,0.4);
         }
 
-        @media (max-width: 900px) {
-          .mypet-grid { grid-template-columns: repeat(2, 1fr); }
-        }
-
         @media (max-width: 600px) {
-          .mypet-grid { grid-template-columns: 1fr; }
           .mypet-hero { padding: 3rem 1.25rem 4rem; }
           .mypet-hero__title { font-size: 2rem; }
           .mypet-content { padding: 1.5rem 1.25rem 3rem; }
+          .pet-card {
+            padding: 1rem;
+            gap: 1rem;
+          }
+          .pet-card__image,
+          .pet-card__qr {
+            width: 64px;
+            height: 64px;
+          }
+          .pet-card__name {
+            font-size: 1.1rem;
+          }
+          .pet-card__id {
+            font-size: 0.9rem;
+          }
         }
 
         /* Modal Overlay */
@@ -754,6 +793,48 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           color: var(--text);
         }
 
+        .pet-form-avatar {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          margin-bottom: 1.5rem;
+        }
+
+        .pet-form-avatar__preview {
+          width: 100px;
+          height: 100px;
+          border-radius: 50%;
+          background: var(--cream);
+          border: 2px dashed rgba(11, 60, 63, 0.2);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 3rem;
+          overflow: hidden;
+          position: relative;
+        }
+
+        .pet-form-avatar__preview img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+        .pet-form-avatar__input {
+          position: absolute;
+          inset: 0;
+          opacity: 0;
+          cursor: pointer;
+        }
+
+        .pet-form-avatar__label {
+          margin-top: 0.75rem;
+          font-size: 0.9rem;
+          font-weight: 600;
+          color: var(--teal);
+          cursor: pointer;
+        }
+
         .form-section {
           margin-bottom: 1.5rem;
         }
@@ -891,13 +972,13 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
               <p className="mypet-empty__text">
                 Add your pet to keep track of their health, appointments, and services all in one place.
               </p>
-              <button className="mypet-empty__btn" onClick={handleAddPetClick}>Add Your First Pet</button>
+              <button className="mypet-empty__btn" onClick={handleAddPetClick} data-require-auth="true">Add Your First Pet</button>
             </div>
           ) : (
             <>
               <div className="mypet-section__header">
                 <h2 className="mypet-section__title">Your Companions</h2>
-                <button className="mypet-add-btn" onClick={handleAddPetClick}>
+                <button className="mypet-add-btn" onClick={handleAddPetClick} data-require-auth="true">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
                     <line x1="12" y1="5" x2="12" y2="19" />
                     <line x1="5" y1="12" x2="19" y2="12" />
@@ -909,32 +990,39 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
               <div className="mypet-grid">
                 {displayPets.map((pet) => (
                   <div key={pet.id} className="pet-card reveal" ref={addToRefs} onClick={() => onViewPet(pet)}>
-                    <div className="pet-card__banner">
-                      <div className="pet-card__banner-bg" style={{ background: `linear-gradient(135deg, ${pet.color || '#0b3c3f'}, ${pet.color ? adjustColor(pet.color, -20) : '#164f52'})` }} />
-                      <div className="pet-card__avatar">{petEmoji(pet.type)}</div>
+                    <div className="pet-card__image">
+                      {pet.image ? (
+                        <img src={pet.image} alt={pet.name} />
+                      ) : (
+                        <span>{petEmoji(pet.type)}</span>
+                      )}
                     </div>
-                    <div className="pet-card__body">
+                    <div className="pet-card__info">
                       <div className="pet-card__name">{pet.name}</div>
-                      <div className="pet-card__meta">{pet.breed} • {pet.age} • {pet.weight}</div>
-                      <div className="pet-card__tags">
-                        {(pet.tags || []).map((tag) => (
-                          <span key={tag} className="pet-card__tag">{tag}</span>
-                        ))}
-                      </div>
-                      <div className="pet-card__footer">
-                        <div className="pet-card__appt">
-                          Next: <strong>{pet.nextAppt || '—'}</strong>
+                      <div className="pet-card__breed">Breed: {pet.breed}</div>
+                    </div>
+                    <div className="pet-card__id">
+                      <span className="pet-card__id-label">ID:</span>
+                      <span>{pet.id}</span>
+                    </div>
+                    <div className="pet-card__qr">
+                      {pet.qrCode ? (
+                        <img src={pet.qrCode} alt="QR Code" />
+                      ) : (
+                        <div className="pet-card__qr-placeholder">
+                          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="3" y="3" width="7" height="7" rx="1" />
+                            <rect x="14" y="3" width="7" height="7" rx="1" />
+                            <rect x="14" y="14" width="7" height="7" rx="1" />
+                            <rect x="3" y="14" width="7" height="7" rx="1" />
+                          </svg>
                         </div>
-                        <div className="pet-card__health">
-                          <div className="pet-card__health-dot" style={{ background: healthColor(pet.health || 0) }} />
-                          {pet.health || 0}%
-                        </div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 ))}
 
-                <div className="add-pet-card" onClick={handleAddPetClick}>
+                <div className="add-pet-card" onClick={handleAddPetClick} data-require-auth="true">
                   <div className="add-pet-card__icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                       <line x1="12" y1="5" x2="12" y2="19" />
@@ -979,6 +1067,24 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
               <button className="pet-form-modal__close" onClick={handleCloseForm}>✕</button>
             </div>
 
+            <div className="pet-form-avatar">
+              <div className="pet-form-avatar__preview">
+                {formData.image ? (
+                  <img src={formData.image} alt="Pet preview" />
+                ) : (
+                  <span>{selectedPetType ? (selectedPetType === 'Cat' ? '🐱' : '🐕') : '🐾'}</span>
+                )}
+                <input
+                  type="file"
+                  className="pet-form-avatar__input"
+                  name="image"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                />
+              </div>
+              <label className="pet-form-avatar__label">Upload Profile Picture</label>
+            </div>
+
             {/* Physical & Health Records */}
             <div className="form-section">
               <label className="form-section__title">Physical & Health Records</label>
@@ -1011,18 +1117,6 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
                       </option>
                     ))}
                   </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-group__label">ID <span style={{ color: 'red' }}>*</span></label>
-                  <input
-                    type="text"
-                    className="form-group__input"
-                    name="id"
-                    value={formData.id}
-                    onChange={handleFormChange}
-                    placeholder="e.g., 0012-2823"
-                    required
-                  />
                 </div>
                 <div className="form-group">
                   <label className="form-group__label">Birthdate <span style={{ color: 'red' }}>*</span></label>
@@ -1098,6 +1192,18 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
                     className="form-group__input"
                     name="allergies"
                     value={formData.allergies}
+                    onChange={handleFormChange}
+                    placeholder="e.g., None"
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-group__label">Disability <span style={{ color: 'red' }}>*</span></label>
+                  <input
+                    type="text"
+                    className="form-group__input"
+                    name="disability"
+                    value={formData.disability}
                     onChange={handleFormChange}
                     placeholder="e.g., None"
                     required

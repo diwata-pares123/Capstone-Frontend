@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { authenticate } from '../utils/accounts.js'
 
 const LoginPage = ({ onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
   const [email, setEmail] = useState('')
@@ -20,7 +21,14 @@ const LoginPage = ({ onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
       setError('Please fill in all required fields.')
       return
     }
-    if (onLoginSuccess) onLoginSuccess()
+    if (onLoginSuccess) {
+      const account = authenticate(email, password)
+      if (account) {
+        onLoginSuccess(account)
+      } else {
+        setError('Invalid email or password.')
+      }
+    }
   }
 
   const features = [

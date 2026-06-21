@@ -1,27 +1,39 @@
 import { useState, useMemo, useEffect } from 'react'
-import LoginPage from './LoginPage.jsx'
-import SignUpPage from './SignUpPage.jsx'
-import LandingPage from './LandingPage.jsx'
-import ServicesPage from './ServicesPage.jsx'
-import PawlorPage from './PawlorPage.jsx'
-import PawtelPage from './PawtelPage.jsx'
-import PawcademyPage from './PawcademyPage.jsx'
-import VetConsultationsPage from './VetConsultationsPage.jsx'
-import ShopPage from './ShopPage.jsx'
-import CartPage from './CartPage.jsx'
-import AboutUsPage from './AboutUsPage.jsx'
-import MyPetPage from './MyPetPage.jsx'
-import PetProfilePage from './PetProfilePage.jsx'
-import BookedServicesPage from './BookedServicesPage.jsx'
-import LoadingScreen from './LoadingScreen.jsx'
-import Navbar from './Navbar.jsx'
-import AuthGuard from './AuthGuard.jsx'
+import './styles/theme.css'
+import LoginPage from './users_view/LoginPage.jsx'
+import SignUpPage from './users_view/SignUpPage.jsx'
+import LandingPage from './users_view/LandingPage.jsx'
+import ServicesPage from './users_view/ServicesPage.jsx'
+import PawlorPage from './users_view/PawlorPage.jsx'
+import PawtelPage from './users_view/PawtelPage.jsx'
+import PawcademyPage from './users_view/PawcademyPage.jsx'
+import VetConsultationsPage from './users_view/VetConsultationsPage.jsx'
+import ShopPage from './users_view/ShopPage.jsx'
+import CartPage from './users_view/CartPage.jsx'
+import AboutUsPage from './users_view/AboutUsPage.jsx'
+import MyPetPage from './users_view/MyPetPage.jsx'
+import PetProfilePage from './users_view/PetProfilePage.jsx'
+import BookedServicesPage from './users_view/BookedServicesPage.jsx'
+import LoadingScreen from './users_view/LoadingScreen.jsx'
+import Navbar from './users_view/Navbar.jsx'
+import AuthGuard from './users_view/AuthGuard.jsx'
+import SettingsPage from './users_view/SettingsPage.jsx'
+import BussOwnerView from './bussowner_view/BussOwnerView.jsx'
+import FrontdeskView from './frontdesk_view/FrontdeskView.jsx'
+import GrommerAttendantView from './grommer_attendant_view/GrommerAttendantView.jsx'
+import ManagerView from './manager_view/ManagerView.jsx'
+import UserView from './users_view/UserView.jsx'
+import RoleSettingsPage from './dashboard/RoleSettingsPage.jsx'
 
 function App() {
   const [view, setView] = useState(() => {
     return localStorage.getItem('currentView') || 'landing'
   })
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return localStorage.getItem('isAuthenticated') === 'true'
+  })
+  const [role, setRole] = useState(() => localStorage.getItem('role') || null)
+  const [userName, setUserName] = useState(() => localStorage.getItem('userName') || '')
   const [returnTo, setReturnTo] = useState('landing')
   const [pets, setPets] = useState([])
   const [selectedPet, setSelectedPet] = useState(null)
@@ -33,6 +45,26 @@ function App() {
   useEffect(() => {
     localStorage.setItem('currentView', view)
   }, [view])
+
+  useEffect(() => {
+    if (role) {
+      localStorage.setItem('role', role)
+    } else {
+      localStorage.removeItem('role')
+    }
+  }, [role])
+
+  useEffect(() => {
+    localStorage.setItem('isAuthenticated', isAuthenticated ? 'true' : 'false')
+  }, [isAuthenticated])
+
+  useEffect(() => {
+    if (userName) {
+      localStorage.setItem('userName', userName)
+    } else {
+      localStorage.removeItem('userName')
+    }
+  }, [userName])
 
   const addToCart = (productId) => {
     const allProducts = [
@@ -78,7 +110,8 @@ function App() {
 
   const serviceDropdown = [
     { label: 'Pet Grooming', onClick: () => setView('pawlor') },
-    { label: 'Pet Hotel & Daycare', onClick: () => setView('pawtel') },
+    { label: 'Pet Hotel', onClick: () => setView('pawtel') },
+    { label: 'Pet Daycare', onClick: () => setView('pawtel') },
     { label: 'Pet Training', onClick: () => setView('pawcademy') },
     { label: 'Vet Consultation', onClick: () => setView('vet') },
     { label: 'Pet Essentials', onClick: () => setView('shop') },
@@ -94,13 +127,30 @@ function App() {
     setView('login')
   }
 
-  const handleLoginSuccess = () => {
+  const handleLoginSuccess = (account) => {
     setIsAuthenticated(true)
-    setView(returnTo)
+    setRole(account.role)
+    setUserName(account.name || '')
+
+    const roleViews = {
+      manager: 'manager',
+      bussowner: 'bussowner',
+      frontdesk: 'frontdesk',
+      grommer_attendant: 'grommer_attendant',
+      user: 'landing',
+    }
+
+    if (roleViews[account.role]) {
+      setView(roleViews[account.role])
+    } else {
+      setView(returnTo === 'login' || returnTo === 'signup' ? 'landing' : returnTo)
+    }
   }
 
   const handleLogout = () => {
     setIsAuthenticated(false)
+    setRole(null)
+    setUserName('')
     setView('landing')
   }
 
@@ -136,10 +186,12 @@ function App() {
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
         ],
-        rightAction: [
-          { label: 'Sign in', onClick: goToLoginWithReturn },
-          { label: 'Sign up', onClick: () => setView('signup') },
-        ],
+        rightAction: isAuthenticated
+          ? { icon: 'user', onClick: () => setView('settings') }
+          : [
+              { label: 'Sign in', onClick: goToLoginWithReturn },
+              { label: 'Sign up', onClick: () => setView('signup') },
+            ],
         pets,
       }
     }
@@ -159,7 +211,7 @@ function App() {
           { label: 'Cart', onClick: () => setView('cart') },
         ],
         rightAction: isAuthenticated
-          ? { label: 'Logout', onClick: handleLogout }
+          ? { icon: 'user', onClick: () => setView('settings') }
           : [
               { label: 'Sign in', onClick: goToLoginWithReturn },
               { label: 'Sign up', onClick: () => setView('signup') },
@@ -183,7 +235,7 @@ function App() {
           { label: 'Cart', onClick: () => {}, active: true },
         ],
         rightAction: isAuthenticated
-          ? { label: 'Logout', onClick: handleLogout }
+          ? { icon: 'user', onClick: () => setView('settings') }
           : [
               { label: 'Sign in', onClick: goToLoginWithReturn },
               { label: 'Sign up', onClick: () => setView('signup') },
@@ -207,7 +259,7 @@ function App() {
           { label: 'Cart', onClick: () => setView('cart') },
         ],
         rightAction: isAuthenticated
-          ? { label: 'Logout', onClick: handleLogout }
+          ? { icon: 'user', onClick: () => setView('settings') }
           : [
               { label: 'Sign in', onClick: goToLoginWithReturn },
               { label: 'Sign up', onClick: () => setView('signup') },
@@ -231,7 +283,7 @@ function App() {
           { label: 'Cart', onClick: () => setView('cart') },
         ],
         rightAction: isAuthenticated
-          ? { label: 'Logout', onClick: handleLogout }
+          ? { icon: 'user', onClick: () => setView('settings') }
           : [
               { label: 'Sign in', onClick: goToLoginWithReturn },
               { label: 'Sign up', onClick: () => setView('signup') },
@@ -255,7 +307,7 @@ function App() {
           { label: 'Cart', onClick: () => setView('cart') },
         ],
         rightAction: isAuthenticated
-          ? { label: 'Logout', onClick: handleLogout }
+          ? { icon: 'user', onClick: () => setView('settings') }
           : [
               { label: 'Sign in', onClick: goToLoginWithReturn },
               { label: 'Sign up', onClick: () => setView('signup') },
@@ -279,7 +331,7 @@ function App() {
           { label: 'Cart', onClick: () => setView('cart') },
         ],
         rightAction: isAuthenticated
-          ? { label: 'Logout', onClick: handleLogout }
+          ? { icon: 'user', onClick: () => setView('settings') }
           : [
               { label: 'Sign in', onClick: goToLoginWithReturn },
               { label: 'Sign up', onClick: () => setView('signup') },
@@ -303,7 +355,7 @@ function App() {
           { label: 'Cart', onClick: () => setView('cart') },
         ],
         rightAction: isAuthenticated
-          ? { label: 'Logout', onClick: handleLogout }
+          ? { icon: 'user', onClick: () => setView('settings') }
           : [
               { label: 'Sign in', onClick: goToLoginWithReturn },
               { label: 'Sign up', onClick: () => setView('signup') },
@@ -327,7 +379,55 @@ function App() {
           { label: 'Cart', onClick: () => setView('cart') },
         ],
         rightAction: isAuthenticated
-          ? { label: 'Logout', onClick: handleLogout }
+          ? { icon: 'user', onClick: () => setView('settings') }
+          : [
+              { label: 'Sign in', onClick: goToLoginWithReturn },
+              { label: 'Sign up', onClick: () => setView('signup') },
+            ],
+        pets,
+      }
+    }
+    if (view === 'user') {
+      return {
+        brandText: 'PAWSITIVE MAKATI CITY',
+        onBrandClick: () => setView('landing'),
+        links: [
+          { label: 'Home', onClick: () => setView('landing') },
+          { label: 'Services', onClick: () => setView('services'), dropdown: serviceDropdown },
+          { label: 'About Us', onClick: () => setView('about'), dropdown: aboutDropdown },
+          { label: 'My Pet', onClick: () => setView('mypet') },
+          { label: 'Bookings', onClick: () => setView('bookings') },
+          { label: 'Shop', onClick: () => setView('shop') },
+        ],
+        rightLinks: [
+          { label: 'Cart', onClick: () => setView('cart') },
+        ],
+        rightAction: isAuthenticated
+          ? { icon: 'user', onClick: () => setView('settings') }
+          : [
+              { label: 'Sign in', onClick: goToLoginWithReturn },
+              { label: 'Sign up', onClick: () => setView('signup') },
+            ],
+        pets,
+      }
+    }
+    if (view === 'settings') {
+      return {
+        brandText: 'PAWSITIVE MAKATI CITY',
+        onBrandClick: () => setView('landing'),
+        links: [
+          { label: 'Home', onClick: () => setView('landing') },
+          { label: 'Services', onClick: () => setView('services'), dropdown: serviceDropdown },
+          { label: 'About Us', onClick: () => setView('about'), dropdown: aboutDropdown },
+          { label: 'My Pet', onClick: () => setView('mypet') },
+          { label: 'Bookings', onClick: () => setView('bookings') },
+          { label: 'Shop', onClick: () => setView('shop') },
+        ],
+        rightLinks: [
+          { label: 'Cart', onClick: () => setView('cart') },
+        ],
+        rightAction: isAuthenticated
+          ? { icon: 'user', onClick: () => setView('settings') }
           : [
               { label: 'Sign in', onClick: goToLoginWithReturn },
               { label: 'Sign up', onClick: () => setView('signup') },
@@ -338,12 +438,12 @@ function App() {
     return null
   }, [view, isAuthenticated, pets])
 
-  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile'
+  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile' || view === 'user'
 
   return (
     <>
       <LoadingScreen />
-      {showNavbar && navbarProps && <Navbar {...navbarProps} />}
+      {showNavbar && navbarProps && <Navbar {...navbarProps} userName={userName} />}
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <LandingPage onGoToServices={() => setView('services')} onRequireSignUp={() => setView('signup')} />
@@ -455,6 +555,44 @@ function App() {
       {view === 'vet' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <VetConsultationsPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} />
+        </AuthGuard>
+      )}
+      {view === 'bussowner' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <BussOwnerView userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
+        </AuthGuard>
+      )}
+      {view === 'frontdesk' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <FrontdeskView userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
+        </AuthGuard>
+      )}
+      {view === 'grommer_attendant' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <GrommerAttendantView userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
+        </AuthGuard>
+      )}
+      {view === 'manager' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <ManagerView userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
+        </AuthGuard>
+      )}
+      {view === 'user' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <UserView onSettings={() => setView('settings')} />
+        </AuthGuard>
+      )}
+      {view === 'settings' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          {['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role) ? (
+            <RoleSettingsPage
+              role={role}
+              onLogout={handleLogout}
+              onBack={() => setView(role === 'manager' ? 'manager' : role === 'frontdesk' ? 'frontdesk' : role === 'grommer_attendant' ? 'grommer_attendant' : 'bussowner')}
+            />
+          ) : (
+            <SettingsPage onLogout={handleLogout} onBack={() => setView('landing')} />
+          )}
         </AuthGuard>
       )}
     </>
