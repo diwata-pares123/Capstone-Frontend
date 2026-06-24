@@ -438,8 +438,7 @@ function App() {
     return null
   }, [view, isAuthenticated, pets])
 
-  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile' || view === 'user'
-
+  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile' || view === 'user' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
   return (
     <>
       <LoadingScreen />

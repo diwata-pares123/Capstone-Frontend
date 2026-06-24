@@ -11,7 +11,7 @@ const UserView = ({ onSettings }) => {
   const recentBookings = [...upcomingBookings, ...inProgressBookings].slice(0, 4)
 
   return (
-    <DashboardLayout title="Welcome back, Pet Parent" subtitle="Manage your pets, bookings, and more" onSettings={onSettings}>
+    <DashboardLayout title="Welcome back, Pet Parent" subtitle="Manage your pets, bookings, and more">
       <style>{`
         .user-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
         .user-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
