@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated }) => {
+const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
 
   useEffect(() => {
@@ -561,7 +561,7 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated }) => {
               Give your pet the professional veterinary care they deserve. Book a consultation today.
             </p>
             <div className="button-group">
-              <button className="btn btn-primary" disabled={!isAuthenticated}>
+              <button className="btn btn-primary" disabled={!isAuthenticated} onClick={() => onBookService('vet')}>
                 Book Consultation
               </button>
               <button className="btn btn-secondary" onClick={onSwitchToServices}>

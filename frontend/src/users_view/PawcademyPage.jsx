@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-const PawcademyPage = ({ onSwitchToServices, isAuthenticated }) => {
+const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
 
   useEffect(() => {
@@ -529,7 +529,7 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated }) => {
               Enroll today and unlock your pet's full potential with expert guidance and positive reinforcement
             </p>
             <div className="button-group">
-              <button className="btn btn-primary" disabled={!isAuthenticated}>
+              <button className="btn btn-primary" disabled={!isAuthenticated} onClick={() => onBookService('pawcademy')}>
                 Enroll Now
               </button>
               <button className="btn btn-secondary" onClick={onSwitchToServices}>

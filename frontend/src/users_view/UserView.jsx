@@ -3,12 +3,17 @@ import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import { bookings } from '../data/dashboardData.js'
+import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 
-const UserView = ({ onSettings }) => {
+const UserView = ({ onSettings, inventory }) => {
   const upcomingBookings = bookings.filter((b) => b.status === 'Upcoming')
   const inProgressBookings = bookings.filter((b) => b.status === 'In Progress')
 
   const recentBookings = [...upcomingBookings, ...inProgressBookings].slice(0, 4)
+
+  const lowStock = getLowStockItems(inventory).filter(i => i.category === 'Pet foods' || i.category === 'Other essentials')
+  const outOfStock = getOutOfStockItems(inventory).filter(i => i.category === 'Pet foods' || i.category === 'Other essentials')
+  const hasStockAlerts = lowStock.length > 0 || outOfStock.length > 0
 
   return (
     <DashboardLayout title="Welcome back, Pet Parent" subtitle="Manage your pets, bookings, and more">
@@ -27,6 +32,10 @@ const UserView = ({ onSettings }) => {
           transition: background 0.2s, color 0.2s;
         }
         .user-action-btn:hover { background: var(--teal); color: var(--white); }
+        .user-stock-alert { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
+        .user-stock-alert__icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .user-stock-alert__text { font-size: 0.9rem; color: var(--text); }
+        .user-no-alert { text-align: center; color: var(--text-muted); padding: 1rem; font-size: 0.9rem; }
         @media (max-width: 768px) {
           .user-metrics { grid-template-columns: repeat(2, 1fr); }
           .user-grid { grid-template-columns: 1fr; }
@@ -64,6 +73,39 @@ const UserView = ({ onSettings }) => {
               <button className="user-action-btn" onClick={() => { }}>My Pets</button>
               <button className="user-action-btn" onClick={() => { }}>View Cart</button>
             </div>
+          </DashboardCard>
+
+          <DashboardCard title="Stock Alerts" className="user-stock-alerts">
+            {hasStockAlerts ? (
+              <>
+                {lowStock.map((item) => (
+                  <div key={item.id} className="user-stock-alert">
+                    <div className="user-stock-alert__icon" style={{ background: '#fff3e0', color: '#ef6c00' }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 9v3.75m9-6.75v6.75m0 0L12 18l-9-6.75m18 0L12 18l-9-6.75" />
+                      </svg>
+                    </div>
+                    <span className="user-stock-alert__text">
+                      Low stock: {item.name} ({item.stock} {item.unit} left)
+                    </span>
+                  </div>
+                ))}
+                {outOfStock.map((item) => (
+                  <div key={item.id} className="user-stock-alert">
+                    <div className="user-stock-alert__icon" style={{ background: '#ffebee', color: '#c62828' }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 9v3.75m9-6.75v6.75m0 0L12 18l-9-6.75m18 0L12 18l-9-6.75" />
+                      </svg>
+                    </div>
+                    <span className="user-stock-alert__text">
+                      Out of stock: {item.name}
+                    </span>
+                  </div>
+                ))}
+              </>
+            ) : (
+              <p className="user-no-alert">All stocked items are available.</p>
+            )}
           </DashboardCard>
         </div>
       </div>

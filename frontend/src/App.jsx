@@ -10,10 +10,12 @@ import PawcademyPage from './users_view/PawcademyPage.jsx'
 import VetConsultationsPage from './users_view/VetConsultationsPage.jsx'
 import ShopPage from './users_view/ShopPage.jsx'
 import CartPage from './users_view/CartPage.jsx'
+import CheckoutPage from './users_view/CheckoutPage.jsx'
 import AboutUsPage from './users_view/AboutUsPage.jsx'
 import MyPetPage from './users_view/MyPetPage.jsx'
 import PetProfilePage from './users_view/PetProfilePage.jsx'
 import BookedServicesPage from './users_view/BookedServicesPage.jsx'
+import ServiceBookingPage from './users_view/ServiceBookingPage.jsx'
 import LoadingScreen from './users_view/LoadingScreen.jsx'
 import Navbar from './users_view/Navbar.jsx'
 import AuthGuard from './users_view/AuthGuard.jsx'
@@ -22,8 +24,10 @@ import BussOwnerView from './bussowner_view/BussOwnerView.jsx'
 import FrontdeskView from './frontdesk_view/FrontdeskView.jsx'
 import GrommerAttendantView from './grommer_attendant_view/GrommerAttendantView.jsx'
 import ManagerView from './manager_view/ManagerView.jsx'
-import UserView from './users_view/UserView.jsx'
 import RoleSettingsPage from './dashboard/RoleSettingsPage.jsx'
+import { defaultInventory } from './data/inventoryData.js'
+import { bookings as initialBookings } from './data/dashboardData.js'
+import { demoAccounts } from './utils/accounts.js'
 
 function App() {
   const [view, setView] = useState(() => {
@@ -35,16 +39,57 @@ function App() {
   const [role, setRole] = useState(() => localStorage.getItem('role') || null)
   const [userName, setUserName] = useState(() => localStorage.getItem('userName') || '')
   const [returnTo, setReturnTo] = useState('landing')
-  const [pets, setPets] = useState([])
+  const [pets, setPets] = useState(() => {
+    try {
+      const user = localStorage.getItem('userName') || ''
+      const saved = user ? localStorage.getItem(`pawsitive_pets_${user}`) : null
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
   const [selectedPet, setSelectedPet] = useState(null)
   const [scrollToFaq, setScrollToFaq] = useState(false)
   const [scrollToMap, setScrollToMap] = useState(false)
   const [cartItems, setCartItems] = useState([])
   const [wishlist, setWishlist] = useState(new Set())
+  const [inventory, setInventory] = useState(() => {
+    try {
+      const saved = localStorage.getItem('pawsitive_inventory')
+      return saved ? JSON.parse(saved) : defaultInventory
+    } catch {
+      return defaultInventory
+    }
+  })
+  const [bookings, setBookings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('pawsitive_bookings')
+      return saved ? JSON.parse(saved) : initialBookings
+    } catch {
+      return initialBookings
+    }
+  })
+  const [bookingService, setBookingService] = useState('pawlor')
+
+  useEffect(() => {
+    localStorage.setItem('pawsitive_inventory', JSON.stringify(inventory))
+  }, [inventory])
+
+  useEffect(() => {
+    localStorage.setItem('pawsitive_bookings', JSON.stringify(bookings))
+  }, [bookings])
 
   useEffect(() => {
     localStorage.setItem('currentView', view)
   }, [view])
+
+  // Redirect stale or removed views to landing
+  useEffect(() => {
+    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'vet', 'petprofile', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking']
+    if (!validViews.includes(view)) {
+      setView('landing')
+    }
+  }, [])
 
   useEffect(() => {
     if (role) {
@@ -66,7 +111,26 @@ function App() {
     }
   }, [userName])
 
-  const addToCart = (productId) => {
+  useEffect(() => {
+    if (!userName) {
+      setPets([])
+      return
+    }
+    try {
+      const saved = localStorage.getItem(`pawsitive_pets_${userName}`)
+      setPets(saved ? JSON.parse(saved) : [])
+    } catch {
+      setPets([])
+    }
+  }, [userName])
+
+  useEffect(() => {
+    if (userName) {
+      localStorage.setItem(`pawsitive_pets_${userName}`, JSON.stringify(pets))
+    }
+  }, [pets, userName])
+
+  const addToCart = (productOrItem) => {
     const allProducts = [
       { id: 1, name: 'Blue Wilderness Treats', price: 18.00, rating: 5, image: '/products/treats1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
       { id: 2, name: 'Pet Feeding Tray', price: 18.00, rating: 5, image: '/products/tray1.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
@@ -81,17 +145,30 @@ function App() {
       { id: 11, name: 'Chicken Freeze-Dried Bites', price: 20.00, rating: 5, image: '/products/chicken1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
       { id: 12, name: 'Nutrient Powder', price: 16.00, rating: 5, image: '/products/powder1.png', badge: 'Sale', category: 'Pawvide Pet Food Boosters' },
     ]
-    const product = allProducts.find(p => p.id === productId)
 
-    if (product) {
-      const existingItem = cartItems.find(item => item.id === productId)
-      if (existingItem) {
-        setCartItems(cartItems.map(item =>
-          item.id === productId ? { ...item, quantity: item.quantity + 1 } : item
-        ))
-      } else {
-        setCartItems([...cartItems, { ...product, quantity: 1 }])
-      }
+    if (typeof productOrItem === 'number' || typeof productOrItem === 'string') {
+      const product = allProducts.find(p => p.id === productOrItem)
+      if (!product) return
+      setCartItems(prev => {
+        const existing = prev.find(item => item.id === product.id)
+        if (existing) {
+          return prev.map(item =>
+            item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+          )
+        }
+        return [...prev, { ...product, quantity: 1 }]
+      })
+    } else {
+      const item = productOrItem
+      setCartItems(prev => {
+        const existing = prev.find(i => i.id === item.id)
+        if (existing) {
+          return prev.map(i =>
+            i.id === item.id ? { ...i, quantity: i.quantity + (item.quantity || 1) } : i
+          )
+        }
+        return [...prev, { ...item, quantity: item.quantity || 1 }]
+      })
     }
   }
 
@@ -106,6 +183,25 @@ function App() {
       else next.add(productId)
       return next
     })
+  }
+
+  const handleAddInventoryItem = (item) => {
+    setInventory(prev => [...prev, { ...item, id: `inv-${Date.now()}` }])
+  }
+
+  const handleAdjustInventoryStock = (id, delta) => {
+    setInventory(prev =>
+      prev.map(i => (i.id === id ? { ...i, stock: Math.max(0, i.stock + delta) } : i))
+    )
+  }
+
+  const handleAddBooking = (booking) => {
+    setBookings(prev => [booking, ...prev])
+  }
+
+  const openBooking = (serviceType) => {
+    setBookingService(serviceType)
+    setView('booking')
   }
 
   const serviceDropdown = [
@@ -131,20 +227,7 @@ function App() {
     setIsAuthenticated(true)
     setRole(account.role)
     setUserName(account.name || '')
-
-    const roleViews = {
-      manager: 'manager',
-      bussowner: 'bussowner',
-      frontdesk: 'frontdesk',
-      grommer_attendant: 'grommer_attendant',
-      user: 'landing',
-    }
-
-    if (roleViews[account.role]) {
-      setView(roleViews[account.role])
-    } else {
-      setView(returnTo === 'login' || returnTo === 'signup' ? 'landing' : returnTo)
-    }
+    setView('landing')
   }
 
   const handleLogout = () => {
@@ -219,7 +302,7 @@ function App() {
         pets,
       }
     }
-    if (view === 'cart') {
+    if (view === 'cart' || view === 'checkout') {
       return {
         brandText: 'PAWSITIVE MAKATI CITY',
         onBrandClick: () => setView('landing'),
@@ -232,7 +315,7 @@ function App() {
           { label: 'Shop', onClick: () => setView('shop') },
         ],
         rightLinks: [
-          { label: 'Cart', onClick: () => {}, active: true },
+          { label: 'Cart', onClick: () => setView('cart'), active: view === 'cart' },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -339,7 +422,7 @@ function App() {
         pets,
       }
     }
-    if (view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet') {
+    if (view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'booking') {
       return {
         brandText: 'PAWSITIVE MAKATI CITY',
         onBrandClick: () => setView('landing'),
@@ -364,30 +447,6 @@ function App() {
       }
     }
     if (view === 'petprofile') {
-      return {
-        brandText: 'PAWSITIVE MAKATI CITY',
-        onBrandClick: () => setView('landing'),
-        links: [
-          { label: 'Home', onClick: () => setView('landing') },
-          { label: 'Services', onClick: () => setView('services'), dropdown: serviceDropdown },
-          { label: 'About Us', onClick: () => setView('about'), dropdown: aboutDropdown },
-          { label: 'My Pet', onClick: () => setView('mypet') },
-          { label: 'Bookings', onClick: () => setView('bookings') },
-          { label: 'Shop', onClick: () => setView('shop') },
-        ],
-        rightLinks: [
-          { label: 'Cart', onClick: () => setView('cart') },
-        ],
-        rightAction: isAuthenticated
-          ? { icon: 'user', onClick: () => setView('settings') }
-          : [
-              { label: 'Sign in', onClick: goToLoginWithReturn },
-              { label: 'Sign up', onClick: () => setView('signup') },
-            ],
-        pets,
-      }
-    }
-    if (view === 'user') {
       return {
         brandText: 'PAWSITIVE MAKATI CITY',
         onBrandClick: () => setView('landing'),
@@ -438,7 +497,7 @@ function App() {
     return null
   }, [view, isAuthenticated, pets])
 
-  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile' || view === 'user' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
+  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
   return (
     <>
       <LoadingScreen />
@@ -450,6 +509,7 @@ function App() {
       )}
       {view === 'login' && (
         <LoginPage
+          accounts={demoAccounts}
           onSwitchToSignUp={() => setView('signup')}
           onSwitchToLanding={() => setView('landing')}
           onLoginSuccess={handleLoginSuccess}
@@ -467,6 +527,7 @@ function App() {
             onRequireAuth={goToLogin}
             onRequireSignUp={() => setView('signup')}
             onLogout={handleLogout}
+            onBookService={openBooking}
           />
         </AuthGuard>
       )}
@@ -485,8 +546,22 @@ function App() {
           <CartPage
             onSwitchToLanding={() => setView('landing')}
             onSwitchToServices={() => setView('services')}
+            onGoToCheckout={() => setView('checkout')}
             cartItems={cartItems}
             onRemoveFromCart={removeFromCart}
+          />
+        </AuthGuard>
+      )}
+      {view === 'checkout' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <CheckoutPage
+            cartItems={cartItems}
+            userName={userName}
+            onBack={() => setView('cart')}
+            onPlaceOrder={() => {
+              setCartItems([])
+            }}
+            onContinueShopping={() => setView('shop')}
           />
         </AuthGuard>
       )}
@@ -533,27 +608,45 @@ function App() {
       )}
       {view === 'bookings' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <BookedServicesPage />
+          <BookedServicesPage
+            bookings={bookings}
+            onRemoveBooking={(id) => setBookings((prev) => prev.filter((b) => b.id !== id))}
+          />
         </AuthGuard>
       )}
       {view === 'pawlor' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <PawlorPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} />
+          <PawlorPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} onBookGrooming={() => openBooking('pawlor')} />
+        </AuthGuard>
+      )}
+      {view === 'booking' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <ServiceBookingPage
+            serviceType={bookingService}
+            pets={pets}
+            existingBookings={bookings}
+            userName={userName}
+            onBack={() => setView(bookingService === 'daycare' ? 'pawtel' : bookingService)}
+            onBook={handleAddBooking}
+            onAddPet={() => setView('mypet')}
+            onAddToCart={addToCart}
+            onGoToCart={() => setView('cart')}
+          />
         </AuthGuard>
       )}
       {view === 'pawtel' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <PawtelPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} />
+          <PawtelPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} onBookService={openBooking} />
         </AuthGuard>
       )}
       {view === 'pawcademy' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <PawcademyPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} />
+          <PawcademyPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} onBookService={openBooking} />
         </AuthGuard>
       )}
       {view === 'vet' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <VetConsultationsPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} />
+          <VetConsultationsPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} onBookService={openBooking} />
         </AuthGuard>
       )}
       {view === 'bussowner' && (
@@ -563,22 +656,37 @@ function App() {
       )}
       {view === 'frontdesk' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <FrontdeskView userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
+          <FrontdeskView
+            userName={userName}
+            role={role}
+            onLogout={handleLogout}
+            onSettings={() => setView('settings')}
+            inventory={inventory}
+          />
         </AuthGuard>
       )}
       {view === 'grommer_attendant' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <GrommerAttendantView userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
+          <GrommerAttendantView
+            userName={userName}
+            role={role}
+            onLogout={handleLogout}
+            onSettings={() => setView('settings')}
+            inventory={inventory}
+          />
         </AuthGuard>
       )}
       {view === 'manager' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <ManagerView userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
-        </AuthGuard>
-      )}
-      {view === 'user' && (
-        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <UserView onSettings={() => setView('settings')} />
+          <ManagerView
+            userName={userName}
+            role={role}
+            onLogout={handleLogout}
+            onSettings={() => setView('settings')}
+            inventory={inventory}
+            onAddInventoryItem={handleAddInventoryItem}
+            onAdjustInventoryStock={handleAdjustInventoryStock}
+          />
         </AuthGuard>
       )}
       {view === 'settings' && (

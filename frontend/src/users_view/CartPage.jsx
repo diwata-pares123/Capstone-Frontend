@@ -1,11 +1,11 @@
 import { useState } from 'react'
 
-const CartPage = ({ onSwitchToLanding, onSwitchToServices, cartItems = [], onRemoveFromCart }) => {
+const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToCheckout, cartItems = [], onRemoveFromCart }) => {
   const [deliveryMethod, setDeliveryMethod] = useState('delivery')
 
   const sampleItems = cartItems
 
-  const total = sampleItems.reduce((sum, item) => sum + (item.price * item.quantity), 0).toFixed(2)
+  const total = sampleItems.reduce((sum, item) => sum + (item.price * item.quantity), 0)
 
   return (
     <>
@@ -454,7 +454,7 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, cartItems = [], onRem
                 </svg>
                 Add More Items
               </button>
-              <button className="cart-btn cart-btn--primary" data-require-auth="true">
+              <button className="cart-btn cart-btn--primary" onClick={onGoToCheckout} data-require-auth="true">
                 Checkout
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="5" y1="12" x2="19" y2="12" />

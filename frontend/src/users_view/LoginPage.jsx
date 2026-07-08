@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { authenticate } from '../utils/accounts.js'
 
-const LoginPage = ({ onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
+const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -22,7 +22,7 @@ const LoginPage = ({ onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
       return
     }
     if (onLoginSuccess) {
-      const account = authenticate(email, password)
+      const account = authenticate(email, password, accounts)
       if (account) {
         onLoginSuccess(account)
       } else {

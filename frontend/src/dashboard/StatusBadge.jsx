@@ -8,6 +8,9 @@ const statusStyles = {
   pending: { bg: '#fff8e1', color: '#f57f17' },
   warning: { bg: '#fff3e0', color: '#ef6c00' },
   critical: { bg: '#ffebee', color: '#c62828' },
+  'in stock': { bg: '#e6f6e8', color: '#2e7d32' },
+  'low stock': { bg: '#fff3e0', color: '#ef6c00' },
+  'out of stock': { bg: '#ffebee', color: '#c62828' },
 }
 
 const StatusBadge = ({ status }) => {

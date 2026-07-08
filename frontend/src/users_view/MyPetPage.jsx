@@ -90,6 +90,11 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
     setFormData({ ...formData, [name]: value })
   }
 
+  const handleContactNoChange = (e) => {
+    const value = e.target.value.replace(/\D/g, '').slice(0, 11)
+    setFormData({ ...formData, contactNo: value })
+  }
+
   const handleFileChange = (e) => {
     const { name, files } = e.target
     if (files && files[0]) {
@@ -107,6 +112,11 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
 
     if (missingFields.length > 0) {
       alert('Please fill in all required fields')
+      return
+    }
+
+    if (!/^\d{11}$/.test(formData.contactNo)) {
+      alert('Contact number must be exactly 11 digits')
       return
     }
 
@@ -823,8 +833,11 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
         .pet-form-avatar__input {
           position: absolute;
           inset: 0;
+          width: 100%;
+          height: 100%;
           opacity: 0;
           cursor: pointer;
+          z-index: 2;
         }
 
         .pet-form-avatar__label {
@@ -1076,13 +1089,14 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
                 )}
                 <input
                   type="file"
+                  id="pet-image-input"
                   className="pet-form-avatar__input"
                   name="image"
                   accept="image/*"
                   onChange={handleFileChange}
                 />
               </div>
-              <label className="pet-form-avatar__label">Upload Profile Picture</label>
+              <label htmlFor="pet-image-input" className="pet-form-avatar__label">Upload Profile Picture</label>
             </div>
 
             {/* Physical & Health Records */}
@@ -1304,8 +1318,10 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
                     className="form-group__input"
                     name="contactNo"
                     value={formData.contactNo}
-                    onChange={handleFormChange}
+                    onChange={handleContactNoChange}
                     placeholder="e.g., 09123456789"
+                    maxLength={11}
+                    pattern="\d{11}"
                     required
                   />
                 </div>

@@ -6,26 +6,27 @@ import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { bookings, tasks as initialTasks } from '../data/dashboardData.js'
+import { getInventoryStatus } from '../data/inventoryData.js'
 
 /* ─── static data for tabs ─── */
 const appointments = [
-  { serviceId: 'PG-350', customerName: 'Riley Bautista', petName: 'Choco', sex: 'Male',   service: 'Pet Grooming', schedule: '2:00 PM',  status: 'In Progress' },
-  { serviceId: 'PG-351', customerName: 'Rae Ignacio',    petName: 'Chuu',  sex: 'Female', service: 'Pet Grooming', schedule: '10:00 AM', status: 'In Progress' },
-  { serviceId: 'PG-352', customerName: 'James Yu',       petName: 'Kirby', sex: 'Male',   service: 'Pet Grooming', schedule: '4:00 PM',  status: 'Pending' },
-  { serviceId: 'PG-353', customerName: 'Trina Lopez',    petName: 'Mochi', sex: 'Female', service: 'Pet Grooming', schedule: '9:30 AM',  status: 'Completed' },
-  { serviceId: 'PG-354', customerName: 'Nathan Domingo', petName: 'Oreo',  sex: 'Male',   service: 'Pet Grooming', schedule: '6:00 PM',  status: 'Pending' },
-  { serviceId: 'PG-355', customerName: 'Maria Garcia',   petName: 'Lily',  sex: 'Female', service: 'Pet Grooming', schedule: '11:00 AM', status: 'Pending' },
-  { serviceId: 'PG-356', customerName: 'Sasha Cruz',     petName: 'Snow',  sex: 'Female', service: 'Pet Grooming', schedule: '1:00 PM',  status: 'Pending' },
+  { serviceId: 'PG-350', petName: 'Choco', status: 'In Progress' },
+  { serviceId: 'PG-351', petName: 'Chuu',  status: 'In Progress' },
+  { serviceId: 'PG-352', petName: 'Kirby', status: 'Pending' },
+  { serviceId: 'PG-353', petName: 'Mochi', status: 'Completed' },
+  { serviceId: 'PG-354', petName: 'Oreo',  status: 'Pending' },
+  { serviceId: 'PG-354', petName: 'Lily',  status: 'Pending' },
+  { serviceId: 'PG-354', petName: 'Snow',  status: 'Pending' },
 ]
 
 const petProfiles = [
-  { id: 1, name: 'Bella',  owner: 'Pet Owner: Pablo De Jesus', breed: 'Shih Tzu',    age: '2y', sex: 'Female', color: '#c9a96e', emoji: '🐶' },
-  { id: 2, name: 'Kimchi', owner: 'Pet Owner: Mhae Regaliza',  breed: 'Poodle',      age: '3y', sex: 'Female', color: '#0b3c3f', emoji: '🐩' },
-  { id: 3, name: 'Buddy',  owner: 'Pet Owner: Trish Morgan',   breed: 'Husky',       age: '4y', sex: 'Male',   color: '#164f52', emoji: '🐕' },
-  { id: 4, name: 'Snow',   owner: 'Pet Owner: Sasha Cruz',     breed: 'Persian Cat', age: '1y', sex: 'Female', color: '#8a9bb0', emoji: '🐱' },
-  { id: 5, name: 'Mocha',  owner: 'Pet Owner: Jun Hernandez',  breed: 'Corgi',       age: '5y', sex: 'Female', color: '#b87333', emoji: '🐾' },
-  { id: 6, name: 'Spike',  owner: 'Pet Owner: Levi Dela Cruz', breed: 'Dalmatian',   age: '3y', sex: 'Male',   color: '#333333', emoji: '🐕‍🦺' },
-  { id: 7, name: 'Leon',   owner: 'Pet Owner: Tony Bernardo',  breed: 'Maine Coon',  age: '2y', sex: 'Male',   color: '#6b4f3a', emoji: '🦁' },
+  { id: 1, name: 'Bella',  owner: 'Pet Owner: Pablo De Jesus', breed: 'Shih Tzu',    age: '2y', color: '#c9a96e', emoji: '🐶' },
+  { id: 2, name: 'Kimchi', owner: 'Pet Owner: Mhae Regaliza',  breed: 'Poodle',      age: '3y', color: '#0b3c3f', emoji: '🐩' },
+  { id: 3, name: 'Buddy',  owner: 'Pet Owner: Trish Morgan',   breed: 'Husky',       age: '4y', color: '#164f52', emoji: '🐕' },
+  { id: 4, name: 'Snow',   owner: 'Pet Owner: Sasha Cruz',     breed: 'Persian Cat', age: '1y', color: '#8a9bb0', emoji: '🐱' },
+  { id: 5, name: 'Mocha',  owner: 'Pet Owner: Jun Hernandez',  breed: 'Corgi',       age: '5y', color: '#b87333', emoji: '🐾' },
+  { id: 6, name: 'Spike',  owner: 'Pet Owner: Levi Dela Cruz', breed: 'Dalmatian',   age: '3y', color: '#333333', emoji: '🐕‍🦺' },
+  { id: 7, name: 'Leon',   owner: 'Pet Owner: Tony Bernardo',  breed: 'Maine Coon',  age: '2y', color: '#6b4f3a', emoji: '🦁' },
 ]
 
 /* ─── Tab nav icons ─── */
@@ -315,7 +316,6 @@ const QRScannerView = ({ onScanResult }) => {
 const RecordsView = () => {
   const [filter, setFilter] = useState('All')
   const [recordsList, setRecordsList] = useState(appointments)
-  const [selectedPet, setSelectedPet] = useState(null)
   const months = ['All', 'April 30, 2026', 'May 2026', 'June 2026']
   const filtered = filter === 'All' ? recordsList : recordsList.filter(a => a.status !== 'Completed')
 
@@ -342,7 +342,6 @@ const RecordsView = () => {
               <th>Service ID</th>
               <th>Pet Name</th>
               <th>Status</th>
-              <th>Profile</th>
             </tr>
           </thead>
           <tbody>
@@ -366,129 +365,12 @@ const RecordsView = () => {
                     </svg>
                   </div>
                 </td>
-                <td>
-                  <button
-                    className="view-profile-btn"
-                    onClick={() => setSelectedPet(row)}
-                  >
-                    View Profile
-                  </button>
-                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <button className="records-load-more">Load more records</button>
-
-      {/* Pet Profile Modal for Records View */}
-      {selectedPet && (
-        <div className="pet-modal-overlay" onClick={() => setSelectedPet(null)}>
-          <div className="pet-modal-content" onClick={e => e.stopPropagation()}>
-            <button className="pet-modal-close" onClick={() => setSelectedPet(null)}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-            <div className="pet-modal-header">
-              <div className="pet-modal-avatar">🐾</div>
-              <div>
-                <h3 className="pet-modal-title">{selectedPet.petName}</h3>
-                <p className="pet-modal-subtitle">Owner: {selectedPet.customerName}</p>
-              </div>
-            </div>
-            
-            <div className="pet-modal-body">
-              <div className="pet-modal-section">
-                <h4 className="pet-modal-section-title">PHYSICAL &amp; HEALTH RECORDS</h4>
-                <div className="pet-modal-grid">
-                  <div className="pet-modal-field">
-                    <label>Pet Name <span>*</span></label>
-                    <input type="text" readOnly value={selectedPet.petName} />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Breed <span>*</span></label>
-                    <input type="text" readOnly value="Mixed Breed" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Birthdate <span>*</span></label>
-                    <input type="date" readOnly value="2022-10-12" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Age <span>*</span></label>
-                    <input type="text" readOnly value="2 years" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Sex <span>*</span></label>
-                    <input type="text" readOnly value={selectedPet.sex || 'Male'} />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Weight <span>*</span></label>
-                    <input type="text" readOnly value="12 lbs" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Vaccination Records <span>*</span></label>
-                    <input type="text" readOnly value="Up to date" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Dietary Restrictions <span>*</span></label>
-                    <input type="text" readOnly value="None" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Allergies <span>*</span></label>
-                    <input type="text" readOnly value="None" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Disability <span>*</span></label>
-                    <input type="text" readOnly value="None" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Medications <span>*</span></label>
-                    <input type="text" readOnly value="Vitamins" />
-                  </div>
-                </div>
-              </div>
-
-              <div className="pet-modal-section">
-                <h4 className="pet-modal-section-title">BEHAVIORAL &amp; CONFLICT-AWARE</h4>
-                <div className="pet-modal-grid">
-                  <div className="pet-modal-field">
-                    <label>Temperament <span>*</span></label>
-                    <input type="text" readOnly value="Friendly" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Triggers <span>*</span></label>
-                    <input type="text" readOnly value="Loud Noises" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Social Preference <span>*</span></label>
-                    <input type="text" readOnly value="Social" />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Compatibility <span>*</span></label>
-                    <input type="text" readOnly value="Dogs, Cats" />
-                  </div>
-                </div>
-              </div>
-
-              <div className="pet-modal-section">
-                <h4 className="pet-modal-section-title">CONTACT DETAILS</h4>
-                <div className="pet-modal-grid">
-                  <div className="pet-modal-field">
-                    <label>Owner's Name <span>*</span></label>
-                    <input type="text" readOnly value={selectedPet.customerName} />
-                  </div>
-                  <div className="pet-modal-field">
-                    <label>Contact No. <span>*</span></label>
-                    <input type="text" readOnly value="09123456789" />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -585,7 +467,7 @@ const PetProfilesView = () => {
                 </div>
                 <div className="pet-modal-field">
                   <label>Sex <span>*</span></label>
-                  <input type="text" readOnly value={selectedPet.sex} />
+                  <input type="text" readOnly value="Male" />
                 </div>
                 <div className="pet-modal-field">
                   <label>Weight <span>*</span></label>
@@ -653,9 +535,13 @@ const PetProfilesView = () => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ onSettings, userName, role, onLogout }) => {
+const GrommerAttendantView = ({ onSettings, userName, role, onLogout, inventory }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [taskList, setTaskList]   = useState(initialTasks)
+
+  const groomingInventory = inventory.filter(i =>
+    i.category === 'Shampoos' || i.category === 'Soaps for dogs and cats'
+  )
 
   const myBookings = bookings.filter(b => b.staff === 'Anna' || b.staff === 'Carlo')
   const inProgress = myBookings.filter(b => b.status === 'In Progress').length
@@ -701,6 +587,11 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout }) => {
         .grommer-task input { width: 18px; height: 18px; accent-color: var(--teal); cursor: pointer; }
         .grommer-task label { font-size: .9rem; color: var(--text); cursor: pointer; }
         .grommer-task.completed label { text-decoration: line-through; color: var(--text-muted); }
+        .ga-inventory-list { display: flex; flex-direction: column; gap: .75rem; }
+        .ga-inventory-item { display: flex; align-items: center; justify-content: space-between; padding: .75rem; background: var(--cream); border-radius: var(--radius-sm); }
+        .ga-inventory-info { display: flex; flex-direction: column; gap: .15rem; }
+        .ga-inventory-name { font-size: .95rem; font-weight: 700; color: var(--teal); }
+        .ga-inventory-meta { font-size: .8rem; color: var(--text-muted); }
 
         /* ── Scanner tab ── */
         .scanner-view { display: flex; flex-direction: column; align-items: center; padding: 1.25rem 1rem 2rem; gap: 1rem; width: 100%; box-sizing: border-box; }
@@ -766,27 +657,11 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout }) => {
         .records-filter { font-size: .8rem; padding: .35rem .65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: var(--cream); font-family: inherit; cursor: pointer; outline: none; }
         .records-table-wrap { overflow-x: auto; }
         .records-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-        .records-table th { padding: .7rem 1.25rem; text-align: center; font-size: .75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; background: var(--cream); border-bottom: 1px solid var(--border); }
-        .records-table td { padding: .75rem 1.25rem; border-bottom: 1px solid var(--border); color: var(--text); text-align: center; }
+        .records-table th { padding: .7rem 1.25rem; text-align: left; font-size: .75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; background: var(--cream); border-bottom: 1px solid var(--border); }
+        .records-table td { padding: .75rem 1.25rem; border-bottom: 1px solid var(--border); color: var(--text); }
         .records-table tr:last-child td { border-bottom: none; }
         .records-table tr:hover td { background: rgba(11,60,63,.03); }
         .records-id { font-weight: 600; color: var(--teal); font-size: .8rem; }
-        
-        /* ── Profile Button ── */
-        .view-profile-btn {
-          padding: 0.4rem 0.85rem;
-          background: var(--teal, #0b3c3f);
-          color: var(--white, #ffffff);
-          border: none;
-          border-radius: 999px;
-          font-size: 0.78rem;
-          font-weight: 700;
-          cursor: pointer;
-          font-family: inherit;
-          transition: background 0.2s;
-          white-space: nowrap;
-        }
-        .view-profile-btn:hover { background: #164f52; }
         .records-load-more { display: block; width: 100%; padding: .85rem; background: transparent; border: none; border-top: 1px solid var(--border); color: var(--teal); font-size: .88rem; font-weight: 600; cursor: pointer; font-family: inherit; transition: background .15s; }
         .records-load-more:hover { background: var(--cream); }
 
@@ -856,6 +731,7 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout }) => {
 
       {/* ── Dashboard (original: metrics + my schedule + my tasks) ── */}
       {activeTab === 'Dashboard' && (
+        <>
         <div className="ga-section">
           <div className="grommer-metrics">
             <MetricCard
@@ -907,6 +783,29 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout }) => {
             </DashboardCard>
           </div>
         </div>
+
+        <div className="ga-inventory" style={{ marginTop: '1.5rem' }}>
+          <DashboardCard title="Grooming Supplies">
+            {groomingInventory.length === 0 ? (
+              <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1rem' }}>No grooming supplies found.</p>
+            ) : (
+              <div className="ga-inventory-list">
+                {groomingInventory.map((item) => (
+                  <div key={item.id} className="ga-inventory-item">
+                    <div className="ga-inventory-info">
+                      <div className="ga-inventory-name">{item.name}</div>
+                      <div className="ga-inventory-meta">{item.stock} {item.unit}</div>
+                    </div>
+                    <div className="ga-inventory-status">
+                      <StatusBadge status={getInventoryStatus(item)} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </DashboardCard>
+        </div>
+        </>
       )}
 
       {/* ── Scanner ── */}

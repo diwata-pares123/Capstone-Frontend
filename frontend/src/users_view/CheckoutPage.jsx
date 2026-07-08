@@ -1,0 +1,727 @@
+import { useState, useMemo, useEffect } from 'react'
+import ConfirmModal from '../components/ConfirmModal.jsx'
+
+const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onContinueShopping }) => {
+  const [deliveryMethod, setDeliveryMethod] = useState('delivery')
+  const [formData, setFormData] = useState({
+    fullName: userName || '',
+    phone: '',
+    email: '',
+    address: '',
+    city: '',
+    zip: '',
+    notes: '',
+  })
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [showSuccess, setShowSuccess] = useState(false)
+  const [orderId, setOrderId] = useState(null)
+
+  const hasProducts = cartItems.some((item) => item.category !== 'Service')
+  const hasServices = cartItems.some((item) => item.category === 'Service')
+
+  useEffect(() => {
+    if (!hasProducts && hasServices && deliveryMethod === 'delivery') {
+      setDeliveryMethod('pickup')
+    }
+  }, [hasProducts, hasServices, deliveryMethod])
+
+  const subtotal = useMemo(
+    () => cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    [cartItems]
+  )
+
+  const deliveryFee = deliveryMethod === 'delivery' ? 50 : 0
+  const total = subtotal + deliveryFee
+
+  const isServiceItem = (item) => item.category === 'Service'
+
+  const isFormValid = () => {
+    const { fullName, phone, email, address, city, zip } = formData
+    if (!fullName.trim() || !phone.trim() || !email.trim()) return false
+    if (deliveryMethod === 'delivery' && (!address.trim() || !city.trim() || !zip.trim())) return false
+    return true
+  }
+
+  const handleChange = (e) => {
+    const { name, value } = e.target
+    setFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
+  const handlePlaceOrder = () => {
+    if (!isFormValid()) return
+    setShowConfirm(true)
+  }
+
+  const confirmOrder = () => {
+    setShowConfirm(false)
+    setIsSubmitting(true)
+    const id = `ORD-${Date.now()}`
+    setOrderId(id)
+
+    setTimeout(() => {
+      onPlaceOrder({
+        id,
+        items: [...cartItems],
+        formData,
+        deliveryMethod,
+        subtotal,
+        deliveryFee,
+        total,
+      })
+      setIsSubmitting(false)
+      setShowSuccess(true)
+    }, 800)
+  }
+
+  return (
+    <>
+      <style>{`
+        :root {
+          --teal: #0b3c3f;
+          --teal-light: #164f52;
+          --teal-dark: #061d1e;
+          --gold: #c9a96e;
+          --gold-light: #d4b87e;
+          --cream: #faf8f5;
+          --white: #ffffff;
+          --text: #333333;
+          --text-light: #666666;
+          --border: rgba(0,0,0,0.06);
+          --shadow-sm: 0 2px 8px rgba(11,60,63,0.08);
+          --shadow-md: 0 8px 24px rgba(11,60,63,0.12);
+          --shadow-lg: 0 16px 40px rgba(11,60,63,0.15);
+          --radius-sm: 12px;
+          --radius-md: 16px;
+          --radius-lg: 24px;
+        }
+
+        @keyframes float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-15px); }
+        }
+
+        @keyframes fadeInUp {
+          from { opacity: 0; transform: translateY(30px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        .checkout-page {
+          min-height: 100vh;
+          background: var(--cream);
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          overflow-x: hidden;
+          color: var(--text);
+        }
+
+        .checkout-hero {
+          position: relative;
+          background: linear-gradient(135deg, var(--teal-dark) 0%, var(--teal) 50%, var(--teal-light) 100%);
+          color: var(--white);
+          padding: 4rem 2rem 5rem;
+          text-align: center;
+          overflow: hidden;
+        }
+
+        .checkout-hero__bg {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          overflow: hidden;
+        }
+
+        .checkout-hero__blob {
+          position: absolute;
+          border-radius: 50%;
+          filter: blur(80px);
+          opacity: 0.12;
+        }
+
+        .checkout-hero__blob--1 {
+          width: 400px; height: 400px;
+          background: var(--gold);
+          top: -20%; right: -5%;
+          animation: float 8s ease-in-out infinite;
+        }
+
+        .checkout-hero__blob--2 {
+          width: 300px; height: 300px;
+          background: var(--white);
+          bottom: -20%; left: -5%;
+          animation: float 10s ease-in-out infinite reverse;
+        }
+
+        .checkout-hero__content {
+          position: relative;
+          z-index: 1;
+          max-width: 700px;
+          margin: 0 auto;
+          animation: fadeInUp 0.8s ease-out;
+        }
+
+        .checkout-hero__label {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          background: rgba(201,169,110,0.15);
+          border: 1px solid rgba(201,169,110,0.3);
+          color: var(--gold);
+          padding: 0.5rem 1rem;
+          border-radius: 999px;
+          font-size: 0.85rem;
+          font-weight: 600;
+          margin-bottom: 1.5rem;
+          letter-spacing: 0.5px;
+        }
+
+        .checkout-hero__title {
+          font-size: 3rem;
+          font-weight: 800;
+          line-height: 1.1;
+          margin-bottom: 0.75rem;
+          letter-spacing: -1px;
+        }
+
+        .checkout-hero__title span { color: var(--gold); }
+
+        .checkout-hero__subtitle {
+          font-size: 1.1rem;
+          color: rgba(255,255,255,0.8);
+          line-height: 1.6;
+          max-width: 500px;
+          margin: 0 auto;
+        }
+
+        .checkout-content {
+          max-width: 1100px;
+          margin: 0 auto;
+          padding: 3rem 2rem 4rem;
+          display: grid;
+          grid-template-columns: 1.2fr 0.8fr;
+          gap: 2rem;
+          align-items: start;
+        }
+
+        .checkout-card {
+          background: var(--white);
+          border-radius: var(--radius-lg);
+          padding: 2rem 2.5rem;
+          box-shadow: var(--shadow-sm);
+          border: 1px solid rgba(0,0,0,0.04);
+          margin-bottom: 1.5rem;
+          transition: all 0.4s;
+        }
+
+        .checkout-card:hover { box-shadow: var(--shadow-md); }
+
+        .checkout-card__title {
+          font-size: 1.15rem;
+          font-weight: 800;
+          color: var(--teal);
+          margin-bottom: 1.25rem;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+
+        .checkout-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 1rem 0;
+          border-bottom: 1px solid rgba(0,0,0,0.06);
+        }
+
+        .checkout-item:last-child { border-bottom: none; }
+
+        .checkout-item__info {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+        }
+
+        .checkout-item__icon {
+          width: 48px;
+          height: 48px;
+          background: linear-gradient(135deg, rgba(201,169,110,0.12), rgba(201,169,110,0.05));
+          border-radius: var(--radius-sm);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--gold);
+          flex-shrink: 0;
+        }
+
+        .checkout-item__name {
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: var(--text);
+        }
+
+        .checkout-item__meta {
+          font-size: 0.85rem;
+          color: var(--text-light);
+          margin-top: 0.15rem;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+        }
+
+        .checkout-item__badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.25rem;
+          background: rgba(11, 60, 63, 0.08);
+          color: var(--teal);
+          padding: 0.15rem 0.5rem;
+          border-radius: 999px;
+          font-size: 0.75rem;
+          font-weight: 700;
+        }
+
+        .checkout-item__price {
+          font-size: 1.1rem;
+          font-weight: 700;
+          color: var(--teal);
+          white-space: nowrap;
+        }
+
+        .checkout-form {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+
+        .checkout-form__row {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+
+        .checkout-form__group {
+          display: flex;
+          flex-direction: column;
+          gap: 0.4rem;
+        }
+
+        .checkout-form__label {
+          font-size: 0.9rem;
+          font-weight: 600;
+          color: var(--text);
+        }
+
+        .checkout-form__input,
+        .checkout-form__textarea {
+          padding: 0.85rem 1rem;
+          border: 1.5px solid rgba(0,0,0,0.1);
+          border-radius: var(--radius-sm);
+          font-family: inherit;
+          font-size: 0.95rem;
+          transition: all 0.2s;
+          background: var(--white);
+          color: var(--text);
+        }
+
+        .checkout-form__input:focus,
+        .checkout-form__textarea:focus {
+          outline: none;
+          border-color: var(--gold);
+          box-shadow: 0 0 0 3px rgba(201,169,110,0.12);
+        }
+
+        .checkout-form__textarea {
+          resize: vertical;
+          min-height: 80px;
+        }
+
+        .checkout-summary {
+          position: sticky;
+          top: 2rem;
+        }
+
+        .checkout-summary__row {
+          display: flex;
+          justify-content: space-between;
+          padding: 0.75rem 0;
+          color: var(--text);
+        }
+
+        .checkout-summary__row--total {
+          font-size: 1.2rem;
+          font-weight: 800;
+          color: var(--teal);
+          border-top: 2px solid var(--teal);
+          margin-top: 0.75rem;
+          padding-top: 1rem;
+        }
+
+        .checkout-options {
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+          margin: 1rem 0;
+        }
+
+        .checkout-option {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          font-size: 1rem;
+          color: var(--text);
+          cursor: pointer;
+          padding: 0.5rem 0;
+          font-weight: 500;
+        }
+
+        .checkout-option input[type="radio"] {
+          width: 20px;
+          height: 20px;
+          accent-color: var(--teal);
+          cursor: pointer;
+        }
+
+        .checkout-btn {
+          width: 100%;
+          padding: 0.95rem 1rem;
+          border-radius: 999px;
+          font-size: 1rem;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+          transition: all 0.3s;
+          border: none;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+        }
+
+        .checkout-btn:hover { transform: translateY(-2px); }
+
+        .checkout-btn--primary {
+          background: var(--teal);
+          color: var(--white);
+          box-shadow: var(--shadow-md);
+        }
+
+        .checkout-btn--primary:hover { background: var(--teal-light); box-shadow: var(--shadow-lg); }
+
+        .checkout-btn--primary:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+          transform: none;
+        }
+
+        .checkout-btn--secondary {
+          background: var(--white);
+          color: var(--text);
+          border: 1.5px solid rgba(0,0,0,0.1);
+          margin-top: 0.75rem;
+        }
+
+        .checkout-btn--secondary:hover {
+          background: var(--cream);
+          border-color: var(--teal);
+          color: var(--teal);
+        }
+
+        .checkout-empty {
+          text-align: center;
+          padding: 4rem 2rem;
+          color: var(--text-light);
+        }
+
+        .checkout-empty__title {
+          font-size: 1.25rem;
+          font-weight: 700;
+          color: var(--teal);
+          margin-bottom: 0.5rem;
+        }
+
+        .success-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0,0,0,0.5);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 1000;
+          padding: 1rem;
+          animation: fadeInUp 0.3s ease-out;
+        }
+
+        .success-card {
+          background: var(--white);
+          border-radius: var(--radius-lg);
+          padding: 2.5rem;
+          max-width: 420px;
+          width: 100%;
+          text-align: center;
+          box-shadow: var(--shadow-lg);
+        }
+
+        .success-card__icon {
+          width: 64px;
+          height: 64px;
+          background: rgba(201,169,110,0.15);
+          color: var(--gold);
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 2rem;
+          margin: 0 auto 1.5rem;
+        }
+
+        .success-card__title {
+          font-size: 1.5rem;
+          font-weight: 800;
+          color: var(--teal);
+          margin-bottom: 0.75rem;
+        }
+
+        .success-card__text {
+          color: var(--text-light);
+          line-height: 1.6;
+          margin-bottom: 1.5rem;
+        }
+
+        .success-card__order {
+          background: var(--cream);
+          border-radius: var(--radius-sm);
+          padding: 1rem;
+          margin-bottom: 1.5rem;
+          text-align: left;
+        }
+
+        .success-card__order-row {
+          display: flex;
+          justify-content: space-between;
+          font-size: 0.95rem;
+          margin-bottom: 0.35rem;
+        }
+
+        .success-card__order-row:last-child { margin-bottom: 0; }
+
+        @media (max-width: 768px) {
+          .checkout-content {
+            grid-template-columns: 1fr;
+            padding: 2rem 1.5rem 3rem;
+          }
+          .checkout-summary { position: static; }
+          .checkout-hero__title { font-size: 2.4rem; }
+          .checkout-card { padding: 1.5rem; }
+          .checkout-form__row { grid-template-columns: 1fr; }
+        }
+      `}</style>
+
+      <div className="checkout-page">
+        <section className="checkout-hero">
+          <div className="checkout-hero__bg">
+            <div className="checkout-hero__blob checkout-hero__blob--1" />
+            <div className="checkout-hero__blob checkout-hero__blob--2" />
+          </div>
+          <div className="checkout-hero__content">
+            <div className="checkout-hero__label">Secure Checkout</div>
+            <h1 className="checkout-hero__title">Complete Your <span>Order</span></h1>
+            <p className="checkout-hero__subtitle">Review your items, fill in your details, and place your order.</p>
+          </div>
+        </section>
+
+        <main className="checkout-content">
+          {cartItems.length === 0 ? (
+            <div className="checkout-card" style={{ gridColumn: '1 / -1' }}>
+              <div className="checkout-empty">
+                <div className="checkout-empty__title">Your cart is empty</div>
+                <p>Add items to your cart before checking out.</p>
+                <button className="checkout-btn checkout-btn--secondary" onClick={onBack} style={{ marginTop: '1.5rem', maxWidth: '240px', marginInline: 'auto' }}>
+                  Back to Cart
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div>
+                <div className="checkout-card">
+                  <div className="checkout-card__title">🛒 Order Items</div>
+                  {cartItems.map((item) => (
+                    <div key={item.id} className="checkout-item">
+                      <div className="checkout-item__info">
+                        <div className="checkout-item__icon">
+                          {isServiceItem(item) ? (
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                              <line x1="16" y1="2" x2="16" y2="6" />
+                              <line x1="8" y1="2" x2="8" y2="6" />
+                              <line x1="3" y1="10" x2="21" y2="10" />
+                            </svg>
+                          ) : (
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                              <path d="M3 6h18" />
+                              <path d="M16 10a4 4 0 0 1-8 0" />
+                            </svg>
+                          )}
+                        </div>
+                        <div>
+                          <p className="checkout-item__name">{item.name}</p>
+                          <p className="checkout-item__meta">
+                            <span className="checkout-item__badge">
+                              {isServiceItem(item) ? 'Service' : 'Product'}
+                            </span>
+                            <span>Qty: {item.quantity} × ₱{item.price.toFixed(2)}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <span className="checkout-item__price">₱{(item.price * item.quantity).toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="checkout-card">
+                  <div className="checkout-card__title">📦 Customer Details</div>
+                  <form className="checkout-form" onSubmit={(e) => e.preventDefault()}>
+                    <div className="checkout-form__row">
+                      <div className="checkout-form__group">
+                        <label className="checkout-form__label">Full Name *</label>
+                        <input className="checkout-form__input" type="text" name="fullName" value={formData.fullName} onChange={handleChange} placeholder="Juan Dela Cruz" required />
+                      </div>
+                      <div className="checkout-form__group">
+                        <label className="checkout-form__label">Phone Number *</label>
+                        <input className="checkout-form__input" type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="09XXXXXXXXX" required />
+                      </div>
+                    </div>
+                    <div className="checkout-form__group">
+                      <label className="checkout-form__label">Email Address *</label>
+                      <input className="checkout-form__input" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="you@example.com" required />
+                    </div>
+                    {deliveryMethod === 'delivery' && (
+                      <>
+                        <div className="checkout-form__group">
+                          <label className="checkout-form__label">Street Address *</label>
+                          <input className="checkout-form__input" type="text" name="address" value={formData.address} onChange={handleChange} placeholder="123 Main Street" required />
+                        </div>
+                        <div className="checkout-form__row">
+                          <div className="checkout-form__group">
+                            <label className="checkout-form__label">City *</label>
+                            <input className="checkout-form__input" type="text" name="city" value={formData.city} onChange={handleChange} placeholder="Manila" required />
+                          </div>
+                          <div className="checkout-form__group">
+                            <label className="checkout-form__label">ZIP Code *</label>
+                            <input className="checkout-form__input" type="text" name="zip" value={formData.zip} onChange={handleChange} placeholder="1000" required />
+                          </div>
+                        </div>
+                      </>
+                    )}
+                    <div className="checkout-form__group">
+                      <label className="checkout-form__label">Order Notes (optional)</label>
+                      <textarea className="checkout-form__textarea" name="notes" value={formData.notes} onChange={handleChange} placeholder="Any special instructions..." />
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <div className="checkout-summary">
+                <div className="checkout-card">
+                  <div className="checkout-card__title">📝 Order Summary</div>
+
+                  <div className="checkout-options">
+                    <label className="checkout-option">
+                      <input
+                        type="radio"
+                        name="deliveryMethod"
+                        value="delivery"
+                        checked={deliveryMethod === 'delivery'}
+                        onChange={() => setDeliveryMethod('delivery')}
+                        disabled={!hasProducts && hasServices}
+                      />
+                      Delivery (₱50)
+                    </label>
+                    <label className="checkout-option">
+                      <input
+                        type="radio"
+                        name="deliveryMethod"
+                        value="pickup"
+                        checked={deliveryMethod === 'pickup'}
+                        onChange={() => setDeliveryMethod('pickup')}
+                      />
+                      Pickup (Free)
+                    </label>
+                  </div>
+
+                  <div className="checkout-summary__row">
+                    <span>Subtotal</span>
+                    <span>₱{subtotal.toFixed(2)}</span>
+                  </div>
+                  <div className="checkout-summary__row">
+                    <span>Delivery Fee</span>
+                    <span>{deliveryFee > 0 ? `₱${deliveryFee.toFixed(2)}` : 'Free'}</span>
+                  </div>
+                  <div className="checkout-summary__row checkout-summary__row--total">
+                    <span>Total</span>
+                    <span>₱{total.toFixed(2)}</span>
+                  </div>
+
+                  <button
+                    className="checkout-btn checkout-btn--primary"
+                    onClick={handlePlaceOrder}
+                    disabled={!isFormValid() || isSubmitting}
+                  >
+                    {isSubmitting ? 'Placing Order...' : 'Place Order'}
+                  </button>
+                  <button className="checkout-btn checkout-btn--secondary" onClick={onBack}>
+                    Back to Cart
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+
+      <ConfirmModal
+        isOpen={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={confirmOrder}
+        title="Place Order"
+        message={`Are you sure you want to place this order for ₱${total.toFixed(2)}?`}
+        confirmText="Place Order"
+        cancelText="Cancel"
+      />
+
+      {showSuccess && (
+        <div className="success-overlay">
+          <div className="success-card">
+            <div className="success-card__icon">✓</div>
+            <h2 className="success-card__title">Order Placed!</h2>
+            <p className="success-card__text">
+              Thank you for your order. Your booking and items are being processed.
+            </p>
+            <div className="success-card__order">
+              <div className="success-card__order-row">
+                <span>Order ID</span>
+                <strong>{orderId}</strong>
+              </div>
+              <div className="success-card__order-row">
+                <span>Total</span>
+                <strong>₱{total.toFixed(2)}</strong>
+              </div>
+              <div className="success-card__order-row">
+                <span>Method</span>
+                <strong>{deliveryMethod === 'delivery' ? 'Delivery' : 'Pickup'}</strong>
+              </div>
+            </div>
+            <button className="checkout-btn checkout-btn--primary" onClick={onContinueShopping}>
+              Continue Shopping
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+export default CheckoutPage
