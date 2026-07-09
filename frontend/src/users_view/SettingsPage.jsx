@@ -89,23 +89,59 @@ const SettingsPage = ({ onLogout, onBack }) => {
           --radius-lg: 24px;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        @keyframes float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-15px); }
+        }
+
+        @keyframes fadeInUp {
+          from { opacity: 0; transform: translateY(30px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
         .settings-page {
           min-height: 100vh;
           background: var(--cream);
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
           color: var(--text);
         }
-        .settings-topbar {
-          background: var(--teal);
+        .settings-hero {
+          position: relative;
+          background: linear-gradient(135deg, var(--teal-dark) 0%, var(--teal) 50%, var(--teal-light) 100%);
           color: var(--white);
-          padding: 1.25rem 2rem;
-          display: grid;
-          grid-template-columns: 1fr auto 1fr;
-          align-items: center;
-          min-height: 64px;
-          box-shadow: var(--shadow-md);
+          padding: 3rem 2rem 4rem;
+          text-align: center;
+          overflow: hidden;
         }
-        .settings-topbar__back {
+        .settings-hero__bg {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          overflow: hidden;
+        }
+        .settings-hero__blob {
+          position: absolute;
+          border-radius: 50%;
+          filter: blur(80px);
+          opacity: 0.12;
+        }
+        .settings-hero__blob--1 {
+          width: 400px; height: 400px;
+          background: var(--gold);
+          top: -20%; right: -5%;
+          animation: float 8s ease-in-out infinite;
+        }
+        .settings-hero__blob--2 {
+          width: 300px; height: 300px;
+          background: var(--white);
+          bottom: -20%; left: -5%;
+          animation: float 10s ease-in-out infinite reverse;
+        }
+        .settings-hero__back {
+          position: absolute;
+          top: 1.25rem;
+          left: 2rem;
           background: rgba(255,255,255,0.1);
           border: 1px solid rgba(255,255,255,0.2);
           color: var(--white);
@@ -115,24 +151,48 @@ const SettingsPage = ({ onLogout, onBack }) => {
           cursor: pointer;
           transition: all 0.3s;
           font-family: inherit;
-          justify-self: end;
-          grid-column: 3;
+          z-index: 2;
         }
-        .settings-topbar__back:hover {
+        .settings-hero__back:hover {
           background: rgba(255,255,255,0.2);
         }
-        .settings-topbar__title {
-          font-size: 1.25rem;
-          font-weight: 700;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.5rem;
-          justify-self: start;
-          grid-column: 1;
+        .settings-hero__content {
+          position: relative;
+          z-index: 1;
+          max-width: 700px;
+          margin: 0 auto;
+          animation: fadeInUp 0.8s ease-out;
         }
-        .settings-topbar__title svg {
+        .settings-hero__label {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          background: rgba(201,169,110,0.15);
+          border: 1px solid rgba(201,169,110,0.3);
           color: var(--gold);
+          padding: 0.5rem 1rem;
+          border-radius: 999px;
+          font-size: 0.85rem;
+          font-weight: 600;
+          margin-bottom: 1.5rem;
+          letter-spacing: 0.5px;
+        }
+        .settings-hero__title {
+          font-size: 3rem;
+          font-weight: 800;
+          line-height: 1.1;
+          margin-bottom: 0.75rem;
+          letter-spacing: -1px;
+        }
+        .settings-hero__title span {
+          color: var(--gold);
+        }
+        .settings-hero__subtitle {
+          font-size: 1.1rem;
+          color: rgba(255,255,255,0.85);
+          max-width: 500px;
+          margin: 0 auto;
+          line-height: 1.6;
         }
         .settings-container {
           max-width: 1100px;
@@ -468,16 +528,28 @@ const SettingsPage = ({ onLogout, onBack }) => {
       `}</style>
 
       <div className="settings-page">
-        <header className="settings-topbar">
-          <button className="settings-topbar__back" onClick={onBack}>
+        <header className="settings-hero">
+          <div className="settings-hero__bg">
+            <div className="settings-hero__blob settings-hero__blob--1" />
+            <div className="settings-hero__blob settings-hero__blob--2" />
+          </div>
+          <button className="settings-hero__back" onClick={onBack}>
             ← Back
           </button>
-          <div className="settings-topbar__title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.18a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.18a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.82V3a2 2 0 0 1 4 0v.18a1.65 1.65 0 0 0 1 1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.82 1H21a2 2 0 0 1 0 4h-.18a1.65 1.65 0 0 0-1.82 1.82z" />
-            </svg>
-            Settings
+          <div className="settings-hero__content">
+            <div className="settings-hero__label">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.18a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.18a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.82V3a2 2 0 0 1 4 0v.18a1.65 1.65 0 0 0 1 1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.82 1H21a2 2 0 0 1 0 4h-.18a1.65 1.65 0 0 0-1.82 1.82z" />
+              </svg>
+              Account
+            </div>
+            <h1 className="settings-hero__title">
+              Your <span>Settings</span>
+            </h1>
+            <p className="settings-hero__subtitle">
+              Manage your account details, privacy preferences, and notification settings.
+            </p>
           </div>
         </header>
 
