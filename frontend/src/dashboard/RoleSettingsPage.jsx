@@ -87,8 +87,8 @@ const RoleSettingsPage = ({ role, onLogout, onBack }) => {
           align-items: center;
           justify-content: center;
           gap: 0.5rem;
-          justify-self: center;
-          grid-column: 2;
+          justify-self: start;
+          grid-column: 1;
         }
         .role-settings__title svg {
           color: var(--gold, #c9a96e);
@@ -103,7 +103,8 @@ const RoleSettingsPage = ({ role, onLogout, onBack }) => {
           cursor: pointer;
           transition: all 0.3s;
           font-family: inherit;
-          justify-self: start;
+          justify-self: end;
+          grid-column: 3;
         }
         .role-settings__back:hover {
           background: rgba(255,255,255,0.2);

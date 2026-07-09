@@ -114,7 +114,8 @@ const SettingsPage = ({ onLogout, onBack }) => {
           cursor: pointer;
           transition: all 0.3s;
           font-family: inherit;
-          justify-self: start;
+          justify-self: end;
+          grid-column: 3;
         }
         .settings-topbar__back:hover {
           background: rgba(255,255,255,0.2);
@@ -126,8 +127,8 @@ const SettingsPage = ({ onLogout, onBack }) => {
           align-items: center;
           justify-content: center;
           gap: 0.5rem;
-          justify-self: center;
-          grid-column: 2;
+          justify-self: start;
+          grid-column: 1;
         }
         .settings-topbar__title svg {
           color: var(--gold);
