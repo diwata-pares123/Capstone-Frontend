@@ -227,7 +227,21 @@ function App() {
     setIsAuthenticated(true)
     setRole(account.role)
     setUserName(account.name || '')
-    setView('landing')
+
+    const roleViewMap = {
+      manager: 'manager',
+      frontdesk: 'frontdesk',
+      pet_attendant: 'grommer_attendant',
+      pet_groomer: 'grommer_attendant',
+      bussowner: 'bussowner',
+    }
+
+    const nextView = roleViewMap[account.role]
+    if (nextView) {
+      setView(nextView)
+    } else {
+      setView('landing')
+    }
   }
 
   const handleLogout = () => {
