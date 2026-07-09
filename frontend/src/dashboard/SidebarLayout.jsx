@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 
 const SidebarLayout = ({
   title,
@@ -11,6 +11,7 @@ const SidebarLayout = ({
   children,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
+  const mainRef = useRef(null)
 
   const today = useMemo(() => {
     return new Date().toLocaleDateString('en-US', {
@@ -31,6 +32,11 @@ const SidebarLayout = ({
   }
 
   const roleLabel = role ? `(${formatRole(role)})` : ''
+
+  // Scroll to top whenever the active tab changes so the hero/header section is always visible
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0
+  }, [title])
 
   return (
     <>
@@ -191,7 +197,10 @@ const SidebarLayout = ({
           margin-left: 260px;
           display: flex;
           flex-direction: column;
-          min-height: 100vh;
+          height: 100vh;
+          height: 100dvh;
+          overflow-y: auto;
+          scroll-behavior: auto;
         }
 
         .sidebar-topbar {
@@ -408,6 +417,7 @@ const SidebarLayout = ({
                 className={`sidebar-nav__item ${activeNav === item.label ? 'sidebar-nav__item--active' : ''}`}
                 onClick={() => {
                   setIsOpen(false)
+                  if (mainRef.current) mainRef.current.scrollTop = 0
                   if (item.onClick) item.onClick()
                 }}
               >
@@ -438,7 +448,7 @@ const SidebarLayout = ({
           </div>
         </aside>
 
-        <main className="sidebar-main">
+        <main className="sidebar-main" ref={mainRef}>
           <header className="sidebar-topbar">
             <button className="sidebar-topbar__menu" onClick={() => setIsOpen(!isOpen)} aria-label="Toggle menu">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

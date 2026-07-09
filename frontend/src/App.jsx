@@ -248,6 +248,12 @@ function App() {
     }
   }, [view])
 
+  // Scroll to top on every page switch, except for special anchor links inside About Us
+  useEffect(() => {
+    if (view === 'about' && (scrollToFaq || scrollToMap)) return
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [view])
+
   const navbarProps = useMemo(() => {
     const goToLoginWithReturn = () => {
       setReturnTo(view)
