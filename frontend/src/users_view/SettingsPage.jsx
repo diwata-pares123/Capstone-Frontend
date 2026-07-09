@@ -590,7 +590,7 @@ const SettingsPage = ({ onLogout, onBack }) => {
                   {editingUserInfo ? (
                     <button type="submit" className="settings-btn settings-btn--gold">Save changes</button>
                   ) : (
-                    <button type="button" className="settings-btn" onClick={() => setEditingUserInfo(true)}>Edit</button>
+                    <button type="button" className="settings-btn" onClick={(e) => { e.preventDefault(); setEditingUserInfo(true) }}>Edit</button>
                   )}
                 </div>
                 <div className="settings-field--inline">
