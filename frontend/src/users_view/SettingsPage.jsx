@@ -138,24 +138,6 @@ const SettingsPage = ({ onLogout, onBack }) => {
           bottom: -20%; left: -5%;
           animation: float 10s ease-in-out infinite reverse;
         }
-        .settings-hero__back {
-          position: absolute;
-          top: 1.25rem;
-          left: 2rem;
-          background: rgba(255,255,255,0.1);
-          border: 1px solid rgba(255,255,255,0.2);
-          color: var(--white);
-          border-radius: 999px;
-          padding: 0.4rem 1rem;
-          font-size: 0.9rem;
-          cursor: pointer;
-          transition: all 0.3s;
-          font-family: inherit;
-          z-index: 2;
-        }
-        .settings-hero__back:hover {
-          background: rgba(255,255,255,0.2);
-        }
         .settings-hero__content {
           position: relative;
           z-index: 1;
@@ -533,9 +515,6 @@ const SettingsPage = ({ onLogout, onBack }) => {
             <div className="settings-hero__blob settings-hero__blob--1" />
             <div className="settings-hero__blob settings-hero__blob--2" />
           </div>
-          <button className="settings-hero__back" onClick={onBack}>
-            ← Back
-          </button>
           <div className="settings-hero__content">
             <div className="settings-hero__label">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
