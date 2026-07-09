@@ -74,10 +74,9 @@ const RoleSettingsPage = ({ role, onLogout, onBack }) => {
           background: var(--teal, #0b3c3f);
           color: var(--white, #ffffff);
           padding: 1.5rem 2rem;
-          display: flex;
+          display: grid;
+          grid-template-columns: 1fr auto 1fr;
           align-items: center;
-          justify-content: space-between;
-          gap: 1rem;
           box-shadow: var(--shadow-md, 0 8px 24px rgba(11,60,63,0.12));
         }
         .role-settings__title {
@@ -86,7 +85,10 @@ const RoleSettingsPage = ({ role, onLogout, onBack }) => {
           margin: 0;
           display: flex;
           align-items: center;
+          justify-content: center;
           gap: 0.5rem;
+          justify-self: center;
+          grid-column: 2;
         }
         .role-settings__title svg {
           color: var(--gold, #c9a96e);
@@ -101,6 +103,7 @@ const RoleSettingsPage = ({ role, onLogout, onBack }) => {
           cursor: pointer;
           transition: all 0.3s;
           font-family: inherit;
+          justify-self: start;
         }
         .role-settings__back:hover {
           background: rgba(255,255,255,0.2);

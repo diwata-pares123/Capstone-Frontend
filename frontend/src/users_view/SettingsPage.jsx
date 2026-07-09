@@ -99,9 +99,9 @@ const SettingsPage = ({ onLogout, onBack }) => {
           background: var(--teal);
           color: var(--white);
           padding: 1rem 2rem;
-          display: flex;
+          display: grid;
+          grid-template-columns: 1fr auto 1fr;
           align-items: center;
-          gap: 1rem;
           box-shadow: var(--shadow-md);
         }
         .settings-topbar__back {
@@ -114,6 +114,7 @@ const SettingsPage = ({ onLogout, onBack }) => {
           cursor: pointer;
           transition: all 0.3s;
           font-family: inherit;
+          justify-self: start;
         }
         .settings-topbar__back:hover {
           background: rgba(255,255,255,0.2);
@@ -123,7 +124,10 @@ const SettingsPage = ({ onLogout, onBack }) => {
           font-weight: 700;
           display: flex;
           align-items: center;
+          justify-content: center;
           gap: 0.5rem;
+          justify-self: center;
+          grid-column: 2;
         }
         .settings-topbar__title svg {
           color: var(--gold);
