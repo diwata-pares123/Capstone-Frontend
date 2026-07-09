@@ -249,90 +249,6 @@ const SettingsPage = ({ onLogout, onBack }) => {
         .settings-section-header__title svg {
           color: var(--gold);
         }
-        .settings-profile-header {
-          display: flex;
-          align-items: center;
-          gap: 1.25rem;
-          margin-bottom: 2rem;
-          padding-bottom: 1.5rem;
-          border-bottom: 1px solid var(--border);
-        }
-        .settings-profile-avatar {
-          width: 80px;
-          height: 80px;
-          border-radius: 50%;
-          background: linear-gradient(135deg, var(--teal), var(--teal-light));
-          color: var(--white);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 2rem;
-          font-weight: 700;
-          flex-shrink: 0;
-          box-shadow: var(--shadow-md);
-        }
-        .settings-profile-info {
-          display: flex;
-          flex-direction: column;
-          gap: 0.35rem;
-        }
-        .settings-profile-name {
-          font-size: 1.4rem;
-          font-weight: 700;
-          color: var(--teal);
-          margin: 0;
-        }
-        .settings-profile-email {
-          font-size: 0.95rem;
-          color: var(--text-light);
-        }
-        .settings-profile-role {
-          display: inline-flex;
-          align-items: center;
-          width: fit-content;
-          background: rgba(201,169,110,0.15);
-          color: var(--teal);
-          font-size: 0.75rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-          padding: 0.25rem 0.65rem;
-          border-radius: 999px;
-          margin-top: 0.25rem;
-        }
-        .settings-info-list {
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-        }
-        .settings-info-item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 1rem 1.25rem;
-          background: var(--cream);
-          border-radius: var(--radius-sm);
-          border: 1px solid var(--border);
-          transition: all 0.2s;
-        }
-        .settings-info-item:hover {
-          border-color: rgba(201,169,110,0.3);
-          box-shadow: var(--shadow-sm);
-        }
-        .settings-info-label {
-          font-size: 0.85rem;
-          font-weight: 600;
-          color: var(--text-light);
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-        }
-        .settings-info-value {
-          font-size: 0.95rem;
-          font-weight: 600;
-          color: var(--text);
-          text-align: right;
-        }
         .settings-form {
           display: flex;
           flex-direction: column;
@@ -605,62 +521,46 @@ const SettingsPage = ({ onLogout, onBack }) => {
                     <button type="button" className="settings-btn" onClick={() => setEditingUserInfo(true)}>Edit</button>
                   )}
                 </div>
-
-                {!editingUserInfo && (
-                  <div className="settings-profile-header">
-                    <div className="settings-profile-avatar">U</div>
-                    <div className="settings-profile-info">
-                      <h3 className="settings-profile-name">User</h3>
-                      <span className="settings-profile-email">{userInfo.email}</span>
-                      <span className="settings-profile-role">{userInfo.role}</span>
-                    </div>
-                  </div>
-                )}
-
-                {editingUserInfo ? (
-                  <div className="settings-form">
-                    <div className="settings-field">
-                      <label className="settings-field__label">Role</label>
-                      <input className="settings-field__input" type="text" name="role" value={userInfo.role} onChange={handleUserInfoChange} />
-                    </div>
-                    <div className="settings-field">
-                      <label className="settings-field__label">Email</label>
-                      <input className="settings-field__input" type="email" name="email" value={userInfo.email} onChange={handleUserInfoChange} />
-                    </div>
-                    <div className="settings-field">
-                      <label className="settings-field__label">Member since</label>
-                      <input className="settings-field__input" type="text" name="memberSince" value={userInfo.memberSince} onChange={handleUserInfoChange} />
-                    </div>
-                    <div className="settings-field">
-                      <label className="settings-field__label">Account status</label>
-                      <input className="settings-field__input" type="text" name="status" value={userInfo.status} onChange={handleUserInfoChange} />
-                    </div>
-                    <div className="settings-field">
-                      <label className="settings-field__label">Address</label>
-                      <input className="settings-field__input" type="text" name="address" value={userInfo.address} onChange={handleUserInfoChange} />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="settings-info-list">
-                    {[
-                      { label: 'Role', value: userInfo.role, icon: <path d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" /> },
-                      { label: 'Email', value: userInfo.email, icon: <path d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25H4.5a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /> },
-                      { label: 'Member since', value: userInfo.memberSince, icon: <path d="M6.75 3v2.25M17.25 3v2.25M3 9.75h18M4.5 6.75h15a2.25 2.25 0 0 1 2.25 2.25v9a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25v-9a2.25 2.25 0 0 1 2.25-2.25Z" /> },
-                      { label: 'Account status', value: userInfo.status, icon: <path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /> },
-                      { label: 'Address', value: userInfo.address, icon: <path d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M19.5 10.5c0 7.5-9 13.5-9 13.5s-9-6-9-13.5a9 9 0 0 1 18 0Z" /> },
-                    ].map((item) => (
-                      <div key={item.label} className="settings-info-item">
-                        <span className="settings-info-label">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--gold)', flexShrink: 0 }}>
-                            {item.icon}
-                          </svg>
-                          {item.label}
-                        </span>
-                        <span className="settings-info-value">{item.value}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <div className="settings-field--inline">
+                  <span className="settings-field__label">Role</span>
+                  {editingUserInfo ? (
+                    <input className="settings-field__input" type="text" name="role" value={userInfo.role} onChange={handleUserInfoChange} />
+                  ) : (
+                    <span className="settings-field__value">{userInfo.role}</span>
+                  )}
+                </div>
+                <div className="settings-field--inline">
+                  <span className="settings-field__label">Email</span>
+                  {editingUserInfo ? (
+                    <input className="settings-field__input" type="email" name="email" value={userInfo.email} onChange={handleUserInfoChange} />
+                  ) : (
+                    <span className="settings-field__value">{userInfo.email}</span>
+                  )}
+                </div>
+                <div className="settings-field--inline">
+                  <span className="settings-field__label">Member since</span>
+                  {editingUserInfo ? (
+                    <input className="settings-field__input" type="text" name="memberSince" value={userInfo.memberSince} onChange={handleUserInfoChange} />
+                  ) : (
+                    <span className="settings-field__value">{userInfo.memberSince}</span>
+                  )}
+                </div>
+                <div className="settings-field--inline">
+                  <span className="settings-field__label">Account status</span>
+                  {editingUserInfo ? (
+                    <input className="settings-field__input" type="text" name="status" value={userInfo.status} onChange={handleUserInfoChange} />
+                  ) : (
+                    <span className="settings-field__value">{userInfo.status}</span>
+                  )}
+                </div>
+                <div className="settings-field--inline">
+                  <span className="settings-field__label">Address</span>
+                  {editingUserInfo ? (
+                    <input className="settings-field__input" type="text" name="address" value={userInfo.address} onChange={handleUserInfoChange} />
+                  ) : (
+                    <span className="settings-field__value">{userInfo.address}</span>
+                  )}
+                </div>
               </form>
             )}
 
