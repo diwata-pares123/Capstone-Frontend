@@ -73,10 +73,11 @@ const RoleSettingsPage = ({ role, onLogout, onBack }) => {
         .role-settings__header {
           background: var(--teal, #0b3c3f);
           color: var(--white, #ffffff);
-          padding: 1.5rem 2rem;
+          padding: 1.25rem 2rem;
           display: grid;
           grid-template-columns: 1fr auto 1fr;
           align-items: center;
+          min-height: 64px;
           box-shadow: var(--shadow-md, 0 8px 24px rgba(11,60,63,0.12));
         }
         .role-settings__title {

@@ -98,10 +98,11 @@ const SettingsPage = ({ onLogout, onBack }) => {
         .settings-topbar {
           background: var(--teal);
           color: var(--white);
-          padding: 1rem 2rem;
+          padding: 1.25rem 2rem;
           display: grid;
           grid-template-columns: 1fr auto 1fr;
           align-items: center;
+          min-height: 64px;
           box-shadow: var(--shadow-md);
         }
         .settings-topbar__back {
