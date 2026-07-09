@@ -143,6 +143,8 @@ const SettingsPage = ({ onLogout, onBack }) => {
           box-shadow: var(--shadow-sm);
           border: 1px solid var(--border);
           overflow: hidden;
+          display: flex;
+          flex-direction: column;
         }
         .settings-sidebar__item {
           width: 100%;
@@ -172,13 +174,38 @@ const SettingsPage = ({ onLogout, onBack }) => {
           font-weight: 700;
           border-left: 4px solid var(--gold);
         }
+        .settings-sidebar__footer {
+          margin-top: auto;
+          padding: 1rem;
+          border-top: 1px solid var(--border);
+        }
+        .settings-sidebar__logout {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          width: 100%;
+          padding: 0.75rem;
+          background: transparent;
+          border: 1.5px solid #c62828;
+          border-radius: var(--radius-sm);
+          color: #c62828;
+          font-size: 0.9rem;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.3s;
+          font-family: inherit;
+        }
+        .settings-sidebar__logout:hover {
+          background: #c62828;
+          color: var(--white);
+        }
         .settings-main {
           background: var(--white);
           border-radius: var(--radius-md);
           box-shadow: var(--shadow-sm);
           border: 1px solid var(--border);
           padding: 2rem;
-          min-height: 520px;
         }
         .settings-main__title {
           font-size: 1.25rem;
@@ -346,23 +373,6 @@ const SettingsPage = ({ onLogout, onBack }) => {
         .settings-switch--on .settings-switch__thumb {
           transform: translateX(20px);
         }
-        .settings-logout {
-          background: transparent;
-          color: #c62828;
-          border: 1.5px solid #c62828;
-          border-radius: var(--radius-sm);
-          padding: 0.65rem 1.5rem;
-          font-size: 0.9rem;
-          font-weight: 700;
-          cursor: pointer;
-          transition: all 0.3s;
-          font-family: inherit;
-          margin-top: 2rem;
-        }
-        .settings-logout:hover {
-          background: #c62828;
-          color: var(--white);
-        }
         .logout-modal {
           position: fixed;
           inset: 0;
@@ -476,6 +486,16 @@ const SettingsPage = ({ onLogout, onBack }) => {
                 {tab.label}
               </button>
             ))}
+            <div className="settings-sidebar__footer">
+              <button className="settings-sidebar__logout" onClick={() => setShowLogoutConfirm(true)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                Logout
+              </button>
+            </div>
           </aside>
 
           <main className="settings-main">
@@ -768,8 +788,6 @@ const SettingsPage = ({ onLogout, onBack }) => {
                 </div>
               </>
             )}
-
-            <button className="settings-logout" onClick={() => setShowLogoutConfirm(true)}>Logout</button>
 
             {showLogoutConfirm && (
               <div className="logout-modal" onClick={() => setShowLogoutConfirm(false)}>
