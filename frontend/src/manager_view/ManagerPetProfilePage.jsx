@@ -1,27 +1,8 @@
 import { useState, useMemo } from 'react'
+import { PawPrint } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import { petTransactions } from '../data/petData.js'
-
-const petEmoji = (type) => {
-  const t = (type || '').toLowerCase()
-  if (t.includes('cat')) return '🐱'
-  if (t.includes('dog')) return '🐕'
-  if (t.includes('bird')) return '🐦'
-  if (t.includes('rabbit') || t.includes('bunny')) return '🐰'
-  if (t.includes('hamster') || t.includes('rodent')) return '🐹'
-  if (t.includes('fish')) return '🐠'
-  return '🐶'
-}
-
-const IconPaw = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 10c-3.5 0-6 2.5-6 5.5 0 2.5 1.5 4.5 4 4.5h4c2.5 0 4-2 4-4.5C18 12.5 15.5 10 12 10Z" />
-    <path d="M7.5 7.5a2.5 2.5 0 0 1 5 0" />
-    <path d="M11.5 7.5a2.5 2.5 0 0 1 5 0" />
-    <path d="M6 10.5a2 2 0 0 1 4 0" />
-    <path d="M14 10.5a2 2 0 0 1 4 0" />
-  </svg>
-)
+import { PetIcon } from '../utils/petIcons.jsx'
 
 const IconHeart = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -135,7 +116,7 @@ const ManagerPetProfilePage = ({ pet, onBack }) => {
 
       <div className="pet-profile-hero">
         <div className="pet-profile-hero__image">
-          {pet.image ? <img src={pet.image} alt={pet.name} /> : <span>{petEmoji(pet.type)}</span>}
+          {pet.image ? <img src={pet.image} alt={pet.name} /> : <PetIcon type={pet.type} size={80} />}
         </div>
         <div className="pet-profile-hero__content">
           <h2 className="pet-profile-hero__name">{pet.name}</h2>
@@ -151,7 +132,7 @@ const ManagerPetProfilePage = ({ pet, onBack }) => {
       <div className="pet-profile-grid">
         <div className="pet-profile-card">
           <div className="pet-profile-card__header">
-            <span className="pet-profile-card__icon"><IconPaw /></span>
+            <span className="pet-profile-card__icon"><PawPrint size={20} /></span>
             <h3 className="pet-profile-card__title">Basic Information</h3>
           </div>
           <div className="pet-profile-card__body">

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Baby, BookOpen, Brain, Heart, PartyPopper, Target, Trophy, Users, Zap } from 'lucide-react'
 
 const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
@@ -392,32 +393,32 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
             <h2 className="section__title">Training Programs</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">👶</div>
+                <div className="feature-card__icon"><Baby size={32} /></div>
                 <h3 className="feature-card__title">Puppy Kindergarten</h3>
                 <p className="feature-card__desc">Foundation training for puppies (8 weeks - 6 months) covering basics and socialization</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">📚</div>
+                <div className="feature-card__icon"><BookOpen size={32} /></div>
                 <h3 className="feature-card__title">Obedience Training</h3>
                 <p className="feature-card__desc">Complete obedience program teaching sit, stay, recall, heel, and leash manners</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🤝</div>
+                <div className="feature-card__icon"><Users size={32} /></div>
                 <h3 className="feature-card__title">Socialization</h3>
                 <p className="feature-card__desc">Controlled exposure to different environments, people, and other dogs</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🎪</div>
+                <div className="feature-card__icon"><PartyPopper size={32} /></div>
                 <h3 className="feature-card__title">Trick Classes</h3>
                 <p className="feature-card__desc">Fun and entertaining tricks to keep your pet mentally stimulated</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">⚡</div>
+                <div className="feature-card__icon"><Zap size={32} /></div>
                 <h3 className="feature-card__title">Behavioral Modification</h3>
                 <p className="feature-card__desc">Address aggression, anxiety, leash reactivity, and other behavior problems</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">👨‍👩‍👧‍👦</div>
+                <div className="feature-card__icon"><Users size={32} /></div>
                 <h3 className="feature-card__title">Family Classes</h3>
                 <p className="feature-card__desc">Train with your family to ensure everyone applies consistent techniques</p>
               </div>
@@ -429,17 +430,17 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
             <h2 className="section__title">Our Training Philosophy</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">💖</div>
+                <div className="feature-card__icon"><Heart size={32} /></div>
                 <h3 className="feature-card__title">Positive Reinforcement</h3>
                 <p className="feature-card__desc">Reward-based training that encourages good behavior through praise and treats</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🧠</div>
+                <div className="feature-card__icon"><Brain size={32} /></div>
                 <h3 className="feature-card__title">Science-Based Methods</h3>
                 <p className="feature-card__desc">Training techniques backed by behavioral science and research</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🎯</div>
+                <div className="feature-card__icon"><Target size={32} /></div>
                 <h3 className="feature-card__title">Goal-Oriented</h3>
                 <p className="feature-card__desc">Clear objectives and measurable progress to track your pet's development</p>
               </div>
@@ -449,12 +450,12 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
                 <p className="feature-card__desc">We work at your pet's pace with consistent, repetitive practice</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">👥</div>
+                <div className="feature-card__icon"><Users size={32} /></div>
                 <h3 className="feature-card__title">Family Involvement</h3>
                 <p className="feature-card__desc">We teach YOU to train your pet for long-term success</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🏆</div>
+                <div className="feature-card__icon"><Trophy size={32} /></div>
                 <h3 className="feature-card__title">Certified Trainers</h3>
                 <p className="feature-card__desc">All trainers are certified and continuously updated with latest techniques</p>
               </div>

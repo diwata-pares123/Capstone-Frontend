@@ -1,20 +1,10 @@
 import { useState } from 'react'
+import { PetIcon } from '../utils/petIcons.jsx'
 
 const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
   if (!pet) return null
-
-  const petEmoji = (type) => {
-    const t = (type || '').toLowerCase()
-    if (t.includes('cat')) return '🐱'
-    if (t.includes('dog')) return '🐕'
-    if (t.includes('bird')) return '🐦'
-    if (t.includes('rabbit') || t.includes('bunny')) return '🐰'
-    if (t.includes('hamster') || t.includes('rodent')) return '🐹'
-    if (t.includes('fish')) return '🐠'
-    return '🐶'
-  }
 
   const handleDeleteClick = () => {
     setShowDeleteConfirm(true)
@@ -421,7 +411,7 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems 
               {pet.image ? (
                 <img src={pet.image} alt={pet.name} />
               ) : (
-                <span>{petEmoji(pet.type)}</span>
+                <PetIcon type={pet.type} size={80} />
               )}
             </div>
             <div className="petprofile-hero__info">

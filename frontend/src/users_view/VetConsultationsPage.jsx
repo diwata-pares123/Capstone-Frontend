@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Ambulance, Apple, Baby, Building2, ClipboardCheck, DollarSign, Handshake, Heart, Hospital, Image, Microscope, Pill, ScanSearch, Search, Stethoscope, Syringe, User } from 'lucide-react'
 
 const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
@@ -391,32 +392,32 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
             <h2 className="section__title">Veterinary Services</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">🔍</div>
+                <div className="feature-card__icon"><Search size={32} /></div>
                 <h3 className="feature-card__title">Routine Check-ups</h3>
                 <p className="feature-card__desc">Comprehensive physical exams and health assessments for early disease detection</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">💉</div>
+                <div className="feature-card__icon"><Syringe size={32} /></div>
                 <h3 className="feature-card__title">Vaccinations</h3>
                 <p className="feature-card__desc">Complete vaccination schedules to protect against common diseases</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">📋</div>
+                <div className="feature-card__icon"><ClipboardCheck size={32} /></div>
                 <h3 className="feature-card__title">Health Certificates</h3>
                 <p className="feature-card__desc">Official health documentation for travel and pet registration</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🧬</div>
+                <div className="feature-card__icon"><Microscope size={32} /></div>
                 <h3 className="feature-card__title">Laboratory Tests</h3>
                 <p className="feature-card__desc">Blood work, urinalysis, and other diagnostic tests for accurate diagnosis</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🏥</div>
+                <div className="feature-card__icon"><Stethoscope size={32} /></div>
                 <h3 className="feature-card__title">Minor Procedures</h3>
                 <p className="feature-card__desc">Wound treatment, foreign body removal, and other outpatient procedures</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">💊</div>
+                <div className="feature-card__icon"><Pill size={32} /></div>
                 <h3 className="feature-card__title">Prescription & Medications</h3>
                 <p className="feature-card__desc">Prescribed medications with detailed instructions for optimal pet health</p>
               </div>
@@ -428,32 +429,32 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
             <h2 className="section__title">Specialized Services</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">🦷</div>
+                <div className="feature-card__icon"><ScanSearch size={32} /></div>
                 <h3 className="feature-card__title">Dental Care</h3>
                 <p className="feature-card__desc">Professional cleaning and dental treatment to prevent oral diseases</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🖼️</div>
+                <div className="feature-card__icon"><Image size={32} /></div>
                 <h3 className="feature-card__title">X-rays & Imaging</h3>
                 <p className="feature-card__desc">Digital radiography for detailed internal examination and diagnosis</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🚑</div>
+                <div className="feature-card__icon"><Ambulance size={32} /></div>
                 <h3 className="feature-card__title">Emergency Care</h3>
                 <p className="feature-card__desc">Urgent care services for accidents, injuries, and acute illnesses</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🍎</div>
+                <div className="feature-card__icon"><Apple size={32} /></div>
                 <h3 className="feature-card__title">Nutritional Counseling</h3>
                 <p className="feature-card__desc">Expert advice on proper diet and supplements for optimal health</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">⚕️</div>
+                <div className="feature-card__icon"><Stethoscope size={32} /></div>
                 <h3 className="feature-card__title">Chronic Disease Management</h3>
                 <p className="feature-card__desc">Ongoing care for conditions like diabetes, arthritis, and kidney disease</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">👶</div>
+                <div className="feature-card__icon"><Baby size={32} /></div>
                 <h3 className="feature-card__title">Geriatric Care</h3>
                 <p className="feature-card__desc">Specialized care for senior pets to ensure comfort and quality of life</p>
               </div>
@@ -465,22 +466,22 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
             <h2 className="section__title">Why Choose Our Vet Services?</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">👨‍⚕️</div>
+                <div className="feature-card__icon"><User size={32} /></div>
                 <h3 className="feature-card__title">Licensed Veterinarians</h3>
                 <p className="feature-card__desc">Experienced, licensed professionals with years of pet care expertise</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🏥</div>
+                <div className="feature-card__icon"><Building2 size={32} /></div>
                 <h3 className="feature-card__title">Modern Facility</h3>
                 <p className="feature-card__desc">State-of-the-art equipment and sterile environment for best outcomes</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">💙</div>
+                <div className="feature-card__icon"><Heart size={32} /></div>
                 <h3 className="feature-card__title">Compassionate Care</h3>
                 <p className="feature-card__desc">We treat your pet like our own with gentle handling and patience</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🤝</div>
+                <div className="feature-card__icon"><Handshake size={32} /></div>
                 <h3 className="feature-card__title">Communication</h3>
                 <p className="feature-card__desc">We keep you informed and involved in all treatment decisions</p>
               </div>
@@ -490,7 +491,7 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
                 <p className="feature-card__desc">Extended hours and flexible scheduling for your convenience</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">💰</div>
+                <div className="feature-card__icon"><DollarSign size={32} /></div>
                 <h3 className="feature-card__title">Affordable Care</h3>
                 <p className="feature-card__desc">Quality veterinary services at competitive prices</p>
               </div>

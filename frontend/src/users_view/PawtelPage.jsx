@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Bed, Bone, Car, Dog, Gamepad2, Hospital, Pill, Phone, ShowerHead, Snowflake, User, Video } from 'lucide-react'
 
 const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
@@ -391,32 +392,32 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
             <h2 className="section__title">Our Services</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">🛏️</div>
+                <div className="feature-card__icon"><Bed size={32} /></div>
                 <h3 className="feature-card__title">Private Suites</h3>
                 <p className="feature-card__desc">Comfortable, climate-controlled rooms with premium bedding and proper ventilation</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🎮</div>
+                <div className="feature-card__icon"><Gamepad2 size={32} /></div>
                 <h3 className="feature-card__title">Supervised Playtime</h3>
                 <p className="feature-card__desc">Interactive play sessions with trained staff to keep your pet active and happy</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">📹</div>
+                <div className="feature-card__icon"><Video size={32} /></div>
                 <h3 className="feature-card__title">24/7 Monitoring</h3>
                 <p className="feature-card__desc">Live CCTV cameras and constant staff supervision for peace of mind</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🍖</div>
+                <div className="feature-card__icon"><Bone size={32} /></div>
                 <h3 className="feature-card__title">Meal Services</h3>
                 <p className="feature-card__desc">Proper nutrition with your pet's own food or our quality pet meals</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">💊</div>
+                <div className="feature-card__icon"><Pill size={32} /></div>
                 <h3 className="feature-card__title">Medication Administration</h3>
                 <p className="feature-card__desc">Professional staff trained to administer medications on schedule</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🚗</div>
+                <div className="feature-card__icon"><Car size={32} /></div>
                 <h3 className="feature-card__title">Pick-up & Drop-off</h3>
                 <p className="feature-card__desc">Convenient transportation service available upon request</p>
               </div>
@@ -428,32 +429,32 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
             <h2 className="section__title">Premium Amenities</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">❄️</div>
+                <div className="feature-card__icon"><Snowflake size={32} /></div>
                 <h3 className="feature-card__title">Climate Control</h3>
                 <p className="feature-card__desc">Temperature and humidity controlled environment year-round</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🧘</div>
+                <div className="feature-card__icon"><User size={32} /></div>
                 <h3 className="feature-card__title">Relaxation Area</h3>
                 <p className="feature-card__desc">Quiet spaces for pets that need rest and a calm environment</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🐕‍🦺</div>
+                <div className="feature-card__icon"><Dog size={32} /></div>
                 <h3 className="feature-card__title">Group Play Area</h3>
                 <p className="feature-card__desc">Spacious areas for socialization with other friendly pets</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🚿</div>
+                <div className="feature-card__icon"><ShowerHead size={32} /></div>
                 <h3 className="feature-card__title">Grooming Available</h3>
                 <p className="feature-card__desc">Optional grooming services during extended stays</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">📞</div>
+                <div className="feature-card__icon"><Phone size={32} /></div>
                 <h3 className="feature-card__title">Daily Updates</h3>
                 <p className="feature-card__desc">Photos and updates sent to you throughout the day</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🏥</div>
+                <div className="feature-card__icon"><Hospital size={32} /></div>
                 <h3 className="feature-card__title">Emergency Care</h3>
                 <p className="feature-card__desc">Partnership with local veterinary clinics for immediate care</p>
               </div>

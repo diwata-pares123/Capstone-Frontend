@@ -1,14 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
+import { PawPrint } from 'lucide-react'
+import { usePromotions } from '../hooks/usePromotions.js'
+import { useFeedbacks } from '../hooks/useFeedbacks.js'
 
 const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
-  const feedbacks = [
-    { name: 'Vic Aquino', stars: 5, text: 'Diet Restrictions were followed, will definitely come back!' },
-    { name: 'Sally Tsui', stars: 5, text: 'Poppy can now do tricks!!! Thank you Pawsitive!' },
-    { name: 'Philip Gonzales', stars: 5, text: 'Always love the vets for taking care of my cats :)' },
-    { name: 'Patrick Guzman', stars: 4, text: "My pet's essentials are bought here, can vouch!" },
-    { name: 'Romeo Jacobo', stars: 5, text: 'Booking services for my pets were quick and easy' },
-    { name: 'Troy Dela Cruz', stars: 5, text: 'Found my go-to groomers for my doggies !!!' },
-  ]
+  const [feedbacks] = useFeedbacks()
 
   const services = [
     { title: 'Pet Hotel', image: '/pethotel.png', desc: 'A cozy home away from home with premium boarding and 24/7 staff monitoring.', icon: 'hotel' },
@@ -41,36 +37,7 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
 
   const avatarInitials = (name) => name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
 
-  const promotions = [
-    {
-      image: '/promo.png',
-      alt: 'Grand Opening',
-      heading: "Head's Up, Pawrents!",
-      text: <>Paw's Up! The Wait is Over! Celebrate our Grand Opening with <strong>exclusive deals, paw casting, and new learnings</strong> — an unforgettable day your furry family can't miss!</>,
-      btnText: 'Learn More',
-    },
-    {
-      image: '/promo2.png',
-      alt: 'Summer Grooming Sale',
-      heading: 'Summer Glow-Up!',
-      text: <>Beat the heat with our <strong>Summer Grooming Package</strong> — 20% off full spa treatments for dogs and cats all season long!</>,
-      btnText: 'Book Now',
-    },
-    {
-      image: '/promo3.png',
-      alt: 'Referral Rewards',
-      heading: 'Refer & Reward',
-      text: <>Invite a fellow pawrent and you both get <strong>₱500 off</strong> your next visit. The more friends, the more savings!</>,
-      btnText: 'Invite Friends',
-    },
-    {
-      image: '/promo4.png',
-      alt: 'Pawtel Weekend Stay',
-      heading: 'Weekend Paw-cation',
-      text: <>Leave your worries behind! Enjoy a <strong>free wellness check</strong> with every 2-night stay at Pawtel this month.</>,
-      btnText: 'Reserve a Room',
-    },
-  ]
+  const [promotions] = usePromotions()
 
   const [displayIndex, setDisplayIndex] = useState(0)
   const [transitionEnabled, setTransitionEnabled] = useState(true)
@@ -1676,10 +1643,10 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
           <div className="landing-hero__bg-decorations">
             <div className="hero-blob hero-blob--1" />
             <div className="hero-blob hero-blob--2" />
-            <span className="hero-paw hero-paw--1">🐾</span>
-            <span className="hero-paw hero-paw--2">🐾</span>
-            <span className="hero-paw hero-paw--3">🐾</span>
-            <span className="hero-paw hero-paw--4">🐾</span>
+            <span className="hero-paw hero-paw--1"><PawPrint size={24} /></span>
+            <span className="hero-paw hero-paw--2"><PawPrint size={24} /></span>
+            <span className="hero-paw hero-paw--3"><PawPrint size={24} /></span>
+            <span className="hero-paw hero-paw--4"><PawPrint size={24} /></span>
           </div>
 
           <div className="landing-hero__container">

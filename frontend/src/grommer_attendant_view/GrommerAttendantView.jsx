@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
+import { PetIcon } from '../utils/petIcons.jsx'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
@@ -20,13 +21,13 @@ const appointments = [
 ]
 
 const petProfiles = [
-  { id: 1, name: 'Bella',  owner: 'Pet Owner: Pablo De Jesus', breed: 'Shih Tzu',    age: '2y', color: '#c9a96e', emoji: '🐶' },
-  { id: 2, name: 'Kimchi', owner: 'Pet Owner: Mhae Regaliza',  breed: 'Poodle',      age: '3y', color: '#0b3c3f', emoji: '🐩' },
-  { id: 3, name: 'Buddy',  owner: 'Pet Owner: Trish Morgan',   breed: 'Husky',       age: '4y', color: '#164f52', emoji: '🐕' },
-  { id: 4, name: 'Snow',   owner: 'Pet Owner: Sasha Cruz',     breed: 'Persian Cat', age: '1y', color: '#8a9bb0', emoji: '🐱' },
-  { id: 5, name: 'Mocha',  owner: 'Pet Owner: Jun Hernandez',  breed: 'Corgi',       age: '5y', color: '#b87333', emoji: '🐾' },
-  { id: 6, name: 'Spike',  owner: 'Pet Owner: Levi Dela Cruz', breed: 'Dalmatian',   age: '3y', color: '#333333', emoji: '🐕‍🦺' },
-  { id: 7, name: 'Leon',   owner: 'Pet Owner: Tony Bernardo',  breed: 'Maine Coon',  age: '2y', color: '#6b4f3a', emoji: '🦁' },
+  { id: 1, name: 'Bella',  owner: 'Pet Owner: Pablo De Jesus', breed: 'Shih Tzu',    age: '2y', color: '#c9a96e', type: 'Dog' },
+  { id: 2, name: 'Kimchi', owner: 'Pet Owner: Mhae Regaliza',  breed: 'Poodle',      age: '3y', color: '#0b3c3f', type: 'Dog' },
+  { id: 3, name: 'Buddy',  owner: 'Pet Owner: Trish Morgan',   breed: 'Husky',       age: '4y', color: '#164f52', type: 'Dog' },
+  { id: 4, name: 'Snow',   owner: 'Pet Owner: Sasha Cruz',     breed: 'Persian Cat', age: '1y', color: '#8a9bb0', type: 'Cat' },
+  { id: 5, name: 'Mocha',  owner: 'Pet Owner: Jun Hernandez',  breed: 'Corgi',       age: '5y', color: '#b87333', type: 'Dog' },
+  { id: 6, name: 'Spike',  owner: 'Pet Owner: Levi Dela Cruz', breed: 'Dalmatian',   age: '3y', color: '#333333', type: 'Dog' },
+  { id: 7, name: 'Leon',   owner: 'Pet Owner: Tony Bernardo',  breed: 'Maine Coon',  age: '2y', color: '#6b4f3a', type: 'Cat' },
 ]
 
 /* ─── Tab nav icons ─── */
@@ -415,7 +416,7 @@ const PetProfilesView = () => {
         {filtered.map(pet => (
           <div key={pet.id} className="petprofile-card">
             <div className="petprofile-avatar" style={{ background: pet.color }}>
-              <span>{pet.emoji}</span>
+              <span><PetIcon type={pet.type} size={24} /></span>
             </div>
             <div className="petprofile-info">
               <div className="petprofile-name">{pet.name}</div>
@@ -440,7 +441,7 @@ const PetProfilesView = () => {
               </svg>
             </button>
             <div className="pet-modal-header">
-              <div className="pet-modal-avatar" style={{ background: selectedPet.color }}>{selectedPet.emoji}</div>
+              <div className="pet-modal-avatar" style={{ background: selectedPet.color }}><PetIcon type={selectedPet.type} size={40} /></div>
               <div>
                 <h3 className="pet-modal-title">{selectedPet.name}</h3>
                 <p className="pet-modal-subtitle">{selectedPet.breed} • {selectedPet.age}</p>

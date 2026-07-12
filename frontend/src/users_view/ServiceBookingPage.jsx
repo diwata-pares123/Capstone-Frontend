@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { Calendar, Cat, ClipboardList, Dog, FileText, Paperclip, PawPrint, ShoppingCart, Sparkles } from 'lucide-react'
 
 const serviceConfig = {
   pawlor: {
@@ -637,7 +638,7 @@ Date Signed: _______________________
         <form className="booking-content" onSubmit={handleSubmit}>
           {/* Date & Time */}
           <div className="booking-card">
-            <div className="booking-card__title">📅 Select Date & Time</div>
+            <div className="booking-card__title"><Calendar size={20} /> Select Date & Time</div>
             <div className="datetime-card">
               <div className="calendar-section">
                 <div className="calendar-header">
@@ -698,7 +699,7 @@ Date Signed: _______________________
 
           {/* Pet selection */}
           <div className="booking-card">
-            <div className="booking-card__title">🐾 Select Pet</div>
+            <div className="booking-card__title"><PawPrint size={20} /> Select Pet</div>
             {pets.length === 0 ? (
               <div className="empty-state">
                 <p>No pets found. Please <span className="add-pet-link" onClick={onAddPet}>add a pet</span> first.</p>
@@ -711,7 +712,7 @@ Date Signed: _______________________
                     className={`pet-card ${selectedPetId === pet.id ? 'pet-card--selected' : ''}`}
                     onClick={() => setSelectedPetId(pet.id)}
                   >
-                    <div className="pet-card__avatar">{pet.type === 'Cat' ? '🐱' : '🐶'}</div>
+                    <div className="pet-card__avatar">{pet.type === 'Cat' ? <Cat size={24} /> : <Dog size={24} />}</div>
                     <div className="pet-card__name">{pet.name}</div>
                     <div className="pet-card__breed">{pet.breed}</div>
                   </div>
@@ -722,7 +723,7 @@ Date Signed: _______________________
 
           {/* Add-ons */}
           <div className="booking-card">
-            <div className="booking-card__title">✨ Add-on Services</div>
+            <div className="booking-card__title"><Sparkles size={20} /> Add-on Services</div>
             <div className="add-ons-list">
               {config.addOns.map((option) => (
                 <label key={option.key} className="add-on-item">
@@ -740,7 +741,7 @@ Date Signed: _______________________
 
           {/* Waiver */}
           <div className="booking-card">
-            <div className="booking-card__title">📝 Temporary Waiver</div>
+            <div className="booking-card__title"><FileText size={20} /> Temporary Waiver</div>
             <label className="waiver-box">
               <input
                 type="checkbox"
@@ -757,7 +758,7 @@ Date Signed: _______________________
             </button>
 
             <label className="waiver-upload-label">
-              {signedWaiverFile ? '📄 Replace Signed Waiver' : '📎 Upload Signed Waiver'}
+              {signedWaiverFile ? <><FileText size={18} /> Replace Signed Waiver</> : <><Paperclip size={18} /> Upload Signed Waiver</>}
               <input
                 type="file"
                 className="waiver-upload-input"
@@ -772,7 +773,7 @@ Date Signed: _______________________
 
           {/* Summary & submit */}
           <div className="booking-card">
-            <div className="booking-card__title">📋 Booking Summary</div>
+            <div className="booking-card__title"><ClipboardList size={20} /> Booking Summary</div>
             <div className="summary-row">
               <span className="summary-row__label">Service</span>
               <span className="summary-row__value">{config.service}</span>
@@ -816,7 +817,7 @@ Date Signed: _______________________
         {showCartPopup && (
           <div className="popup-overlay">
             <div className="popup-card">
-              <div className="popup-card__title">🛒 Added to Cart</div>
+              <div className="popup-card__title"><ShoppingCart size={20} /> Added to Cart</div>
               <p className="popup-card__text">
                 Your booking has been added to the cart. Redirecting to cart in <strong>{secondsLeft}</strong> second{secondsLeft !== 1 ? 's' : ''}...
               </p>

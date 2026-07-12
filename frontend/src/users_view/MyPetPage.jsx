@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
+import { Bird, Cat, Dog, PawPrint } from 'lucide-react'
+import { PetIcon } from '../utils/petIcons.jsx'
 
 const DOG_BREEDS = [
   'Akita', 'American Shorthair', 'Australian Shepherd', 'Abyssinian',
@@ -163,22 +165,13 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
     setSelectedPetType(null)
   }
 
-  const petEmoji = (type) => {
-    const t = (type || '').toLowerCase()
-    if (t.includes('cat')) return '🐱'
-    if (t.includes('bird')) return '🐦'
-    if (t.includes('rabbit') || t.includes('bunny')) return '🐰'
-    if (t.includes('hamster') || t.includes('rodent')) return '🐹'
-    if (t.includes('fish')) return '🐠'
-    return '🐶'
-  }
-
   const displayPets = pets
   const isEmpty = pets.length === 0
 
+  const revealObserver = useRef(null)
   const revealRefs = useRef([])
   useEffect(() => {
-    const observer = new IntersectionObserver(
+    revealObserver.current = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) entry.target.classList.add('is-visible')
@@ -186,12 +179,18 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
       },
       { threshold: 0.1, rootMargin: '0px 0px -50px 0px' }
     )
-    revealRefs.current.forEach((el) => el && observer.observe(el))
-    return () => observer.disconnect()
+    revealRefs.current.forEach((el) => el && revealObserver.current.observe(el))
+    return () => {
+      revealObserver.current?.disconnect()
+      revealObserver.current = null
+    }
   }, [])
 
   const addToRefs = (el) => {
-    if (el && !revealRefs.current.includes(el)) revealRefs.current.push(el)
+    if (el && !revealRefs.current.includes(el)) {
+      revealRefs.current.push(el)
+      if (revealObserver.current) revealObserver.current.observe(el)
+    }
   }
 
   return (
@@ -289,27 +288,6 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           position: relative;
           z-index: 1;
           animation: fadeInUp 0.8s ease-out;
-        }
-
-        .mypet-hero__back {
-          position: absolute;
-          top: 1.25rem;
-          left: 1.5rem;
-          background: rgba(255,255,255,0.12);
-          border: 1px solid rgba(255,255,255,0.2);
-          color: var(--white);
-          border-radius: 999px;
-          padding: 0.4rem 1rem;
-          font-size: 0.9rem;
-          cursor: pointer;
-          transition: all 0.3s;
-          font-family: inherit;
-          z-index: 2;
-        }
-
-        .mypet-hero__back:hover {
-          background: rgba(255,255,255,0.25);
-          transform: translateX(-3px);
         }
 
         .mypet-hero__label {
@@ -959,12 +937,9 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
             <div className="mypet-hero__blob mypet-hero__blob--1" />
             <div className="mypet-hero__blob mypet-hero__blob--2" />
           </div>
-          {onBack && (
-            <button className="mypet-hero__back" onClick={onBack}>← Back</button>
-          )}
           <div className="mypet-hero__content">
             <div className="mypet-hero__label">Your Companions</div>
-            <h1 className="mypet-hero__title">My Pets <span>🐾</span></h1>
+            <h1 className="mypet-hero__title">My Pets <span><PawPrint size={48} /></span></h1>
             <p className="mypet-hero__subtitle">
               {isEmpty ? 'Your furry family starts here. Add your first pet!' : 'Keep track of your companions, appointments, and health.'}
             </p>
@@ -980,7 +955,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
         <div className="mypet-content">
           {isEmpty ? (
             <div className="mypet-empty reveal" ref={addToRefs}>
-              <div className="mypet-empty__art">🐕🐈</div>
+              <div className="mypet-empty__art"><Dog size={64} /><Cat size={64} /></div>
               <h2 className="mypet-empty__title">No pets yet</h2>
               <p className="mypet-empty__text">
                 Add your pet to keep track of their health, appointments, and services all in one place.
@@ -1007,7 +982,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
                       {pet.image ? (
                         <img src={pet.image} alt={pet.name} />
                       ) : (
-                        <span>{petEmoji(pet.type)}</span>
+                        <PetIcon type={pet.type} size={40} />
                       )}
                     </div>
                     <div className="pet-card__info">
@@ -1057,11 +1032,11 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
             <h2 className="pet-type-modal__title">What type of pet are you adding?</h2>
             <div className="pet-type-modal__options">
               <div className="pet-type-option" onClick={() => handleSelectPetType('Dog')}>
-                <span className="pet-type-option__emoji">🐕</span>
+                <span className="pet-type-option__emoji"><Dog size={40} /></span>
                 <span className="pet-type-option__label">Dog</span>
               </div>
               <div className="pet-type-option" onClick={() => handleSelectPetType('Cat')}>
-                <span className="pet-type-option__emoji">🐱</span>
+                <span className="pet-type-option__emoji"><Cat size={40} /></span>
                 <span className="pet-type-option__label">Cat</span>
               </div>
             </div>
@@ -1085,7 +1060,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
                 {formData.image ? (
                   <img src={formData.image} alt="Pet preview" />
                 ) : (
-                  <span>{selectedPetType ? (selectedPetType === 'Cat' ? '🐱' : '🐕') : '🐾'}</span>
+                  <span>{selectedPetType ? (selectedPetType === 'Cat' ? <Cat size={48} /> : <Dog size={48} />) : <PawPrint size={48} />}</span>
                 )}
                 <input
                   type="file"

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Bath, CircleDot, FlaskConical, Heart, Scissors, Smile, Sparkles, Stethoscope, User } from 'lucide-react'
 
 const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => {
   const revealRefs = useRef([])
@@ -391,32 +392,32 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
             <h2 className="section__title">Our Grooming Services</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">🛁</div>
+                <div className="feature-card__icon"><Bath size={32} /></div>
                 <h3 className="feature-card__title">Full Spa Treatment</h3>
                 <p className="feature-card__desc">Luxurious bath with premium shampoos, deep conditioning, and therapeutic massage</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">✂️</div>
+                <div className="feature-card__icon"><Scissors size={32} /></div>
                 <h3 className="feature-card__title">Breed-Specific Styling</h3>
                 <p className="feature-card__desc">Expert haircuts tailored to your pet's breed standards and your preferences</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">💅</div>
+                <div className="feature-card__icon"><Scissors size={32} /></div>
                 <h3 className="feature-card__title">Nail Care</h3>
                 <p className="feature-card__desc">Professional nail trimming and filing to maintain healthy paw health</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">👂</div>
+                <div className="feature-card__icon"><CircleDot size={32} /></div>
                 <h3 className="feature-card__title">Ear Cleaning</h3>
                 <p className="feature-card__desc">Gentle ear cleaning and maintenance to prevent infections and issues</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">😁</div>
+                <div className="feature-card__icon"><Smile size={32} /></div>
                 <h3 className="feature-card__title">Dental Care</h3>
                 <p className="feature-card__desc">Teeth cleaning and oral hygiene treatments for fresh breath and healthy gums</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">✨</div>
+                <div className="feature-card__icon"><Sparkles size={32} /></div>
                 <h3 className="feature-card__title">De-shedding Treatment</h3>
                 <p className="feature-card__desc">Specialized treatment to reduce shedding and keep coats healthy and vibrant</p>
               </div>
@@ -483,22 +484,22 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
             <h2 className="section__title">Why Choose Pawlor?</h2>
             <div className="features-grid">
               <div className="feature-card">
-                <div className="feature-card__icon">👨‍💼</div>
+                <div className="feature-card__icon"><User size={32} /></div>
                 <h3 className="feature-card__title">Certified Groomers</h3>
                 <p className="feature-card__desc">Our team consists of certified professional groomers with extensive training</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🧴</div>
+                <div className="feature-card__icon"><FlaskConical size={32} /></div>
                 <h3 className="feature-card__title">Premium Products</h3>
                 <p className="feature-card__desc">We only use hypoallergenic, pet-safe grooming products</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">😌</div>
+                <div className="feature-card__icon"><Smile size={32} /></div>
                 <h3 className="feature-card__title">Stress-Free Experience</h3>
                 <p className="feature-card__desc">Calm environment with gentle handling techniques</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">🏥</div>
+                <div className="feature-card__icon"><Stethoscope size={32} /></div>
                 <h3 className="feature-card__title">Health Conscious</h3>
                 <p className="feature-card__desc">We monitor your pet's skin and coat health during every session</p>
               </div>
@@ -508,7 +509,7 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
                 <p className="feature-card__desc">Efficient service without compromising on quality</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">❤️</div>
+                <div className="feature-card__icon"><Heart size={32} /></div>
                 <h3 className="feature-card__title">Pet Lovers</h3>
                 <p className="feature-card__desc">We genuinely care about your pet's wellbeing</p>
               </div>

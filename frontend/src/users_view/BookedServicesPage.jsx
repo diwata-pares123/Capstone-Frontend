@@ -19,9 +19,10 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking }) => {
     ? bookings
     : bookings.filter((b) => b.status === filter)
 
+  const revealObserver = useRef(null)
   const revealRefs = useRef([])
   useEffect(() => {
-    const observer = new IntersectionObserver(
+    revealObserver.current = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) entry.target.classList.add('is-visible')
@@ -29,12 +30,18 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking }) => {
       },
       { threshold: 0.1, rootMargin: '0px 0px -50px 0px' }
     )
-    revealRefs.current.forEach((el) => el && observer.observe(el))
-    return () => observer.disconnect()
+    revealRefs.current.forEach((el) => el && revealObserver.current.observe(el))
+    return () => {
+      revealObserver.current?.disconnect()
+      revealObserver.current = null
+    }
   }, [])
 
   const addToRefs = (el) => {
-    if (el && !revealRefs.current.includes(el)) revealRefs.current.push(el)
+    if (el && !revealRefs.current.includes(el)) {
+      revealRefs.current.push(el)
+      if (revealObserver.current) revealObserver.current.observe(el)
+    }
   }
 
   return (

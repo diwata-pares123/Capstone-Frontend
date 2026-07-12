@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { Check, ClipboardList, Package, ShoppingCart } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 
 const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onContinueShopping }) => {
@@ -546,7 +547,7 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
             <>
               <div>
                 <div className="checkout-card">
-                  <div className="checkout-card__title">🛒 Order Items</div>
+                  <div className="checkout-card__title"><ShoppingCart size={20} /> Order Items</div>
                   {cartItems.map((item) => (
                     <div key={item.id} className="checkout-item">
                       <div className="checkout-item__info">
@@ -582,7 +583,7 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
                 </div>
 
                 <div className="checkout-card">
-                  <div className="checkout-card__title">📦 Customer Details</div>
+                  <div className="checkout-card__title"><Package size={20} /> Customer Details</div>
                   <form className="checkout-form" onSubmit={(e) => e.preventDefault()}>
                     <div className="checkout-form__row">
                       <div className="checkout-form__group">
@@ -626,7 +627,7 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
 
               <div className="checkout-summary">
                 <div className="checkout-card">
-                  <div className="checkout-card__title">📝 Order Summary</div>
+                  <div className="checkout-card__title"><ClipboardList size={20} /> Order Summary</div>
 
                   <div className="checkout-options">
                     <label className="checkout-option">
@@ -695,7 +696,7 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
       {showSuccess && (
         <div className="success-overlay">
           <div className="success-card">
-            <div className="success-card__icon">✓</div>
+            <div className="success-card__icon"><Check size={40} /></div>
             <h2 className="success-card__title">Order Placed!</h2>
             <p className="success-card__text">
               Thank you for your order. Your booking and items are being processed.
