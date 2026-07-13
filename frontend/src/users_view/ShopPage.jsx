@@ -15,19 +15,23 @@ const sortOptions = [
   { value: 'name-za', label: 'Name: Z to A' },
 ]
 
-const products = [
-  { id: 1, name: 'Blue Wilderness Treats', price: 18.00, rating: 5, image: '/products/treats1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-  { id: 2, name: 'Pet Feeding Tray', price: 18.00, rating: 5, image: '/products/tray1.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
-  { id: 3, name: 'Whimzees Dental Chews', price: 18.00, rating: 5, image: '/products/chews1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-  { id: 4, name: 'Grain-Free Wet Food', price: 18.00, rating: 5, image: '/products/wetfood1.png', badge: 'Sale', category: 'Pawvide Fresh Pet Meals' },
-  { id: 5, name: 'Organic Training Bites', price: 18.00, rating: 5, image: '/products/bites1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-  { id: 6, name: 'Love Corn Crunch', price: 18.00, rating: 5, image: '/products/crunch1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-  { id: 7, name: 'Premium Wet Food Tub', price: 18.00, rating: 5, image: '/products/wetfood2.png', badge: 'Sale', category: 'Pawvide Fresh Pet Meals' },
-  { id: 8, name: 'Mini Jerky Strips', price: 18.00, rating: 5, image: '/products/jerky1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-  { id: 9, name: 'Salmon Meal Pouch', price: 22.00, rating: 5, image: '/products/salmon1.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
-  { id: 10, name: 'Beef Broth Topper', price: 14.00, rating: 5, image: '/products/broth1.png', badge: null, category: 'Pawvide Pet Food Boosters' },
-  { id: 11, name: 'Chicken Freeze-Dried Bites', price: 20.00, rating: 5, image: '/products/chicken1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-  { id: 12, name: 'Nutrient Powder', price: 16.00, rating: 5, image: '/products/powder1.png', badge: 'Sale', category: 'Pawvide Pet Food Boosters' },
+export const products = [
+  { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 720.00, rating: 5, image: '/products/pawvide-rabbit.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
+  { id: 2, name: "Pawvide Buffalo Pet Food 500g", price: 390.00, rating: 5, image: '/products/pawvide-buffalo.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
+  { id: 3, name: "Pawvide Salmon Pet Food 500g", price: 390.00, rating: 5, image: '/products/pawvide-salmon.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
+  { id: 4, name: "Pawvide Chicken Pet Food 500g", price: 280.00, rating: 5, image: '/products/pawvide-chicken.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
+  { id: 5, name: "Pawvide Beef and Pork Pet Food 500g", price: 280.00, rating: 5, image: '/products/pawvide-beef-pork.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
+  { id: 6, name: "Pawvide Freeze-dried Cat Grass Cubes 50g", price: 110.00, rating: 5, image: '/products/pawvide-cat-grass.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 7, name: "Pawvide Freeze-dried Salmon Fillet 50g", price: 280.00, rating: 5, image: '/products/pawvide-salmon-fillet.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 8, name: "Pawvide Freeze-dried Goat Milk Sticks 50g", price: 220.00, rating: 5, image: '/products/pawvide-goat-milk-sticks.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 9, name: "Pawvide Freeze-dried Duck Liver 50g", price: 220.00, rating: 5, image: '/products/pawvide-duck-liver.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 10, name: "Pawvide Freeze-dried Chicken Cubes 50g", price: 220.00, rating: 5, image: '/products/pawvide-chicken-cubes.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 11, name: "Pawvide Freeze-dried Beef Liver 50g", price: 220.00, rating: 5, image: '/products/pawvide-beef-liver.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 12, name: "Pawvide Wheat Bran Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-wheat-bran.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
+  { id: 13, name: "Pawvide Turmeric Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-turmeric.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
+  { id: 14, name: "Pawvide Moringa Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-moringa.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
+  { id: 15, name: "Pawvide Eggshell Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-eggshell.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
+  { id: 16, name: "Pawvide Chia Seeds Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-chia-seeds.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
 ]
 
 const StarRating = ({ rating }) => (
@@ -806,8 +810,12 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           }
 
           .shop-topbar {
-            flex-wrap: nowrap;
+            flex-wrap: wrap;
             gap: 0.75rem;
+          }
+
+          .shop-search-bar {
+            min-width: 100%;
           }
 
           .shop-search-bar {

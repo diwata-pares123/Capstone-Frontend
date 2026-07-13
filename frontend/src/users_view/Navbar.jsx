@@ -49,6 +49,10 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
           font-weight: 600;
           color: #c9a96e;
           letter-spacing: 1px;
+          max-width: 160px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .navbar__links {
@@ -58,6 +62,7 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
           list-style: none;
           margin: 0;
           padding: 0;
+          flex-wrap: wrap;
         }
 
         .navbar__right {
@@ -166,7 +171,8 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
         }
 
         .navbar__dropdown--wide {
-          min-width: 420px;
+          min-width: 220px;
+          max-width: calc(100vw - 2rem);
           display: grid;
           grid-template-columns: repeat(2, 1fr);
           gap: 0.25rem;

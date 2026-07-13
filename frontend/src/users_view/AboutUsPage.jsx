@@ -424,7 +424,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
         }
 
         .about-faq__item--open .about-faq__body {
-          max-height: 900px;
+          max-height: none;
           padding: 0 1.25rem 1.25rem;
         }
 
@@ -521,6 +521,8 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
         }
 
         @media (max-width: 768px) {
+          .about-hero__blob--1 { width: 250px; height: 250px; }
+          .about-hero__blob--2 { width: 180px; height: 180px; }
           .about-content { padding: 3rem 1.5rem; }
           .about-tagline-card { padding: 2rem 1.5rem; }
           .about-tagline { font-size: 1.4rem; }

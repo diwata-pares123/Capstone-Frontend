@@ -443,6 +443,8 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           font-weight: 800;
           color: var(--text);
           line-height: 1.2;
+          overflow-wrap: break-word;
+          word-break: break-word;
         }
 
         .pet-card__breed {
@@ -507,6 +509,22 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
         }
 
         /* Add Pet Card */
+        .form-section__content {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+
+        .form-section__content--full {
+          grid-template-columns: 1fr;
+        }
+
+        @media (max-width: 600px) {
+          .form-section__content {
+            grid-template-columns: 1fr;
+          }
+        }
+
         .add-pet-card {
           background: var(--white);
           border-radius: var(--radius-lg);
@@ -517,7 +535,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           justify-content: center;
           gap: 0.75rem;
           padding: 2rem;
-          min-height: 260px;
+          min-height: clamp(180px, 25vh, 260px);
           cursor: pointer;
           transition: all 0.4s;
         }
@@ -839,16 +857,6 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           margin-bottom: 1rem;
           display: block;
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-        }
-
-        .form-section__content {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 1rem;
-        }
-
-        .form-section__content--full {
-          grid-template-columns: 1fr;
         }
 
         .form-group {

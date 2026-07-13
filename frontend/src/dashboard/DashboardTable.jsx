@@ -10,7 +10,7 @@ const DashboardTable = ({ columns, data, renderRow }) => {
 
         .dashboard-table {
           width: 100%;
-          min-width: 600px;
+          min-width: 100%;
           border-collapse: collapse;
         }
         .dashboard-table__head {

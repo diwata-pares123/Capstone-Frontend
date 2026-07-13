@@ -486,6 +486,10 @@ const SettingsPage = ({ onLogout, onBack }) => {
           background: #a91d2a;
         }
         @media (max-width: 768px) {
+          .settings-hero { padding: 2.5rem 1.25rem 3rem; }
+          .settings-hero__title { font-size: 2rem; }
+          .settings-hero__subtitle { font-size: 0.95rem; }
+          .settings-hero__back { left: 1rem; top: 1rem; padding: 0.35rem 0.85rem; font-size: 0.8rem; }
           .settings-container {
             grid-template-columns: 1fr;
             padding: 1rem;
@@ -499,6 +503,8 @@ const SettingsPage = ({ onLogout, onBack }) => {
             border-right: 1px solid var(--border);
             white-space: nowrap;
           }
+          .settings-main { padding: 1.25rem; }
+          .settings-section-header { align-items: flex-start; }
           .settings-row {
             grid-template-columns: 1fr;
           }
@@ -506,6 +512,18 @@ const SettingsPage = ({ onLogout, onBack }) => {
             grid-template-columns: 1fr;
             gap: 0.35rem;
           }
+          .settings-profile-header {
+            flex-direction: column;
+            align-items: flex-start;
+            text-align: center;
+          }
+        }
+        @media (max-width: 480px) {
+          .settings-hero__title { font-size: 1.65rem; }
+          .settings-hero__label { font-size: 0.75rem; padding: 0.4rem 0.85rem; }
+          .settings-main__title { font-size: 1.05rem; }
+          .settings-section-header__title { font-size: 1.05rem; }
+          .settings-btn { padding: 0.55rem 1rem; font-size: 0.85rem; }
         }
       `}</style>
 

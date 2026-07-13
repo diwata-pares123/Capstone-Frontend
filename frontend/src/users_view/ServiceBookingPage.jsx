@@ -330,6 +330,14 @@ Date Signed: _______________________
           flex-direction: column;
           gap: 2rem;
         }
+        @media (max-width: 768px) {
+          .booking-header__title { font-size: 2.4rem; }
+          .booking-content { padding: 1.5rem 1rem; }
+        }
+        @media (max-width: 480px) {
+          .booking-header__title { font-size: 1.85rem; }
+          .booking-content { padding: 1.25rem 0.75rem; }
+        }
         .booking-card {
           background: var(--white);
           border-radius: var(--radius-md);
@@ -435,8 +443,12 @@ Date Signed: _______________________
         }
         .slots-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+          grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
           gap: 0.75rem;
+        }
+        @media (max-width: 480px) {
+          .slots-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+          .slot-btn { padding: 0.55rem 0.25rem; font-size: 0.85rem; }
         }
         .slot-btn {
           border: 2px solid var(--border);
@@ -620,7 +632,6 @@ Date Signed: _______________________
         .popup-btn--secondary:hover { border-color: var(--teal); color: var(--teal); }
         @media (max-width: 768px) {
           .booking-content { padding: 1.5rem 1rem; }
-          .slots-grid { grid-template-columns: repeat(3, 1fr); }
         }
       `}</style>
 

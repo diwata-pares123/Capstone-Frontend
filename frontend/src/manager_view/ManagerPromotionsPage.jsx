@@ -1,0 +1,542 @@
+import { useState, useRef } from 'react'
+import { usePromotions } from '../hooks/usePromotions.js'
+
+const serviceOptions = [
+  { key: 'pawlor', label: 'Pet Grooming' },
+  { key: 'pawtel', label: 'Pet Hotel' },
+  { key: 'daycare', label: 'Pet Daycare' },
+  { key: 'pawcademy', label: 'Pet Training' },
+  { key: 'vet', label: 'Vet Consultation' },
+  { key: 'shop', label: 'Pet Essentials' },
+]
+
+const emptyPromotion = {
+  image: '',
+  alt: 'New Promotion',
+  heading: '',
+  text: '',
+  btnText: 'Learn More',
+  services: [],
+}
+
+const ManagerPromotionsPage = () => {
+  const [promotions, setPromotions] = usePromotions()
+
+  const [showModal, setShowModal] = useState(false)
+  const [modalMode, setModalMode] = useState('add')
+  const [editIndex, setEditIndex] = useState(null)
+  const [formData, setFormData] = useState({ ...emptyPromotion })
+
+  const [confirm, setConfirm] = useState(null)
+  const fileInputRef = useRef(null)
+
+  const handleImageSelect = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    setFormData((prev) => ({ ...prev, image: url, alt: file.name }))
+  }
+
+  const handleRemoveImage = () => {
+    setFormData((prev) => ({ ...prev, image: '', alt: '' }))
+  }
+
+  const openAddModal = () => {
+    setModalMode('add')
+    setEditIndex(null)
+    setFormData({ ...emptyPromotion })
+    setShowModal(true)
+  }
+
+  const openEditModal = (index) => {
+    setModalMode('edit')
+    setEditIndex(index)
+    setFormData({ ...promotions[index] })
+    setShowModal(true)
+  }
+
+  const closeModal = () => {
+    setShowModal(false)
+    setFormData({ ...emptyPromotion })
+  }
+
+  const toggleService = (key) => {
+    setFormData((prev) => {
+      const services = prev.services.includes(key)
+        ? prev.services.filter((s) => s !== key)
+        : [...prev.services, key]
+      return { ...prev, services }
+    })
+  }
+
+  const savePromotion = () => {
+    if (formData.heading.trim() === '' || formData.text.trim() === '') return
+    setConfirm({
+      type: 'save',
+      title: modalMode === 'add' ? 'Add promotion?' : 'Save changes?',
+      message: modalMode === 'add'
+        ? 'Are you sure you want to add this promotion?'
+        : 'Are you sure you want to save these changes?',
+      onConfirm: () => {
+        if (modalMode === 'add') {
+          setPromotions((prev) => [...prev, { ...formData }])
+        } else {
+          setPromotions((prev) =>
+            prev.map((item, idx) => (idx === editIndex ? { ...formData } : item))
+          )
+        }
+        setShowModal(false)
+        setFormData({ ...emptyPromotion })
+        setConfirm(null)
+      },
+    })
+  }
+
+  const deletePromotion = (index) => {
+    setPromotions((prev) => prev.filter((_, idx) => idx !== index))
+  }
+
+  return (
+    <>
+      <style>{`
+        :root {
+          --teal: #0b3c3f;
+          --teal-light: #164f52;
+          --teal-dark: #061d1e;
+          --gold: #c9a96e;
+          --gold-light: #d4b87e;
+          --cream: #faf8f5;
+          --white: #ffffff;
+          --text: #333333;
+          --text-light: #666666;
+          --border: rgba(0, 0, 0, 0.06);
+          --shadow-sm: 0 2px 8px rgba(11,60,63,0.08);
+          --shadow-md: 0 8px 24px rgba(11,60,63,0.12);
+          --shadow-lg: 0 16px 40px rgba(11,60,63,0.15);
+          --radius-sm: 12px;
+          --radius-md: 16px;
+          --radius-lg: 24px;
+        }
+        .promo-page { display: flex; flex-direction: column; gap: 1.5rem; }
+        .promo-page__header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 1rem;
+        }
+        .promo-page__title { font-size: 1.25rem; font-weight: 700; color: var(--teal); margin: 0; }
+        .promo-page__add {
+          background: var(--teal);
+          color: var(--white);
+          border: none;
+          border-radius: var(--radius-sm);
+          padding: 0.65rem 1.5rem;
+          font-size: 0.9rem;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.3s;
+          font-family: inherit;
+        }
+        .promo-page__add:hover { background: var(--teal-light); }
+        .promo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
+        .promo-card {
+          background: var(--white);
+          border-radius: var(--radius-md);
+          box-shadow: var(--shadow-sm);
+          border: 1px solid var(--border);
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          transition: all 0.3s;
+        }
+        .promo-card:hover { box-shadow: var(--shadow-md); }
+        .promo-card__image-wrap { width: 100%; height: 200px; background: linear-gradient(135deg, var(--teal-dark), var(--teal)); overflow: hidden; position: relative; }
+        .promo-card__image { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .promo-card__body { padding: 1.5rem; flex: 1; display: flex; flex-direction: column; gap: 0.75rem; }
+        .promo-card__heading { font-size: 1.15rem; font-weight: 700; color: var(--teal); margin: 0; }
+        .promo-card__text { font-size: 0.95rem; color: var(--text-light); line-height: 1.6; }
+        .promo-card__btn {
+          width: fit-content;
+          background: var(--gold);
+          color: var(--teal-dark);
+          border: none;
+          border-radius: 999px;
+          padding: 0.65rem 1.5rem;
+          font-size: 0.9rem;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+        }
+        .promo-card__services { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+        .promo-card__tag {
+          background: rgba(11,60,63,0.06);
+          color: var(--teal);
+          font-size: 0.75rem;
+          font-weight: 600;
+          padding: 0.25rem 0.6rem;
+          border-radius: 999px;
+        }
+        .promo-card__actions { display: flex; gap: 0.5rem; margin-top: auto; padding-top: 1rem; }
+        .promo-card__edit, .promo-card__delete {
+          flex: 1;
+          padding: 0.55rem 1rem;
+          border-radius: var(--radius-sm);
+          font-size: 0.85rem;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+          border: none;
+          transition: all 0.2s;
+        }
+        .promo-card__edit { background: var(--teal); color: var(--white); }
+        .promo-card__edit:hover { background: var(--teal-light); }
+        .promo-card__delete { background: #ffebee; color: #c62828; }
+        .promo-card__delete:hover { background: #c62828; color: var(--white); }
+        .promo-form { display: flex; flex-direction: column; gap: 1rem; }
+        .promo-form__field { display: flex; flex-direction: column; gap: 0.35rem; }
+        .promo-form__label { font-size: 0.85rem; font-weight: 600; color: var(--text-light); }
+        .promo-form__input, .promo-form__textarea {
+          padding: 0.65rem 0.9rem;
+          border: 1px solid #d0d0d0;
+          border-radius: var(--radius-sm);
+          font-size: 0.95rem;
+          color: var(--text);
+          font-family: inherit;
+          width: 100%;
+        }
+        .promo-form__textarea { min-height: 100px; resize: vertical; }
+        .promo-form__input:focus, .promo-form__textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
+        .promo-form__file {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          flex-wrap: wrap;
+        }
+        .promo-form__file-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          background: var(--teal);
+          color: var(--white);
+          border: none;
+          border-radius: var(--radius-sm);
+          padding: 0.55rem 1rem;
+          font-size: 0.85rem;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+          transition: all 0.2s;
+        }
+        .promo-form__file-btn:hover { background: var(--teal-light); }
+        .promo-form__file-input { display: none; }
+        .promo-form__file-name {
+          font-size: 0.85rem;
+          color: var(--text-light);
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .promo-form__file-preview {
+          width: 100%;
+          height: 120px;
+          border-radius: var(--radius-sm);
+          object-fit: cover;
+          border: 1px solid var(--border);
+          margin-top: 0.5rem;
+        }
+        .promo-form__remove-btn {
+          background: transparent;
+          color: #c62828;
+          border: none;
+          font-size: 0.85rem;
+          font-weight: 600;
+          cursor: pointer;
+          padding: 0.25rem 0.5rem;
+          border-radius: var(--radius-sm);
+          transition: all 0.2s;
+          font-family: inherit;
+        }
+        .promo-form__remove-btn:hover { background: #ffebee; }
+        .promo-form__services { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .promo-form__service {
+          display: flex;
+          align-items: center;
+          gap: 0.35rem;
+          padding: 0.45rem 0.75rem;
+          border-radius: 999px;
+          border: 1px solid var(--border);
+          background: var(--cream);
+          cursor: pointer;
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: var(--text);
+          transition: all 0.2s;
+          user-select: none;
+        }
+        .promo-form__service--active { background: rgba(201,169,110,0.15); border-color: var(--gold); color: var(--teal); }
+        .promo-form__actions { display: flex; gap: 0.75rem; margin-top: 0.5rem; }
+        .promo-form__save, .promo-form__cancel {
+          flex: 1;
+          padding: 0.65rem 1rem;
+          border-radius: var(--radius-sm);
+          font-size: 0.9rem;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+          border: none;
+          transition: all 0.2s;
+        }
+        .promo-form__save { background: var(--gold); color: var(--teal-dark); }
+        .promo-form__save:hover { background: var(--gold-light); }
+        .promo-form__cancel { background: #f0f0f0; color: var(--text); }
+        .promo-form__cancel:hover { background: #e0e0e0; }
+
+        .promo-modal {
+          position: fixed;
+          inset: 0;
+          background: rgba(0,0,0,0.5);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 2000;
+          padding: 1rem;
+          animation: fadeIn 0.2s ease-out;
+        }
+        .promo-modal__card {
+          background: var(--white);
+          border-radius: var(--radius-md);
+          box-shadow: var(--shadow-lg);
+          padding: 2rem;
+          max-width: 560px;
+          width: 100%;
+          max-height: 90vh;
+          overflow-y: auto;
+          position: relative;
+        }
+        .promo-modal__title {
+          font-size: 1.25rem;
+          font-weight: 700;
+          color: var(--teal);
+          margin: 0 0 0.5rem;
+        }
+        .promo-modal__text {
+          font-size: 0.95rem;
+          color: var(--text-light);
+          margin-bottom: 1.5rem;
+          line-height: 1.5;
+        }
+        .promo-modal__actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+        .promo-modal__btn {
+          padding: 0.65rem 1.5rem;
+          border-radius: var(--radius-sm);
+          font-size: 0.9rem;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+          border: none;
+          transition: all 0.2s;
+        }
+        .promo-modal__btn--confirm { background: var(--gold); color: var(--teal-dark); }
+        .promo-modal__btn--confirm:hover { background: var(--gold-light); }
+        .promo-modal__btn--cancel { background: #f0f0f0; color: var(--text); }
+        .promo-modal__btn--cancel:hover { background: #e0e0e0; }
+        .promo-modal__close {
+          position: absolute;
+          top: 1rem;
+          right: 1rem;
+          background: none;
+          border: none;
+          color: var(--text-light);
+          cursor: pointer;
+          padding: 0.25rem;
+        }
+
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @media (max-width: 768px) {
+          .promo-grid { grid-template-columns: 1fr; }
+          .promo-page__header { flex-direction: column; align-items: flex-start; }
+          .promo-page__add { width: 100%; justify-content: center; }
+          .promo-card__body { padding: 1.25rem; }
+          .promo-modal { align-items: flex-end; padding: 0; }
+          .promo-modal__card {
+            max-width: 100%;
+            width: 100%;
+            border-radius: var(--radius-md) var(--radius-md) 0 0;
+            max-height: 90vh;
+            padding: 1.5rem 1rem 1.5rem;
+          }
+          .promo-modal__title { font-size: 1.15rem; }
+          .promo-modal__text { font-size: 0.9rem; }
+          .promo-form__input, .promo-form__textarea { padding: 0.85rem 1rem; font-size: 1rem; }
+          .promo-form__textarea { min-height: 120px; }
+          .promo-form__label { font-size: 0.9rem; }
+          .promo-form__actions { flex-direction: column; }
+          .promo-form__save, .promo-form__cancel { width: 100%; padding: 0.85rem; }
+          .promo-form__file { flex-direction: column; align-items: flex-start; }
+          .promo-form__file-btn { width: 100%; justify-content: center; padding: 0.75rem; }
+          .promo-form__file-preview { height: 160px; }
+          .promo-form__service { padding: 0.55rem 0.85rem; font-size: 0.85rem; }
+        }
+        @media (max-width: 480px) {
+          .promo-page { gap: 1rem; }
+          .promo-card__image-wrap { height: 160px; }
+          .promo-card__heading { font-size: 1.05rem; }
+          .promo-card__text { font-size: 0.9rem; }
+          .promo-modal__title { font-size: 1.1rem; }
+          .promo-form__service { padding: 0.45rem 0.7rem; font-size: 0.8rem; }
+        }
+      `}</style>
+
+      <div className="promo-page">
+        <div className="promo-page__header">
+          <h2 className="promo-page__title">Latest Promotions</h2>
+          <button className="promo-page__add" onClick={openAddModal}>+ Add promotion</button>
+        </div>
+
+        <div className="promo-grid">
+          {promotions.map((promo, idx) => (
+            <div key={idx} className="promo-card">
+              <div className="promo-card__image-wrap">
+                <img className="promo-card__image" src={promo.image} alt={promo.alt} onError={(e) => { e.target.style.display = 'none' }} />
+              </div>
+              <div className="promo-card__body">
+                <h3 className="promo-card__heading">{promo.heading}</h3>
+                <p className="promo-card__text">{promo.text}</p>
+                <button type="button" className="promo-card__btn">{promo.btnText}</button>
+                <div className="promo-card__services">
+                  {promo.services.length > 0 ? (
+                    promo.services.map((key) => {
+                      const svc = serviceOptions.find((s) => s.key === key)
+                      return <span key={key} className="promo-card__tag">{svc?.label || key}</span>
+                    })
+                  ) : (
+                    <span className="promo-card__tag">All services</span>
+                  )}
+                </div>
+                <div className="promo-card__actions">
+                  <button type="button" className="promo-card__edit" onClick={() => openEditModal(idx)}>Edit</button>
+                  <button type="button" className="promo-card__delete" onClick={() => deletePromotion(idx)}>Delete</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {showModal && (
+        <div className="promo-modal" onClick={closeModal}>
+          <div className="promo-modal__card" onClick={(e) => e.stopPropagation()}>
+            <button className="promo-modal__close" onClick={closeModal} aria-label="Close">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+            <h3 className="promo-modal__title">{modalMode === 'add' ? 'Add promotion' : 'Edit promotion'}</h3>
+            <p className="promo-modal__text">
+              {modalMode === 'add'
+                ? 'Create a new promotion with image, content, and service choices.'
+                : 'Update this promotion with image, content, and service choices.'}
+            </p>
+            <div className="promo-form">
+              <div className="promo-form__field">
+                <label className="promo-form__label">Heading</label>
+                <input
+                  className="promo-form__input"
+                  value={formData.heading}
+                  onChange={(e) => setFormData((p) => ({ ...p, heading: e.target.value }))}
+                />
+              </div>
+              <div className="promo-form__field">
+                <label className="promo-form__label">Description</label>
+                <textarea
+                  className="promo-form__textarea"
+                  value={formData.text}
+                  onChange={(e) => setFormData((p) => ({ ...p, text: e.target.value }))}
+                />
+              </div>
+              <div className="promo-form__field">
+                <label className="promo-form__label">Button text</label>
+                <input
+                  className="promo-form__input"
+                  value={formData.btnText}
+                  onChange={(e) => setFormData((p) => ({ ...p, btnText: e.target.value }))}
+                />
+              </div>
+              <div className="promo-form__field">
+                <label className="promo-form__label">Promotion image</label>
+                <div className="promo-form__file">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="promo-form__file-input"
+                    ref={fileInputRef}
+                    onChange={handleImageSelect}
+                  />
+                  <button type="button" className="promo-form__file-btn" onClick={() => fileInputRef.current?.click()}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                    Upload picture
+                  </button>
+                  <span className="promo-form__file-name">{formData.alt}</span>
+                  {formData.image && (
+                    <button type="button" className="promo-form__remove-btn" onClick={handleRemoveImage}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+                {formData.image && (
+                  <img className="promo-form__file-preview" src={formData.image} alt="Preview" />
+                )}
+              </div>
+              <div className="promo-form__field">
+                <label className="promo-form__label">Applies to services</label>
+                <div className="promo-form__services">
+                  {serviceOptions.map((svc) => (
+                    <button
+                      key={svc.key}
+                      type="button"
+                      className={`promo-form__service ${formData.services.includes(svc.key) ? 'promo-form__service--active' : ''}`}
+                      onClick={() => toggleService(svc.key)}
+                    >
+                      {svc.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="promo-form__actions">
+                <button type="button" className="promo-form__save" onClick={savePromotion}>
+                  {modalMode === 'add' ? 'Save' : 'Update'}
+                </button>
+                <button type="button" className="promo-form__cancel" onClick={closeModal}>Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirm && (
+        <div className="promo-modal" onClick={() => setConfirm(null)}>
+          <div className="promo-modal__card" onClick={(e) => e.stopPropagation()}>
+            <h3 className="promo-modal__title">{confirm.title}</h3>
+            <p className="promo-modal__text">{confirm.message}</p>
+            <div className="promo-modal__actions">
+              <button type="button" className="promo-modal__btn promo-modal__btn--cancel" onClick={() => setConfirm(null)}>Cancel</button>
+              <button type="button" className="promo-modal__btn promo-modal__btn--confirm" onClick={confirm.onConfirm}>Confirm</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+export default ManagerPromotionsPage

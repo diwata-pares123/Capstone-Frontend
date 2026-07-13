@@ -76,7 +76,7 @@ const ManagerPetProfilePage = ({ pet, onBack }) => {
         .pet-profile-field { display: flex; flex-direction: column; gap: 0.25rem; }
         .pet-profile-field__label { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
         .pet-profile-field__value { font-size: 0.95rem; color: var(--text); font-weight: 500; line-height: 1.4; }
-        .pet-profile-owner-card { height: 180px; }
+        .pet-profile-owner-card { min-height: 180px; }
         .pet-profile-owner-card .pet-profile-fields { grid-template-columns: 1fr; gap: 0.75rem; }
         .pet-profile-filters { display: flex; align-items: end; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
         .pet-profile-filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; min-width: 160px; }

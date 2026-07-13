@@ -3,7 +3,7 @@ import { PawPrint } from 'lucide-react'
 import { usePromotions } from '../hooks/usePromotions.js'
 import { useFeedbacks } from '../hooks/useFeedbacks.js'
 
-const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
+const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices }) => {
   const [feedbacks] = useFeedbacks()
 
   const services = [
@@ -1027,7 +1027,7 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
         }
 
         .landing-choose__item--open .landing-choose__body {
-          max-height: 300px;
+          max-height: none;
           padding: 0 1.5rem 1.5rem 4.5rem;
         }
 
@@ -1131,7 +1131,7 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
         .gallery-masonry {
           display: grid;
           grid-template-columns: repeat(4, 1fr);
-          grid-template-rows: 280px 200px;
+          grid-template-rows: clamp(160px, 25vw, 280px) clamp(120px, 18vw, 200px);
           gap: 1rem;
           margin-top: 2.5rem;
         }
@@ -1503,6 +1503,23 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
           }
         }
 
+        @media (max-width: 900px) {
+          .landing-promo__slide {
+            flex-direction: column;
+          }
+
+          .landing-promo__image-wrap {
+            flex: none;
+            width: 100%;
+            max-width: none;
+            min-height: 240px;
+          }
+
+          .landing-promo__image-wrap::after {
+            background: linear-gradient(to bottom, transparent 50%, rgba(11,60,63,0.7) 100%);
+          }
+        }
+
         @media (max-width: 768px) {
           .landing-hero {
             padding: 5rem 1.5rem 3rem;
@@ -1597,6 +1614,7 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
           }
 
           .landing-choose__item--open .landing-choose__body {
+            max-height: none;
             padding: 0 1.25rem 1.25rem 4rem;
           }
 
@@ -1627,7 +1645,7 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
           }
 
           .trust-bar__container {
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: 1fr;
             gap: 1.25rem;
           }
 
@@ -2073,19 +2091,21 @@ const LandingPage = ({ onRequireAuth, onRequireSignUp, onGoToServices }) => {
         </section>
 
         {/* ========== CTA ========== */}
-        <section className="landing-cta">
-          <div className="landing-cta__content">
-            <h2 className="landing-cta__title">Ready to get started?</h2>
-            <p className="landing-cta__text">Join hundreds of happy pawrents who trust Pawsitive with their beloved companions. Your pet's happiness is just a click away.</p>
-            <button className="landing-cta__btn" onClick={onRequireSignUp}>
-              Create an Account
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </button>
-          </div>
-        </section>
+        {!isAuthenticated && (
+          <section className="landing-cta">
+            <div className="landing-cta__content">
+              <h2 className="landing-cta__title">Ready to get started?</h2>
+              <p className="landing-cta__text">Join hundreds of happy pawrents who trust Pawsitive with their beloved companions. Your pet's happiness is just a click away.</p>
+              <button className="landing-cta__btn" onClick={onRequireSignUp}>
+                Create an Account
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </button>
+            </div>
+          </section>
+        )}
       </div>
     </>
   )

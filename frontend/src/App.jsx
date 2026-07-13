@@ -8,7 +8,7 @@ import PawlorPage from './users_view/PawlorPage.jsx'
 import PawtelPage from './users_view/PawtelPage.jsx'
 import PawcademyPage from './users_view/PawcademyPage.jsx'
 import VetConsultationsPage from './users_view/VetConsultationsPage.jsx'
-import ShopPage from './users_view/ShopPage.jsx'
+import ShopPage, { products as allProducts } from './users_view/ShopPage.jsx'
 import CartPage from './users_view/CartPage.jsx'
 import CheckoutPage from './users_view/CheckoutPage.jsx'
 import AboutUsPage from './users_view/AboutUsPage.jsx'
@@ -131,21 +131,6 @@ function App() {
   }, [pets, userName])
 
   const addToCart = (productOrItem) => {
-    const allProducts = [
-      { id: 1, name: 'Blue Wilderness Treats', price: 18.00, rating: 5, image: '/products/treats1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-      { id: 2, name: 'Pet Feeding Tray', price: 18.00, rating: 5, image: '/products/tray1.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
-      { id: 3, name: 'Whimzees Dental Chews', price: 18.00, rating: 5, image: '/products/chews1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-      { id: 4, name: 'Grain-Free Wet Food', price: 18.00, rating: 5, image: '/products/wetfood1.png', badge: 'Sale', category: 'Pawvide Fresh Pet Meals' },
-      { id: 5, name: 'Organic Training Bites', price: 18.00, rating: 5, image: '/products/bites1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-      { id: 6, name: 'Love Corn Crunch', price: 18.00, rating: 5, image: '/products/crunch1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-      { id: 7, name: 'Premium Wet Food Tub', price: 18.00, rating: 5, image: '/products/wetfood2.png', badge: 'Sale', category: 'Pawvide Fresh Pet Meals' },
-      { id: 8, name: 'Mini Jerky Strips', price: 18.00, rating: 5, image: '/products/jerky1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-      { id: 9, name: 'Salmon Meal Pouch', price: 22.00, rating: 5, image: '/products/salmon1.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
-      { id: 10, name: 'Beef Broth Topper', price: 14.00, rating: 5, image: '/products/broth1.png', badge: null, category: 'Pawvide Pet Food Boosters' },
-      { id: 11, name: 'Chicken Freeze-Dried Bites', price: 20.00, rating: 5, image: '/products/chicken1.png', badge: null, category: 'Pawvide Freeze-Dried Treats' },
-      { id: 12, name: 'Nutrient Powder', price: 16.00, rating: 5, image: '/products/powder1.png', badge: 'Sale', category: 'Pawvide Pet Food Boosters' },
-    ]
-
     if (typeof productOrItem === 'number' || typeof productOrItem === 'string') {
       const product = allProducts.find(p => p.id === productOrItem)
       if (!product) return
@@ -524,7 +509,7 @@ function App() {
       {showNavbar && navbarProps && <Navbar {...navbarProps} userName={userName} />}
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <LandingPage onGoToServices={() => setView('services')} onRequireSignUp={() => setView('signup')} />
+          <LandingPage isAuthenticated={isAuthenticated} onGoToServices={() => setView('services')} onRequireSignUp={() => setView('signup')} />
         </AuthGuard>
       )}
       {view === 'login' && (

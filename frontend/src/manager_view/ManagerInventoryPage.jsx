@@ -176,8 +176,11 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
         .inventory-form-error { color: #c62828; font-size: 0.85rem; }
         @keyframes pinFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes pinSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-        @media (max-width: 768px) {
+        @media (max-width: 900px) {
           .inventory-metrics { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 768px) {
+          .inventory-metrics { grid-template-columns: 1fr; }
           .inventory-controls { flex-direction: column; align-items: stretch; }
           .inventory-field__row { grid-template-columns: 1fr; }
         }

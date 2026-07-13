@@ -31,8 +31,11 @@ const BussOwnerView = ({ onSettings, userName, role, onLogout }) => {
         .owner-breakdown-color { width: 16px; height: 16px; border-radius: 4px; }
         .owner-breakdown-label { flex: 1; font-size: 0.9rem; color: var(--text); }
         .owner-breakdown-value { font-weight: 700; color: var(--teal); }
-        @media (max-width: 768px) {
+        @media (max-width: 1024px) {
           .owner-metrics { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 768px) {
+          .owner-metrics { grid-template-columns: 1fr; }
           .owner-grid { grid-template-columns: 1fr; }
           .owner-chart { height: 160px; }
         }

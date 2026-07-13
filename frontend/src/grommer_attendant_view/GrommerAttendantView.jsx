@@ -697,7 +697,7 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout, inventory 
         /* ── Pet Modal ── */
         .pet-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: ga-fade .2s ease; }
         .pet-modal-content { background: var(--white); width: 100%; max-width: 600px; max-height: 90vh; border-radius: var(--radius-md); overflow-y: auto; position: relative; display: flex; flex-direction: column; }
-        .pet-modal-close { position: absolute; top: -1rem; right: -1rem; background: #333333; color: white; border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10; box-shadow: var(--shadow-sm); transition: transform 0.2s; }
+        .pet-modal-close { position: absolute; top: 1rem; right: 1rem; background: #333333; color: white; border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10; box-shadow: var(--shadow-sm); transition: transform 0.2s; }
         .pet-modal-close:hover { transform: scale(1.05); }
         .pet-modal-header { display: flex; align-items: center; gap: 1rem; padding: 1.5rem; border-bottom: 1px solid var(--border); }
         .pet-modal-avatar { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex-shrink: 0; }
@@ -713,19 +713,16 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout, inventory 
         .pet-modal-field input:focus { border-color: var(--teal); }
 
         /* ── responsive ── */
+        @media (max-width: 1024px) {
+          .grommer-metrics { grid-template-columns: repeat(2, 1fr); }
+        }
         @media (max-width: 768px) {
-          .grommer-metrics { grid-template-columns: repeat(3, 1fr); gap: .65rem; }
           .grommer-grid    { grid-template-columns: 1fr; }
-          .scanner-frame   { width: 180px; height: 180px; }
-          .qr-pattern      { width: 140px; height: 140px; }
-          .qr-inner-grid   { width: 76px; height: 76px; }
           .petprofile-view-btn { padding: .35rem .65rem; font-size: .72rem; }
-          .pet-modal-close { top: 1rem; right: 1rem; }
         }
         @media (max-width: 480px) {
           .grommer-metrics { grid-template-columns: 1fr; }
           .records-table th, .records-table td { padding: .6rem .85rem; }
-          .scanner-frame { width: 160px; height: 160px; }
           .pet-modal-grid { grid-template-columns: 1fr; }
         }
       `}</style>

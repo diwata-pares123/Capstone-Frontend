@@ -55,6 +55,9 @@ const FrontdeskView = ({ onSettings, userName, role, onLogout, inventory }) => {
         .frontdesk-inventory-alert { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
         .frontdesk-inventory-alert__icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .frontdesk-inventory-alert__text { font-size: 0.9rem; color: var(--text); }
+        @media (max-width: 900px) {
+          .frontdesk-metrics { grid-template-columns: repeat(2, 1fr); }
+        }
         @media (max-width: 768px) {
           .frontdesk-metrics { grid-template-columns: 1fr; }
         }

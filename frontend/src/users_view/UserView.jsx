@@ -36,8 +36,11 @@ const UserView = ({ onSettings, inventory }) => {
         .user-stock-alert__icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .user-stock-alert__text { font-size: 0.9rem; color: var(--text); }
         .user-no-alert { text-align: center; color: var(--text-muted); padding: 1rem; font-size: 0.9rem; }
-        @media (max-width: 768px) {
+        @media (max-width: 1024px) {
           .user-metrics { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 768px) {
+          .user-metrics { grid-template-columns: 1fr; }
           .user-grid { grid-template-columns: 1fr; }
         }
       `}</style>

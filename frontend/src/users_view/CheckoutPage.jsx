@@ -441,6 +441,11 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
           color: var(--teal);
           margin-bottom: 0.5rem;
         }
+        .checkout-empty__btn {
+          margin-top: 1.5rem;
+          max-width: 240px;
+          margin-inline: auto;
+        }
 
         .success-overlay {
           position: fixed;
@@ -538,7 +543,7 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
               <div className="checkout-empty">
                 <div className="checkout-empty__title">Your cart is empty</div>
                 <p>Add items to your cart before checking out.</p>
-                <button className="checkout-btn checkout-btn--secondary" onClick={onBack} style={{ marginTop: '1.5rem', maxWidth: '240px', marginInline: 'auto' }}>
+                <button className="checkout-btn checkout-btn--secondary checkout-empty__btn" onClick={onBack}>
                   Back to Cart
                 </button>
               </div>

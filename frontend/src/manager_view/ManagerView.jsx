@@ -8,6 +8,8 @@ import ManagerInventoryPage from './ManagerInventoryPage.jsx'
 import ManagerAccountsPage from './ManagerAccountsPage.jsx'
 import ManagerPetProfilesPage from './ManagerPetProfilesPage.jsx'
 import ManagerPetProfilePage from './ManagerPetProfilePage.jsx'
+import ManagerPromotionsPage from './ManagerPromotionsPage.jsx'
+import ManagerFeedbackPage from './ManagerFeedbackPage.jsx'
 import { demoAccounts } from '../utils/accounts.js'
 import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
@@ -32,6 +34,8 @@ const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInv
     { label: 'Inventory', onClick: () => setActiveTab('Inventory') },
     { label: 'Accounts', onClick: () => setActiveTab('Accounts') },
     { label: 'Pet Profiles', onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
+    { label: 'Promotions', onClick: () => setActiveTab('Promotions') },
+    { label: 'Feedback', onClick: () => setActiveTab('Feedback') },
   ]
 
   const activeNav = activeTab === 'Pet Profile' ? 'Pet Profiles' : activeTab
@@ -58,8 +62,11 @@ const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInv
         .manager-alert { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
         .manager-alert__icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .manager-alert__text { font-size: 0.9rem; color: var(--text); }
-        @media (max-width: 768px) {
+        @media (max-width: 1024px) {
           .manager-metrics { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 768px) {
+          .manager-metrics { grid-template-columns: 1fr; }
           .manager-grid { grid-template-columns: 1fr; }
         }
       `}</style>
@@ -167,6 +174,10 @@ const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInv
           }}
         />
       )}
+
+      {activeTab === 'Promotions' && <ManagerPromotionsPage />}
+
+      {activeTab === 'Feedback' && <ManagerFeedbackPage />}
     </SidebarLayout>
   )
 }

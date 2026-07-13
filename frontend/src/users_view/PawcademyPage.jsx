@@ -213,13 +213,15 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
         .pricing-table {
           background: var(--white);
           border-radius: var(--radius-md);
-          overflow: hidden;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
           box-shadow: var(--shadow-md);
           margin-top: 2rem;
         }
 
         .pricing-table table {
           width: 100%;
+          min-width: 480px;
           border-collapse: collapse;
           font-size: 1rem;
         }
