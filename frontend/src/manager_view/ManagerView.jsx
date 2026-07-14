@@ -8,6 +8,7 @@ import ManagerInventoryPage from './ManagerInventoryPage.jsx'
 import ManagerAccountsPage from './ManagerAccountsPage.jsx'
 import ManagerPetProfilesPage from './ManagerPetProfilesPage.jsx'
 import ManagerPetProfilePage from './ManagerPetProfilePage.jsx'
+import PetTrackingPage from '../users_view/PetTrackingPage.jsx'
 import ManagerPromotionsPage from './ManagerPromotionsPage.jsx'
 import ManagerFeedbackPage from './ManagerFeedbackPage.jsx'
 import { demoAccounts } from '../utils/accounts.js'
@@ -38,7 +39,7 @@ const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInv
     { label: 'Feedback', onClick: () => setActiveTab('Feedback') },
   ]
 
-  const activeNav = activeTab === 'Pet Profile' ? 'Pet Profiles' : activeTab
+  const activeNav = activeTab === 'Pet Profile' || activeTab === 'Pet Tracking' ? 'Pet Profiles' : activeTab
 
   const todayBookings = bookings.length
   const activePets = bookings.filter((b) => b.status === 'Checked In').length
@@ -172,6 +173,14 @@ const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInv
             setSelectedPet(null)
             setActiveTab('Pet Profiles')
           }}
+          onTrackPet={() => setActiveTab('Pet Tracking')}
+        />
+      )}
+
+      {activeTab === 'Pet Tracking' && selectedPet && (
+        <PetTrackingPage
+          pet={selectedPet}
+          onBack={() => setActiveTab('Pet Profile')}
         />
       )}
 

@@ -3,6 +3,7 @@ import { PawPrint } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import { petTransactions } from '../data/petData.js'
 import { PetIcon } from '../utils/petIcons.jsx'
+import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 
 const IconHeart = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -26,7 +27,7 @@ const IconReceipt = () => (
   </svg>
 )
 
-const ManagerPetProfilePage = ({ pet, onBack }) => {
+const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
   const [dateFilter, setDateFilter] = useState('')
   const [serviceFilter, setServiceFilter] = useState('')
 
@@ -128,6 +129,12 @@ const ManagerPetProfilePage = ({ pet, onBack }) => {
           </div>
         </div>
       </div>
+
+      <DashboardCard title="Live tracking">
+        <div style={{ padding: '0.5rem 0' }}>
+          <LiveTrackingSection pet={pet} onTrack={onTrackPet} showTitle={false} />
+        </div>
+      </DashboardCard>
 
       <div className="pet-profile-grid">
         <div className="pet-profile-card">

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { PetIcon } from '../utils/petIcons.jsx'
+import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 
-const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems }) => {
+const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems, onTrackPet }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
   if (!pet) return null
@@ -438,6 +439,9 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems 
 
         <div className="petprofile-container">
           <div className="petprofile-content">
+            {/* Live Tracking */}
+            <LiveTrackingSection pet={pet} onTrack={onTrackPet} />
+
             {/* Basic Information */}
             <div className="petprofile-section">
               <h2 className="petprofile-section__title">Basic Information</h2>

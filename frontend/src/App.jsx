@@ -14,6 +14,7 @@ import CheckoutPage from './users_view/CheckoutPage.jsx'
 import AboutUsPage from './users_view/AboutUsPage.jsx'
 import MyPetPage from './users_view/MyPetPage.jsx'
 import PetProfilePage from './users_view/PetProfilePage.jsx'
+import PetTrackingPage from './users_view/PetTrackingPage.jsx'
 import BookedServicesPage from './users_view/BookedServicesPage.jsx'
 import ServiceBookingPage from './users_view/ServiceBookingPage.jsx'
 import LoadingScreen from './users_view/LoadingScreen.jsx'
@@ -85,7 +86,7 @@ function App() {
 
   // Redirect stale or removed views to landing
   useEffect(() => {
-    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'vet', 'petprofile', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking']
+    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking']
     if (!validViews.includes(view)) {
       setView('landing')
     }
@@ -451,7 +452,7 @@ function App() {
         pets,
       }
     }
-    if (view === 'petprofile') {
+    if (view === 'petprofile' || view === 'pettracking') {
       return {
         brandText: 'PAWSITIVE MAKATI CITY',
         onBrandClick: () => setView('landing'),
@@ -502,7 +503,7 @@ function App() {
     return null
   }, [view, isAuthenticated, pets])
 
-  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
+  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
   return (
     <>
       <LoadingScreen />
@@ -597,7 +598,7 @@ function App() {
       )}
       {view === 'petprofile' && selectedPet && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <PetProfilePage 
+          <PetProfilePage
             pet={selectedPet}
             onBack={() => {
               setSelectedPet(null)
@@ -607,7 +608,16 @@ function App() {
               setPets(prev => prev.filter(p => p.id !== petToDelete.id))
               setSelectedPet(null)
             }}
+            onTrackPet={() => setView('pettracking')}
             isAuthenticated={isAuthenticated}
+          />
+        </AuthGuard>
+      )}
+      {view === 'pettracking' && selectedPet && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <PetTrackingPage
+            pet={selectedPet}
+            onBack={() => setView('petprofile')}
           />
         </AuthGuard>
       )}
