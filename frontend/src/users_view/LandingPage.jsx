@@ -75,6 +75,13 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
     })
   }
 
+  const goPrev = () => {
+    setDisplayIndex((prev) => {
+      if (prev <= 0) return promotions.length - 1
+      return prev - 1
+    })
+  }
+
   useEffect(() => {
     const interval = setInterval(goNext, 5000)
     return () => clearInterval(interval)
@@ -682,6 +689,11 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           cursor: pointer;
           transition: all 0.3s;
           z-index: 3;
+        }
+
+        .landing-promo__arrow--prev {
+          right: auto;
+          left: 1.5rem;
         }
 
         .landing-promo__arrow:hover {
@@ -1573,6 +1585,11 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             transform: none;
           }
 
+          .landing-promo__arrow--prev {
+            right: auto;
+            left: 1rem;
+          }
+
           .landing-promo__content {
             padding: 1.5rem 1.75rem;
           }
@@ -1774,6 +1791,13 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                 </div>
               ))}
             </div>
+
+            <button className="landing-promo__arrow landing-promo__arrow--prev" onClick={goPrev} aria-label="Previous promotion">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 5 12 12 19" />
+              </svg>
+            </button>
 
             <button className="landing-promo__arrow" onClick={goNext} aria-label="Next promotion">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
