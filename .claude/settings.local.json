@@ -4,7 +4,18 @@
       "Bash(npm create *)",
       "Bash(git add *)",
       "Bash(git commit *)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(npm run *)",
+      "Read(//c/Program Files/Google/Chrome/Application/**)",
+      "Read(//c/Program Files \\(x86\\)/Google/Chrome/Application/**)",
+      "Read(//c/Program Files/Microsoft/Edge/Application/**)",
+      "Bash(curl -s http://localhost:5173/)",
+      "WebFetch(domain:localhost)",
+      "Bash(node -e ' *)",
+      "Bash(npm install *)",
+      "Bash(kill 986)",
+      "Bash(npm list *)",
+      "Bash(git checkout *)"
     ]
   }
 }
