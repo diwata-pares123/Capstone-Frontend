@@ -83,7 +83,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
   }
 
   useEffect(() => {
-    const interval = setInterval(goNext, 5000)
+    const interval = setInterval(goNext, 20000)
     return () => clearInterval(interval)
   }, [])
 
