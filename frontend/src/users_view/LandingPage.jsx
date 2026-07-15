@@ -1889,7 +1889,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             </button>
           </div>
           <div className="landing-about__image-wrap">
-            <img src="/esteemed-guest.png" alt="Happy pet at Pawsitive" className="landing-about__image" onError={(e) => { e.target.style.display = 'none' }} />
+            <img src="/landingpic2.webp" alt="Happy pet at Pawsitive" className="landing-about__image" onError={(e) => { e.target.style.display = 'none' }} />
           </div>
         </section>
 
