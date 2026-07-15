@@ -1822,7 +1822,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         {/* ========== COMFORT ========== */}
         <section className="landing-about" ref={addToRefs}>
           <div className="landing-about__image-wrap">
-            <img src="/comfort-cat.png" alt="Cat in Pawsitive condo" className="landing-about__image" onError={(e) => { e.target.style.display = 'none' }} />
+            <img src="/landingpic1.webp" alt="Pawsitive facility" className="landing-about__image" onError={(e) => { e.target.style.display = 'none' }} />
           </div>
           <div className="landing-about__content">
             <div className="section-label">About Us</div>
