@@ -3,16 +3,16 @@ import { PawPrint } from 'lucide-react'
 import { usePromotions } from '../hooks/usePromotions.js'
 import { useFeedbacks } from '../hooks/useFeedbacks.js'
 
-const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices }) => {
+const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToService }) => {
   const [feedbacks] = useFeedbacks()
 
   const services = [
-    { title: 'Pet Hotel', image: '/pethotel.png', desc: 'A cozy home away from home with premium boarding and 24/7 staff monitoring.', icon: 'hotel' },
-    { title: 'Pet Daycare', image: '/petdaycare.png', desc: 'A fun, safe, and supervised daytime environment for your pet to play and socialize.', icon: 'daycare' },
-    { title: 'Pet Grooming', image: '/petgrooming.png', desc: 'Professional grooming to keep your pets looking and feeling their best.', icon: 'groom' },
-    { title: 'Pet Training', image: '/pettraining.png', desc: 'Expert trainers using positive reinforcement for lasting good behavior.', icon: 'train' },
-    { title: 'Vet Consultation', image: '/vetconsultation.png', desc: 'Licensed veterinarians providing compassionate, expert medical care.', icon: 'vet' },
-    { title: 'Pet Essentials', image: '/essentials.png', desc: 'High-quality food, toys, and supplies curated for your pet\'s needs.', icon: 'shop' },
+    { title: 'Pet Hotel', image: '/pethotel.png', desc: 'A cozy home away from home with premium boarding and 24/7 staff monitoring.', icon: 'hotel', view: 'pawtel' },
+    { title: 'Pet Daycare', image: '/petdaycare.png', desc: 'A fun, safe, and supervised daytime environment for your pet to play and socialize.', icon: 'daycare', view: 'pawtect' },
+    { title: 'Pet Grooming', image: '/petgrooming.png', desc: 'Professional grooming to keep your pets looking and feeling their best.', icon: 'groom', view: 'pawlor' },
+    { title: 'Pet Training', image: '/pettraining.png', desc: 'Expert trainers using positive reinforcement for lasting good behavior.', icon: 'train', view: 'pawcademy' },
+    { title: 'Vet Consultation', image: '/vetconsultation.png', desc: 'Licensed veterinarians providing compassionate, expert medical care.', icon: 'vet', view: 'vet' },
+    { title: 'Pet Essentials', image: '/essentials.png', desc: 'High-quality food, toys, and supplies curated for your pet\'s needs.', icon: 'shop', view: 'shop' },
   ]
 
   const galleryImages = [
@@ -20,6 +20,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
     { src: '/gallery2.png', alt: 'Cat grooming session' },
     { src: '/gallery3.png', alt: 'Vet checking a puppy' },
     { src: '/gallery4.png', alt: 'Pet training class' },
+    { src: '/gallery5.png', alt: 'More happy moments' },
   ]
 
   const steps = [
@@ -41,7 +42,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
 
   const [displayIndex, setDisplayIndex] = useState(0)
   const [transitionEnabled, setTransitionEnabled] = useState(true)
-  const [openAccordion, setOpenAccordion] = useState(0)
+  const [openAccordion, setOpenAccordion] = useState(-1)
 
   const chooseUsItems = [
     {
@@ -75,8 +76,15 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
     })
   }
 
+  const goPrev = () => {
+    setDisplayIndex((prev) => {
+      if (prev <= 0) return promotions.length - 1
+      return prev - 1
+    })
+  }
+
   useEffect(() => {
-    const interval = setInterval(goNext, 5000)
+    const interval = setInterval(goNext, 15000)
     return () => clearInterval(interval)
   }, [])
 
@@ -684,6 +692,11 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           z-index: 3;
         }
 
+        .landing-promo__arrow--prev {
+          right: auto;
+          left: 1.5rem;
+        }
+
         .landing-promo__arrow:hover {
           background: var(--gold);
           border-color: var(--gold);
@@ -873,9 +886,8 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         .service-card__image {
           width: 100%;
           height: 100%;
-          object-fit: contain;
+          object-fit: cover;
           transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-          padding: 0.75rem;
         }
 
         .service-card:hover .service-card__image {
@@ -1075,7 +1087,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         .step-card__num {
           font-size: 3.5rem;
           font-weight: 800;
-          color: rgba(201,169,110,0.15);
+          color: rgba(201,169,110,0.5);
           line-height: 1;
           margin-bottom: 1rem;
         }
@@ -1573,6 +1585,11 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             transform: none;
           }
 
+          .landing-promo__arrow--prev {
+            right: auto;
+            left: 1rem;
+          }
+
           .landing-promo__content {
             padding: 1.5rem 1.75rem;
           }
@@ -1775,6 +1792,13 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
               ))}
             </div>
 
+            <button className="landing-promo__arrow landing-promo__arrow--prev" onClick={goPrev} aria-label="Previous promotion">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 5 12 12 19" />
+              </svg>
+            </button>
+
             <button className="landing-promo__arrow" onClick={goNext} aria-label="Next promotion">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" />
@@ -1798,7 +1822,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         {/* ========== COMFORT ========== */}
         <section className="landing-about" ref={addToRefs}>
           <div className="landing-about__image-wrap">
-            <img src="/comfort-cat.png" alt="Cat in Pawsitive condo" className="landing-about__image" onError={(e) => { e.target.style.display = 'none' }} />
+            <img src="/landingpic1.webp" alt="Pawsitive facility" className="landing-about__image" onError={(e) => { e.target.style.display = 'none' }} />
           </div>
           <div className="landing-about__content">
             <div className="section-label">About Us</div>
@@ -1865,7 +1889,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             </button>
           </div>
           <div className="landing-about__image-wrap">
-            <img src="/esteemed-guest.png" alt="Happy pet at Pawsitive" className="landing-about__image" onError={(e) => { e.target.style.display = 'none' }} />
+            <img src="/landingpic2.webp" alt="Happy pet at Pawsitive" className="landing-about__image" onError={(e) => { e.target.style.display = 'none' }} />
           </div>
         </section>
 
@@ -1879,13 +1903,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             </div>
             <div className="services-grid">
               {services.map((svc, idx) => (
-                <div key={idx} className="service-card reveal" ref={addToRefs} onClick={onGoToServices} style={{ cursor: 'pointer' }}>
-                  <div className="service-card__badge">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--gold)' }}>
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                      <polyline points="12 5 19 12 12 19" />
-                    </svg>
-                  </div>
+                <div key={idx} className="service-card reveal" ref={addToRefs} onClick={() => onGoToService && onGoToService(svc.view)} style={{ cursor: 'pointer' }}>
                   <div className="service-card__image-wrap">
                     <img src={svc.image} alt={svc.title} className="service-card__image" onError={(e) => { e.target.style.display = 'none' }} />
                   </div>
@@ -2028,6 +2046,10 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                 <img src={galleryImages[3].src} alt={galleryImages[3].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
                 <span className="gallery-item__label">{galleryImages[3].alt}</span>
               </div>
+              <div className="gallery-item">
+                <img src={galleryImages[4].src} alt={galleryImages[4].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
+                <span className="gallery-item__label">{galleryImages[4].alt}</span>
+              </div>
             </div>
           </div>
         </section>
@@ -2042,7 +2064,6 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           <div className="feedback-grid">
             {feedbacks.map((fb, idx) => (
               <div key={idx} className="feedback-card reveal" ref={addToRefs}>
-                <span className="feedback-card__quote">"</span>
                 <div className="feedback-card__header">
                   <div className="feedback-card__avatar" style={{ backgroundColor: avatarColor(fb.name) }}>
                     {avatarInitials(fb.name)}

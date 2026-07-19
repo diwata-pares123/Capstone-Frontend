@@ -3,15 +3,6 @@ import { useEffect, useRef } from 'react'
 const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBookService }) => {
   const services = [
     {
-      key: 'pawlor',
-      title: 'Pawlor',
-      desc: 'Pet Grooming',
-      longDesc: 'Professional grooming services including baths, haircuts, nail trimming, and ear cleaning to keep your pets looking and feeling their best.',
-      icon: 'groom',
-      img: '/petgrooming.png',
-      features: ['Full Spa Treatment', 'Breed-Specific Styling', 'Nail & Ear Care'],
-    },
-    {
       key: 'pawtel',
       title: 'Pawtel',
       desc: 'Pet Hotel',
@@ -30,13 +21,13 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
       features: ['Group Play Sessions', 'Supervised Socialization', 'Rest Areas'],
     },
     {
-      key: 'pawvide',
-      title: 'Pawvide',
-      desc: 'Pet Essentials',
-      longDesc: 'High-quality food, toys, accessories, and supplies carefully curated to meet every pet\'s unique needs and preferences.',
-      icon: 'shop',
-      img: '/essentials.png',
-      features: ['Premium Food', 'Toys & Accessories', 'Health Supplements'],
+      key: 'pawlor',
+      title: 'Pawlor',
+      desc: 'Pet Grooming',
+      longDesc: 'Professional grooming services including baths, haircuts, nail trimming, and ear cleaning to keep your pets looking and feeling their best.',
+      icon: 'groom',
+      img: '/petgrooming.png',
+      features: ['Full Spa Treatment', 'Breed-Specific Styling', 'Nail & Ear Care'],
     },
     {
       key: 'pawcademy',
@@ -55,6 +46,15 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
       icon: 'vet',
       img: '/vetconsultation.png',
       features: ['Routine Check-ups', 'Vaccinations', 'Health Certificates'],
+    },
+    {
+      key: 'pawvide',
+      title: 'Pawvide',
+      desc: 'Pet Essentials',
+      longDesc: 'High-quality food, toys, accessories, and supplies carefully curated to meet every pet\'s unique needs and preferences.',
+      icon: 'shop',
+      img: '/essentials.png',
+      features: ['Premium Food', 'Toys & Accessories', 'Health Supplements'],
     },
   ]
 
@@ -86,10 +86,8 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
         onGoToService('shop')
       }
     } else if (serviceKey === 'daycare') {
-      if (isAuthenticated && onBookService) {
-        onBookService('daycare')
-      } else if (onGoToService) {
-        onGoToService('pawtel')
+      if (onGoToService) {
+        onGoToService('pawtect')
       }
     } else if (onGoToService) {
       onGoToService(serviceKey)
@@ -590,7 +588,7 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
                     className="service-card__btn"
                     onClick={() => handleServiceClick(svc.key)}
                   >
-                    {isAuthenticated ? 'Book Now' : 'Learn More'}
+                    {svc.key === 'daycare' ? 'Learn More' : isAuthenticated ? 'Book Now' : 'Learn More'}
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <line x1="5" y1="12" x2="19" y2="12" />
                       <polyline points="12 5 19 12 12 19" />

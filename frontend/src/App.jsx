@@ -8,6 +8,7 @@ import PawlorPage from './users_view/PawlorPage.jsx'
 import PawtelPage from './users_view/PawtelPage.jsx'
 import PawcademyPage from './users_view/PawcademyPage.jsx'
 import VetConsultationsPage from './users_view/VetConsultationsPage.jsx'
+import PawtectPage from './users_view/PawtectPage.jsx'
 import ShopPage, { products as allProducts } from './users_view/ShopPage.jsx'
 import CartPage from './users_view/CartPage.jsx'
 import CheckoutPage from './users_view/CheckoutPage.jsx'
@@ -86,7 +87,7 @@ function App() {
 
   // Redirect stale or removed views to landing
   useEffect(() => {
-    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking']
+    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking']
     if (!validViews.includes(view)) {
       setView('landing')
     }
@@ -428,7 +429,7 @@ function App() {
         pets,
       }
     }
-    if (view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'booking') {
+    if (view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'pawtect' || view === 'vet' || view === 'booking') {
       return {
         brandText: 'PAWSITIVE MAKATI CITY',
         onBrandClick: () => setView('landing'),
@@ -503,14 +504,14 @@ function App() {
     return null
   }, [view, isAuthenticated, pets])
 
-  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
+  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'pawtect' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
   return (
     <>
       <LoadingScreen />
       {showNavbar && navbarProps && <Navbar {...navbarProps} userName={userName} />}
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <LandingPage isAuthenticated={isAuthenticated} onGoToServices={() => setView('services')} onRequireSignUp={() => setView('signup')} />
+          <LandingPage isAuthenticated={isAuthenticated} onGoToServices={() => setView('services')} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} />
         </AuthGuard>
       )}
       {view === 'login' && (
@@ -652,6 +653,11 @@ function App() {
       {view === 'pawtel' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <PawtelPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} onBookService={openBooking} />
+        </AuthGuard>
+      )}
+      {view === 'pawtect' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <PawtectPage onSwitchToServices={() => setView('services')} isAuthenticated={isAuthenticated} onBookService={openBooking} />
         </AuthGuard>
       )}
       {view === 'pawcademy' && (
