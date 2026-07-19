@@ -360,6 +360,200 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
           color: var(--teal);
         }
 
+        /* Meet the Team Section */
+        .about-team {
+          margin-bottom: 3rem;
+        }
+
+        .about-team__card {
+          background: var(--white);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-md);
+          border: 1px solid rgba(0,0,0,0.04);
+          overflow: hidden;
+        }
+
+        .about-team__header {
+          padding: 2.5rem 2.5rem 1.5rem;
+          text-align: center;
+          background: linear-gradient(180deg, rgba(201,169,110,0.08) 0%, transparent 100%);
+        }
+
+        .about-team__brand {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.4rem;
+          color: var(--gold);
+          font-size: 0.8rem;
+          font-weight: 700;
+          letter-spacing: 1.5px;
+          text-transform: uppercase;
+          margin-bottom: 0.75rem;
+        }
+
+        .about-team__brand-icon {
+          width: 16px;
+          height: 16px;
+        }
+
+        .about-team__title {
+          font-size: 2.2rem;
+          font-weight: 800;
+          color: var(--teal);
+          margin-bottom: 0.75rem;
+          letter-spacing: 0.5px;
+        }
+
+        .about-team__subtitle {
+          font-size: 1rem;
+          color: var(--text-light);
+          max-width: 560px;
+          margin: 0 auto;
+          line-height: 1.7;
+        }
+
+        .about-team__body {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 2.5rem;
+          padding: 1.5rem 2.5rem 2.5rem;
+          align-items: center;
+        }
+
+        .about-team__roles {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+
+        .about-team__role {
+          display: flex;
+          align-items: flex-start;
+          gap: 1rem;
+          padding: 1.25rem;
+          border-radius: var(--radius-md);
+          background: var(--cream);
+          border: 1px solid rgba(201,169,110,0.12);
+          transition: all 0.3s ease;
+        }
+
+        .about-team__role:hover {
+          transform: translateY(-3px);
+          box-shadow: var(--shadow-sm);
+          border-color: rgba(201,169,110,0.25);
+        }
+
+        .about-team__role-icon {
+          width: 52px;
+          height: 52px;
+          flex-shrink: 0;
+          border-radius: 50%;
+          background: var(--white);
+          color: var(--gold);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: var(--shadow-sm);
+        }
+
+        .about-team__role-content {
+          flex: 1;
+        }
+
+        .about-team__role-name {
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: var(--teal);
+          margin-bottom: 0.35rem;
+        }
+
+        .about-team__role-desc {
+          font-size: 0.9rem;
+          color: var(--text-light);
+          line-height: 1.6;
+          margin-bottom: 0.75rem;
+        }
+
+        .about-team__role-tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.5rem;
+        }
+
+        .about-team__role-tag {
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: var(--gold);
+          background: rgba(201,169,110,0.12);
+          padding: 0.3rem 0.7rem;
+          border-radius: 999px;
+        }
+
+        .about-team__visual {
+          position: relative;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+        }
+
+        .about-team__visual::before {
+          content: '';
+          position: absolute;
+          inset: -1rem;
+          background: linear-gradient(135deg, rgba(11,60,63,0.06) 0%, rgba(201,169,110,0.08) 100%);
+          border-radius: var(--radius-lg);
+          z-index: 0;
+        }
+
+        .about-team__image {
+          position: relative;
+          z-index: 1;
+          width: 100%;
+          height: auto;
+          max-height: 420px;
+          object-fit: cover;
+          border-radius: var(--radius-md);
+          box-shadow: var(--shadow-md);
+          border: 1px solid rgba(0,0,0,0.04);
+          transition: transform 0.4s ease, box-shadow 0.4s ease;
+        }
+
+        .about-team__image:hover {
+          transform: translateY(-4px) scale(1.01);
+          box-shadow: var(--shadow-lg);
+        }
+
+        @media (max-width: 768px) {
+          .about-team__header {
+            padding: 1.75rem 1.5rem 1rem;
+          }
+          .about-team__title {
+            font-size: 1.6rem;
+          }
+          .about-team__subtitle {
+            font-size: 0.95rem;
+          }
+          .about-team__body {
+            grid-template-columns: 1fr;
+            gap: 1.75rem;
+            padding: 1rem 1.5rem 1.75rem;
+          }
+          .about-team__role {
+            padding: 1rem;
+          }
+          .about-team__role-icon {
+            width: 44px;
+            height: 44px;
+          }
+          .about-team__role-name {
+            font-size: 0.95rem;
+          }
+          .about-team__image {
+            max-height: 300px;
+          }
+        }
+
         /* FAQ Section */
         .about-faq {
           margin-bottom: 3rem;
@@ -617,6 +811,80 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
               </div>
             </div>
           </div>
+
+          <section className="about-team reveal" ref={addToRefs}>
+            <div className="about-team__card">
+              <div className="about-team__header">
+                <div className="about-team__brand">
+                  <svg className="about-team__brand-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C9 2 7 4 7 6c0 2 2 3 2 3s-1 1-1 2c0 1 1 2 1 2s-.5 1-1 1.5c-.5.5-1 1-1 1.5 0 1 1 1.5 2 1.5.5 0 1-.5 1.5-1 .5-.5 1-1 1-1s.5.5 1 1c.5.5 1 1 1.5 1 1 0 2-.5 2-1.5 0-.5-.5-1-1-1.5-.5-.5-1-1-1-1.5 0 0 1-1 1-2 0-1-1-2-1-2s2-1 2-3c0-2-2-4-5-4z" />
+                  </svg>
+                  PAWSITIVE
+                </div>
+                <h2 className="about-team__title">Meet Our Staff</h2>
+                <p className="about-team__subtitle">
+                  A dedicated team of pet lovers committed to making every visit safe, comfortable, and memorable.
+                </p>
+              </div>
+              <div className="about-team__body">
+                <div className="about-team__roles">
+                  <div className="about-team__role">
+                    <div className="about-team__role-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                      </svg>
+                    </div>
+                    <div className="about-team__role-content">
+                      <div className="about-team__role-name">Consultant</div>
+                      <p className="about-team__role-desc">Provides expert guidance and personalized care recommendations for your pet.</p>
+                      <div className="about-team__role-tags">
+                        <span className="about-team__role-tag">reliable</span>
+                        <span className="about-team__role-tag">gentle</span>
+                        <span className="about-team__role-tag">dependable</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="about-team__role">
+                    <div className="about-team__role-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a10 10 0 0 1 4.6 1.2l.7.4h.4a6.48 6.48 0 0 1 2.7 2.2 8.38 8.38 0 0 1 1.2 4.6v.5z" />
+                      </svg>
+                    </div>
+                    <div className="about-team__role-content">
+                      <div className="about-team__role-name">Concierge</div>
+                      <p className="about-team__role-desc">Ensures a smooth, welcoming experience from booking to checkout.</p>
+                      <div className="about-team__role-tags">
+                        <span className="about-team__role-tag">approachable</span>
+                        <span className="about-team__role-tag">efficient</span>
+                        <span className="about-team__role-tag">proactive</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="about-team__role">
+                    <div className="about-team__role-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17 8a4 4 0 0 0-4 4 4 4 0 0 0-4-4 4 4 0 0 0-4 4c0 3 4 7 8 9 4-2 8-6 8-9a4 4 0 0 0-4-4z" />
+                        <path d="M12 12v9" />
+                      </svg>
+                    </div>
+                    <div className="about-team__role-content">
+                      <div className="about-team__role-name">Groomer</div>
+                      <p className="about-team__role-desc">Delivers professional grooming with a gentle, detail-oriented touch.</p>
+                      <div className="about-team__role-tags">
+                        <span className="about-team__role-tag">skilled</span>
+                        <span className="about-team__role-tag">patient</span>
+                        <span className="about-team__role-tag">meticulous</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="about-team__visual">
+                  <img src="/staff2.png" alt="Pawsitive team at work" className="about-team__image" />
+                </div>
+              </div>
+            </div>
+          </section>
 
           <section className="about-faq reveal" ref={(el) => { addToRefs(el); faqSectionRef.current = el }}>
             <h2 className="about-faq__title">FAQ — General Questions</h2>
