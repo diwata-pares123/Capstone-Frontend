@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PetIcon } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
 
 const CheckIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -797,12 +797,12 @@ const PetTrackingPage = ({ pet, onBack }) => {
 
           <div className="tracking-hero-card">
             <div className="tracking-hero-card__left">
-              <div className="tracking-hero-card__avatar">
-                <div className="tracking-hero-card__image">
+              <div className="tracking-hero-card__avatar" style={pet.image ? { background: pet.color || getPetColor(pet.id || pet.name) } : { background: '#f3f4f6' }}>
+                <div className="tracking-hero-card__image" style={pet.image ? {} : { background: '#f3f4f6', color: '#8a9bb0' }}>
                   {pet.image ? (
                     <img src={pet.image} alt={pet.name} />
                   ) : (
-                    <PetIcon type={pet.type} size={45} />
+                    <PetIcon type={pet.type} breed={pet.breed} size={45} />
                   )}
                 </div>
               </div>

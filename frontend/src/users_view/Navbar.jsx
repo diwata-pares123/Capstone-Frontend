@@ -49,10 +49,6 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
           font-weight: 600;
           color: #c9a96e;
           letter-spacing: 1px;
-          max-width: 160px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
         }
 
         .navbar__links {

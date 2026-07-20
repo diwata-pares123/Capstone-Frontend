@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PetIcon } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 
 const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems, onTrackPet }) => {
@@ -408,11 +408,11 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
             <span>Delete</span>
           </button>
           <div className="petprofile-hero__content">
-            <div className="petprofile-hero__image">
+            <div className="petprofile-hero__image" style={pet.image ? { background: pet.color || getPetColor(pet.id || pet.name) } : { background: '#f3f4f6', color: '#8a9bb0' }}>
               {pet.image ? (
                 <img src={pet.image} alt={pet.name} />
               ) : (
-                <PetIcon type={pet.type} size={80} />
+                <PetIcon type={pet.type} breed={pet.breed} size={80} />
               )}
             </div>
             <div className="petprofile-hero__info">
@@ -460,7 +460,7 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
                 </div>
                 <div className="petprofile-item">
                   <span className="petprofile-item__label">Age</span>
-                  <span className="petprofile-item__value">{pet.age}</span>
+                  <span className="petprofile-item__value">{formatPetAge(pet.age)}</span>
                 </div>
                 <div className="petprofile-item">
                   <span className="petprofile-item__label">Sex</span>

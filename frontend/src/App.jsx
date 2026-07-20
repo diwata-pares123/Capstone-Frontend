@@ -22,11 +22,15 @@ import Navbar from './users_view/Navbar.jsx'
 import AuthGuard from './users_view/AuthGuard.jsx'
 import SettingsPage from './users_view/SettingsPage.jsx'
 import BussOwnerView from './bussowner_view/BussOwnerView.jsx'
+import PetAttendantSettingsPage from './pet_attendant_view/PetAttendantSettingsPage.jsx'
+
 import FrontdeskView from './frontdesk_view/FrontdeskView.jsx'
 import GrommerAttendantView from './grommer_attendant_view/GrommerAttendantView.jsx'
 import ManagerView from './manager_view/ManagerView.jsx'
 import RoleSettingsPage from './dashboard/RoleSettingsPage.jsx'
+import PetAttendantSettingsPage from './pet_attendant_view/PetAttendantSettingsPage.jsx'
 import { defaultInventory } from './data/inventoryData.js'
+
 import { bookings as initialBookings } from './data/dashboardData.js'
 import { demoAccounts } from './utils/accounts.js'
 
@@ -40,6 +44,8 @@ function App() {
   const [role, setRole] = useState(() => localStorage.getItem('role') || null)
   const [userName, setUserName] = useState(() => localStorage.getItem('userName') || '')
   const [returnTo, setReturnTo] = useState('landing')
+  const [userEmail, setUserEmail] = useState(() => localStorage.getItem('currentUserEmail') || '')
+
   const [pets, setPets] = useState(() => {
     try {
       const user = localStorage.getItem('userName') || ''
@@ -111,6 +117,15 @@ function App() {
       localStorage.removeItem('userName')
     }
   }, [userName])
+
+  useEffect(() => {
+    if (userEmail) {
+      localStorage.setItem('currentUserEmail', userEmail)
+    } else {
+      localStorage.removeItem('currentUserEmail')
+    }
+  }, [userEmail])
+
 
   useEffect(() => {
     if (!userName) {
@@ -213,6 +228,8 @@ function App() {
     setIsAuthenticated(true)
     setRole(account.role)
     setUserName(account.name || '')
+    setUserEmail(account.email || '')
+
 
     const roleViewMap = {
       manager: 'manager',
@@ -581,9 +598,14 @@ function App() {
           <MyPetPage 
             pets={pets}
             onAddPet={(newPet) => {
+              const now = new Date()
+              const pad = (n) => String(n).padStart(2, '0')
+              const datePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
+              const timePart = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+              const randPart = Math.random().toString(36).substr(2, 4).toUpperCase()
               const petWithId = {
                 ...newPet,
-                id: Date.now().toString(),
+                id: `PET-${datePart}-${timePart}-${randPart}`,
                 color: '#0b3c3f'
               }
               setPets([...pets, petWithId])
@@ -682,12 +704,13 @@ function App() {
       )}
       {view === 'grommer_attendant' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <GrommerAttendantView
+            <GrommerAttendantView
             userName={userName}
             role={role}
             onLogout={handleLogout}
-            onSettings={() => setView('settings')}
+            onSettings={() => setView('grommer_attendant_settings')}
             inventory={inventory}
+            onAdjustInventoryStock={handleAdjustInventoryStock}
           />
         </AuthGuard>
       )}

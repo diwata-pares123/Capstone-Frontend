@@ -1,6 +1,6 @@
 const statusStyles = {
   upcoming: { bg: '#e6f4f1', color: '#0b3c3f' },
-  'in progress': { bg: '#fff6e5', color: '#b36d00' },
+  'in progress': { bg: '#e3f2fd', color: '#1565c0' },
   completed: { bg: '#e6f6e8', color: '#2e7d32' },
   cancelled: { bg: '#ffebee', color: '#c62828' },
   'checked in': { bg: '#e3f2fd', color: '#1565c0' },

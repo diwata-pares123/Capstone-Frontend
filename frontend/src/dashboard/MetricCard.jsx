@@ -1,4 +1,37 @@
-const MetricCard = ({ label, value, icon }) => {
+const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '', imageSize = '24px', iconColor = 'gold' }) => {
+  const getIconFilter = (color) => {
+    const colorMap = {
+      blue: 'invert(58%) sepia(23%) saturate(800%) hue-rotate(174deg) brightness(103%) contrast(92%)',
+      green: 'invert(60%) sepia(15%) saturate(780%) hue-rotate(84deg) brightness(102%) contrast(90%)',
+      gold: 'invert(56%) sepia(39%) saturate(700%) hue-rotate(8deg) brightness(95%) contrast(90%)',
+    }
+
+    return colorMap[color] || colorMap.gold
+  }
+
+  const getIconBg = (color) => {
+    const colorMap = {
+      blue: 'rgba(82, 150, 220, 0.16)',
+      green: 'rgba(92, 184, 92, 0.16)',
+      gold: 'rgba(201, 169, 110, 0.15)',
+    }
+
+    return colorMap[color] || colorMap.gold
+  }
+
+  const renderIcon = () => {
+    if (iconType === 'image') {
+      const filter = getIconFilter(iconColor)
+      return <img src={iconSrc} alt={iconAlt} className="metric-card__image" style={{ width: imageSize, height: imageSize, filter: `brightness(0) saturate(100%) ${filter}` }} />
+    }
+
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {icon}
+      </svg>
+    )
+  }
+
   return (
     <>
       <style>{`
@@ -27,6 +60,9 @@ const MetricCard = ({ label, value, icon }) => {
           width: 24px;
           height: 24px;
         }
+        .metric-card__image {
+          object-fit: contain;
+        }
         .metric-card__value {
           font-size: 1.75rem;
           font-weight: 800;
@@ -41,10 +77,8 @@ const MetricCard = ({ label, value, icon }) => {
         }
       `}</style>
       <div className="metric-card">
-        <div className="metric-card__icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {icon}
-          </svg>
+        <div className="metric-card__icon" style={{ background: getIconBg(iconColor) }}>
+          {renderIcon()}
         </div>
         <div>
           <div className="metric-card__value">{value}</div>
