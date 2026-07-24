@@ -421,46 +421,6 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           animation-delay: 2s;
         }
 
-        .hero-scroll {
-          position: absolute;
-          bottom: 2rem;
-          left: 50%;
-          transform: translateX(-50%);
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 0.5rem;
-          color: rgba(255,255,255,0.5);
-          font-size: 0.8rem;
-          animation: fadeInUp 1s ease-out 1s both;
-        }
-
-        .hero-scroll__dot {
-          width: 24px;
-          height: 36px;
-          border: 2px solid rgba(255,255,255,0.3);
-          border-radius: 12px;
-          position: relative;
-        }
-
-        .hero-scroll__dot::after {
-          content: '';
-          position: absolute;
-          top: 6px;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 4px;
-          height: 8px;
-          background: rgba(255,255,255,0.6);
-          border-radius: 2px;
-          animation: scrollBounce 2s infinite;
-        }
-
-        @keyframes scrollBounce {
-          0%, 100% { top: 6px; opacity: 1; }
-          50% { top: 16px; opacity: 0.3; }
-        }
-
         /* ========== TRUST BAR ========== */
         .trust-bar {
           background: var(--white);
@@ -1734,10 +1694,6 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             </div>
           </div>
 
-          <div className="hero-scroll">
-            <div className="hero-scroll__dot" />
-            <span>Scroll to explore</span>
-          </div>
         </section>
 
         {/* ========== TRUST BAR ========== */}

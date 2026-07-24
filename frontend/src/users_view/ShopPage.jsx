@@ -7,16 +7,8 @@ const categories = [
   'Pawvide Pet Food Boosters',
 ]
 
-const sortOptions = [
-  { value: 'default', label: 'Featured' },
-  { value: 'price-low', label: 'Price: Low to High' },
-  { value: 'price-high', label: 'Price: High to Low' },
-  { value: 'name-az', label: 'Name: A to Z' },
-  { value: 'name-za', label: 'Name: Z to A' },
-]
-
 export const products = [
-  { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 720.00, rating: 5, image: '/products/pawvide-rabbit.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
+  { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 720.00, rating: 5, image: '/products/pawvide-rabbit.png', badge: 'Sale', category: 'Pawvide Fresh Pet Meals' },
   { id: 2, name: "Pawvide Buffalo Pet Food 500g", price: 390.00, rating: 5, image: '/products/pawvide-buffalo.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
   { id: 3, name: "Pawvide Salmon Pet Food 500g", price: 390.00, rating: 5, image: '/products/pawvide-salmon.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
   { id: 4, name: "Pawvide Chicken Pet Food 500g", price: 280.00, rating: 5, image: '/products/pawvide-chicken.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
@@ -58,7 +50,6 @@ const StarRating = ({ rating }) => (
 const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleWishlist, onGoToCart, onRemoveFromCart }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
-  const [sortBy, setSortBy] = useState('default')
   const [priceMin, setPriceMin] = useState('')
   const [priceMax, setPriceMax] = useState('')
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
@@ -85,15 +76,8 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
     const max = parseFloat(priceMax)
     if (!isNaN(min)) result = result.filter((p) => p.price >= min)
     if (!isNaN(max)) result = result.filter((p) => p.price <= max)
-    switch (sortBy) {
-      case 'price-low': result.sort((a, b) => a.price - b.price); break
-      case 'price-high': result.sort((a, b) => b.price - a.price); break
-      case 'name-az': result.sort((a, b) => a.name.localeCompare(b.name)); break
-      case 'name-za': result.sort((a, b) => b.name.localeCompare(a.name)); break
-      default: break
-    }
     return result
-  }, [activeCategory, searchQuery, sortBy, priceMin, priceMax])
+  }, [activeCategory, searchQuery, priceMin, priceMax])
 
   const activeFilters = []
   if (activeCategory !== 'All') activeFilters.push({ type: 'category', label: activeCategory })
@@ -134,7 +118,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
     )
     revealRefs.current.forEach((el) => el && observer.observe(el))
     return () => observer.disconnect()
-  }, [filteredProducts])
+  }, [productsToDisplay])
 
   const addToRefs = (el) => {
     if (el && !revealRefs.current.includes(el)) revealRefs.current.push(el)
@@ -317,7 +301,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
 
         .shop-search__input {
           width: 100%;
-          padding: 0.85rem 1rem 0.85rem 2.75rem;
+          padding: 0.85rem 1rem 0.85rem 2.35rem;
           border: none;
           font-size: 0.95rem;
           font-family: inherit;
@@ -330,45 +314,13 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
 
         .shop-search__icon {
           position: absolute;
-          left: 1rem;
+          left: 0.85rem;
           top: 50%;
           transform: translateY(-50%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
           color: var(--gold);
-          pointer-events: none;
-        }
-
-        .shop-search__divider {
-          width: 1px;
-          height: 28px;
-          background: #eee;
-          flex-shrink: 0;
-        }
-
-        .shop-sort {
-          position: relative;
-          flex-shrink: 0;
-        }
-
-        .shop-sort__select {
-          appearance: none;
-          -webkit-appearance: none;
-          background: transparent;
-          border: none;
-          padding: 0.85rem 2.25rem 0.85rem 1rem;
-          font-size: 0.9rem;
-          font-family: inherit;
-          color: #555;
-          cursor: pointer;
-          outline: none;
-          min-width: 140px;
-        }
-
-        .shop-sort__arrow {
-          position: absolute;
-          right: 0.85rem;
-          top: 50%;
-          transform: translateY(-50%);
-          color: #888;
           pointer-events: none;
         }
 
@@ -676,6 +628,16 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           box-shadow: var(--shadow-sm);
         }
 
+        .product-card__badge--new {
+          background: var(--teal);
+          color: var(--white);
+        }
+
+        .product-card__badge--sale {
+          background: #dc2626;
+          color: var(--white);
+        }
+
         .product-card__body {
           padding: 1.25rem;
           display: flex;
@@ -822,14 +784,6 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
             border-radius: 999px;
           }
 
-          .shop-search__divider {
-            display: none;
-          }
-
-          .shop-sort {
-            display: none;
-          }
-
           .shop-mobile-filter-btn {
             display: flex;
           }
@@ -906,23 +860,6 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <span className="shop-search__divider" />
-              <div className="shop-sort">
-                <select
-                  className="shop-sort__select"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                >
-                  {sortOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-                <span className="shop-sort__arrow">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </span>
-              </div>
             </div>
 
             <button
@@ -997,7 +934,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
               <div className="products-meta">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                   <p className="products-count">
-                    <span>{showWishlist ? wishlist.size : productsToDisplay.length}</span> 
+                    <span>{showWishlist ? wishlist.size : productsToDisplay.length}</span>{' '}
                     {showWishlist ? 'item' : 'product'}{(showWishlist ? wishlist.size : productsToDisplay.length) !== 1 ? 's' : ''} {showWishlist ? 'in wishlist' : 'found'}
                   </p>
                   <button
@@ -1076,7 +1013,9 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                           </svg>
                         </div>
                         {product.badge && (
-                          <span className="product-card__badge">{product.badge}</span>
+                          <span className={`product-card__badge product-card__badge--${product.badge.toLowerCase()}`}>
+                            {product.badge}
+                          </span>
                         )}
                       </div>
 
@@ -1113,10 +1052,10 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
         {showNotification && (
           <div style={{
             position: 'fixed',
-            bottom: '2rem',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'linear-gradient(135deg, var(--teal) 0%, var(--teal-light) 100%)',
+            top: '5rem',
+            right: '2rem',
+            transform: 'translateX(0)',
+            background: 'linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%)',
             color: 'var(--white)',
             padding: '1rem 1.5rem',
             borderRadius: '999px',

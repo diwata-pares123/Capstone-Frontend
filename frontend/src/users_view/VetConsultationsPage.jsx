@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Ambulance, Apple, Baby, Building2, ClipboardCheck, DollarSign, Handshake, Heart, Hospital, Image, Microscope, Pill, ScanSearch, Search, Stethoscope, Syringe, User } from 'lucide-react'
+import BackButton from '../components/BackButton.jsx'
 
 const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
@@ -104,6 +105,7 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
           bottom: -20%; left: -5%;
           animation: float 10s ease-in-out infinite reverse;
         }
+
 
         .vet-hero__content {
           position: relative;
@@ -366,6 +368,7 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
         <section className="vet-hero">
           <div className="vet-hero__blob vet-hero__blob--1" />
           <div className="vet-hero__blob vet-hero__blob--2" />
+          <BackButton onClick={onSwitchToServices} />
           <div className="vet-hero__content">
             <h1 className="vet-hero__title">Vet Consultations</h1>
             <p className="vet-hero__subtitle">Professional Veterinary Care & Health Services</p>

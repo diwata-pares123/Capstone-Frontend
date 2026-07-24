@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Calendar, Cat, ClipboardList, Dog, FileText, Paperclip, PawPrint, ShoppingCart, Sparkles } from 'lucide-react'
+import BackButton from '../components/BackButton.jsx'
 
 const serviceConfig = {
   pawlor: {
@@ -266,12 +267,15 @@ Date Signed: _______________________
           to { opacity: 1; transform: translateY(0); }
         }
 
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
         .booking-page {
           min-height: 100vh;
           background: var(--cream);
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
           color: var(--text);
         }
+
         .booking-header {
           position: relative;
           background: linear-gradient(135deg, var(--teal-dark) 0%, var(--teal) 50%, var(--teal-light) 100%);
@@ -279,6 +283,7 @@ Date Signed: _______________________
           padding: 4rem 2rem;
           text-align: center;
           overflow: hidden;
+          border: none;
         }
         .booking-header__blob {
           position: absolute;
@@ -298,21 +303,6 @@ Date Signed: _______________________
           bottom: -20%; left: -5%;
           animation: float 10s ease-in-out infinite reverse;
         }
-        .booking-header__back {
-          position: absolute;
-          top: 1.5rem;
-          left: 1.5rem;
-          z-index: 2;
-          background: rgba(255,255,255,0.15);
-          border: none;
-          color: var(--white);
-          padding: 0.5rem 1rem;
-          border-radius: 999px;
-          cursor: pointer;
-          font-weight: 600;
-          transition: background 0.2s;
-        }
-        .booking-header__back:hover { background: rgba(255,255,255,0.25); }
         .booking-header__content {
           position: relative;
           z-index: 1;
@@ -639,7 +629,7 @@ Date Signed: _______________________
         <header className="booking-header">
           <div className="booking-header__blob booking-header__blob--1" />
           <div className="booking-header__blob booking-header__blob--2" />
-          <button className="booking-header__back" onClick={onBack}>← Back</button>
+          <BackButton onClick={onBack} />
           <div className="booking-header__content">
             <h1 className="booking-header__title">{config.title}</h1>
             <p className="booking-header__subtitle">Choose a date, time, and pet for your appointment</p>

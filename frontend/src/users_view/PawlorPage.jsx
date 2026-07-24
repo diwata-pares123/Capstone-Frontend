@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Bath, CircleDot, FlaskConical, Heart, Scissors, Smile, Sparkles, Stethoscope, User } from 'lucide-react'
+import BackButton from '../components/BackButton.jsx'
 
 const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => {
   const revealRefs = useRef([])
@@ -104,6 +105,7 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
           bottom: -20%; left: -5%;
           animation: float 10s ease-in-out infinite reverse;
         }
+
 
         .pawlor-hero__content {
           position: relative;
@@ -366,6 +368,7 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
         <section className="pawlor-hero">
           <div className="pawlor-hero__blob pawlor-hero__blob--1" />
           <div className="pawlor-hero__blob pawlor-hero__blob--2" />
+          <BackButton onClick={onSwitchToServices} />
           <div className="pawlor-hero__content">
             <h1 className="pawlor-hero__title">Pawlor</h1>
             <p className="pawlor-hero__subtitle">Professional Pet Grooming Excellence</p>

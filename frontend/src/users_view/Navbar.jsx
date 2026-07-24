@@ -13,15 +13,13 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
           padding: 0 2.5rem;
           height: 72px;
           box-sizing: border-box;
-          background: rgba(0, 79, 73, 0.95);
-          border-bottom: 1px solid rgba(255,255,255,0.1);
+          background: rgba(0, 79, 73, 1);
+          border-bottom: none;
           position: fixed;
           top: 0;
           left: 0;
           right: 0;
           z-index: 1000;
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
         }
 
@@ -254,7 +252,7 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
             flex-direction: column;
             padding: 1rem 1.25rem;
             gap: 1rem;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+            border-bottom: none;
           }
 
           .navbar__right {
@@ -267,7 +265,7 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
             flex-direction: column;
             padding: 0 1.25rem 1rem;
             gap: 1rem;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+            border-bottom: none;
           }
 
           .navbar__links.open,

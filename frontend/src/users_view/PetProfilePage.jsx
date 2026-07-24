@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PetIcon } from '../utils/petIcons.jsx'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
+import BackButton from '../components/BackButton.jsx'
 
 const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems, onTrackPet }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -69,26 +70,6 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
           padding: 2rem;
           position: relative;
           overflow: hidden;
-        }
-
-        .petprofile-hero__back {
-          position: absolute;
-          top: 1.5rem;
-          left: 1.5rem;
-          background: rgba(255,255,255,0.12);
-          border: 1px solid rgba(255,255,255,0.2);
-          color: var(--white);
-          border-radius: 999px;
-          padding: 0.4rem 1rem;
-          font-size: 0.9rem;
-          cursor: pointer;
-          transition: all 0.3s;
-          font-family: inherit;
-        }
-
-        .petprofile-hero__back:hover {
-          background: rgba(255,255,255,0.25);
-          transform: translateX(-3px);
         }
 
         .petprofile-hero__delete {
@@ -396,7 +377,7 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
 
       <div className="petprofile-page">
         <div className="petprofile-hero">
-          <button className="petprofile-hero__back" onClick={onBack}>← Back</button>
+          <BackButton onClick={onBack} />
           <button className="petprofile-hero__delete" onClick={handleDeleteClick}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="3 6 5 6 21 6" />

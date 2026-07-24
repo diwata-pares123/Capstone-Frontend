@@ -4,57 +4,39 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
   const services = [
     {
       key: 'pawtel',
-      title: 'Pawtel',
-      desc: 'Pet Hotel',
-      longDesc: 'A cozy home away from home with premium boarding suites, supervised play areas, and 24/7 staff monitoring for your peace of mind.',
-      icon: 'hotel',
+      title: 'Pet Hotel',
+      desc: 'A cozy home away from home with premium boarding and 24/7 staff monitoring.',
       img: '/pethotel.png',
-      features: ['Private Suites', 'Supervised Playtime', '24/7 Monitoring'],
     },
     {
       key: 'daycare',
-      title: 'Pawtect',
-      desc: 'Pet Daycare',
-      longDesc: 'A fun, safe, and supervised daytime environment where your pet can socialize, play, and relax while you are away.',
-      icon: 'daycare',
+      title: 'Pet Daycare',
+      desc: 'A fun, safe, and supervised daytime environment for your pet to play and socialize.',
       img: '/petdaycare.png',
-      features: ['Group Play Sessions', 'Supervised Socialization', 'Rest Areas'],
     },
     {
       key: 'pawlor',
-      title: 'Pawlor',
-      desc: 'Pet Grooming',
-      longDesc: 'Professional grooming services including baths, haircuts, nail trimming, and ear cleaning to keep your pets looking and feeling their best.',
-      icon: 'groom',
+      title: 'Pet Grooming',
+      desc: 'Professional grooming to keep your pets looking and feeling their best.',
       img: '/petgrooming.png',
-      features: ['Full Spa Treatment', 'Breed-Specific Styling', 'Nail & Ear Care'],
     },
     {
       key: 'pawcademy',
-      title: 'Pawcademy',
-      desc: 'Pet Training',
-      longDesc: 'Expert trainers using positive reinforcement techniques to teach obedience, socialization, and fun tricks for lasting good behavior.',
-      icon: 'train',
+      title: 'Pet Training',
+      desc: 'Expert trainers using positive reinforcement for lasting good behavior.',
       img: '/pettraining.png',
-      features: ['Obedience Training', 'Socialization', 'Trick Classes'],
     },
     {
       key: 'vet',
-      title: 'Vet Consultations',
-      desc: 'Consultations & Vaccinations',
-      longDesc: 'Licensed veterinarians providing compassionate medical care, routine check-ups, vaccinations, and health consultations.',
-      icon: 'vet',
+      title: 'Vet Consultation',
+      desc: 'Licensed veterinarians providing compassionate, expert medical care.',
       img: '/vetconsultation.png',
-      features: ['Routine Check-ups', 'Vaccinations', 'Health Certificates'],
     },
     {
       key: 'pawvide',
-      title: 'Pawvide',
-      desc: 'Pet Essentials',
-      longDesc: 'High-quality food, toys, accessories, and supplies carefully curated to meet every pet\'s unique needs and preferences.',
-      icon: 'shop',
+      title: 'Pet Essentials',
+      desc: 'High-quality food, toys, and supplies curated for your pet\'s needs.',
       img: '/essentials.png',
-      features: ['Premium Food', 'Toys & Accessories', 'Health Supplements'],
     },
   ]
 
@@ -91,59 +73,6 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
       }
     } else if (onGoToService) {
       onGoToService(serviceKey)
-    }
-  }
-
-  const getIcon = (name) => {
-    switch (name) {
-      case 'groom':
-        return (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="6" cy="6" r="3" />
-            <circle cx="6" cy="18" r="3" />
-            <line x1="20" y1="4" x2="8.12" y2="15.88" />
-            <line x1="14.47" y1="14.48" x2="20" y2="20" />
-            <line x1="8.12" y1="8.12" x2="12" y2="12" />
-          </svg>
-        )
-      case 'hotel':
-        return (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            <polyline points="9 22 9 12 15 12 15 22" />
-          </svg>
-        )
-      case 'daycare':
-        return (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="5" />
-            <path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42m12.72-12.72 1.42-1.42" />
-          </svg>
-        )
-      case 'shop':
-        return (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
-          </svg>
-        )
-      case 'train':
-        return (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M8 12h8" />
-            <path d="M12 8v8" />
-          </svg>
-        )
-      case 'vet':
-        return (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-          </svg>
-        )
-      default:
-        return null
     }
   }
 
@@ -317,7 +246,7 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
 
         .service-card__image-wrap {
           width: 100%;
-          aspect-ratio: 16 / 10;
+          aspect-ratio: 4 / 3;
           background: linear-gradient(135deg, #f8f8f8, #f0f0f0);
           display: flex;
           align-items: center;
@@ -326,45 +255,15 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
           position: relative;
         }
 
-        .service-card__image-wrap::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(to top, rgba(11,60,63,0.4), transparent 60%);
-          opacity: 0;
-          transition: opacity 0.3s;
-        }
-
-        .service-card:hover .service-card__image-wrap::after {
-          opacity: 1;
-        }
-
         .service-card__image {
           width: 100%;
           height: 100%;
-          object-fit: contain;
+          object-fit: cover;
           transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-          padding: 0.75rem;
         }
 
         .service-card:hover .service-card__image {
           transform: scale(1.08);
-        }
-
-        .service-card__icon-float {
-          position: absolute;
-          top: 1rem;
-          right: 1rem;
-          width: 40px;
-          height: 40px;
-          background: var(--white);
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          box-shadow: var(--shadow-sm);
-          color: var(--gold);
-          z-index: 2;
         }
 
         .service-card__body {
@@ -375,17 +274,10 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
         }
 
         .service-card__title {
-          font-size: 1.2rem;
+          font-size: 1.15rem;
           font-weight: 700;
           color: var(--teal);
-          margin-bottom: 0.35rem;
-        }
-
-        .service-card__desc {
-          font-size: 0.9rem;
-          color: var(--gold);
-          font-weight: 600;
-          margin-bottom: 0.75rem;
+          margin-bottom: 0.5rem;
         }
 
         .service-card__text {
@@ -396,51 +288,22 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
           margin-bottom: 1rem;
         }
 
-        .service-card__features {
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-          margin-bottom: 1.25rem;
-        }
-
-        .service-feature {
+        .service-card__footer {
           display: flex;
           align-items: center;
-          gap: 0.5rem;
-          font-size: 0.85rem;
-          color: var(--text);
-        }
-
-        .service-feature__dot {
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-          background: var(--gold);
-          flex-shrink: 0;
-        }
-
-        .service-card__btn {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.5rem;
-          background: var(--teal);
-          color: var(--white);
-          border: none;
-          border-radius: 999px;
-          padding: 0.75rem 1.5rem;
+          gap: 0.35rem;
           font-size: 0.9rem;
           font-weight: 700;
-          cursor: pointer;
-          font-family: inherit;
-          transition: all 0.3s;
-          width: 100%;
+          color: var(--gold);
+          margin-top: auto;
         }
 
-        .service-card__btn:hover {
-          background: var(--teal-light);
-          transform: translateY(-2px);
-          box-shadow: var(--shadow-md);
+        .service-card__footer svg {
+          transition: transform 0.3s;
+        }
+
+        .service-card:hover .service-card__footer svg {
+          transform: translateX(5px);
         }
 
         /* ========== CTA ========== */
@@ -567,33 +430,20 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
         <main className="services-content">
           <div className="services-grid">
             {services.map((svc, idx) => (
-              <div key={svc.key} className={`service-card reveal reveal-delay-${(idx % 3) + 1}`} ref={addToRefs}>
+              <div key={svc.key} className={`service-card reveal reveal-delay-${(idx % 3) + 1}`} ref={addToRefs} onClick={() => handleServiceClick(svc.key)} style={{ cursor: 'pointer' }}>
                 <div className="service-card__image-wrap">
                   <img src={svc.img} alt={svc.title} className="service-card__image" onError={(e) => { e.target.style.display = 'none' }} />
-                  <div className="service-card__icon-float">{getIcon(svc.icon)}</div>
                 </div>
                 <div className="service-card__body">
                   <h3 className="service-card__title">{svc.title}</h3>
-                  <p className="service-card__desc">{svc.desc}</p>
-                  <p className="service-card__text">{svc.longDesc}</p>
-                  <div className="service-card__features">
-                    {svc.features.map((f, i) => (
-                      <div key={i} className="service-feature">
-                        <span className="service-feature__dot" />
-                        {f}
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    className="service-card__btn"
-                    onClick={() => handleServiceClick(svc.key)}
-                  >
-                    {svc.key === 'daycare' ? 'Learn More' : isAuthenticated ? 'Book Now' : 'Learn More'}
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <p className="service-card__text">{svc.desc}</p>
+                  <div className="service-card__footer">
+                    <span>Book now</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <line x1="5" y1="12" x2="19" y2="12" />
                       <polyline points="12 5 19 12 12 19" />
                     </svg>
-                  </button>
+                  </div>
                 </div>
               </div>
             ))}

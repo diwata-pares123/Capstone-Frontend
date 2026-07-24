@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PetIcon } from '../utils/petIcons.jsx'
+import BackButton from '../components/BackButton.jsx'
 
 const CheckIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -291,31 +292,6 @@ const PetTrackingPage = ({ pet, onBack }) => {
           padding: 2rem;
           position: relative;
           z-index: 1;
-        }
-
-        .tracking-back-btn {
-          background: rgba(255, 255, 255, 0.8);
-          border: 1px solid rgba(11, 60, 63, 0.1);
-          color: var(--teal);
-          font-size: 0.9rem;
-          font-weight: 700;
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.5rem;
-          padding: 0.6rem 1.1rem;
-          border-radius: 999px;
-          margin-bottom: 1.5rem;
-          font-family: inherit;
-          transition: all 0.3s;
-          backdrop-filter: blur(8px);
-          box-shadow: 0 2px 8px rgba(11, 60, 63, 0.06);
-        }
-
-        .tracking-back-btn:hover {
-          background: var(--white);
-          transform: translateX(-3px);
-          box-shadow: 0 4px 12px rgba(11, 60, 63, 0.1);
         }
 
         .tracking-hero-card {
@@ -793,7 +769,7 @@ const PetTrackingPage = ({ pet, onBack }) => {
         </svg>
 
         <div className="tracking-container">
-          <button className="tracking-back-btn" onClick={onBack}>← Back</button>
+          <BackButton onClick={onBack} />
 
           <div className="tracking-hero-card">
             <div className="tracking-hero-card__left">
