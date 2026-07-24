@@ -30,7 +30,6 @@ import FrontdeskView from './frontdesk_view/FrontdeskView.jsx'
 import GrommerAttendantView from './grommer_attendant_view/GrommerAttendantView.jsx'
 import ManagerView from './manager_view/ManagerView.jsx'
 import RoleSettingsPage from './dashboard/RoleSettingsPage.jsx'
-import PetAttendantSettingsPage from './pet_attendant_view/PetAttendantSettingsPage.jsx'
 import { defaultInventory } from './data/inventoryData.js'
 
 import { bookings as initialBookings } from './data/dashboardData.js'
