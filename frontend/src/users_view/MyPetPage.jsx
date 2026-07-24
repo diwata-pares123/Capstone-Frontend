@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Bird, Cat, Dog, PawPrint } from 'lucide-react'
-import { PetIcon } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
 
 const DOG_BREEDS = [
   'Akita', 'American Shorthair', 'Australian Shepherd', 'Abyssinian',
@@ -122,7 +122,12 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
       return
     }
 
-    const petId = `PET-${Math.random().toString(36).substr(2, 9).toUpperCase()}`
+    const now = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    const datePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
+    const timePart = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+    const randPart = Math.random().toString(36).substr(2, 4).toUpperCase()
+    const petId = `PET-${datePart}-${timePart}-${randPart}`
     const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`Pet ID: ${petId} | Name: ${formData.name}`)}`
 
     if (onAddPet) {
@@ -986,11 +991,11 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
               <div className="mypet-grid">
                 {displayPets.map((pet) => (
                   <div key={pet.id} className="pet-card reveal" ref={addToRefs} onClick={() => onViewPet(pet)}>
-                    <div className="pet-card__image">
+                    <div className="pet-card__image" style={pet.image ? { background: '#ffffff' } : { background: '#f3f4f6', color: '#8a9bb0' }}>
                       {pet.image ? (
                         <img src={pet.image} alt={pet.name} />
                       ) : (
-                        <PetIcon type={pet.type} size={40} />
+                        <PetIcon type={pet.type} breed={pet.breed} size={40} />
                       )}
                     </div>
                     <div className="pet-card__info">
