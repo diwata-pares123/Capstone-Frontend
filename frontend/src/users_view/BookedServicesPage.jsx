@@ -11,9 +11,8 @@ const statusStyles = {
 
 const getStatusStyle = (status) => statusStyles[status] || { bg: 'rgba(102,102,102,0.1)', color: '#666', label: status }
 
-const BookedServicesPage = ({ bookings = [], onRemoveBooking }) => {
+const BookedServicesPage = ({ bookings = [], onRemoveBooking, onViewBooking }) => {
   const [filter, setFilter] = useState('All')
-  const [selectedBooking, setSelectedBooking] = useState(null)
 
   const filteredBookings = filter === 'All'
     ? bookings
@@ -387,103 +386,6 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking }) => {
           margin-bottom: 0.5rem;
         }
 
-        .booking-modal-overlay {
-          position: fixed;
-          inset: 0;
-          background: rgba(0, 0, 0, 0.5);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 1000;
-          padding: 1rem;
-        }
-
-        .booking-modal {
-          background: var(--white);
-          border-radius: var(--radius-md);
-          box-shadow: var(--shadow-lg);
-          padding: 2rem;
-          max-width: 480px;
-          width: 100%;
-          max-height: 90vh;
-          overflow-y: auto;
-        }
-
-        .booking-modal__header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 1.5rem;
-        }
-
-        .booking-modal__title {
-          font-size: 1.25rem;
-          font-weight: 800;
-          color: var(--teal);
-        }
-
-        .booking-modal__close {
-          background: none;
-          border: none;
-          font-size: 1.5rem;
-          cursor: pointer;
-          color: var(--text-light);
-        }
-
-        .booking-modal__row {
-          display: flex;
-          justify-content: space-between;
-          padding: 0.75rem 0;
-          border-bottom: 1px solid rgba(0,0,0,0.06);
-          font-size: 0.95rem;
-        }
-
-        .booking-modal__label {
-          color: var(--text-light);
-        }
-
-        .booking-modal__value {
-          font-weight: 600;
-          color: var(--teal);
-          text-align: right;
-        }
-
-        .booking-modal__actions {
-          display: flex;
-          gap: 0.75rem;
-          margin-top: 1.5rem;
-        }
-
-        .booking-modal__btn {
-          flex: 1;
-          padding: 0.85rem;
-          border-radius: 999px;
-          border: none;
-          font-weight: 700;
-          cursor: pointer;
-          font-family: inherit;
-          transition: all 0.2s;
-        }
-
-        .booking-modal__btn--remove {
-          background: #e76f51;
-          color: var(--white);
-        }
-
-        .booking-modal__btn--remove:hover {
-          background: #d65a3b;
-        }
-
-        .booking-modal__btn--close {
-          background: var(--cream);
-          color: var(--text);
-          border: 1px solid var(--border);
-        }
-
-        .booking-modal__btn--close:hover {
-          border-color: var(--teal);
-          color: var(--teal);
-        }
 
         @media (max-width: 768px) {
           .booked-content { padding: 2rem 1.5rem 3rem; }
@@ -508,7 +410,7 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking }) => {
 
         <main className="booked-content">
           <div className="booked-filters">
-            {['All', 'Upcoming', 'Completed', 'Cancelled'].map((f) => (
+            {['All', 'Upcoming', 'In Progress', 'Completed', 'Cancelled'].map((f) => (
               <button
                 key={f}
                 className={`booked-filter-btn ${filter === f ? 'booked-filter-btn--active' : ''}`}
@@ -595,7 +497,7 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking }) => {
                       </div>
 
                       <div className="booked-card__actions">
-                        <button className="booked-card__btn booked-card__btn--primary" onClick={() => setSelectedBooking(booking)}>View Details</button>
+                        <button className="booked-card__btn booked-card__btn--primary" onClick={() => onViewBooking && onViewBooking(booking)}>View Details</button>
                         {booking.status === 'Upcoming' && (
                           <button className="booked-card__btn" onClick={() => onRemoveBooking && onRemoveBooking(booking.id)}>Remove</button>
                         )}
@@ -608,59 +510,6 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking }) => {
           </div>
         </main>
       </div>
-
-      {selectedBooking && (
-        <div className="booking-modal-overlay" onClick={() => setSelectedBooking(null)}>
-          <div className="booking-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="booking-modal__header">
-              <h2 className="booking-modal__title">{selectedBooking.service}</h2>
-              <button className="booking-modal__close" onClick={() => setSelectedBooking(null)}>✕</button>
-            </div>
-            <div className="booking-modal__row">
-              <span className="booking-modal__label">Pet</span>
-              <span className="booking-modal__value">{selectedBooking.pet}</span>
-            </div>
-            <div className="booking-modal__row">
-              <span className="booking-modal__label">Date</span>
-              <span className="booking-modal__value">{selectedBooking.date || '—'}</span>
-            </div>
-            <div className="booking-modal__row">
-              <span className="booking-modal__label">Time</span>
-              <span className="booking-modal__value">{selectedBooking.time}</span>
-            </div>
-            <div className="booking-modal__row">
-              <span className="booking-modal__label">Status</span>
-              <span className="booking-modal__value">{selectedBooking.status}</span>
-            </div>
-            <div className="booking-modal__row">
-              <span className="booking-modal__label">Staff</span>
-              <span className="booking-modal__value">{selectedBooking.staff}</span>
-            </div>
-            <div className="booking-modal__row">
-              <span className="booking-modal__label">Customer</span>
-              <span className="booking-modal__value">{selectedBooking.customer}</span>
-            </div>
-            {selectedBooking.addOns && selectedBooking.addOns.length > 0 && (
-              <div className="booking-modal__row">
-                <span className="booking-modal__label">Add-ons</span>
-                <span className="booking-modal__value">{selectedBooking.addOns.join(', ')}</span>
-              </div>
-            )}
-            <div className="booking-modal__actions">
-              <button className="booking-modal__btn booking-modal__btn--close" onClick={() => setSelectedBooking(null)}>Close</button>
-              <button
-                className="booking-modal__btn booking-modal__btn--remove"
-                onClick={() => {
-                  if (onRemoveBooking) onRemoveBooking(selectedBooking.id)
-                  setSelectedBooking(null)
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   )
 }

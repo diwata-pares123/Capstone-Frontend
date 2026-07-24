@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Baby, BookOpen, Brain, Heart, PartyPopper, Target, Trophy, Users, Zap } from 'lucide-react'
+import BackButton from '../components/BackButton.jsx'
 
 const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
@@ -104,6 +105,7 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
           bottom: -20%; left: -5%;
           animation: float 10s ease-in-out infinite reverse;
         }
+
 
         .pawcademy-hero__content {
           position: relative;
@@ -366,6 +368,7 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
         <section className="pawcademy-hero">
           <div className="pawcademy-hero__blob pawcademy-hero__blob--1" />
           <div className="pawcademy-hero__blob pawcademy-hero__blob--2" />
+          <BackButton onClick={onSwitchToServices} />
           <div className="pawcademy-hero__content">
             <h1 className="pawcademy-hero__title">Pawcademy</h1>
             <p className="pawcademy-hero__subtitle">Expert Pet Training for Well-Behaved Companions</p>

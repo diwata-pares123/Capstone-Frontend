@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Bed, Bone, Car, Dog, Gamepad2, Hospital, Pill, Phone, ShowerHead, Snowflake, User, Video } from 'lucide-react'
+import BackButton from '../components/BackButton.jsx'
 
 const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
@@ -104,6 +105,7 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
           bottom: -20%; left: -5%;
           animation: float 10s ease-in-out infinite reverse;
         }
+
 
         .pawtel-hero__content {
           position: relative;
@@ -366,6 +368,7 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
         <section className="pawtel-hero">
           <div className="pawtel-hero__blob pawtel-hero__blob--1" />
           <div className="pawtel-hero__blob pawtel-hero__blob--2" />
+          <BackButton onClick={onSwitchToServices} />
           <div className="pawtel-hero__content">
             <h1 className="pawtel-hero__title">Pawtel</h1>
             <p className="pawtel-hero__subtitle">Premium Pet Hotel & Daycare</p>

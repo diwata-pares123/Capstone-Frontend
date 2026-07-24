@@ -40,7 +40,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
       question: 'What services do you offer?',
       answer: (
         <>
-          We offer a comprehensive range of pet care services including boutique pet hotel & daycare, luxury grooming & spa, veterinary care (vaccinations), professional dog training, and in-store pet essentials.
+          We offer a comprehensive range of pet care services including boutique pet hotel, daycare, luxury grooming & spa, veterinary care (vaccinations), professional dog training, and in-store pet essentials.
         </>
       ),
     },
@@ -49,9 +49,9 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
       answer: (
         <>
           <ul style={{ paddingLeft: '1.25rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <li><strong>Pawtel</strong> (pet hotel and daycare) is open <strong>24 hours</strong> a day, even during the holidays. Walk-ins are encouraged between <strong>9:00 A.M. to 6:00 P.M.</strong> Early check-in and late check-out fees apply earlier and beyond those times, respectively.</li>
-            <li><strong>Pawlor</strong> (luxury grooming & spa) is open daily, including holidays, from <strong>10:00 A.M. to 7:00 P.M.</strong> While walk-ins are welcome, we encourage scheduling online through our <strong>Book Now</strong> page to ensure your space is reserved. A <strong>₱100 non-refundable deposit</strong> is required to secure your slot and will be deducted from your final bill.</li>
-            <li><strong>Pawtect</strong> (veterinary care) is open for vaccinations only and is scheduled by appointment.</li>
+            <li><strong>Pawtel</strong> (pet hotel) is open <strong>24 hours</strong> a day, even during the holidays. Walk-ins are encouraged between <strong>9:00 A.M. to 6:00 P.M.</strong> Early check-in and late check-out fees apply before and after those times, respectively.</li>
+            <li><strong>Pawlor</strong> (luxury grooming & spa) is open daily, including holidays, from <strong>10:00 A.M. to 7:00 P.M.</strong> While walk-ins are welcome, we encourage scheduling online through our <strong>Bookings</strong> page to ensure your slot is reserved. A <strong>₱100 non-refundable deposit</strong> is required to secure your slot and will be deducted from your final bill.</li>
+            <li><strong>Pawtect</strong> (daycare) is open by appointment or reservation.</li>
             <li><strong>Pawcademy</strong> (dog training) hours are scheduled by appointment only.</li>
             <li><strong>Pawvide</strong> (in-store pet essentials) is open from <strong>9:00 A.M. to 6:00 P.M.</strong></li>
           </ul>
@@ -62,7 +62,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
       question: 'Do you also accept hourly stays?',
       answer: (
         <>
-          Yes, we do. Our daycare service offers hourly rates for both walk-ins and online bookings via our <strong>Book Now</strong> page.
+          Yes, we do. Our daycare service offers hourly rates for both walk-ins and online bookings via our <strong>Bookings</strong> page.
         </>
       ),
     },
@@ -96,7 +96,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
       question: 'How can I book a service?',
       answer: (
         <>
-          You may book through our website's <strong>Book Now</strong> page or contact us directly through our <strong>Facebook Messenger</strong> for assistance.
+          You may book through our website's <strong>Bookings</strong> page or contact us directly through our <strong>Facebook Messenger</strong> for assistance.
         </>
       ),
     },

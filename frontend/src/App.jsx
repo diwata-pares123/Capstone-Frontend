@@ -17,6 +17,7 @@ import MyPetPage from './users_view/MyPetPage.jsx'
 import PetProfilePage from './users_view/PetProfilePage.jsx'
 import PetTrackingPage from './users_view/PetTrackingPage.jsx'
 import BookedServicesPage from './users_view/BookedServicesPage.jsx'
+import BookingDetailsPage from './users_view/BookingDetailsPage.jsx'
 import ServiceBookingPage from './users_view/ServiceBookingPage.jsx'
 import LoadingScreen from './users_view/LoadingScreen.jsx'
 import Navbar from './users_view/Navbar.jsx'
@@ -51,6 +52,7 @@ function App() {
     }
   })
   const [selectedPet, setSelectedPet] = useState(null)
+  const [selectedBooking, setSelectedBooking] = useState(null)
   const [scrollToFaq, setScrollToFaq] = useState(false)
   const [scrollToMap, setScrollToMap] = useState(false)
   const [cartItems, setCartItems] = useState([])
@@ -87,7 +89,7 @@ function App() {
 
   // Redirect stale or removed views to landing
   useEffect(() => {
-    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking']
+    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking', 'booking-details']
     if (!validViews.includes(view)) {
       setView('landing')
     }
@@ -405,7 +407,7 @@ function App() {
         pets,
       }
     }
-    if (view === 'bookings') {
+    if (view === 'bookings' || view === 'booking-details') {
       return {
         brandText: 'PAWSITIVE MAKATI CITY',
         onBrandClick: () => setView('landing'),
@@ -504,7 +506,7 @@ function App() {
     return null
   }, [view, isAuthenticated, pets])
 
-  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'pawtect' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
+  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'booking-details' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'pawtect' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
   return (
     <>
       <LoadingScreen />
@@ -627,6 +629,23 @@ function App() {
           <BookedServicesPage
             bookings={bookings}
             onRemoveBooking={(id) => setBookings((prev) => prev.filter((b) => b.id !== id))}
+            onViewBooking={(booking) => {
+              setSelectedBooking(booking)
+              setView('booking-details')
+            }}
+          />
+        </AuthGuard>
+      )}
+      {view === 'booking-details' && selectedBooking && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <BookingDetailsPage
+            booking={selectedBooking}
+            pets={pets}
+            onBack={() => setView('bookings')}
+            onTrackPet={(pet) => {
+              setSelectedPet(pet)
+              setView('pettracking')
+            }}
           />
         </AuthGuard>
       )}
