@@ -4,7 +4,7 @@ import { authenticate } from '../utils/accounts.js'
 const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({ email: '', password: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
   const [isLoaded, setIsLoaded] = useState(false)
@@ -14,19 +14,27 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
     return () => clearTimeout(timer)
   }, [])
 
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => ({ ...prev, [field]: '' }))
+  }
+
+  const validate = () => {
+    const errors = { email: '', password: '' }
+    if (!email.trim()) errors.email = 'Please enter your email.'
+    if (!password.trim()) errors.password = 'Please enter your password.'
+    setFieldErrors(errors)
+    return !errors.email && !errors.password
+  }
+
   const handleSubmit = (e) => {
     e.preventDefault()
-    setError('')
-    if (!email.trim() || !password.trim()) {
-      setError('Please fill in all required fields.')
-      return
-    }
+    if (!validate()) return
     if (onLoginSuccess) {
       const account = authenticate(email, password, accounts)
       if (account) {
-        onLoginSuccess(account)
+        onLoginSuccess(account, rememberMe)
       } else {
-        setError('Invalid email or password.')
+        setFieldErrors({ email: '', password: 'Invalid email or password.' })
       }
     }
   }
@@ -216,14 +224,6 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
           transform: translateY(0);
         }
 
-        .login-page__card::before {
-          content: '';
-          position: absolute;
-          top: 0; left: 0; right: 0;
-          height: 4px;
-          background: linear-gradient(90deg, var(--teal), var(--gold), var(--teal));
-          border-radius: 28px 28px 0 0;
-        }
 
         .login-page__back {
           position: absolute;
@@ -348,18 +348,52 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
           display: block;
         }
 
+        .login-page__field-label .required {
+          color: #e53e3e;
+          margin-left: 0.15rem;
+        }
+
         /* Error */
-        .login-page__error {
-          background: linear-gradient(90deg, #fff5f5, #fff0f0);
-          color: #b91c1c;
-          padding: 0.8rem 1rem;
-          border-radius: 12px;
-          font-size: 0.9rem;
-          margin-bottom: 1rem;
-          text-align: center;
+        .login-page__field.has-error .login-page__field-label {
+          color: #e53e3e;
+        }
+
+        .login-page__field.has-error .login-page__field-inner {
+          border-color: #e53e3e;
+          background: #fff5f5;
+        }
+
+        .login-page__field.has-error .login-page__field-icon {
+          color: #e53e3e;
+        }
+
+        .login-page__field-error {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          color: #e53e3e;
+          font-size: 0.8rem;
           font-weight: 600;
-          border-left: 4px solid var(--gold);
-          animation: shake 0.4s ease-in-out;
+          margin-top: 0.35rem;
+          margin-left: 0.25rem;
+        }
+
+        .login-page__field-error-icon {
+          width: 14px;
+          height: 14px;
+          flex-shrink: 0;
+        }
+
+        .login-page__form-error-summary {
+          background: #fff5f5;
+          color: #e53e3e;
+          padding: 0.75rem 1rem;
+          border-radius: 10px;
+          font-size: 0.85rem;
+          font-weight: 600;
+          text-align: center;
+          margin-bottom: 0.75rem;
+          border: 1px solid #e53e3e;
         }
 
         /* Remember Me */
@@ -503,27 +537,49 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
         }
 
         /* Responsive */
+        @media (max-width: 1024px) {
+          .login-page__right { padding: 1.5rem; }
+          .login-page__card { max-width: 420px; }
+        }
+
         @media (max-width: 768px) {
           .login-page { flex-direction: column; }
           .login-page__left {
-            padding: 2.5rem 1.5rem 1.5rem;
+            padding: 2rem 1.25rem 1.25rem;
             min-height: auto;
           }
-          .login-page__logo { max-width: 180px; margin-bottom: 1rem; }
-          .login-page__tagline { font-size: 1.1rem; margin-bottom: 1.25rem; }
-          .login-page__features { gap: 0.75rem; }
-          .login-page__feature { font-size: 0.78rem; padding: 0.5rem 0.85rem; }
-          .login-page__right { padding: 1rem 1.25rem 2rem; }
-          .login-page__card { padding: 2.25rem 1.5rem; border-radius: 24px; }
+          .login-page__logo { max-width: 160px; margin-bottom: 0.75rem; }
+          .login-page__tagline { font-size: 1rem; margin-bottom: 1rem; }
+          .login-page__features { gap: 0.6rem; }
+          .login-page__feature { font-size: 0.75rem; padding: 0.45rem 0.75rem; }
+          .login-page__right {
+            flex: none;
+            padding: 1.25rem 1rem 2rem;
+            width: 100%;
+          }
+          .login-page__card {
+            max-width: 480px;
+            width: 100%;
+            padding: 2rem 1.5rem;
+            border-radius: 22px;
+          }
           .login-page__back { top: 1rem; left: 1rem; width: 36px; height: 36px; }
-          .login-page__title { font-size: 1.7rem; }
+          .login-page__title { font-size: 1.6rem; }
+          .login-page__subtitle { font-size: 0.9rem; }
         }
 
         @media (max-width: 480px) {
-          .login-page__card { padding: 2rem 1.25rem; border-radius: 20px; }
-          .login-page__title { font-size: 1.55rem; }
+          .login-page__card { padding: 1.75rem 1.25rem; border-radius: 18px; }
+          .login-page__title { font-size: 1.45rem; }
           .login-page__button { padding: 0.85rem; font-size: 1rem; }
-          .login-page__field-inner { padding: 0.7rem 0.875rem; }
+          .login-page__field-inner { padding: 0.75rem 0.875rem; }
+          .login-page__header { margin-bottom: 1.5rem; }
+        }
+
+        @media (max-width: 360px) {
+          .login-page__card { padding: 1.5rem 1rem; }
+          .login-page__title { font-size: 1.35rem; }
+          .login-page__back { width: 32px; height: 32px; }
         }
       `}</style>
 
@@ -566,15 +622,13 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
             </button>
 
             <div className="login-page__header">
-              <h2 className="login-page__title">Welcome Back</h2>
+              <h2 className="login-page__title">Welcome!</h2>
               <p className="login-page__subtitle">Sign in to continue your pet's journey</p>
             </div>
 
             <form onSubmit={handleSubmit} className="login-page__form">
-              {error && <div className="login-page__error">{error}</div>}
-
-              <div className="login-page__field">
-                <label className="login-page__field-label">Email</label>
+              <div className={`login-page__field ${fieldErrors.email ? 'has-error' : ''}`}>
+                <label className="login-page__field-label">Email<span className="required">*</span></label>
                 <div className="login-page__field-inner">
                   <svg className="login-page__field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -585,13 +639,23 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
                     placeholder="Enter your email"
                     className="login-page__field-input"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); clearFieldError('email') }}
                   />
                 </div>
+                {fieldErrors.email && (
+                  <span className="login-page__field-error">
+                    <svg className="login-page__field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    {fieldErrors.email}
+                  </span>
+                )}
               </div>
 
-              <div className="login-page__field">
-                <label className="login-page__field-label">Password</label>
+              <div className={`login-page__field ${fieldErrors.password ? 'has-error' : ''}`}>
+                <label className="login-page__field-label">Password<span className="required">*</span></label>
                 <div className="login-page__field-inner">
                   <svg className="login-page__field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -602,7 +666,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
                     placeholder="Enter your password"
                     className="login-page__field-input"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); clearFieldError('password') }}
                   />
                   <svg
                     className="login-page__field-toggle"
@@ -629,6 +693,16 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
                     )}
                   </svg>
                 </div>
+                {fieldErrors.password && (
+                  <span className="login-page__field-error">
+                    <svg className="login-page__field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    {fieldErrors.password}
+                  </span>
+                )}
               </div>
 
               <div className="login-page__remember">
@@ -643,6 +717,10 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
                 </label>
                 <a href="#" className="login-page__forgot" onClick={(e) => e.preventDefault()}>Forgot Password?</a>
               </div>
+
+              {(fieldErrors.email || fieldErrors.password) && (
+                <div className="login-page__form-error-summary">Please fill in all required fields.</div>
+              )}
 
               <button type="submit" className="login-page__button">Sign In</button>
             </form>

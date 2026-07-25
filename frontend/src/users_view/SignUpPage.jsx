@@ -5,7 +5,7 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({ email: '', name: '', password: '', confirmPassword: '', terms: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [agreeTerms, setAgreeTerms] = useState(false)
@@ -16,21 +16,33 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
     return () => clearTimeout(timer)
   }, [])
 
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => ({ ...prev, [field]: '' }))
+  }
+
+  const validate = () => {
+    const errors = { email: '', name: '', password: '', confirmPassword: '', terms: '' }
+    if (!email.trim()) errors.email = 'Please enter your email.'
+    if (!name.trim()) errors.name = 'Please enter your full name.'
+    if (!password.trim()) {
+      errors.password = 'Please create a password.'
+    } else {
+      if (password.length > 20) errors.password = 'Password must be 20 characters or less.'
+      if (!/\d/.test(password)) errors.password = 'Password must contain at least one number.'
+    }
+    if (!confirmPassword.trim()) {
+      errors.confirmPassword = 'Please confirm your password.'
+    } else if (password !== confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match.'
+    }
+    if (!agreeTerms) errors.terms = 'Please agree to the Terms & Conditions.'
+    setFieldErrors(errors)
+    return !Object.values(errors).some(Boolean)
+  }
+
   const handleSubmit = (e) => {
     e.preventDefault()
-    setError('')
-    if (!email.trim() || !name.trim() || !password.trim() || !confirmPassword.trim()) {
-      setError('Please fill in all required fields.')
-      return
-    }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.')
-      return
-    }
-    if (!agreeTerms) {
-      setError('Please agree to the Terms & Conditions.')
-      return
-    }
+    if (!validate()) return
   }
 
   const features = [
@@ -218,14 +230,6 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
           transform: translateY(0);
         }
 
-        .signup-page__card::before {
-          content: '';
-          position: absolute;
-          top: 0; left: 0; right: 0;
-          height: 4px;
-          background: linear-gradient(90deg, var(--teal), var(--gold), var(--teal));
-          border-radius: 28px 28px 0 0;
-        }
 
         .signup-page__back {
           position: absolute;
@@ -350,18 +354,62 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
           display: block;
         }
 
+        .signup-page__field-label .required {
+          color: #e53e3e;
+          margin-left: 0.15rem;
+        }
+
         /* Error */
-        .signup-page__error {
-          background: linear-gradient(90deg, #fff5f5, #fff0f0);
-          color: #b91c1c;
-          padding: 0.8rem 1rem;
-          border-radius: 12px;
-          font-size: 0.9rem;
-          margin-bottom: 1rem;
-          text-align: center;
+        .signup-page__field.has-error .signup-page__field-label {
+          color: #e53e3e;
+        }
+
+        .signup-page__field.has-error .signup-page__field-inner {
+          border-color: #e53e3e;
+          background: #fff5f5;
+        }
+
+        .signup-page__field.has-error .signup-page__field-icon {
+          color: #e53e3e;
+        }
+
+        .signup-page__field-error {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          color: #e53e3e;
+          font-size: 0.8rem;
           font-weight: 600;
-          border-left: 4px solid var(--gold);
-          animation: shake 0.4s ease-in-out;
+          margin-top: 0.35rem;
+          margin-left: 0.25rem;
+        }
+
+        .signup-page__field-error-icon {
+          width: 14px;
+          height: 14px;
+          flex-shrink: 0;
+        }
+
+        .signup-page__form-error-summary {
+          background: #fff5f5;
+          color: #e53e3e;
+          padding: 0.75rem 1rem;
+          border-radius: 10px;
+          font-size: 0.85rem;
+          font-weight: 600;
+          text-align: center;
+          margin-bottom: 0.75rem;
+          border: 1px solid #e53e3e;
+        }
+
+        .signup-page__terms.has-error .signup-page__terms-text {
+          color: #e53e3e;
+        }
+
+        .signup-page__terms-error {
+          margin-left: 0;
+          margin-top: -0.5rem;
+          margin-bottom: 0.5rem;
         }
 
         /* Terms */
@@ -503,27 +551,49 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
         }
 
         /* Responsive */
+        @media (max-width: 1024px) {
+          .signup-page__right { padding: 1.5rem; }
+          .signup-page__card { max-width: 420px; }
+        }
+
         @media (max-width: 768px) {
           .signup-page { flex-direction: column; }
           .signup-page__left {
-            padding: 2.5rem 1.5rem 1.5rem;
+            padding: 2rem 1.25rem 1.25rem;
             min-height: auto;
           }
-          .signup-page__logo { max-width: 180px; margin-bottom: 1rem; }
-          .signup-page__tagline { font-size: 1.1rem; margin-bottom: 1.25rem; }
-          .signup-page__features { gap: 0.75rem; }
-          .signup-page__feature { font-size: 0.78rem; padding: 0.5rem 0.85rem; }
-          .signup-page__right { padding: 1rem 1.25rem 2rem; }
-          .signup-page__card { padding: 2.25rem 1.5rem; border-radius: 24px; }
+          .signup-page__logo { max-width: 160px; margin-bottom: 0.75rem; }
+          .signup-page__tagline { font-size: 1rem; margin-bottom: 1rem; }
+          .signup-page__features { gap: 0.6rem; }
+          .signup-page__feature { font-size: 0.75rem; padding: 0.45rem 0.75rem; }
+          .signup-page__right {
+            flex: none;
+            padding: 1.25rem 1rem 2rem;
+            width: 100%;
+          }
+          .signup-page__card {
+            max-width: 480px;
+            width: 100%;
+            padding: 2rem 1.5rem;
+            border-radius: 22px;
+          }
           .signup-page__back { top: 1rem; left: 1rem; width: 36px; height: 36px; }
-          .signup-page__title { font-size: 1.7rem; }
+          .signup-page__title { font-size: 1.6rem; }
+          .signup-page__subtitle { font-size: 0.9rem; }
         }
 
         @media (max-width: 480px) {
-          .signup-page__card { padding: 2rem 1.25rem; border-radius: 20px; }
-          .signup-page__title { font-size: 1.55rem; }
+          .signup-page__card { padding: 1.75rem 1.25rem; border-radius: 18px; }
+          .signup-page__title { font-size: 1.45rem; }
           .signup-page__button { padding: 0.85rem; font-size: 1rem; }
-          .signup-page__field-inner { padding: 0.7rem 0.875rem; }
+          .signup-page__field-inner { padding: 0.75rem 0.875rem; }
+          .signup-page__header { margin-bottom: 1.5rem; }
+        }
+
+        @media (max-width: 360px) {
+          .signup-page__card { padding: 1.5rem 1rem; }
+          .signup-page__title { font-size: 1.35rem; }
+          .signup-page__back { width: 32px; height: 32px; }
         }
       `}</style>
 
@@ -571,10 +641,8 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
             </div>
 
             <form onSubmit={handleSubmit} className="signup-page__form">
-              {error && <div className="signup-page__error">{error}</div>}
-
-              <div className="signup-page__field">
-                <label className="signup-page__field-label">Email</label>
+              <div className={`signup-page__field ${fieldErrors.email ? 'has-error' : ''}`}>
+                <label className="signup-page__field-label">Email<span className="required">*</span></label>
                 <div className="signup-page__field-inner">
                   <svg className="signup-page__field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="2" y="4" width="20" height="16" rx="2" />
@@ -585,13 +653,23 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                     placeholder="Enter your email"
                     className="signup-page__field-input"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); clearFieldError('email') }}
                   />
                 </div>
+                {fieldErrors.email && (
+                  <span className="signup-page__field-error">
+                    <svg className="signup-page__field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    {fieldErrors.email}
+                  </span>
+                )}
               </div>
 
-              <div className="signup-page__field">
-                <label className="signup-page__field-label">Full Name</label>
+              <div className={`signup-page__field ${fieldErrors.name ? 'has-error' : ''}`}>
+                <label className="signup-page__field-label">Full Name<span className="required">*</span></label>
                 <div className="signup-page__field-inner">
                   <svg className="signup-page__field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
@@ -602,13 +680,23 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                     placeholder="Enter your full name"
                     className="signup-page__field-input"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => { setName(e.target.value); clearFieldError('name') }}
                   />
                 </div>
+                {fieldErrors.name && (
+                  <span className="signup-page__field-error">
+                    <svg className="signup-page__field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    {fieldErrors.name}
+                  </span>
+                )}
               </div>
 
-              <div className="signup-page__field">
-                <label className="signup-page__field-label">Password</label>
+              <div className={`signup-page__field ${fieldErrors.password ? 'has-error' : ''}`}>
+                <label className="signup-page__field-label">Password<span className="required">*</span></label>
                 <div className="signup-page__field-inner">
                   <svg className="signup-page__field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -618,8 +706,9 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Create a password"
                     className="signup-page__field-input"
+                    maxLength={20}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); clearFieldError('password') }}
                   />
                   <svg
                     className="signup-page__field-toggle"
@@ -646,10 +735,20 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                     )}
                   </svg>
                 </div>
+                {fieldErrors.password && (
+                  <span className="signup-page__field-error">
+                    <svg className="signup-page__field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    {fieldErrors.password}
+                  </span>
+                )}
               </div>
 
-              <div className="signup-page__field">
-                <label className="signup-page__field-label">Confirm Password</label>
+              <div className={`signup-page__field ${fieldErrors.confirmPassword ? 'has-error' : ''}`}>
+                <label className="signup-page__field-label">Confirm Password<span className="required">*</span></label>
                 <div className="signup-page__field-inner">
                   <svg className="signup-page__field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -659,8 +758,9 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                     type={showConfirmPassword ? 'text' : 'password'}
                     placeholder="Re-enter your password"
                     className="signup-page__field-input"
+                    maxLength={20}
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => { setConfirmPassword(e.target.value); clearFieldError('confirmPassword') }}
                   />
                   <svg
                     className="signup-page__field-toggle"
@@ -687,19 +787,43 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                     )}
                   </svg>
                 </div>
+                {fieldErrors.confirmPassword && (
+                  <span className="signup-page__field-error">
+                    <svg className="signup-page__field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    {fieldErrors.confirmPassword}
+                  </span>
+                )}
               </div>
 
-              <div className="signup-page__terms">
+              <div className={`signup-page__terms ${fieldErrors.terms ? 'has-error' : ''}`}>
                 <input
                   type="checkbox"
                   className="signup-page__terms-checkbox"
                   checked={agreeTerms}
-                  onChange={(e) => setAgreeTerms(e.target.checked)}
+                  onChange={(e) => { setAgreeTerms(e.target.checked); clearFieldError('terms') }}
                 />
                 <span className="signup-page__terms-text">
                   I agree to the <a href="#" onClick={(e) => e.preventDefault()}>Terms & Conditions</a> and <a href="#" onClick={(e) => e.preventDefault()}>Privacy Policy</a>
                 </span>
               </div>
+              {fieldErrors.terms && (
+                <span className="signup-page__field-error signup-page__terms-error">
+                  <svg className="signup-page__field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                  </svg>
+                  {fieldErrors.terms}
+                </span>
+              )}
+
+              {Object.values(fieldErrors).some(Boolean) && (
+                <div className="signup-page__form-error-summary">Please fill in all required fields.</div>
+              )}
 
               <button type="submit" className="signup-page__button">Create Account</button>
             </form>
@@ -720,7 +844,7 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
 
             <p className="signup-page__footer">
               Already have an account?{' '}
-              <a href="#" className="signup-page__login" onClick={(e) => { e.preventDefault(); onSwitchToLogin(); }}>Log In</a>
+              <a href="#" className="signup-page__login" onClick={(e) => { e.preventDefault(); onSwitchToLogin(); }}>Sign in</a>
             </p>
           </div>
         </div>

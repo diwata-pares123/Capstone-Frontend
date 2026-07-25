@@ -18,16 +18,16 @@ const PetAttendantSettingsPage = ({ role, onLogout, onBack }) => {
 
   const email = useMemo(() => {
     try {
-      return localStorage.getItem('currentUserEmail') || ''
+      return sessionStorage.getItem('currentUserEmail') || localStorage.getItem('currentUserEmail') || ''
     } catch {
       return ''
     }
   }, [])
 
   useEffect(() => {
-    // Prefer persisted email, then read display name from localStorage.
+    // Prefer persisted email, then read display name from active storage.
     try {
-      const storedName = localStorage.getItem('userName') || ''
+      const storedName = sessionStorage.getItem('userName') || localStorage.getItem('userName') || ''
       setFormData((prev) => ({ ...prev, email: prev.email || email, name: storedName }))
     } catch {
       // no-op

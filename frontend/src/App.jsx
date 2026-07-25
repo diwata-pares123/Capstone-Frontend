@@ -39,17 +39,35 @@ function App() {
   const [view, setView] = useState(() => {
     return localStorage.getItem('currentView') || 'landing'
   })
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('isAuthenticated') === 'true'
-  })
-  const [role, setRole] = useState(() => localStorage.getItem('role') || null)
-  const [userName, setUserName] = useState(() => localStorage.getItem('userName') || '')
+  const getStoredAuth = () => {
+    let source = 'local'
+    let isAuth = localStorage.getItem('isAuthenticated') === 'true'
+    if (sessionStorage.getItem('isAuthenticated') === 'true') {
+      source = 'session'
+      isAuth = true
+    }
+    const storage = source === 'session' ? sessionStorage : localStorage
+    return {
+      source,
+      isAuthenticated: isAuth,
+      role: storage.getItem('role'),
+      userName: storage.getItem('userName') || '',
+      userEmail: storage.getItem('currentUserEmail') || '',
+    }
+  }
+
+  const initialAuth = getStoredAuth()
+
+  const [authStorage, setAuthStorage] = useState(initialAuth.source)
+  const [isAuthenticated, setIsAuthenticated] = useState(initialAuth.isAuthenticated)
+  const [role, setRole] = useState(initialAuth.role)
+  const [userName, setUserName] = useState(initialAuth.userName)
   const [returnTo, setReturnTo] = useState('landing')
-  const [userEmail, setUserEmail] = useState(() => localStorage.getItem('currentUserEmail') || '')
+  const [userEmail, setUserEmail] = useState(initialAuth.userEmail)
 
   const [pets, setPets] = useState(() => {
     try {
-      const user = localStorage.getItem('userName') || ''
+      const user = getStoredAuth().userName || ''
       const saved = user ? localStorage.getItem(`pawsitive_pets_${user}`) : null
       return saved ? JSON.parse(saved) : []
     } catch {
@@ -101,32 +119,37 @@ function App() {
   }, [])
 
   useEffect(() => {
+    const storage = getAuthStorage()
     if (role) {
-      localStorage.setItem('role', role)
+      storage.setItem('role', role)
     } else {
-      localStorage.removeItem('role')
+      storage.removeItem('role')
     }
-  }, [role])
+  }, [role, authStorage])
+
+  const getAuthStorage = () => (authStorage === 'session' ? sessionStorage : localStorage)
 
   useEffect(() => {
-    localStorage.setItem('isAuthenticated', isAuthenticated ? 'true' : 'false')
-  }, [isAuthenticated])
+    getAuthStorage().setItem('isAuthenticated', isAuthenticated ? 'true' : 'false')
+  }, [isAuthenticated, authStorage])
 
   useEffect(() => {
+    const storage = getAuthStorage()
     if (userName) {
-      localStorage.setItem('userName', userName)
+      storage.setItem('userName', userName)
     } else {
-      localStorage.removeItem('userName')
+      storage.removeItem('userName')
     }
-  }, [userName])
+  }, [userName, authStorage])
 
   useEffect(() => {
+    const storage = getAuthStorage()
     if (userEmail) {
-      localStorage.setItem('currentUserEmail', userEmail)
+      storage.setItem('currentUserEmail', userEmail)
     } else {
-      localStorage.removeItem('currentUserEmail')
+      storage.removeItem('currentUserEmail')
     }
-  }, [userEmail])
+  }, [userEmail, authStorage])
 
 
   useEffect(() => {
@@ -226,11 +249,28 @@ function App() {
     setView('login')
   }
 
-  const handleLoginSuccess = (account) => {
+  const handleLoginSuccess = (account, rememberMe = false) => {
+    const storage = rememberMe ? localStorage : sessionStorage
+    const source = rememberMe ? 'local' : 'session'
+
+    // Clear previous auth from both storages
+    ;[localStorage, sessionStorage].forEach((s) => {
+      s.removeItem('isAuthenticated')
+      s.removeItem('role')
+      s.removeItem('userName')
+      s.removeItem('currentUserEmail')
+    })
+
+    setAuthStorage(source)
     setIsAuthenticated(true)
     setRole(account.role)
     setUserName(account.name || '')
     setUserEmail(account.email || '')
+
+    storage.setItem('isAuthenticated', 'true')
+    storage.setItem('role', account.role)
+    storage.setItem('userName', account.name || '')
+    storage.setItem('currentUserEmail', account.email || '')
 
 
     const roleViewMap = {
@@ -250,9 +290,17 @@ function App() {
   }
 
   const handleLogout = () => {
+    ;[localStorage, sessionStorage].forEach((s) => {
+      s.removeItem('isAuthenticated')
+      s.removeItem('role')
+      s.removeItem('userName')
+      s.removeItem('currentUserEmail')
+    })
+    setAuthStorage('local')
     setIsAuthenticated(false)
     setRole(null)
     setUserName('')
+    setUserEmail('')
     setView('landing')
   }
 
