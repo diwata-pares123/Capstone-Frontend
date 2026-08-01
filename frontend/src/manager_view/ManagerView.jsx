@@ -11,11 +11,61 @@ import ManagerPetProfilePage from './ManagerPetProfilePage.jsx'
 import PetTrackingPage from '../users_view/PetTrackingPage.jsx'
 import ManagerPromotionsPage from './ManagerPromotionsPage.jsx'
 import ManagerFeedbackPage from './ManagerFeedbackPage.jsx'
+import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { demoAccounts } from '../utils/accounts.js'
 import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
 
-const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock }) => {
+const MANAGER_TAB_ICONS = {
+  Dashboard: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </svg>
+  ),
+  Inventory: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+      <path d="M3.27 6.96 12 12.01l8.73-5.05" />
+      <path d="M12 22.08V12" />
+    </svg>
+  ),
+  Accounts: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  ),
+  'Pet Profiles': (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 10c-1.5-2-3.5-3-6-3a6 6 0 0 0-6 6c0 1.5.5 3 1 4.5 1 2.5 2.5 3 3.5 3.5 1.5.5 3 0 4.5-1.5 1.5 1.5 3 2 4.5 1.5 1-.5 2.5-1 3.5-3.5.5-1.5 1-3 1-4.5a6 6 0 0 0-6-6c-2.5 0-4.5 1-6 3z" />
+      <path d="M12 10V7a4 4 0 0 0-4-4" />
+    </svg>
+  ),
+  Promotions: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+      <line x1="7" y1="7" x2="7.01" y2="7" />
+    </svg>
+  ),
+  Feedback: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  ),
+  Settings: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.18a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.18a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.82V3a2 2 0 0 1 4 0v.18a1.65 1.65 0 0 0 1 1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.82 1H21a2 2 0 0 1 0 4h-.18a1.65 1.65 0 0 0-1.82 1.82z" />
+    </svg>
+  ),
+}
+
+const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock }) => {
   const [activeAlerts] = useState(alerts)
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [accounts, setAccounts] = useState(demoAccounts)
@@ -31,12 +81,13 @@ const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInv
   }
 
   const navItems = [
-    { label: 'Dashboard', onClick: () => setActiveTab('Dashboard') },
-    { label: 'Inventory', onClick: () => setActiveTab('Inventory') },
-    { label: 'Accounts', onClick: () => setActiveTab('Accounts') },
-    { label: 'Pet Profiles', onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
-    { label: 'Promotions', onClick: () => setActiveTab('Promotions') },
-    { label: 'Feedback', onClick: () => setActiveTab('Feedback') },
+    { label: 'Dashboard', icon: MANAGER_TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
+    { label: 'Inventory', icon: MANAGER_TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
+    { label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts') },
+    { label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
+    { label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions') },
+    { label: 'Feedback', icon: MANAGER_TAB_ICONS.Feedback, onClick: () => setActiveTab('Feedback') },
+    { label: 'Settings', icon: MANAGER_TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
   ]
 
   const activeNav = activeTab === 'Pet Profile' || activeTab === 'Pet Tracking' ? 'Pet Profiles' : activeTab
@@ -52,7 +103,7 @@ const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInv
       userName={userName}
       role={role}
       onLogout={onLogout}
-      onSettings={onSettings}
+      onSettings={() => setActiveTab('Settings')}
       activeNav={activeNav}
       navItems={navItems}
     >
@@ -187,6 +238,8 @@ const ManagerView = ({ onSettings, userName, role, onLogout, inventory, onAddInv
       {activeTab === 'Promotions' && <ManagerPromotionsPage />}
 
       {activeTab === 'Feedback' && <ManagerFeedbackPage />}
+
+      {activeTab === 'Settings' && <InlineSettings />}
     </SidebarLayout>
   )
 }

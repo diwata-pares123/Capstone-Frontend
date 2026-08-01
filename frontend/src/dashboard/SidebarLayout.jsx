@@ -3,7 +3,6 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 const SidebarLayout = ({
   title,
   userName = 'User',
-  role,
   navItems = [],
   activeNav,
   onLogout,
@@ -24,15 +23,6 @@ const SidebarLayout = ({
   }, [])
 
   const displayName = userName || 'User'
-
-  const formatRole = (raw) => {
-    if (!raw) return ''
-    return raw
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase())
-  }
-
-  const roleLabel = role ? `(${formatRole(role)})` : ''
 
   const handleLogoutClick = () => setShowLogoutConfirm(true)
   const handleConfirmLogout = () => {
@@ -309,12 +299,34 @@ const SidebarLayout = ({
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 1rem 1.25rem;
+          padding: 1.5rem 1.25rem 1.25rem;
           background: var(--cream, #faf8f5);
           position: sticky;
           top: 0;
           z-index: 90;
           gap: 1rem;
+        }
+
+        .sidebar-topbar__brand {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+        }
+
+        .sidebar-topbar__title h1 {
+          font-size: 1.5rem;
+          font-weight: 800;
+          color: var(--teal, #0b3c3f);
+          margin: 0;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          line-height: 1.2;
+        }
+
+        .sidebar-topbar__title div {
+          font-size: 0.9rem;
+          color: var(--text-light, #666666);
+          line-height: 1.2;
         }
 
         .sidebar-topbar__menu {
@@ -377,25 +389,7 @@ const SidebarLayout = ({
 
         .sidebar-content {
           flex: 1;
-          padding: 0 1.25rem 1.5rem;
-        }
-
-        .sidebar-content__header {
-          margin-bottom: 1.5rem;
-        }
-
-        .sidebar-content__title {
-          font-size: 1.5rem;
-          font-weight: 800;
-          color: var(--teal, #0b3c3f);
-          margin: 0 0 0.35rem;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-        }
-
-        .sidebar-content__date {
-          font-size: 0.9rem;
-          color: var(--text-light, #666666);
+          padding: 1rem 1.25rem 1.5rem;
         }
 
         .sidebar-overlay {
@@ -433,7 +427,7 @@ const SidebarLayout = ({
           }
 
           .sidebar-content {
-            padding: 0 1rem 1.25rem;
+            padding: 1rem 1rem 1.25rem;
           }
         }
 
@@ -460,19 +454,11 @@ const SidebarLayout = ({
 
         @media (min-width: 769px) {
           .sidebar-content {
-            padding: 0 2rem 2rem;
-          }
-
-          .sidebar-content__title {
-            font-size: 1.75rem;
-          }
-
-          .sidebar-content__date {
-            font-size: 0.95rem;
+            padding: 1.5rem 2rem 2rem;
           }
 
           .sidebar-topbar {
-            padding: 1.5rem 2rem;
+            padding: 2rem 2rem 1.75rem;
           }
 
           .sidebar-profile {
@@ -487,10 +473,6 @@ const SidebarLayout = ({
 
           .sidebar-profile {
             padding: 0.35rem;
-          }
-
-          .sidebar-content__title {
-            font-size: 1.25rem;
           }
         }
       `}</style>
@@ -564,28 +546,28 @@ const SidebarLayout = ({
 
         <main className="sidebar-main" ref={mainRef}>
           <header className="sidebar-topbar">
-            <button className="sidebar-topbar__menu" onClick={() => setIsOpen(!isOpen)} aria-label="Toggle menu">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="18" x2="21" y2="18" />
-              </svg>
-            </button>
-            <div />
+            <div className="sidebar-topbar__brand">
+              <button className="sidebar-topbar__menu" onClick={() => setIsOpen(!isOpen)} aria-label="Toggle menu">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+              </button>
+              <div className="sidebar-topbar__title">
+                <h1>{title}</h1>
+                <div>{today}</div>
+              </div>
+            </div>
             <div className="sidebar-profile" onClick={onSettings}>
               <div className="sidebar-profile__avatar">{displayName.charAt(0).toUpperCase()}</div>
               <div className="sidebar-profile__info">
                 <span className="sidebar-profile__name">{displayName}</span>
-                {role && <span className="sidebar-profile__role">{roleLabel}</span>}
               </div>
             </div>
           </header>
 
           <div className="sidebar-content">
-            <div className="sidebar-content__header">
-              <h1 className="sidebar-content__title">{title}</h1>
-              <div className="sidebar-content__date">{today}</div>
-            </div>
             {children}
           </div>
         </main>

@@ -4,10 +4,12 @@ import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 
-const FrontdeskView = ({ onSettings, userName, role, onLogout, inventory }) => {
+const FrontdeskView = ({ userName, role, onLogout, inventory }) => {
+  const [activeTab, setActiveTab] = useState('Dashboard')
   const [search, setSearch] = useState('')
   const [schedule, setSchedule] = useState(bookings)
 
@@ -39,13 +41,16 @@ const FrontdeskView = ({ onSettings, userName, role, onLogout, inventory }) => {
 
   return (
     <SidebarLayout
-      title="Dashboard"
+      title={activeTab}
       userName={userName}
       role={role}
       onLogout={onLogout}
-      onSettings={onSettings}
-      activeNav="Dashboard"
-      navItems={[{ label: 'Dashboard' }]}
+      onSettings={() => setActiveTab('Settings')}
+      activeNav={activeTab}
+      navItems={[
+        { label: 'Dashboard', onClick: () => setActiveTab('Dashboard') },
+        { label: 'Settings', onClick: () => setActiveTab('Settings') },
+      ]}
     >
       <style>{`
         .frontdesk-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
@@ -63,6 +68,8 @@ const FrontdeskView = ({ onSettings, userName, role, onLogout, inventory }) => {
         }
       `}</style>
 
+      {activeTab === 'Dashboard' && (
+        <>
       <div className="frontdesk-metrics">
         <MetricCard label="Checked In" value={checkIns} icon={<path d="M4.5 12.75l6 6 9-13.5" />} />
         <MetricCard label="Checked Out" value={checkOuts} icon={<path d="M4.5 12.75l6 6 9-13.5" />} />
@@ -130,6 +137,10 @@ const FrontdeskView = ({ onSettings, userName, role, onLogout, inventory }) => {
           )}
         />
       </DashboardCard>
+        </>
+      )}
+
+      {activeTab === 'Settings' && <InlineSettings />}
     </SidebarLayout>
   )
 }

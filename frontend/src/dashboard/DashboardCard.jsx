@@ -1,4 +1,4 @@
-const DashboardCard = ({ title, children, className = '' }) => {
+const DashboardCard = ({ title, children, className = '', headerRight }) => {
   return (
     <>
       <style>{`
@@ -30,6 +30,7 @@ const DashboardCard = ({ title, children, className = '' }) => {
         {title && (
           <div className="dashboard-card__header">
             <h3 className="dashboard-card__title">{title}</h3>
+            {headerRight && <div className="dashboard-card__right">{headerRight}</div>}
           </div>
         )}
         <div className="dashboard-card__body">{children}</div>

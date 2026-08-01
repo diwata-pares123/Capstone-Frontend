@@ -8,6 +8,7 @@ import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { bookings, tasks as initialTasks } from '../data/dashboardData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
 
@@ -73,6 +74,12 @@ const TAB_ICONS = {
         filter: 'brightness(0) invert(1)',
       }}
     />
+  ),
+  Settings: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.18a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.18a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.82V3a2 2 0 0 1 4 0v.18a1.65 1.65 0 0 0 1 1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.82 1H21a2 2 0 0 1 0 4h-.18a1.65 1.65 0 0 0-1.82 1.82z" />
+    </svg>
   ),
 }
 
@@ -893,7 +900,7 @@ const PetProfilesView = () => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ onSettings, userName, role, onLogout, inventory, onAdjustInventoryStock }) => {
+const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInventoryStock }) => {
   const [activeTab, setActiveTab]     = useState('Dashboard')
   const [scanMode, setScanMode]       = useState('pet') // 'pet' or 'product'
   const [taskList, setTaskList]       = useState(initialTasks)
@@ -973,7 +980,7 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout, inventory,
   const toggleTask = (id) =>
     setTaskList(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t))
 
-  const navItems = ['Dashboard', 'Scanner', 'Records', 'Pet Profiles'].map(tab => ({
+  const navItems = ['Dashboard', 'Scanner', 'Records', 'Pet Profiles', 'Settings'].map(tab => ({
     label: tab,
     icon: TAB_ICONS[tab],
     onClick: () => setActiveTab(tab),
@@ -984,6 +991,7 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout, inventory,
     Scanner:        'Scanner',
     Records:        'Records',
     'Pet Profiles': 'Pet Profiles',
+    Settings:       'Settings',
   }
 
   return (
@@ -992,7 +1000,7 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout, inventory,
       userName={userName}
       role={role}
       onLogout={onLogout}
-      onSettings={onSettings}
+      onSettings={() => setActiveTab('Settings')}
       activeNav={activeTab}
       navItems={navItems}
     >
@@ -1542,6 +1550,13 @@ const GrommerAttendantView = ({ onSettings, userName, role, onLogout, inventory,
       {activeTab === 'Pet Profiles' && (
         <div className="ga-section">
           <PetProfilesView />
+        </div>
+      )}
+
+      {/* ── Settings Tab ── */}
+      {activeTab === 'Settings' && (
+        <div className="ga-section">
+          <InlineSettings />
         </div>
       )}
     </SidebarLayout>

@@ -1,4 +1,4 @@
-const DashboardTable = ({ columns, data, renderRow }) => {
+const DashboardTable = ({ columns, data, renderRow, centered = false }) => {
   return (
     <>
       <style>{`
@@ -14,7 +14,7 @@ const DashboardTable = ({ columns, data, renderRow }) => {
           border-collapse: collapse;
         }
         .dashboard-table__head {
-          text-align: left;
+          text-align: ${centered ? 'center' : 'left'};
         }
         .dashboard-table__head th {
           padding: 0.75rem 1rem;
@@ -30,6 +30,7 @@ const DashboardTable = ({ columns, data, renderRow }) => {
           font-size: 0.9rem;
           color: var(--text);
           border-bottom: 1px solid var(--border);
+          text-align: ${centered ? 'center' : 'left'};
         }
         .dashboard-table__row:last-child td {
           border-bottom: none;
