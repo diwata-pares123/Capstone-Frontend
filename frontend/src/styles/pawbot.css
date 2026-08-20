@@ -1,0 +1,303 @@
+.pawbot-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+  width: auto;
+  height: auto;
+}
+
+.pawbot-fab:hover {
+  transform: translateY(-3px);
+}
+
+.pawbot-fab:active {
+  transform: translateY(0);
+}
+
+.pawbot-icon {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.pawbot-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #0b3c3f;
+  text-align: center;
+  line-height: 1.25;
+  font-family: 'Poppins', system-ui, sans-serif;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+
+.pawbot-chat {
+  position: fixed;
+  right: 20px;
+  bottom: 110px;
+  z-index: 9998;
+  width: 360px;
+  max-width: calc(100vw - 40px);
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(11, 60, 63, 0.15);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Poppins', system-ui, sans-serif;
+  animation: pawbot-slide-up 0.25s ease;
+}
+
+@keyframes pawbot-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pawbot-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.pawbot-header-icon {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  flex-shrink: 0;
+}
+
+.pawbot-header-text {
+  display: flex;
+  flex-direction: column;
+  color: #0b3c3f;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.pawbot-chat-body {
+  padding: 16px 20px;
+  min-height: 140px;
+  max-height: 260px;
+  overflow-y: auto;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pawbot-message-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pawbot-message-row-bot {
+  align-self: flex-start;
+}
+
+.pawbot-message-row-user {
+  align-self: flex-end;
+}
+
+.pawbot-message-avatar {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid #e5e5e5;
+}
+
+.pawbot-bubble {
+  padding: 10px 14px;
+  border-radius: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 70%;
+  width: fit-content;
+  word-wrap: break-word;
+}
+
+.pawbot-bubble-bot {
+  background: #f5f5f5;
+  color: #333333;
+  border-bottom-left-radius: 4px;
+}
+
+.pawbot-bubble-user {
+  background: #0b3c3f;
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.pawbot-suggested {
+  padding: 0 20px 16px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pawbot-suggested-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0b3c3f;
+  font-style: italic;
+}
+
+.pawbot-suggested-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.pawbot-suggested-btn {
+  padding: 8px 14px;
+  border: 1px solid #cccccc;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #666666;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: 'Poppins', system-ui, sans-serif;
+}
+
+.pawbot-suggested-btn:hover {
+  border-color: #0b3c3f;
+  color: #0b3c3f;
+  background: #faf8f5;
+}
+
+.pawbot-chat-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 20px;
+  background: #ffffff;
+}
+
+.pawbot-input {
+  flex: 1;
+  padding: 12px 16px;
+  border: 1px solid #e5e5e5;
+  border-radius: 24px;
+  font-size: 13px;
+  outline: none;
+  color: #333333;
+  background: #f5f5f5;
+  font-family: 'Poppins', system-ui, sans-serif;
+}
+
+.pawbot-input:focus {
+  border-color: #0b3c3f;
+  background: #ffffff;
+}
+
+.pawbot-send {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: #0b3c3f;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+
+.pawbot-send:hover {
+  background: #164f52;
+}
+
+.pawbot-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #888888;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.pawbot-close:hover {
+  color: #0b3c3f;
+  background: #f5f5f5;
+}
+
+@media (max-width: 480px) {
+  .pawbot-fab {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .pawbot-icon {
+    width: 48px;
+    height: 48px;
+  }
+
+  .pawbot-label {
+    font-size: 10px;
+  }
+
+  .pawbot-chat {
+    right: 12px;
+    bottom: 105px;
+    width: calc(100vw - 24px);
+  }
+
+  .pawbot-header-text {
+    font-size: 14px;
+  }
+
+  .pawbot-chat-body {
+    padding: 14px 16px;
+  }
+
+  .pawbot-suggested {
+    padding: 0 16px 14px;
+  }
+
+  .pawbot-chat-footer {
+    padding: 12px 16px 16px;
+  }
+}
