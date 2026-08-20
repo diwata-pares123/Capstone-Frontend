@@ -25,7 +25,6 @@ import AuthGuard from './users_view/AuthGuard.jsx'
 import SettingsPage from './users_view/SettingsPage.jsx'
 import BussOwnerView from './bussowner_view/BussOwnerView.jsx'
 import PetAttendantSettingsPage from './pet_attendant_view/PetAttendantSettingsPage.jsx'
-
 import FrontdeskView from './frontdesk_view/FrontdeskView.jsx'
 import GrommerAttendantView from './grommer_attendant_view/GrommerAttendantView.jsx'
 import ManagerView from './manager_view/ManagerView.jsx'
