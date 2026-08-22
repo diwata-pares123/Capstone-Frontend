@@ -6,6 +6,8 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import PinModal from '../components/PinModal.jsx'
 import { INVENTORY_CATEGORIES, getInventoryStatus } from '../data/inventoryData.js'
 
+const capitalize = (str) => (str ? str.charAt(0).toUpperCase() + str.slice(1) : str)
+
 const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
@@ -19,10 +21,11 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
 
   const [form, setForm] = useState({
     name: '',
-    category: INVENTORY_CATEGORIES[0],
+    category: '',
     stock: '',
     unit: '',
     lowStockThreshold: '',
+    barcode: '',
   })
 
   const [formError, setFormError] = useState('')
@@ -31,7 +34,10 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
     const term = search.toLowerCase().trim()
     return inventory.filter((item) => {
       const matchesCategory = activeCategory === 'All' || item.category === activeCategory
-      const matchesSearch = item.name.toLowerCase().includes(term) || item.category.toLowerCase().includes(term)
+      const matchesSearch =
+        item.name.toLowerCase().includes(term) ||
+        item.category.toLowerCase().includes(term) ||
+        (item.barcode || '').toLowerCase().includes(term)
       return matchesCategory && matchesSearch
     })
   }, [inventory, activeCategory, search])
@@ -57,10 +63,11 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
   const resetForm = () => {
     setForm({
       name: '',
-      category: INVENTORY_CATEGORIES[0],
+      category: '',
       stock: '',
       unit: '',
       lowStockThreshold: '',
+      barcode: '',
     })
     setFormError('')
   }
@@ -79,7 +86,14 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
     const stockNum = parseInt(form.stock, 10)
     const thresholdNum = parseInt(form.lowStockThreshold, 10)
 
-    if (!form.name.trim() || !form.unit.trim() || Number.isNaN(stockNum) || Number.isNaN(thresholdNum)) {
+    if (
+      !form.name.trim() ||
+      !form.category ||
+      !form.unit.trim() ||
+      !form.barcode.trim() ||
+      Number.isNaN(stockNum) ||
+      Number.isNaN(thresholdNum)
+    ) {
       setFormError('Please fill in all fields with valid values.')
       return
     }
@@ -98,6 +112,7 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
         stock: Math.max(0, stockNum),
         unit: form.unit.trim(),
         lowStockThreshold: Math.max(0, thresholdNum),
+        barcode: form.barcode.trim(),
       })
       setIsAddOpen(false)
     }
@@ -144,8 +159,13 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
       <style>{`
         .inventory-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
         .inventory-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
-        .inventory-search { flex: 1; min-width: 200px; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
+        .inventory-search-wrap { position: relative; flex: 1; min-width: 200px; display: flex; align-items: center; }
+        .inventory-search-icon { position: absolute; left: 0.9rem; color: var(--text-muted); pointer-events: none; display: flex; }
+        .inventory-search { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
         .inventory-search:focus { border-color: var(--gold); }
+        .inventory-required { color: #c62828; margin-left: 0.15rem; }
+        .inventory-table .dashboard-table__head th { text-align: center; }
+        .inventory-table .dashboard-table__body td { text-align: center; }
         .inventory-add-btn { padding: 0.75rem 1.25rem; background: var(--gold); color: var(--teal-dark); border: none; border-radius: 999px; font-size: 0.95rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: opacity 0.2s, transform 0.15s; white-space: nowrap; }
         .inventory-add-btn:hover { opacity: 0.92; transform: translateY(-1px); }
         .inventory-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
@@ -187,21 +207,82 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
       `}</style>
 
       <div className="inventory-metrics">
-        <MetricCard label="Total SKUs" value={totalSkus} icon={<path d="M20 7l-8-4-8 4v10l8 4 8-4V7z" />} />
-        <MetricCard label="In Stock" value={inStockCount} icon={<path d="M4.5 12.75l6 6 9-13.5" />} />
-        <MetricCard label="Low Stock" value={lowStockCount} icon={<path d="M12 9v3.75m9-6.75v6.75m0 0L12 18l-9-6.75m18 0L12 18l-9-6.75" />} />
-        <MetricCard label="Out of Stock" value={outOfStockCount} icon={<path d="M12 9v3.75m9-6.75v6.75m0 0L12 18l-9-6.75m18 0L12 18l-9-6.75" />} />
+        <MetricCard
+          label="Total SKUs"
+          value={totalSkus}
+          iconColor="blue"
+          icon={
+            <>
+              <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+              <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+              <path d="M8 7v10" />
+              <path d="M12 7v10" />
+              <path d="M17 7v10" />
+            </>
+          }
+        />
+        <MetricCard
+          label="In Stock"
+          value={inStockCount}
+          iconColor="green"
+          icon={
+            <>
+              <path d="M12 22V12" />
+              <path d="m16 17 2 2 4-4" />
+              <path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753" />
+              <path d="M3.29 7 12 12l8.71-5" />
+              <path d="m7.5 4.27 8.997 5.148" />
+            </>
+          }
+        />
+        <MetricCard
+          label="Low Stock"
+          value={lowStockCount}
+          iconColor="amber"
+          icon={
+            <>
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+            </>
+          }
+        />
+        <MetricCard
+          label="Out of Stock"
+          value={outOfStockCount}
+          iconColor="red"
+          icon={
+            <>
+              <path d="M12 22V12" />
+              <path d="m16.5 14.5 5 5" />
+              <path d="m16.5 19.5 5-5" />
+              <path d="M21 10.5V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l.13-.074" />
+              <path d="M3.29 7 12 12l8.71-5" />
+              <path d="m7.5 4.27 8.997 5.148" />
+            </>
+          }
+        />
       </div>
 
       <DashboardCard title="Inventory List">
         <div className="inventory-controls">
-          <input
-            className="inventory-search"
-            type="text"
-            placeholder="Search item or category..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <div className="inventory-search-wrap">
+            <span className="inventory-search-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+            </span>
+            <input
+              className="inventory-search"
+              type="text"
+              placeholder="Search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
           <button className="inventory-add-btn" onClick={handleOpenAdd}>
             + Add Supply
           </button>
@@ -219,34 +300,37 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
           ))}
         </div>
 
-        <DashboardTable
-          columns={['Item', 'Category', 'Stock', 'Unit', 'Status', 'Actions']}
-          data={filteredItems}
-          renderRow={(item) => {
-            const status = getInventoryStatus(item)
-            return (
-              <>
-                <td>{item.name}</td>
-                <td>{item.category}</td>
-                <td>{item.stock}</td>
-                <td>{item.unit}</td>
-                <td><StatusBadge status={status} /></td>
-                <td>
-                  <button
-                    className="inventory-action-btn"
-                    onClick={() => handleOpenEdit(item)}
-                    title="Edit supply"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                    </svg>
-                  </button>
-                </td>
-              </>
-            )
-          }}
-        />
+        <div className="inventory-table">
+          <DashboardTable
+            columns={['Item', 'Barcode', 'Category', 'Stock', 'Unit', 'Status', 'Actions']}
+            data={filteredItems}
+            renderRow={(item) => {
+              const status = getInventoryStatus(item)
+              return (
+                <>
+                  <td>{item.name}</td>
+                  <td>{item.barcode || '—'}</td>
+                  <td>{item.category}</td>
+                  <td>{item.stock}</td>
+                  <td>{capitalize(item.unit)}</td>
+                  <td><StatusBadge status={status} /></td>
+                  <td>
+                    <button
+                      className="inventory-action-btn"
+                      onClick={() => handleOpenEdit(item)}
+                      title="Edit supply"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                      </svg>
+                    </button>
+                  </td>
+                </>
+              )
+            }}
+          />
+        </div>
       </DashboardCard>
 
       {isAddOpen && (
@@ -263,7 +347,7 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
             </div>
             <form onSubmit={handleSubmitAdd} className="inventory-modal__body">
               <div className="inventory-field">
-                <label htmlFor="inv-name">Item Name</label>
+                <label htmlFor="inv-name">Item Name<span className="inventory-required">*</span></label>
                 <input
                   id="inv-name"
                   type="text"
@@ -274,13 +358,25 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
                 />
               </div>
               <div className="inventory-field">
-                <label htmlFor="inv-category">Category</label>
+                <label htmlFor="inv-barcode">Barcode<span className="inventory-required">*</span></label>
+                <input
+                  id="inv-barcode"
+                  type="text"
+                  value={form.barcode}
+                  onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                  placeholder="e.g. 840123400011"
+                  required
+                />
+              </div>
+              <div className="inventory-field">
+                <label htmlFor="inv-category">Category<span className="inventory-required">*</span></label>
                 <select
                   id="inv-category"
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
                   required
                 >
+                  <option value="" disabled>Select</option>
                   {INVENTORY_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
@@ -288,7 +384,7 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
               </div>
               <div className="inventory-field__row">
                 <div className="inventory-field">
-                  <label htmlFor="inv-stock">Quantity</label>
+                  <label htmlFor="inv-stock">Quantity<span className="inventory-required">*</span></label>
                   <input
                     id="inv-stock"
                     type="number"
@@ -300,19 +396,19 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
                   />
                 </div>
                 <div className="inventory-field">
-                  <label htmlFor="inv-unit">Unit</label>
+                  <label htmlFor="inv-unit">Unit<span className="inventory-required">*</span></label>
                   <input
                     id="inv-unit"
                     type="text"
                     value={form.unit}
                     onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                    placeholder="e.g. pcs, bottles"
+                    placeholder="e.g. pieces, bottles"
                     required
                   />
                 </div>
               </div>
               <div className="inventory-field">
-                <label htmlFor="inv-threshold">Low Stock Threshold</label>
+                <label htmlFor="inv-threshold">Low Stock Threshold<span className="inventory-required">*</span></label>
                 <input
                   id="inv-threshold"
                   type="number"

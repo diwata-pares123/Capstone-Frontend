@@ -1,21 +1,46 @@
-const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '', imageSize = '24px', iconColor = 'gold' }) => {
+const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '', imageSize = '24px', iconColor }) => {
   const getIconFilter = (color) => {
     const colorMap = {
-      blue: 'invert(58%) sepia(23%) saturate(800%) hue-rotate(174deg) brightness(103%) contrast(92%)',
-      green: 'invert(60%) sepia(15%) saturate(780%) hue-rotate(84deg) brightness(102%) contrast(90%)',
-      gold: 'invert(56%) sepia(39%) saturate(700%) hue-rotate(8deg) brightness(95%) contrast(90%)',
+      blue:   'invert(58%) sepia(23%) saturate(800%) hue-rotate(174deg) brightness(103%) contrast(92%)',
+      green:  'invert(39%) sepia(55%) saturate(450%) hue-rotate(95deg) brightness(90%) contrast(95%)',
+      gold:   'invert(56%) sepia(39%) saturate(700%) hue-rotate(8deg) brightness(95%) contrast(90%)',
+      gray:   'invert(50%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(85%) contrast(90%)',
+      yellow: 'invert(75%) sepia(60%) saturate(600%) hue-rotate(5deg) brightness(98%) contrast(95%)',
+      amber:  'invert(64%) sepia(84%) saturate(1200%) hue-rotate(0deg) brightness(101%) contrast(101%)',
+      red:    'invert(28%) sepia(80%) saturate(2500%) hue-rotate(340deg) brightness(90%) contrast(95%)',
+      purple: 'invert(35%) sepia(74%) saturate(1900%) hue-rotate(238deg) brightness(92%) contrast(93%)',
+      indigo: 'invert(35%) sepia(74%) saturate(1900%) hue-rotate(238deg) brightness(92%) contrast(93%)',
     }
-
     return colorMap[color] || colorMap.gold
   }
 
   const getIconBg = (color) => {
     const colorMap = {
-      blue: 'rgba(82, 150, 220, 0.16)',
-      green: 'rgba(92, 184, 92, 0.16)',
-      gold: 'rgba(201, 169, 110, 0.15)',
+      blue:   'rgba(82, 150, 220, 0.16)',
+      green:  'rgba(40, 167, 69, 0.13)',
+      gold:   'rgba(201, 169, 110, 0.15)',
+      gray:   'rgba(108, 117, 125, 0.13)',
+      yellow: 'rgba(255, 193, 7, 0.15)',
+      amber:  'rgba(239, 108, 0, 0.13)',
+      red:    'rgba(198, 40, 40, 0.13)',
+      purple: 'rgba(99, 60, 218, 0.14)',
+      indigo: 'rgba(99, 60, 218, 0.14)',
     }
+    return colorMap[color] || colorMap.gold
+  }
 
+  const getIconColor = (color) => {
+    const colorMap = {
+      blue:   '#5296dc',
+      green:  '#28a745',
+      gold:   '#c9a96e',
+      gray:   '#6c757d',
+      yellow: '#e6a817',
+      amber:  '#ef6c00',
+      red:    '#c62828',
+      purple: '#633cda',
+      indigo: '#633cda',
+    }
     return colorMap[color] || colorMap.gold
   }
 
@@ -77,11 +102,11 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
         }
       `}</style>
       <div className="metric-card">
-        <div className="metric-card__icon" style={{ background: getIconBg(iconColor) }}>
+        <div className="metric-card__icon" style={{ background: getIconBg(iconColor), color: getIconColor(iconColor) }}>
           {renderIcon()}
         </div>
         <div>
-          <div className="metric-card__value">{value}</div>
+          <div className="metric-card__value" style={iconColor ? { color: getIconColor(iconColor) } : undefined}>{value}</div>
           <div className="metric-card__label">{label}</div>
         </div>
       </div>

@@ -42,8 +42,10 @@ const MANAGER_TAB_ICONS = {
   ),
   'Pet Profiles': (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 10c-1.5-2-3.5-3-6-3a6 6 0 0 0-6 6c0 1.5.5 3 1 4.5 1 2.5 2.5 3 3.5 3.5 1.5.5 3 0 4.5-1.5 1.5 1.5 3 2 4.5 1.5 1-.5 2.5-1 3.5-3.5.5-1.5 1-3 1-4.5a6 6 0 0 0-6-6c-2.5 0-4.5 1-6 3z" />
-      <path d="M12 10V7a4 4 0 0 0-4-4" />
+      <circle cx="11" cy="4" r="2" />
+      <circle cx="18" cy="8" r="2" />
+      <circle cx="20" cy="16" r="2" />
+      <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
     </svg>
   ),
   Promotions: (
@@ -71,6 +73,7 @@ const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, 
   const [accounts, setAccounts] = useState(demoAccounts)
   const [pets] = useState(demoPets)
   const [selectedPet, setSelectedPet] = useState(null)
+  const [schedulePage, setSchedulePage] = useState(1)
 
   const handleAddAccount = (account) => {
     setAccounts((prev) => [...prev, account])
@@ -97,6 +100,14 @@ const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, 
   const activeStaff = staff.filter((s) => s.status === 'Active').length
   const todayRevenue = bookings.length * 1250
 
+  const bookingsPerPage = 10
+  const totalSchedulePages = Math.max(1, Math.ceil(bookings.length / bookingsPerPage))
+  const clampedSchedulePage = Math.min(schedulePage, totalSchedulePages)
+  const paginatedBookings = bookings.slice(
+    (clampedSchedulePage - 1) * bookingsPerPage,
+    clampedSchedulePage * bookingsPerPage
+  )
+
   return (
     <SidebarLayout
       title={activeTab}
@@ -111,9 +122,20 @@ const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, 
         .manager-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
         .manager-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
         .manager-staff { margin-top: 1.5rem; }
-        .manager-alert { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
+        .manager-alert { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
         .manager-alert__icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        .manager-alert__text { font-size: 0.9rem; color: var(--text); }
+        .manager-alert__text { min-width: 0; }
+        .manager-alert__title { font-size: 0.9rem; font-weight: 700; color: var(--text); }
+        .manager-alert__detail { font-size: 0.82rem; color: var(--text-light); margin-top: 0.15rem; }
+        .manager-pagination { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
+        .manager-pagination__info { font-size: .78rem; color: var(--text-muted); }
+        .manager-pagination__actions { display: flex; align-items: center; gap: .4rem; }
+        .manager-pagination__input { width: 2.6rem; text-align: center; border: 1px solid var(--border); border-radius: 6px; padding: .3rem .25rem; font-size: .82rem; font-family: inherit; color: var(--text); background: var(--white); -moz-appearance: textfield; }
+        .manager-pagination__input::-webkit-outer-spin-button, .manager-pagination__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .manager-pagination__of { font-size: .82rem; color: var(--text-muted); white-space: nowrap; }
+        .manager-pagination__chevron { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; background: var(--bg, #f4f6f8); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; color: var(--text-light); transition: background .15s, color .15s; }
+        .manager-pagination__chevron:hover:not(:disabled) { background: var(--white); color: var(--teal); }
+        .manager-pagination__chevron:disabled { opacity: .45; cursor: not-allowed; }
         @media (max-width: 1024px) {
           .manager-metrics { grid-template-columns: repeat(2, 1fr); }
         }
@@ -127,28 +149,102 @@ const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, 
         <>
           <div className="manager-metrics">
             <MetricCard label="Today's Bookings" value={todayBookings} icon={<path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />} />
-            <MetricCard label="Active Pets" value={activePets} icon={<path d="M4.5 12.75l6 6 9-13.5" />} />
-            <MetricCard label="Staff on Duty" value={activeStaff} icon={<path d="M15 19.128a9.38 9.38 0 0 0 2.496.463c.5.027.876-.126.97-.32a.91.91 0 0 0 .053-.224M15.19 16.89c-1.03-1.03-2.69-1.03-3.72 0m3.72-7.69c-1.03-1.03-2.69-1.03-3.72 0m3.72 3.69a2.25 2.25 0 1 1-3.72 0M6 12.75l6 6m0-6l-6-6" />} />
-            <MetricCard label="Today's Revenue" value={`₱${todayRevenue.toLocaleString()}`} icon={<path d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.171-.879 1.171-2.303 0-3.182C13.536 12.219 12 11 12 11s-1.536 1.219-2.121 1.607c-1.171.879-1.171 2.303 0 3.182.586.439 1.35.439 2.121 0z" />} />
+            <MetricCard
+              label="Active Pets"
+              value={activePets}
+              icon={
+                <>
+                  <circle cx="11" cy="4" r="2" />
+                  <circle cx="18" cy="8" r="2" />
+                  <circle cx="20" cy="16" r="2" />
+                  <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
+                </>
+              }
+            />
+            <MetricCard
+              label="Staff on Duty"
+              value={activeStaff}
+              icon={
+                <>
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </>
+              }
+            />
+            <MetricCard
+              label="Today's Revenue"
+              value={`₱${todayRevenue.toLocaleString()}`}
+              icon={
+                <>
+                  <line x1="12" y1="2" x2="12" y2="22" />
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                </>
+              }
+            />
           </div>
 
           <div className="manager-grid">
-            <DashboardCard title="Today's Schedule">
-              <DashboardTable
-                columns={['Time', 'Service', 'Pet', 'Customer', 'Staff', 'Status']}
-                data={bookings}
-                renderRow={(item) => (
-                  <>
-                    <td>{item.time}</td>
-                    <td>{item.service}</td>
-                    <td>{item.pet}</td>
-                    <td>{item.customer}</td>
-                    <td>{item.staff}</td>
-                    <td><StatusBadge status={item.status} /></td>
-                  </>
-                )}
-              />
-            </DashboardCard>
+            <div>
+              <DashboardCard title="Today's Schedule">
+                <DashboardTable
+                  columns={['Time', 'Service', 'Pet', 'Customer', 'Staff', 'Status']}
+                  data={paginatedBookings}
+                  renderRow={(item) => (
+                    <>
+                      <td>{item.time}</td>
+                      <td>{item.service}</td>
+                      <td>{item.pet}</td>
+                      <td>{item.customer}</td>
+                      <td>{item.staff}</td>
+                      <td><StatusBadge status={item.status} /></td>
+                    </>
+                  )}
+                />
+                <div className="manager-pagination" aria-label="Schedule pages">
+                  <div className="manager-pagination__actions">
+                    <input
+                      id="schedule-page-input"
+                      type="number"
+                      min={1}
+                      max={totalSchedulePages}
+                      value={clampedSchedulePage}
+                      className="manager-pagination__input"
+                      onChange={(e) => {
+                        const v = parseInt(e.target.value, 10)
+                        if (!isNaN(v)) setSchedulePage(Math.min(totalSchedulePages, Math.max(1, v)))
+                      }}
+                      aria-label="Current page"
+                    />
+                    <span className="manager-pagination__of">of {totalSchedulePages}</span>
+                    <button
+                      className="manager-pagination__chevron"
+                      type="button"
+                      disabled={clampedSchedulePage === 1}
+                      onClick={() => setSchedulePage((p) => Math.max(1, p - 1))}
+                      aria-label="Previous page"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    </button>
+                    <button
+                      className="manager-pagination__chevron"
+                      type="button"
+                      disabled={clampedSchedulePage >= totalSchedulePages}
+                      onClick={() => setSchedulePage((p) => Math.min(totalSchedulePages, p + 1))}
+                      aria-label="Next page"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                    </button>
+                  </div>
+                  <span className="manager-pagination__info">
+                    {bookings.length === 0
+                      ? 'No bookings'
+                      : `Showing ${(clampedSchedulePage - 1) * bookingsPerPage + 1}–${Math.min(clampedSchedulePage * bookingsPerPage, bookings.length)} of ${bookings.length}`}
+                  </span>
+                </div>
+              </DashboardCard>
+            </div>
 
             <div>
               <DashboardCard title="Alerts">
@@ -162,10 +258,33 @@ const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, 
                       }}
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M12 9v3.75m9-6.75v6.75m0 0L12 18l-9-6.75m18 0L12 18l-9-6.75" />
+                        {alert.type === 'warning' && (
+                          <>
+                            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+                            <path d="M12 9v4" />
+                            <path d="M12 17h.01" />
+                          </>
+                        )}
+                        {alert.type === 'critical' && (
+                          <>
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M12 6v6l4 2" />
+                          </>
+                        )}
+                        {alert.type !== 'warning' && alert.type !== 'critical' && (
+                          <>
+                            <path d="M8 2v4" />
+                            <path d="M16 2v4" />
+                            <rect width="18" height="18" x="3" y="4" rx="2" />
+                            <path d="M3 10h18" />
+                          </>
+                        )}
                       </svg>
                     </div>
-                    <span className="manager-alert__text">{alert.message}</span>
+                    <div className="manager-alert__text">
+                      <div className="manager-alert__title">{alert.title}</div>
+                      <div className="manager-alert__detail">{alert.detail}</div>
+                    </div>
                   </div>
                 ))}
               </DashboardCard>

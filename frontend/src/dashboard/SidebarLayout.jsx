@@ -111,15 +111,20 @@ const SidebarLayout = ({
         }
 
         .sidebar-nav__item:hover {
-          background: rgba(255, 255, 255, 0.08);
-          color: var(--white, #ffffff);
+          color: var(--gold, #c9a96e);
+          background: rgba(201, 169, 110, 0.12);
         }
 
         .sidebar-nav__item--active {
-          background: rgba(201, 169, 110, 0.15);
-          color: var(--gold, #c9a96e);
+          background: rgba(255, 255, 255, 0.09);
+          color: rgba(255, 255, 255, 0.96);
           border-left-color: var(--gold, #c9a96e);
           font-weight: 700;
+        }
+
+        .sidebar-nav__item--active:hover {
+          color: var(--gold, #c9a96e);
+          background: rgba(201, 169, 110, 0.16);
         }
 
         .sidebar-nav__icon {

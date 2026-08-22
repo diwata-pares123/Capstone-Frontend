@@ -80,10 +80,26 @@ function App() {
   const [scrollToMap, setScrollToMap] = useState(false)
   const [cartItems, setCartItems] = useState([])
   const [wishlist, setWishlist] = useState(new Set())
+  const LEGACY_CATEGORY_NAMES = {
+    'Soaps for dogs and cats': 'Soaps',
+    'Other essentials': 'Essentials',
+  }
+  const LEGACY_UNIT_NAMES = {
+    pcs: 'pieces',
+  }
+
   const [inventory, setInventory] = useState(() => {
     try {
       const saved = localStorage.getItem('pawsitive_inventory')
-      return saved ? JSON.parse(saved) : defaultInventory
+      if (!saved) return defaultInventory
+      const parsed = JSON.parse(saved)
+      return parsed.map((item) => {
+        const defaults = defaultInventory.find((d) => d.id === item.id)
+        const barcode = item.barcode || defaults?.barcode
+        const category = LEGACY_CATEGORY_NAMES[item.category] || item.category
+        const unit = LEGACY_UNIT_NAMES[item.unit] || item.unit
+        return { ...item, barcode, category, unit }
+      })
     } catch {
       return defaultInventory
     }

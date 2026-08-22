@@ -910,7 +910,7 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
   const [successMsg, setSuccessMsg]   = useState('')      // success popup message
 
   const groomingInventory = inventory.filter(i =>
-    i.category === 'Shampoos' || i.category === 'Soaps for dogs and cats'
+    i.category === 'Shampoos' || i.category === 'Soaps'
   )
 
   const myBookings = bookings.filter(b => b.staff === 'Anna' || b.staff === 'Carlo')
@@ -1009,20 +1009,6 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
         .ga-section { animation: ga-fade .25s ease; }
         @keyframes ga-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
-        .sidebar-nav__item:hover {
-          color: var(--gold);
-          background: rgba(201, 169, 110, 0.12);
-        }
-        .sidebar-nav__item--active {
-          background: rgba(255, 255, 255, 0.09);
-          color: rgba(255, 255, 255, 0.96);
-          border-left-color: var(--gold);
-          font-weight: 700;
-        }
-        .sidebar-nav__item--active:hover {
-          color: var(--gold);
-          background: rgba(201, 169, 110, 0.16);
-        }
         .sidebar-logout {
           background: linear-gradient(135deg, #a10f0f 0%, #7a0909 100%);
           border: 1.5px solid #7a0909;

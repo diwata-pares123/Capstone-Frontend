@@ -11,8 +11,8 @@ const UserView = ({ onSettings, inventory }) => {
 
   const recentBookings = [...upcomingBookings, ...inProgressBookings].slice(0, 4)
 
-  const lowStock = getLowStockItems(inventory).filter(i => i.category === 'Pet foods' || i.category === 'Other essentials')
-  const outOfStock = getOutOfStockItems(inventory).filter(i => i.category === 'Pet foods' || i.category === 'Other essentials')
+  const lowStock = getLowStockItems(inventory).filter(i => i.category === 'Pet foods' || i.category === 'Essentials')
+  const outOfStock = getOutOfStockItems(inventory).filter(i => i.category === 'Pet foods' || i.category === 'Essentials')
   const hasStockAlerts = lowStock.length > 0 || outOfStock.length > 0
 
   return (

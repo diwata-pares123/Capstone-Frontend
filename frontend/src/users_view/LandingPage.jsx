@@ -40,6 +40,16 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
 
   const [promotions] = usePromotions()
 
+  const promoServiceViewMap = { daycare: 'pawtect' }
+  const goToPromoTarget = (promo) => {
+    const key = promo.services && promo.services[0]
+    if (key && onGoToService) {
+      onGoToService(promoServiceViewMap[key] || key)
+    } else if (onGoToServices) {
+      onGoToServices()
+    }
+  }
+
   const [displayIndex, setDisplayIndex] = useState(0)
   const [transitionEnabled, setTransitionEnabled] = useState(true)
   const [openAccordion, setOpenAccordion] = useState(-1)
@@ -1736,7 +1746,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                   <div className="landing-promo__content">
                     <h3 className="landing-promo__heading">{promo.heading}</h3>
                     <p className="landing-promo__text">{promo.text}</p>
-                    <button className="landing-promo__btn" onClick={onGoToServices}>
+                    <button className="landing-promo__btn" onClick={() => goToPromoTarget(promo)}>
                       {promo.btnText}
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12" />

@@ -100,9 +100,15 @@ const BussOwnerView = ({ userName, role, onLogout }) => {
         .owner-chart__line { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
         .owner-chart__grid { stroke: var(--border, rgba(0,0,0,0.06)); stroke-width: 1; }
         .owner-chart__axis { font-size: 11px; fill: var(--text-light, #666666); }
-        .owner-chart__label { font-size: 11px; font-weight: 600; fill: var(--text, #333333); }
         .owner-chart__value { font-size: 11px; font-weight: 700; fill: var(--teal, #0b3c3f); }
         .owner-chart__area { fill: var(--gold); fill-opacity: 0.08; stroke: none; }
+        .owner-chart-legend { display: flex; align-items: center; gap: 1.25rem; }
+        .owner-chart-legend__item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--text-light, #666666); font-weight: 600; }
+        .owner-chart-legend__swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--teal, #0b3c3f); opacity: 0.85; flex-shrink: 0; }
+        .owner-chart-legend__swatch--line { width: 14px; height: 3px; border-radius: 2px; background: var(--gold, #c9a96e); }
+        .owner-monthly-table { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border, rgba(0,0,0,0.06)); }
+        .owner-chart-summary__value--up { color: #28a745; }
+        .owner-chart-summary__value--down { color: #c62828; }
         .owner-breakdown { margin-top: 1.5rem; }
         .owner-breakdown-item { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
         .owner-breakdown-color { width: 16px; height: 16px; border-radius: 4px; }
@@ -177,6 +183,7 @@ const BussOwnerView = ({ userName, role, onLogout }) => {
             <MetricCard
               label="Monthly Revenue"
               value={`₱${totalRevenue.toLocaleString()}`}
+              iconColor="green"
               icon={
                 <>
                   <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -188,10 +195,16 @@ const BussOwnerView = ({ userName, role, onLogout }) => {
                 </>
               }
             />
-            <MetricCard label="Total Bookings" value={totalBookings} icon={<path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />} />
+            <MetricCard
+              label="Total Bookings"
+              value={totalBookings}
+              iconColor="blue"
+              icon={<path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />}
+            />
             <MetricCard
               label="New Customers"
               value={newCustomers}
+              iconColor="purple"
               icon={
                 <>
                   <circle cx="12" cy="8" r="4" />
@@ -205,21 +218,37 @@ const BussOwnerView = ({ userName, role, onLogout }) => {
             <MetricCard
               label="Avg. Order Value"
               value={`₱${avgOrder.toLocaleString()}`}
+              iconColor="gold"
               icon={
                 <>
-                  <rect x="4" y="14" width="4" height="8" rx="1" />
-                  <rect x="10" y="10" width="4" height="12" rx="1" />
-                  <rect x="16" y="6" width="4" height="16" rx="1" />
-                  <circle cx="18" cy="5" r="3" fill="currentColor" fillOpacity="0.15" stroke="none" />
+                  <rect x="4" y="15" width="4" height="7" rx="1" />
+                  <rect x="10" y="11" width="4" height="11" rx="1" />
+                  <rect x="16" y="7" width="4" height="15" rx="1" />
+                  <path d="M18 2.5c-1.66 0-3 1.34-3 3 0 2.25 3 5.5 3 5.5s3-3.25 3-5.5c0-1.66-1.34-3-3-3z" fill="currentColor" fillOpacity="0.9" stroke="none" />
+                  <circle cx="18" cy="5.5" r="1" fill="var(--white, #fff)" stroke="none" />
                 </>
               }
             />
           </div>
 
           <div className="owner-grid">
-            <DashboardCard title="Revenue Trend">
+            <DashboardCard
+              title="Revenue Trend"
+              headerRight={
+                <div className="owner-chart-legend">
+                  <span className="owner-chart-legend__item">
+                    <span className="owner-chart-legend__swatch" />
+                    Monthly Revenue
+                  </span>
+                  <span className="owner-chart-legend__item">
+                    <span className="owner-chart-legend__swatch owner-chart-legend__swatch--line" />
+                    Trend
+                  </span>
+                </div>
+              }
+            >
               {(() => {
-                const chartConfig = { width: 760, height: 300, padding: { top: 40, right: 24, bottom: 60, left: 76 } }
+                const chartConfig = { width: 760, height: 340, padding: { top: 40, right: 24, bottom: 40, left: 76 } }
                 const innerWidth = chartConfig.width - chartConfig.padding.left - chartConfig.padding.right
                 const innerHeight = chartConfig.height - chartConfig.padding.top - chartConfig.padding.bottom
                 const maxY = 200000
@@ -275,13 +304,36 @@ const BussOwnerView = ({ userName, role, onLogout }) => {
                       className="owner-chart__line"
                       points={monthlyRevenue.map((m, idx) => `${pointX(idx)},${pointY(m.amount)}`).join(' ')}
                     />
-
-                    <text className="owner-chart__label" x={chartConfig.padding.left} y={chartConfig.height - 12}>
-                      Monthly revenue in PHP
-                    </text>
                   </svg>
                 )
               })()}
+
+              <div className="owner-monthly-table">
+                <DashboardTable
+                  centered
+                  columns={['Month', 'Revenue', 'vs. Prev. Month']}
+                  data={monthlyRevenue}
+                  renderRow={(m, idx) => {
+                    const prev = monthlyRevenue[idx - 1]
+                    const change = prev ? Math.round(((m.amount - prev.amount) / prev.amount) * 100) : null
+                    return (
+                      <>
+                        <td>{m.month}</td>
+                        <td>₱{m.amount.toLocaleString()}</td>
+                        <td>
+                          {change === null ? (
+                            '—'
+                          ) : (
+                            <span className={change >= 0 ? 'owner-chart-summary__value--up' : 'owner-chart-summary__value--down'}>
+                              {change >= 0 ? '+' : ''}{change}%
+                            </span>
+                          )}
+                        </td>
+                      </>
+                    )
+                  }}
+                />
+              </div>
             </DashboardCard>
 
             <div>

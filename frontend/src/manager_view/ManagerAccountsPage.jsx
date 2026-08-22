@@ -120,6 +120,8 @@ const ManagerAccountsPage = ({ accounts, onAddAccount, onDeleteAccount, managerE
         .accounts-delete-btn { padding: 0.5rem 1rem; background: #c62828; color: #fff; border: none; border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: opacity 0.2s, transform 0.15s; }
         .accounts-delete-btn:hover { opacity: 0.92; transform: translateY(-1px); }
         .accounts-delete-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .accounts-table .dashboard-table__head th { text-align: center; }
+        .accounts-table .dashboard-table__body td { text-align: center; }
         .accounts-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: accountFadeIn 0.2s ease; }
         .accounts-modal { background: var(--white); border-radius: var(--radius-md); width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); animation: accountSlideUp 0.25s ease; }
         .accounts-modal__header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
@@ -160,26 +162,28 @@ const ManagerAccountsPage = ({ accounts, onAddAccount, onDeleteAccount, managerE
           </button>
         </div>
 
-        <DashboardTable
-          columns={['Name', 'Email', 'Role', 'Actions']}
-          data={filteredAccounts}
-          renderRow={(acc) => (
-            <>
-              <td>{acc.name}</td>
-              <td>{acc.email}</td>
-              <td>{formatRole(acc.role)}</td>
-              <td>
-                <button
-                  className="accounts-delete-btn"
-                  onClick={() => handleDeleteClick(acc)}
-                  disabled={acc.email.toLowerCase() === (managerEmail || '').toLowerCase()}
-                >
-                  Delete
-                </button>
-              </td>
-            </>
-          )}
-        />
+        <div className="accounts-table">
+          <DashboardTable
+            columns={['Name', 'Email', 'Role', 'Actions']}
+            data={filteredAccounts}
+            renderRow={(acc) => (
+              <>
+                <td>{acc.name}</td>
+                <td>{acc.email}</td>
+                <td>{formatRole(acc.role)}</td>
+                <td>
+                  <button
+                    className="accounts-delete-btn"
+                    onClick={() => handleDeleteClick(acc)}
+                    disabled={acc.email.toLowerCase() === (managerEmail || '').toLowerCase()}
+                  >
+                    Delete
+                  </button>
+                </td>
+              </>
+            )}
+          />
+        </div>
       </DashboardCard>
 
       {isAddOpen && (
