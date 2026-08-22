@@ -64,7 +64,7 @@ const TAB_ICONS = {
   ),
   'Pet Profiles': (
     <img
-      src="/pet-logo.png.png"
+      src="/pet-logo.png"
       alt=""
       style={{
         width: '22px',
@@ -1257,7 +1257,7 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
               label="In Progress"
               value={inProgress}
               iconType="image"
-              iconSrc="/in-progress.png.png"
+              iconSrc="/in-progress.png"
               iconAlt="In Progress"
               imageSize="30px"
               iconColor="blue"
@@ -1266,14 +1266,14 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
               label="Pending"
               value={pending}
               iconType="image"
-              iconSrc="/pending.png.png"
+              iconSrc="/pending.png"
               iconAlt="Pending"
             />
             <MetricCard
               label="Completed"
               value={completed}
               iconType="image"
-              iconSrc="/completed.png.png"
+              iconSrc="/completed.png"
               iconAlt="Completed"
               iconColor="green"
             />
