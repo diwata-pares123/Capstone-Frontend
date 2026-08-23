@@ -35,7 +35,7 @@ const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
         .booking-details-page {
           min-height: 100vh;
           background: var(--cream);
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
           color: var(--text);
         }
 

@@ -20,7 +20,7 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
           left: 0;
           right: 0;
           z-index: 1000;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
 
         .navbar__spacer {

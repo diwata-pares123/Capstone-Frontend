@@ -1110,7 +1110,7 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
         .scanned-pet-header { display: flex; align-items: center; gap: 1rem; background: linear-gradient(135deg, var(--teal) 0%, #0f5e4d 100%); border-radius: var(--radius-md) var(--radius-md) 0 0; padding: 1.5rem; }
         .scanned-pet-avatar { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; border: 3px solid rgba(255,255,255,.4); flex-shrink: 0; }
         .scanned-pet-name { font-size: 1.3rem; font-weight: 800; color: #fff; margin: 0; }
-        .scanned-pet-id { font-size: .8rem; color: rgba(255,255,255,.7); margin: .2rem 0 0; font-family: monospace; letter-spacing: .5px; }
+        .scanned-pet-id { font-size: .8rem; color: rgba(255,255,255,.7); margin: .2rem 0 0; font-family: 'Poppins', sans-serif; letter-spacing: .5px; }
         .scanned-pet-breed { font-size: .88rem; color: rgba(255,255,255,.85); margin: .15rem 0 0; }
         .scanned-pet-body { background: var(--white); border: 1px solid var(--border); border-top: none; border-radius: 0 0 var(--radius-md) var(--radius-md); padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
         .scanned-pet-section-title { font-size: .78rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: .6px; margin: 0 0 .75rem; padding-bottom: .4rem; border-bottom: 2px solid var(--cream); }

@@ -60,7 +60,7 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
         .petprofile-page {
           min-height: 100vh;
           background: var(--cream);
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
           color: var(--text);
         }
 
@@ -273,7 +273,7 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
           box-shadow: var(--shadow-lg);
           animation: slideUp 0.3s ease-out;
           text-align: center;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
 
         .delete-confirm-modal__icon {

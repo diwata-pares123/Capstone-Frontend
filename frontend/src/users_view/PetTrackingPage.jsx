@@ -256,7 +256,7 @@ const PetTrackingPage = ({ pet, onBack }) => {
         .tracking-page {
           min-height: 100vh;
           background: linear-gradient(135deg, #f8f5f0 0%, #f0ece4 100%);
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
           color: var(--text);
           position: relative;
           overflow: hidden;

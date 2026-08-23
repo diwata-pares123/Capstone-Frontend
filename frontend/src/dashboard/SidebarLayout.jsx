@@ -42,7 +42,7 @@ const SidebarLayout = ({
           display: flex;
           min-height: 100vh;
           background: var(--cream, #faf8f5);
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
 
         .sidebar {

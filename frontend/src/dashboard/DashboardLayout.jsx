@@ -5,7 +5,7 @@ const DashboardLayout = ({ title, subtitle, onSettings, children }) => {
         .dashboard-layout {
           min-height: 100vh;
           background: var(--cream);
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
         .dashboard-header {
           background: var(--teal);

@@ -219,7 +219,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         .landing-page {
           min-height: 100vh;
           background-color: var(--cream);
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
           overflow-x: hidden;
           color: var(--text);
         }
@@ -1212,7 +1212,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           right: 1.25rem;
           font-size: 3rem;
           color: rgba(201,169,110,0.12);
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
           line-height: 1;
         }
 

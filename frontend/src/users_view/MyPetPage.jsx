@@ -246,7 +246,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
         .mypet-page {
           min-height: 100vh;
           background: var(--cream);
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
           overflow-x: hidden;
           color: var(--text);
         }
@@ -681,7 +681,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           width: 90%;
           box-shadow: var(--shadow-lg);
           animation: slideUp 0.3s ease-out;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
 
         @keyframes slideUp {
@@ -776,7 +776,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           overflow-y: auto;
           box-shadow: var(--shadow-lg);
           animation: slideUp 0.3s ease-out;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
 
         .pet-form-modal__header {
@@ -861,7 +861,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
           letter-spacing: 0.5px;
           margin-bottom: 1rem;
           display: block;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
 
         .form-group {
