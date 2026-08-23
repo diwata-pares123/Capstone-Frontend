@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
+import { signup } from '../services/authService.js'
 
-const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
+const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding, onSignUpSuccess }) => {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
@@ -40,9 +41,30 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
     return !Object.values(errors).some(Boolean)
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!validate()) return
+
+    try {
+      await signup({
+        email,
+        password,
+        name,
+        contact_number: '',
+        address: '',
+        role_id: 4, // Pet Owner
+      })
+      if (onSignUpSuccess) {
+        onSignUpSuccess()
+      } else if (onSwitchToLogin) {
+        onSwitchToLogin()
+      }
+    } catch (err) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        email: err.message || 'Signup failed. Please try again.',
+      }))
+    }
   }
 
   const features = [

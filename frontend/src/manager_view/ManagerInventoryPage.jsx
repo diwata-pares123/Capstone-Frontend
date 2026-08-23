@@ -1,14 +1,27 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import PinModal from '../components/PinModal.jsx'
 import { INVENTORY_CATEGORIES, getInventoryStatus } from '../data/inventoryData.js'
+import { useAuth } from '../contexts/AuthContext.jsx'
+import { getCatalog, registerProduct, restockItem } from '../services/inventoryService.js'
 
 const capitalize = (str) => (str ? str.charAt(0).toUpperCase() + str.slice(1) : str)
 
-const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
+const mapApiItem = (item) => ({
+  id: item.item_id,
+  name: item.name,
+  category: item.type,
+  stock: item.stock_quantity,
+  unit: 'pieces',
+  lowStockThreshold: item.low_stock_threshold,
+  barcode: item.barcode_id,
+  is_active: item.is_active,
+})
+
+const ManagerInventoryPage = ({ inventory: inventoryProp, onAddItem, onAdjustStock }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
   const [isAddOpen, setIsAddOpen] = useState(false)
@@ -29,6 +42,24 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
   })
 
   const [formError, setFormError] = useState('')
+  const [apiInventory, setApiInventory] = useState([])
+  const [loading, setLoading] = useState(false)
+  const { accessToken } = useAuth()
+
+  useEffect(() => {
+    if (!accessToken) return
+    setLoading(true)
+    getCatalog({ token: accessToken })
+      .then((res) => {
+        setApiInventory(Array.isArray(res.data) ? res.data.map(mapApiItem) : [])
+      })
+      .catch(() => {
+        setApiInventory([])
+      })
+      .finally(() => setLoading(false))
+  }, [accessToken])
+
+  const inventory = apiInventory.length > 0 ? apiInventory : inventoryProp
 
   const filteredItems = useMemo(() => {
     const term = search.toLowerCase().trim()
@@ -106,14 +137,32 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
       onAdjustStock(existing.id, stockNum)
       setIsAddOpen(false)
     } else {
-      onAddItem({
+      const newItem = {
         name: form.name.trim(),
         category: form.category,
         stock: Math.max(0, stockNum),
         unit: form.unit.trim(),
         lowStockThreshold: Math.max(0, thresholdNum),
         barcode: form.barcode.trim(),
-      })
+      }
+
+      if (accessToken) {
+        registerProduct({
+          token: accessToken,
+          barcode: newItem.barcode,
+          item_name: newItem.name,
+          category: newItem.category,
+          stock_quantity: newItem.stock,
+          reorder_level: newItem.lowStockThreshold,
+          unit_price: 0,
+        }).then(() => {
+          return getCatalog({ token: accessToken })
+        }).then((res) => {
+          setApiInventory(Array.isArray(res.data) ? res.data.map(mapApiItem) : [])
+        }).catch(() => {})
+      }
+
+      onAddItem(newItem)
       setIsAddOpen(false)
     }
   }
@@ -145,6 +194,20 @@ const ManagerInventoryPage = ({ inventory, onAddItem, onAdjustStock }) => {
     }
 
     const delta = newStock - editingItem.stock
+
+    if (delta > 0 && accessToken) {
+      restockItem({
+        token: accessToken,
+        item_id: editingItem.id,
+        quantity_added: delta,
+      })
+        .then(() => getCatalog({ token: accessToken }))
+        .then((res) => {
+          setApiInventory(Array.isArray(res.data) ? res.data.map(mapApiItem) : [])
+        })
+        .catch(() => {})
+    }
+
     if (delta !== 0) {
       onAdjustStock(editingItem.id, delta)
     }
