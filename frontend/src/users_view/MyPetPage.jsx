@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Bird, Cat, Dog, PawPrint } from 'lucide-react'
 import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
+import { registerPet, generateQrCode } from '../services/qrTrackingService.js'
 
 const DOG_BREEDS = [
   'Akita', 'American Shorthair', 'Australian Shepherd', 'Abyssinian',
@@ -41,7 +42,7 @@ const CAT_BREEDS = [
   'Ragdoll'
 ].sort()
 
-const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
+const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
   const [selectedPet, setSelectedPet] = useState(null)
   const [showPetTypeModal, setShowPetTypeModal] = useState(false)
   const [selectedPetType, setSelectedPetType] = useState(null)
@@ -108,7 +109,7 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
     }
   }
 
-  const handleSavePet = () => {
+  const handleSavePet = async () => {
     const requiredFields = ['name', 'breed', 'birthdate', 'age', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
     const missingFields = requiredFields.filter(field => !formData[field])
 
@@ -128,7 +129,30 @@ const MyPetPage = ({ pets = [], onAddPet, onViewPet, onBack }) => {
     const timePart = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
     const randPart = Math.random().toString(36).substr(2, 4).toUpperCase()
     const petId = `PET-${datePart}-${timePart}-${randPart}`
-    const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`Pet ID: ${petId} | Name: ${formData.name}`)}`
+    let qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`Pet ID: ${petId} | Name: ${formData.name}`)}`
+
+    if (token) {
+      try {
+        const registerResponse = await registerPet({
+          token,
+          name: formData.name,
+          breed: formData.breed,
+          age: parseInt(formData.age, 10) || 0,
+          weight: formData.weight,
+          sex: formData.sex,
+          vaccination_status: formData.vaccinationRecords,
+        })
+        if (registerResponse?.success) {
+          const petBackendId = registerResponse.pet_id || petId
+          const qrResponse = await generateQrCode({ token, pet_id: petBackendId })
+          if (qrResponse?.success && qrResponse.qr_url) {
+            qrCodeUrl = qrResponse.qr_url
+          }
+        }
+      } catch (err) {
+        // Fall back to locally generated QR
+      }
+    }
 
     if (onAddPet) {
       onAddPet({

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
@@ -7,6 +7,7 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems, getInStockItems } from '../data/inventoryData.js'
+import { listBookings, confirmBooking } from '../services/bookingService.js'
 
 const TAB_ICONS = {
   Dashboard: (
@@ -31,15 +32,41 @@ const SERVICE_COLORS = {
   boarding: { color: '#e6a817', bg: 'rgba(230,168,23,0.1)', label: 'Boarding' },
 }
 
-const FrontdeskView = ({ userName, role, onLogout, inventory }) => {
+const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [search, setSearch] = useState('')
   const [appointmentPage, setAppointmentPage] = useState(1)
+  const [confirmingId, setConfirmingId] = useState(null)
   const [schedule, setSchedule] = useState(() =>
     bookings.map((booking) => (
       booking.status === 'Checked In' ? { ...booking, status: 'In Progress' } : booking
     ))
   )
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    listBookings({ token })
+      .then((res) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.data)) {
+          const mapped = res.data.map((b) => ({
+            id: b.booking_id || b.id,
+            service: b.service_type,
+            pet: b.pet_name || b.pet_id,
+            customer: b.owner_name || b.customer || 'Customer',
+            date: b.booking_date,
+            time: b.time_slot,
+            status: b.status || 'Upcoming',
+            staff: b.staff_name || 'TBD',
+            type: b.service_type,
+          }))
+          setSchedule(mapped)
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token])
 
   const checkIns  = schedule.filter((b) => b.status === 'In Progress').length
   const checkOuts = schedule.filter((b) => b.status === 'Checked Out').length
@@ -79,6 +106,23 @@ const FrontdeskView = ({ userName, role, onLogout, inventory }) => {
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'Checked Out' } : b))
     )
+  }
+
+  const handleConfirm = async (id) => {
+    if (!token) return
+    setConfirmingId(id)
+    try {
+      const response = await confirmBooking({ token, booking_id: id })
+      if (response?.success) {
+        setSchedule((prev) =>
+          prev.map((b) => (b.id === id ? { ...b, status: 'Confirmed' } : b))
+        )
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to confirm booking.')
+    } finally {
+      setConfirmingId(null)
+    }
   }
 
   const filtered = schedule.filter(
@@ -394,9 +438,18 @@ const FrontdeskView = ({ userName, role, onLogout, inventory }) => {
                   <td>{item.customer}</td>
                   <td><StatusBadge status={item.status} /></td>
                   <td>
-                    {/* Upcoming / Pending → Check In */}
+                    {/* Upcoming / Pending → Confirm + Check In */}
                     {(item.status === 'Upcoming' || item.status === 'Pending') && (
-                      <button className="frontdesk-btn" onClick={() => handleCheckIn(item.id)}>Check In</button>
+                      <>
+                        <button
+                          className="frontdesk-btn"
+                          onClick={() => handleConfirm(item.id)}
+                          disabled={confirmingId === item.id}
+                        >
+                          {confirmingId === item.id ? 'Confirming…' : 'Confirm'}
+                        </button>
+                        <button className="frontdesk-btn" onClick={() => handleCheckIn(item.id)}>Check In</button>
+                      </>
                     )}
                     {/* Checked In / In Progress → Check Out */}
                     {item.status === 'In Progress' && (

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
+import { getExecutiveStats } from '../services/dashboardService.js'
 import { monthlyRevenue, revenueBreakdown, topProducts, bookings } from '../data/dashboardData.js'
 
 const polarToCartesian = (cx, cy, radius, angleInDegrees) => {
@@ -13,7 +14,7 @@ const polarToCartesian = (cx, cy, radius, angleInDegrees) => {
   }
 }
 
-const BussOwnerView = ({ userName, role, onLogout }) => {
+const BussOwnerView = ({ token, userName, role, onLogout }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [settingsTab, setSettingsTab] = useState('account')
   const [passwordData, setPasswordData] = useState({
@@ -27,11 +28,24 @@ const BussOwnerView = ({ userName, role, onLogout }) => {
     smsUpdates: true,
   })
   const [topProductsPeriod, setTopProductsPeriod] = useState('thisMonth')
+  const [execStats, setExecStats] = useState(null)
 
-  const totalRevenue = monthlyRevenue.reduce((sum, m) => sum + m.amount, 0)
-  const totalBookings = bookings.length + 124
-  const newCustomers = 18
-  const avgOrder = Math.round(totalRevenue / (totalBookings || 1))
+  useEffect(() => {
+    if (!token) return
+    const now = new Date()
+    getExecutiveStats({ token, month: now.getMonth() + 1, year: now.getFullYear() })
+      .then((res) => {
+        if (res?.success) setExecStats(res.data || res)
+      })
+      .catch(() => {
+        // Keep local demo values as fallback
+      })
+  }, [token])
+
+  const totalRevenue = execStats?.total_revenue ?? monthlyRevenue.reduce((sum, m) => sum + m.amount, 0)
+  const totalBookings = execStats?.total_bookings ?? (bookings.length + 124)
+  const newCustomers = execStats?.new_customers ?? 18
+  const avgOrder = execStats?.average_order_value ?? Math.round(totalRevenue / (totalBookings || 1))
 
   const handlePasswordChange = (e) => {
     const { name, value } = e.target

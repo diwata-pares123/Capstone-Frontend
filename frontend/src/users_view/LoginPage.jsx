@@ -1,13 +1,6 @@
 import { useState, useEffect } from 'react'
-import { login } from '../services/authService.js'
-import { useAuth } from '../contexts/AuthContext.jsx'
-
-const roleIdToView = {
-  1: 'bussowner',
-  2: 'frontdesk',
-  3: 'pet_groomer',
-  4: 'user',
-}
+import { authenticate } from '../utils/accounts.js'
+import { login as loginApi } from '../services/authService.js'
 
 const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
   const [email, setEmail] = useState('')
@@ -16,7 +9,6 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
   const [isLoaded, setIsLoaded] = useState(false)
-  const { setSession } = useAuth()
 
   useEffect(() => {
     const timer = setTimeout(() => setIsLoaded(true), 50)
@@ -35,33 +27,48 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
     return !errors.email && !errors.password
   }
 
+  const mapRoleId = (roleId) => {
+    switch (roleId) {
+      case 1: return 'bussowner'
+      case 2: return 'frontdesk'
+      case 3: return 'grommer_attendant'
+      case 4: return 'pet_owner'
+      default: return 'landing'
+    }
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!validate()) return
 
     try {
-      const response = await login({ email, password })
-      const { access_token, user } = response.data
-      const role = roleIdToView[user.role_id] || 'user'
-
-      setSession(access_token, user.role_id, user, rememberMe)
-
-      if (onLoginSuccess) {
+      const response = await loginApi({ email, password })
+      if (response?.success && response.data?.access_token) {
+        const user = response.data.user || {}
         onLoginSuccess(
           {
-            role,
-            name: user.name,
-            email: user.email,
-            role_id: user.role_id,
+            role: mapRoleId(user.role_id),
+            name: user.name || '',
+            email: user.email || '',
+            token: response.data.access_token,
+            userId: user.user_id || '',
           },
           rememberMe
         )
+        return
       }
     } catch (err) {
-      setFieldErrors({
-        email: '',
-        password: err.message || 'Invalid email or password.',
-      })
+      // Fall through to local demo auth so the app still works offline
+    }
+
+    // Local fallback
+    if (onLoginSuccess) {
+      const account = authenticate(email, password, accounts)
+      if (account) {
+        onLoginSuccess(account, rememberMe)
+      } else {
+        setFieldErrors({ email: '', password: 'Invalid email or password.' })
+      }
     }
   }
 

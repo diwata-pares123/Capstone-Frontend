@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
+import { getCustomerPetFeed } from '../services/trackingService.js'
 import BackButton from '../components/BackButton.jsx'
 
 const CheckIcon = () => (
@@ -29,10 +30,25 @@ const CloseIcon = () => (
   </svg>
 )
 
-const PetTrackingPage = ({ pet, onBack }) => {
+const PetTrackingPage = ({ token, pet, onBack }) => {
   if (!pet) return null
 
   const [selectedMedia, setSelectedMedia] = useState(null)
+  const [feed, setFeed] = useState([])
+
+  useEffect(() => {
+    if (!token || !pet?.id) return
+    getCustomerPetFeed({ token, pet_id: pet.id })
+      .then((res) => {
+        if (res?.success) {
+          const items = Array.isArray(res.data) ? res.data : Array.isArray(res.feed) ? res.feed : []
+          setFeed(items)
+        }
+      })
+      .catch(() => {
+        // Leave feed empty so the demo stays visible
+      })
+  }, [token, pet?.id])
 
   const formatTrackingId = (id) => {
     const numeric = id.replace(/\D/g, '')
@@ -883,6 +899,34 @@ const PetTrackingPage = ({ pet, onBack }) => {
               </div>
             </div>
           </div>
+
+          {feed.length > 0 && (
+            <div className="tracking-stay-card" style={{ marginTop: '2rem' }}>
+              <div className="tracking-stay__header">
+                <h2 className="tracking-stay__title">Live updates</h2>
+              </div>
+              <div className="tracking-activities">
+                {feed.map((item, idx) => (
+                  <div key={idx} className="tracking-activity">
+                    <div className="tracking-activity__status tracking-activity__status--completed">
+                      <CheckIcon />
+                    </div>
+                    <div className="tracking-activity__main">
+                      <div className="tracking-activity__time">
+                        {item.created_at
+                          ? new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                          : '--'}
+                      </div>
+                      <div className="tracking-activity__text">
+                        <div className="tracking-activity__title">{item.activity_type || 'Update'}</div>
+                        <div className="tracking-activity__note">{item.notes || ''}</div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Calendar, Cat, ClipboardList, Dog, FileText, Paperclip, PawPrint, ShoppingCart, Sparkles } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
+import { submitBooking as submitBookingApi } from '../services/bookingService.js'
 
 const serviceConfig = {
   pawlor: {
@@ -81,7 +82,7 @@ const formatDateKey = (date) => {
   return `${y}-${m}-${d}`
 }
 
-const ServiceBookingPage = ({ serviceType = 'pawlor', pets = [], existingBookings = [], userName = '', onBack, onBook, onAddPet, onAddToCart, onGoToCart }) => {
+const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existingBookings = [], userName = '', onBack, onBook, onAddPet, onAddToCart, onGoToCart }) => {
   const config = serviceConfig[serviceType] || serviceConfig.pawlor
 
   const today = new Date()
@@ -188,9 +189,27 @@ Date Signed: _______________________
     setSignedWaiverFile(e.target.files?.[0] || null)
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!selectedTime || !selectedPet || !waiverAccepted || !signedWaiverFile) return
+
+    if (token && selectedPet.id) {
+      try {
+        const response = await submitBookingApi({
+          token,
+          pet_id: selectedPet.id,
+          service_type: config.type,
+          booking_date: dateKey,
+          time_slot: selectedTime,
+        })
+        if (response?.success) {
+          // continue to local cart flow
+        }
+      } catch (err) {
+        // Continue with local demo flow on API failure
+      }
+    }
+
     const bookingId = `BK-${Date.now()}`
     const booking = {
       id: bookingId,

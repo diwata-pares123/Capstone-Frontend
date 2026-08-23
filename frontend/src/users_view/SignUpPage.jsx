@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { signup } from '../services/authService.js'
+import { signup as signupApi } from '../services/authService.js'
 
-const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding, onSignUpSuccess }) => {
+const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
@@ -46,24 +46,23 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding, onSignUpSuccess }) => 
     if (!validate()) return
 
     try {
-      await signup({
+      const response = await signupApi({
         email,
         password,
         name,
         contact_number: '',
         address: '',
-        role_id: 4, // Pet Owner
+        role_id: 4,
       })
-      if (onSignUpSuccess) {
-        onSignUpSuccess()
-      } else if (onSwitchToLogin) {
+
+      if (response?.success) {
         onSwitchToLogin()
+        return
       }
+
+      setFieldErrors((prev) => ({ ...prev, email: 'Signup failed. Please try again.' }))
     } catch (err) {
-      setFieldErrors((prev) => ({
-        ...prev,
-        email: err.message || 'Signup failed. Please try again.',
-      }))
+      setFieldErrors((prev) => ({ ...prev, email: err.message || 'Signup failed. Please try again.' }))
     }
   }
 

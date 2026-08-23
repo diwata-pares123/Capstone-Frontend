@@ -11,6 +11,8 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { bookings, tasks as initialTasks } from '../data/dashboardData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
+import { scanBarcode } from '../services/posService.js'
+import { scanKennel, logActivity } from '../services/trackingService.js'
 
 /* ─── static data for tabs ─── */
 const appointments = [
@@ -900,14 +902,18 @@ const PetProfilesView = () => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInventoryStock }) => {
+const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAdjustInventoryStock }) => {
   const [activeTab, setActiveTab]     = useState('Dashboard')
-  const [scanMode, setScanMode]       = useState('pet') // 'pet' or 'product'
+  const [scanMode, setScanMode]       = useState('pet') // 'pet', 'product', or 'kennel'
   const [taskList, setTaskList]       = useState(initialTasks)
   const [scannedPet, setScannedPet]   = useState(null)   // pet data after successful scan
   const [scanError, setScanError]     = useState('')      // error message for bad QR
   const [showPopup, setShowPopup]     = useState(false)   // success popup visibility
   const [successMsg, setSuccessMsg]   = useState('')      // success popup message
+  const [activeKennel, setActiveKennel] = useState(null)
+  const [activityType, setActivityType] = useState('')
+  const [activityNotes, setActivityNotes] = useState('')
+  const [activityLoading, setActivityLoading] = useState(false)
 
   const groomingInventory = inventory.filter(i =>
     i.category === 'Shampoos' || i.category === 'Soaps'
@@ -953,8 +959,31 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
     }, 1800)
   }
 
-  const handleProductScanSuccess = (rawData) => {
+  const handleProductScanSuccess = async (rawData) => {
     setScanError('')
+
+    if (token) {
+      try {
+        const response = await scanBarcode({
+          token,
+          barcode: rawData,
+          service_request_id: '',
+          quantity_used: 1,
+        })
+        if (response?.success) {
+          setScannedPet(null)
+          setSuccessMsg(`Deducted 1 of ${response.item_name} (remaining: ${response.remaining_stock})`)
+          setShowPopup(true)
+          setTimeout(() => setShowPopup(false), 2000)
+          return
+        }
+      } catch (err) {
+        setScanError(err.message || 'Failed to scan product.')
+        return
+      }
+    }
+
+    // Local fallback
     const foundProduct = inventory.find(p => p.id === rawData)
     if (!foundProduct) {
       setScanError(`Product Barcode "${rawData}" was not found in the system.`)
@@ -971,10 +1000,67 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
     }, 2000)
   }
 
+  const handleKennelScanSuccess = async (rawData) => {
+    setScanError('')
+    if (!token) {
+      setScanError('Kennel scan requires a logged-in staff session.')
+      return
+    }
+    try {
+      const response = await scanKennel({ token, kennel_id: rawData })
+      if (response?.success) {
+        setActiveKennel(response)
+        setScannedPet(null)
+        setSuccessMsg(`Kennel ${rawData} scanned successfully.`)
+        setShowPopup(true)
+        setTimeout(() => setShowPopup(false), 2000)
+      } else {
+        setScanError(response?.message || 'Failed to scan kennel.')
+      }
+    } catch (err) {
+      setScanError(err.message || 'Failed to scan kennel.')
+    }
+  }
+
   const handleScanReset = () => {
     setScannedPet(null)
     setScanError('')
     setShowPopup(false)
+    setActiveKennel(null)
+  }
+
+  const handleLogActivity = async (e) => {
+    e.preventDefault()
+    if (!token || !activeKennel) return
+    if (!activityType.trim()) {
+      setScanError('Please enter an activity type.')
+      return
+    }
+    setActivityLoading(true)
+    try {
+      const payload = {
+        token,
+        service_request_id: activeKennel.service_request_id || '',
+        pet_id: activeKennel.pet_id || '',
+        kennel_id: activeKennel.kennel_id || activeKennel.id || '',
+        activity_type: activityType.trim(),
+        notes: activityNotes.trim(),
+      }
+      const response = await logActivity(payload)
+      if (response?.success) {
+        setSuccessMsg(`Logged activity: ${activityType.trim()}`)
+        setShowPopup(true)
+        setTimeout(() => setShowPopup(false), 2000)
+        setActivityType('')
+        setActivityNotes('')
+      } else {
+        setScanError(response?.message || 'Failed to log activity.')
+      }
+    } catch (err) {
+      setScanError(err.message || 'Failed to log activity.')
+    } finally {
+      setActivityLoading(false)
+    }
   }
 
   const toggleTask = (id) =>
@@ -1375,24 +1461,30 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
 
           <div className="ga-scanner-toggle-wrap">
             <div className="ga-scanner-toggle">
-              <button 
+              <button
                 className={`ga-scanner-toggle-btn ${scanMode === 'pet' ? 'active' : ''}`}
                 onClick={() => { setScanMode('pet'); handleScanReset(); }}
               >
                 QR Scanner - Pet Data
               </button>
-              <button 
+              <button
                 className={`ga-scanner-toggle-btn ${scanMode === 'product' ? 'active' : ''}`}
                 onClick={() => { setScanMode('product'); handleScanReset(); }}
               >
                 Barcode Scanner - Product Inventory
+              </button>
+              <button
+                className={`ga-scanner-toggle-btn ${scanMode === 'kennel' ? 'active' : ''}`}
+                onClick={() => { setScanMode('kennel'); handleScanReset(); }}
+              >
+                Kennel Scanner
               </button>
             </div>
           </div>
 
           {/* Camera + scan UI — only show when no pet is loaded yet */}
           {!scannedPet && (
-            <DashboardCard title={scanMode === 'pet' ? "Pet QR Scanner" : "Product Barcode Scanner"}>
+            <DashboardCard title={scanMode === 'pet' ? "Pet QR Scanner" : scanMode === 'kennel' ? "Kennel Scanner" : "Product Barcode Scanner"}>
               {scanMode === 'pet' ? (
                 <QRScannerView
                   onScanSuccess={handleScanSuccess}
@@ -1400,7 +1492,7 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
                 />
               ) : (
                 <BarcodeScannerView
-                  onScanSuccess={handleProductScanSuccess}
+                  onScanSuccess={scanMode === 'kennel' ? handleKennelScanSuccess : handleProductScanSuccess}
                   onScanError={(msg) => setScanError(msg || '')}
                 />
               )}
@@ -1423,6 +1515,41 @@ const GrommerAttendantView = ({ userName, role, onLogout, inventory, onAdjustInv
                   </button>
                 </div>
               )}
+            </DashboardCard>
+          )}
+
+          {/* Active kennel + activity log */}
+          {activeKennel && (
+            <DashboardCard title={`Kennel ${activeKennel.kennel_id || activeKennel.id || ''}`}>
+              <form onSubmit={handleLogActivity} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
+                <p style={{ margin: 0, color: 'var(--text-light, #666)', fontSize: '0.9rem' }}>
+                  {activeKennel.pet_name || activeKennel.pet_id
+                    ? `Pet: ${activeKennel.pet_name || activeKennel.pet_id}`
+                    : 'No pet currently assigned to this kennel.'}
+                </p>
+                <input
+                  type="text"
+                  placeholder="Activity type (e.g. Walk, Feeding, Medication)"
+                  value={activityType}
+                  onChange={(e) => setActivityType(e.target.value)}
+                  style={{ padding: '0.65rem 0.9rem', border: '1px solid #d0d0d0', borderRadius: '8px', fontFamily: 'inherit', fontSize: '0.95rem' }}
+                />
+                <textarea
+                  placeholder="Notes (optional)"
+                  rows={3}
+                  value={activityNotes}
+                  onChange={(e) => setActivityNotes(e.target.value)}
+                  style={{ padding: '0.65rem 0.9rem', border: '1px solid #d0d0d0', borderRadius: '8px', fontFamily: 'inherit', fontSize: '0.95rem', resize: 'vertical' }}
+                />
+                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                  <button type="submit" className="scanner-btn" disabled={activityLoading}>
+                    {activityLoading ? 'Logging…' : 'Log Activity'}
+                  </button>
+                  <button type="button" className="scanner-btn" onClick={() => setActiveKennel(null)}>
+                    Clear Kennel
+                  </button>
+                </div>
+              </form>
             </DashboardCard>
           )}
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
@@ -15,6 +15,7 @@ import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { demoAccounts } from '../utils/accounts.js'
 import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
+import { getCatalog } from '../services/inventoryService.js'
 
 const MANAGER_TAB_ICONS = {
   Dashboard: (
@@ -67,13 +68,59 @@ const MANAGER_TAB_ICONS = {
   ),
 }
 
-const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock }) => {
+const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock }) => {
   const [activeAlerts] = useState(alerts)
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [accounts, setAccounts] = useState(demoAccounts)
   const [pets] = useState(demoPets)
   const [selectedPet, setSelectedPet] = useState(null)
   const [schedulePage, setSchedulePage] = useState(1)
+  const [apiInventory, setApiInventory] = useState(null)
+
+  const refreshInventory = () => {
+    if (!token) return
+    getCatalog({ token })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setApiInventory(res.data.map((item) => ({
+            id: item.item_id,
+            name: item.name,
+            category: item.type,
+            stock: item.stock_quantity,
+            unit: 'pcs',
+            lowStockThreshold: item.low_stock_threshold,
+            barcode: item.barcode_id,
+            price: item.price,
+            is_active: item.is_active,
+          })))
+        }
+      })
+      .catch(() => {})
+  }
+
+  useEffect(() => {
+    if (!token || activeTab !== 'Inventory') return
+    let cancelled = false
+    getCatalog({ token })
+      .then((res) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.data)) {
+          setApiInventory(res.data.map((item) => ({
+            id: item.item_id,
+            name: item.name,
+            category: item.type,
+            stock: item.stock_quantity,
+            unit: 'pcs',
+            lowStockThreshold: item.low_stock_threshold,
+            barcode: item.barcode_id,
+            price: item.price,
+            is_active: item.is_active,
+          })))
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token, activeTab])
 
   const handleAddAccount = (account) => {
     setAccounts((prev) => [...prev, account])
@@ -311,9 +358,11 @@ const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, 
 
       {activeTab === 'Inventory' && (
         <ManagerInventoryPage
-          inventory={inventory}
+          token={token}
+          inventory={apiInventory || inventory}
           onAddItem={onAddInventoryItem}
           onAdjustStock={onAdjustInventoryStock}
+          onRefresh={refreshInventory}
         />
       )}
 
@@ -349,6 +398,7 @@ const ManagerView = ({ userName, role, onLogout, inventory, onAddInventoryItem, 
 
       {activeTab === 'Pet Tracking' && selectedPet && (
         <PetTrackingPage
+          token={token}
           pet={selectedPet}
           onBack={() => setActiveTab('Pet Profile')}
         />

@@ -53,6 +53,8 @@ function App() {
       role: storage.getItem('role'),
       userName: storage.getItem('userName') || '',
       userEmail: storage.getItem('currentUserEmail') || '',
+      token: storage.getItem('access_token') || '',
+      userId: storage.getItem('user_id') || '',
     }
   }
 
@@ -64,6 +66,8 @@ function App() {
   const [userName, setUserName] = useState(initialAuth.userName)
   const [returnTo, setReturnTo] = useState('landing')
   const [userEmail, setUserEmail] = useState(initialAuth.userEmail)
+  const [token, setToken] = useState(initialAuth.token)
+  const [userId, setUserId] = useState(initialAuth.userId)
 
   const [pets, setPets] = useState(() => {
     try {
@@ -166,6 +170,24 @@ function App() {
       storage.removeItem('currentUserEmail')
     }
   }, [userEmail, authStorage])
+
+  useEffect(() => {
+    const storage = getAuthStorage()
+    if (token) {
+      storage.setItem('access_token', token)
+    } else {
+      storage.removeItem('access_token')
+    }
+  }, [token, authStorage])
+
+  useEffect(() => {
+    const storage = getAuthStorage()
+    if (userId) {
+      storage.setItem('user_id', userId)
+    } else {
+      storage.removeItem('user_id')
+    }
+  }, [userId, authStorage])
 
 
   useEffect(() => {
@@ -275,6 +297,8 @@ function App() {
       s.removeItem('role')
       s.removeItem('userName')
       s.removeItem('currentUserEmail')
+      s.removeItem('access_token')
+      s.removeItem('user_id')
     })
 
     setAuthStorage(source)
@@ -282,11 +306,15 @@ function App() {
     setRole(account.role)
     setUserName(account.name || '')
     setUserEmail(account.email || '')
+    setToken(account.token || '')
+    setUserId(account.userId || '')
 
     storage.setItem('isAuthenticated', 'true')
     storage.setItem('role', account.role)
     storage.setItem('userName', account.name || '')
     storage.setItem('currentUserEmail', account.email || '')
+    storage.setItem('access_token', account.token || '')
+    storage.setItem('user_id', account.userId || '')
 
 
     const roleViewMap = {
@@ -311,12 +339,16 @@ function App() {
       s.removeItem('role')
       s.removeItem('userName')
       s.removeItem('currentUserEmail')
+      s.removeItem('access_token')
+      s.removeItem('user_id')
     })
     setAuthStorage('local')
     setIsAuthenticated(false)
     setRole(null)
     setUserName('')
     setUserEmail('')
+    setToken('')
+    setUserId('')
     setView('landing')
   }
 
@@ -661,7 +693,8 @@ function App() {
       )}
       {view === 'mypet' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <MyPetPage 
+          <MyPetPage
+            token={token}
             pets={pets}
             onAddPet={(newPet) => {
               const now = new Date()
@@ -687,6 +720,7 @@ function App() {
       {view === 'petprofile' && selectedPet && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <PetProfilePage
+            token={token}
             pet={selectedPet}
             onBack={() => {
               setSelectedPet(null)
@@ -704,6 +738,7 @@ function App() {
       {view === 'pettracking' && selectedPet && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <PetTrackingPage
+            token={token}
             pet={selectedPet}
             onBack={() => setView('petprofile')}
           />
@@ -712,6 +747,7 @@ function App() {
       {view === 'bookings' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <BookedServicesPage
+            token={token}
             bookings={bookings}
             onRemoveBooking={(id) => setBookings((prev) => prev.filter((b) => b.id !== id))}
             onViewBooking={(booking) => {
@@ -724,6 +760,7 @@ function App() {
       {view === 'booking-details' && selectedBooking && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <BookingDetailsPage
+            token={token}
             booking={selectedBooking}
             pets={pets}
             onBack={() => setView('bookings')}
@@ -742,6 +779,7 @@ function App() {
       {view === 'booking' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <ServiceBookingPage
+            token={token}
             serviceType={bookingService}
             pets={pets}
             existingBookings={bookings}
@@ -776,12 +814,13 @@ function App() {
       )}
       {view === 'bussowner' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <BussOwnerView userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
+          <BussOwnerView token={token} userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
         </AuthGuard>
       )}
       {view === 'frontdesk' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <FrontdeskView
+            token={token}
             userName={userName}
             role={role}
             onLogout={handleLogout}
@@ -793,6 +832,7 @@ function App() {
       {view === 'grommer_attendant' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
             <GrommerAttendantView
+            token={token}
             userName={userName}
             role={role}
             onLogout={handleLogout}
@@ -805,6 +845,7 @@ function App() {
       {view === 'manager' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <ManagerView
+            token={token}
             userName={userName}
             role={role}
             onLogout={handleLogout}
