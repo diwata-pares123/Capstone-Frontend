@@ -1,38 +1,51 @@
 import { apiClient } from './apiClient';
 
 /**
- * QR Tracking service
- * Roles: Pet Registration (1,2,4), QR Generation (1,2),
- *        QR Lookup (1,2,3), Check-In (1,2)
+ * QR Tracking Service
+ * Aligned with Gateway API Contract & Microservice CMD Payloads
  */
 
+// Pet Profile Registration & QR Generation
 export async function registerPet({ token, ...petData }) {
-  return apiClient('qr-tracking/core/pets', {
+  return apiClient('/api/qr-tracking/generate', {
     method: 'POST',
     token,
-    body: petData,
+    body: {
+      cmd: 'generate_qr',
+      ...petData,
+    },
   });
 }
 
+// Dedicated QR Generation request
 export async function generateQrCode({ token, pet_id }) {
-  return apiClient('qr-tracking/generate', {
+  return apiClient('/api/qr-tracking/generate', {
     method: 'POST',
     token,
-    body: { pet_id },
+    body: {
+      cmd: 'generate_qr',
+      pet_id,
+    },
   });
 }
 
+// Camera Scanner QR Lookup
 export async function lookupQrCode({ token, qr_string }) {
-  return apiClient(`qr-tracking/lookup/${encodeURIComponent(qr_string)}`, {
+  return apiClient(`/api/qr-tracking/lookup/${encodeURIComponent(qr_string)}`, {
     method: 'GET',
     token,
   });
 }
 
+// Check-In Action Screen
 export async function checkIn({ token, qr_string, service_request_id }) {
-  return apiClient('qr-tracking/check-in', {
+  return apiClient('/api/qr-tracking/check-in', {
     method: 'POST',
     token,
-    body: { qr_string, service_request_id },
+    body: {
+      cmd: 'process_check_in',
+      qr_string,
+      service_request_id,
+    },
   });
 }
