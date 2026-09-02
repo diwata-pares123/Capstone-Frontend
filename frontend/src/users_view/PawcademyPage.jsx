@@ -535,7 +535,7 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
               Enroll today and unlock your pet's full potential with expert guidance and positive reinforcement
             </p>
             <div className="button-group">
-              <button className="btn btn-primary" disabled={!isAuthenticated} onClick={() => onBookService('pawcademy')}>
+              <button className="btn btn-primary" onClick={() => onBookService('pawcademy')} data-require-auth="true">
                 Enroll Now
               </button>
               <button className="btn btn-secondary" onClick={onSwitchToServices}>

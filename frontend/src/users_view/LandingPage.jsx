@@ -3,7 +3,7 @@ import { PawPrint } from 'lucide-react'
 import { usePromotions } from '../hooks/usePromotions.js'
 import { useFeedbacks } from '../hooks/useFeedbacks.js'
 
-const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToService }) => {
+const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToService, onBookVisit }) => {
   const [feedbacks] = useFeedbacks()
 
   const services = [
@@ -464,7 +464,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         }
 
         .trust-bar__number span {
-          color: var(--gold);
+          color: var(--teal);
         }
 
         .trust-bar__label {
@@ -1679,7 +1679,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                     <polyline points="12 5 19 12 12 19" />
                   </svg>
                 </button>
-                <button className="landing-hero__btn landing-hero__btn--outline" data-require-auth="true">
+                <button className="landing-hero__btn landing-hero__btn--outline" onClick={onBookVisit} data-require-auth="true">
                   Book a Visit
                 </button>
               </div>
@@ -1718,7 +1718,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
               <div className="trust-bar__label">Expert Services</div>
             </div>
             <div className="trust-bar__item">
-              <div className="trust-bar__number">4.9</div>
+              <div className="trust-bar__number">4.9<span>%</span></div>
               <div className="trust-bar__label">Average Rating</div>
             </div>
             <div className="trust-bar__item">

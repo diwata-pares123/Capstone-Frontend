@@ -526,7 +526,7 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
               Give your pet the vacation they deserve while you enjoy peace of mind
             </p>
             <div className="button-group">
-              <button className="btn btn-primary" disabled={!isAuthenticated} onClick={() => onBookService('pawtel')}>
+              <button className="btn btn-primary" onClick={() => onBookService('pawtel')} data-require-auth="true">
                 Book a Stay
               </button>
               <button className="btn btn-secondary" onClick={onSwitchToServices}>

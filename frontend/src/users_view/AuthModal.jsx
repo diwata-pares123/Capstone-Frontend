@@ -86,6 +86,7 @@ const AuthModal = ({ isOpen, onClose, onSignIn, onSignUp }) => {
           background: transparent;
           color: #888;
           font-weight: 500;
+          text-decoration: underline;
         }
 
         .auth-modal__btn--ghost:hover {

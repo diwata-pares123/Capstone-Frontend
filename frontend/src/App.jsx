@@ -625,7 +625,7 @@ function App() {
       {showNavbar && navbarProps && <Navbar {...navbarProps} userName={userName} />}
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <LandingPage isAuthenticated={isAuthenticated} onGoToServices={() => setView('services')} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} />
+          <LandingPage isAuthenticated={isAuthenticated} onGoToServices={() => setView('services')} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => openBooking('pawlor')} />
         </AuthGuard>
       )}
       {view === 'login' && (
@@ -869,7 +869,7 @@ function App() {
           )}
         </AuthGuard>
       )}
-      <PawBotWidget userName={userName} />
+      {view !== 'login' && view !== 'signup' && <PawBotWidget userName={userName} />}
     </>
   )
 }

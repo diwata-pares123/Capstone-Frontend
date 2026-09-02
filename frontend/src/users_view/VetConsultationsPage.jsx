@@ -567,7 +567,7 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
               Give your pet the professional veterinary care they deserve. Book a consultation today.
             </p>
             <div className="button-group">
-              <button className="btn btn-primary" disabled={!isAuthenticated} onClick={() => onBookService('vet')}>
+              <button className="btn btn-primary" onClick={() => onBookService('vet')} data-require-auth="true">
                 Book Consultation
               </button>
               <button className="btn btn-secondary" onClick={onSwitchToServices}>

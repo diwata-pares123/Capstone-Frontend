@@ -528,7 +528,7 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
               Book a grooming session today and let your furry friend experience the Pawlor difference
             </p>
             <div className="button-group">
-              <button className="btn btn-primary" disabled={!isAuthenticated} onClick={onBookGrooming}>
+              <button className="btn btn-primary" onClick={onBookGrooming} data-require-auth="true">
                 Book Grooming Session
               </button>
               <button className="btn btn-secondary" onClick={onSwitchToServices}>
