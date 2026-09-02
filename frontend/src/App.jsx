@@ -80,8 +80,7 @@ function App() {
   })
   const [selectedPet, setSelectedPet] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
-  const [scrollToFaq, setScrollToFaq] = useState(false)
-  const [scrollToMap, setScrollToMap] = useState(false)
+  const [aboutScrollTarget, setAboutScrollTarget] = useState(null)
   const [cartItems, setCartItems] = useState([])
   const [wishlist, setWishlist] = useState(new Set())
   const LEGACY_CATEGORY_NAMES = {
@@ -271,15 +270,15 @@ function App() {
   const serviceDropdown = [
     { label: 'Pet Grooming', onClick: () => setView('pawlor') },
     { label: 'Pet Hotel', onClick: () => setView('pawtel') },
-    { label: 'Pet Daycare', onClick: () => setView('pawtel') },
+    { label: 'Pet Daycare', onClick: () => setView('pawtect') },
     { label: 'Pet Training', onClick: () => setView('pawcademy') },
     { label: 'Vet Consultation', onClick: () => setView('vet') },
     { label: 'Pet Essentials', onClick: () => setView('shop') },
   ]
 
   const aboutDropdown = [
-    { label: 'FAQs', onClick: () => { setScrollToFaq(true); setView('about') } },
-    { label: 'Location Map', onClick: () => { setScrollToMap(true); setView('about') } },
+    { label: 'FAQs', onClick: () => { setAboutScrollTarget({ section: 'faq' }); setView('about') } },
+    { label: 'Location Map', onClick: () => { setAboutScrollTarget({ section: 'map' }); setView('about') } },
   ]
 
   const goToLogin = () => {
@@ -353,19 +352,21 @@ function App() {
   }
 
   useEffect(() => {
-    if (view === 'about') {
-      // Reset scroll flags after navigating so repeated clicks still work
+    if (view !== 'about') {
+      if (aboutScrollTarget) setAboutScrollTarget(null)
+      return
+    }
+    if (aboutScrollTarget) {
       const timer = setTimeout(() => {
-        setScrollToFaq(false)
-        setScrollToMap(false)
+        setAboutScrollTarget(null)
       }, 600)
       return () => clearTimeout(timer)
     }
-  }, [view])
+  }, [view, aboutScrollTarget])
 
   // Scroll to top on every page switch, except for special anchor links inside About Us
   useEffect(() => {
-    if (view === 'about' && (scrollToFaq || scrollToMap)) return
+    if (view === 'about' && aboutScrollTarget) return
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [view])
 
@@ -625,7 +626,7 @@ function App() {
       {showNavbar && navbarProps && <Navbar {...navbarProps} userName={userName} />}
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <LandingPage isAuthenticated={isAuthenticated} onGoToServices={() => setView('services')} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => openBooking('pawlor')} />
+            <LandingPage isAuthenticated={isAuthenticated} onGoToServices={() => setView('services')} onGoToAbout={() => { setAboutScrollTarget({ section: 'team' }); setView('about') }} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => openBooking('pawlor')} />
         </AuthGuard>
       )}
       {view === 'login' && (
@@ -688,7 +689,7 @@ function App() {
       )}
       {view === 'about' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <AboutUsPage scrollToFaq={scrollToFaq} scrollToMap={scrollToMap} />
+            <AboutUsPage scrollTarget={aboutScrollTarget} />
         </AuthGuard>
       )}
       {view === 'mypet' && (
@@ -784,7 +785,7 @@ function App() {
             pets={pets}
             existingBookings={bookings}
             userName={userName}
-            onBack={() => setView(bookingService === 'daycare' ? 'pawtel' : bookingService)}
+            onBack={() => setView(bookingService === 'daycare' ? 'pawtect' : bookingService)}
             onBook={handleAddBooking}
             onAddPet={() => setView('mypet')}
             onAddToCart={addToCart}

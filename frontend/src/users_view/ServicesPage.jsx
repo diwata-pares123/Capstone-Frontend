@@ -9,7 +9,7 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
       img: '/pethotel.png',
     },
     {
-      key: 'daycare',
+      key: 'pawtect',
       title: 'Pet Daycare',
       desc: 'A fun, safe, and supervised daytime environment for your pet to play and socialize.',
       img: '/petdaycare.png',
@@ -66,10 +66,6 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
       // Redirect essentials to shop page - would require onGoToService prop
       if (onGoToService) {
         onGoToService('shop')
-      }
-    } else if (serviceKey === 'daycare') {
-      if (onGoToService) {
-        onGoToService('pawtect')
       }
     } else if (onGoToService) {
       onGoToService(serviceKey)
@@ -412,9 +408,6 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
           </div>
           <div className="services-hero__content">
             <div className="services-hero__label">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-              </svg>
               Premium Pet Care
             </div>
             <h1 className="services-hero__title">
@@ -438,7 +431,7 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
                   <h3 className="service-card__title">{svc.title}</h3>
                   <p className="service-card__text">{svc.desc}</p>
                   <div className="service-card__footer">
-                    <span>Book now</span>
+                    <span>{svc.key === 'pawvide' ? 'Shop Now' : 'Learn More'}</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <line x1="5" y1="12" x2="19" y2="12" />
                       <polyline points="12 5 19 12 12 19" />

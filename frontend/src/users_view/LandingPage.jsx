@@ -3,7 +3,7 @@ import { PawPrint } from 'lucide-react'
 import { usePromotions } from '../hooks/usePromotions.js'
 import { useFeedbacks } from '../hooks/useFeedbacks.js'
 
-const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToService, onBookVisit }) => {
+const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToAbout, onGoToService, onBookVisit }) => {
   const [feedbacks] = useFeedbacks()
 
   const services = [
@@ -30,10 +30,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
   ]
 
   const avatarColor = (name) => {
-    const colors = ['#0b3c3f', '#c9a96e', '#164f52', '#d4a843', '#2a6b6e', '#b08d55']
-    let hash = 0
-    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash)
-    return colors[Math.abs(hash) % colors.length]
+    return '#2a6b6e'
   }
 
   const avatarInitials = (name) => name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
@@ -72,8 +69,8 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
     },
     {
       icon: 'leaf',
-      title: 'A "Wellbeing First" Philosophy',
-      content: 'Everything we do begins with your pet\'s wellbeing. We follow consistent care and prioritize safety protocols, as well as keep pet owners updated should any concern arise.',
+      title: 'A "Well-being First" Philosophy',
+      content: 'Everything we do begins with your pet\'s well-being. We follow consistent care and prioritize safety protocols, as well as keep pet owners updated should any concern arise.',
     },
   ]
 
@@ -1131,6 +1128,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           height: 100%;
           object-fit: cover;
           display: block;
+          cursor: pointer;
           transition: transform 0.5s;
         }
 
@@ -1846,7 +1844,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             <p className="landing-about__text">
               Have your furbaby stay, play, learn, and relax in a space that feels just right — <strong>so you can have peace of mind, too.</strong>
             </p>
-            <button className="landing-about__btn" onClick={onGoToServices}>
+            <button className="landing-about__btn" onClick={onGoToAbout}>
               Meet the Team
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" />
@@ -1971,7 +1969,11 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                   )}
                   {step.icon === 'heart' && (
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                      <path d="M3 10.5 12 3l9 7.5" />
+                      <path d="M5 9.5V21h14V9.5" />
+                      <path d="M9 21v-5.5a3 3 0 0 1 6 0V21" />
+                      <circle cx="12" cy="11.5" r="2.25" />
+                      <path d="m10.4 9.9-.9-1M13.6 9.9l.9-1M11.2 12.1h.01M12.8 12.1h.01" />
                     </svg>
                   )}
                   {step.icon === 'check' && (

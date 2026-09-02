@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Ambulance, Apple, Baby, Building2, ClipboardCheck, DollarSign, Handshake, Heart, Hospital, Image, Microscope, Pill, ScanSearch, Search, Stethoscope, Syringe, User } from 'lucide-react'
+import { Ambulance, Apple, Baby, Building2, CalendarClock, ClipboardCheck, DollarSign, Handshake, Heart, Hospital, Image, Microscope, Pill, ScanSearch, Search, Stethoscope, Syringe, User } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 
 const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
@@ -370,8 +370,8 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
           <div className="vet-hero__blob vet-hero__blob--2" />
           <BackButton onClick={onSwitchToServices} />
           <div className="vet-hero__content">
-            <h1 className="vet-hero__title">Vet Consultations</h1>
-            <p className="vet-hero__subtitle">Professional Veterinary Care & Health Services</p>
+            <h1 className="vet-hero__title">Vet Consultation</h1>
+            <p className="vet-hero__subtitle">Vet Consultations</p>
           </div>
         </section>
 
@@ -491,7 +491,7 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
                 <p className="feature-card__desc">We keep you informed and involved in all treatment decisions</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">⏰</div>
+                <div className="feature-card__icon"><CalendarClock size={32} /></div>
                 <h3 className="feature-card__title">Convenient Hours</h3>
                 <p className="feature-card__desc">Extended hours and flexible scheduling for your convenience</p>
               </div>

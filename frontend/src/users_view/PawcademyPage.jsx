@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Baby, BookOpen, Brain, Heart, PartyPopper, Target, Trophy, Users, Zap } from 'lucide-react'
+import { Baby, BookOpen, Brain, Heart, PartyPopper, Repeat2, Target, Trophy, Users, Zap } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 
 const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
@@ -370,8 +370,8 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
           <div className="pawcademy-hero__blob pawcademy-hero__blob--2" />
           <BackButton onClick={onSwitchToServices} />
           <div className="pawcademy-hero__content">
-            <h1 className="pawcademy-hero__title">Pawcademy</h1>
-            <p className="pawcademy-hero__subtitle">Expert Pet Training for Well-Behaved Companions</p>
+            <h1 className="pawcademy-hero__title">Pet Training</h1>
+            <p className="pawcademy-hero__subtitle">Pawcademy</p>
           </div>
         </section>
 
@@ -450,7 +450,7 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
                 <p className="feature-card__desc">Clear objectives and measurable progress to track your pet's development</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">⏳</div>
+                <div className="feature-card__icon"><Repeat2 size={32} /></div>
                 <h3 className="feature-card__title">Patience & Consistency</h3>
                 <p className="feature-card__desc">We work at your pet's pace with consistent, repetitive practice</p>
               </div>

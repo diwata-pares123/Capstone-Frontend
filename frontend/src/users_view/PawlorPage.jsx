@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Bath, CircleDot, FlaskConical, Heart, Scissors, Smile, Sparkles, Stethoscope, User } from 'lucide-react'
+import { Bath, CircleDot, FlaskConical, Heart, Scissors, Smile, Sparkles, Stethoscope, Timer, User } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 
 const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => {
@@ -370,8 +370,8 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
           <div className="pawlor-hero__blob pawlor-hero__blob--2" />
           <BackButton onClick={onSwitchToServices} />
           <div className="pawlor-hero__content">
-            <h1 className="pawlor-hero__title">Pawlor</h1>
-            <p className="pawlor-hero__subtitle">Professional Pet Grooming Excellence</p>
+            <h1 className="pawlor-hero__title">Pet Grooming</h1>
+            <p className="pawlor-hero__subtitle">Pawlor</p>
           </div>
         </section>
 
@@ -509,7 +509,7 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
                 <p className="feature-card__desc">We monitor your pet's skin and coat health during every session</p>
               </div>
               <div className="feature-card">
-                <div className="feature-card__icon">⏰</div>
+                <div className="feature-card__icon"><Timer size={32} /></div>
                 <h3 className="feature-card__title">Quick Turnaround</h3>
                 <p className="feature-card__desc">Efficient service without compromising on quality</p>
               </div>

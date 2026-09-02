@@ -370,8 +370,8 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
           <div className="pawtel-hero__blob pawtel-hero__blob--2" />
           <BackButton onClick={onSwitchToServices} />
           <div className="pawtel-hero__content">
-            <h1 className="pawtel-hero__title">Pawtel</h1>
-            <p className="pawtel-hero__subtitle">Premium Pet Hotel & Daycare</p>
+            <h1 className="pawtel-hero__title">Pet Hotel</h1>
+            <p className="pawtel-hero__subtitle">Pawtel</p>
           </div>
         </section>
 
@@ -461,7 +461,7 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
               <div className="feature-card">
                 <div className="feature-card__icon"><Hospital size={32} /></div>
                 <h3 className="feature-card__title">Emergency Care</h3>
-                <p className="feature-card__desc">Partnership with local veterinary clinics for immediate care</p>
+                <p className="feature-card__desc">Access to our in-house veterinary team for urgent care needs</p>
               </div>
             </div>
           </section>

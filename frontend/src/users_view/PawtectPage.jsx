@@ -370,8 +370,8 @@ const PawtectPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => 
           <div className="pawtect-hero__blob pawtect-hero__blob--2" />
           <BackButton onClick={onSwitchToServices} />
           <div className="pawtect-hero__content">
-            <h1 className="pawtect-hero__title">Pawtect</h1>
-            <p className="pawtect-hero__subtitle">Premium Pet Daycare</p>
+            <h1 className="pawtect-hero__title">Pet Daycare</h1>
+            <p className="pawtect-hero__subtitle">Pawtect</p>
           </div>
         </section>
 
@@ -460,7 +460,7 @@ const PawtectPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => 
               <div className="feature-card">
                 <div className="feature-card__icon"><Hospital size={32} /></div>
                 <h3 className="feature-card__title">Emergency Care</h3>
-                <p className="feature-card__desc">Partnership with local veterinary clinics for immediate care</p>
+                <p className="feature-card__desc">Access to our in-house veterinary team for urgent care needs</p>
               </div>
             </div>
           </section>

@@ -1,9 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
+import { ConciergeBell, Scissors } from 'lucide-react'
 
-const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
+const AboutUsPage = ({ scrollTarget }) => {
   const revealRefs = useRef([])
   const faqSectionRef = useRef(null)
+  const faqTitleRef = useRef(null)
   const mapSectionRef = useRef(null)
+  const mapTitleRef = useRef(null)
+  const teamSectionRef = useRef(null)
   const [openFaq, setOpenFaq] = useState(-1)
 
   useEffect(() => {
@@ -20,16 +24,22 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
   }, [])
 
   useEffect(() => {
-    if (scrollToFaq && faqSectionRef.current) {
-      faqSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (scrollTarget?.section === 'faq' && faqTitleRef.current) {
+      faqTitleRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
-  }, [scrollToFaq])
+  }, [scrollTarget])
 
   useEffect(() => {
-    if (scrollToMap && mapSectionRef.current) {
-      mapSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (scrollTarget?.section === 'map' && mapTitleRef.current) {
+      mapTitleRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
-  }, [scrollToMap])
+  }, [scrollTarget])
+
+  useEffect(() => {
+    if (scrollTarget?.section === 'team' && teamSectionRef.current) {
+      teamSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [scrollTarget])
 
   const addToRefs = (el) => {
     if (el && !revealRefs.current.includes(el)) revealRefs.current.push(el)
@@ -53,6 +63,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
             <li><strong>Pawlor</strong> (luxury grooming & spa) is open daily, including holidays, from <strong>10:00 A.M. to 7:00 P.M.</strong> While walk-ins are welcome, we encourage scheduling online through our <strong>Bookings</strong> page to ensure your slot is reserved. A <strong>₱100 non-refundable deposit</strong> is required to secure your slot and will be deducted from your final bill.</li>
             <li><strong>Pawtect</strong> (daycare) is open by appointment or reservation.</li>
             <li><strong>Pawcademy</strong> (dog training) hours are scheduled by appointment only.</li>
+            <li><strong>Vet Consultations</strong> are available by appointment with flexible scheduling through our veterinary team.</li>
             <li><strong>Pawvide</strong> (in-store pet essentials) is open from <strong>9:00 A.M. to 6:00 P.M.</strong></li>
           </ul>
         </>
@@ -362,6 +373,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
 
         /* Meet the Team Section */
         .about-team {
+          scroll-margin-top: 88px;
           margin-bottom: 3rem;
         }
 
@@ -414,17 +426,18 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
         }
 
         .about-team__body {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 2.5rem;
+          display: flex;
+          flex-direction: column;
+          gap: 2rem;
           padding: 1.5rem 2.5rem 2.5rem;
-          align-items: center;
         }
 
         .about-team__roles {
-          display: flex;
-          flex-direction: column;
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 1rem;
+          width: 100%;
+          order: 2;
         }
 
         .about-team__role {
@@ -495,13 +508,15 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
           display: flex;
           justify-content: center;
           align-items: center;
+          width: 100%;
+          order: 1;
         }
 
         .about-team__visual::before {
           content: '';
           position: absolute;
           inset: -1rem;
-          background: linear-gradient(135deg, rgba(11,60,63,0.06) 0%, rgba(201,169,110,0.08) 100%);
+          background: var(--cream);
           border-radius: var(--radius-lg);
           z-index: 0;
         }
@@ -509,7 +524,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
         .about-team__image {
           position: relative;
           z-index: 1;
-          width: 100%;
+          width: min(100%, 720px);
           height: auto;
           max-height: 420px;
           object-fit: cover;
@@ -535,9 +550,11 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
             font-size: 0.95rem;
           }
           .about-team__body {
-            grid-template-columns: 1fr;
             gap: 1.75rem;
             padding: 1rem 1.5rem 1.75rem;
+          }
+          .about-team__roles {
+            grid-template-columns: 1fr;
           }
           .about-team__role {
             padding: 1rem;
@@ -556,10 +573,12 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
 
         /* FAQ Section */
         .about-faq {
+          scroll-margin-top: 88px;
           margin-bottom: 3rem;
         }
 
         .about-faq__title {
+          scroll-margin-top: 88px;
           font-size: 1.6rem;
           font-weight: 700;
           color: var(--gold);
@@ -642,6 +661,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
 
         /* Map Section */
         .about-map {
+          scroll-margin-top: 88px;
           background: var(--white);
           border-radius: var(--radius-lg);
           box-shadow: var(--shadow-md);
@@ -656,6 +676,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
         }
 
         .about-map__title {
+          scroll-margin-top: 88px;
           font-size: 1.5rem;
           font-weight: 700;
           color: var(--gold);
@@ -812,7 +833,10 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
             </div>
           </div>
 
-          <section className="about-team reveal" ref={addToRefs}>
+          <section className="about-team reveal" ref={(el) => {
+            teamSectionRef.current = el
+            addToRefs(el)
+          }}>
             <div className="about-team__card">
               <div className="about-team__header">
                 <div className="about-team__brand">
@@ -847,9 +871,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
                   </div>
                   <div className="about-team__role">
                     <div className="about-team__role-icon">
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a10 10 0 0 1 4.6 1.2l.7.4h.4a6.48 6.48 0 0 1 2.7 2.2 8.38 8.38 0 0 1 1.2 4.6v.5z" />
-                      </svg>
+                      <ConciergeBell size={28} strokeWidth={1.5} />
                     </div>
                     <div className="about-team__role-content">
                       <div className="about-team__role-name">Concierge</div>
@@ -863,10 +885,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
                   </div>
                   <div className="about-team__role">
                     <div className="about-team__role-icon">
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M17 8a4 4 0 0 0-4 4 4 4 0 0 0-4-4 4 4 0 0 0-4 4c0 3 4 7 8 9 4-2 8-6 8-9a4 4 0 0 0-4-4z" />
-                        <path d="M12 12v9" />
-                      </svg>
+                      <Scissors size={24} strokeWidth={1.8} />
                     </div>
                     <div className="about-team__role-content">
                       <div className="about-team__role-name">Groomer</div>
@@ -887,7 +906,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
           </section>
 
           <section className="about-faq reveal" ref={(el) => { addToRefs(el); faqSectionRef.current = el }}>
-            <h2 className="about-faq__title">FAQ — General Questions</h2>
+            <h2 className="about-faq__title" ref={faqTitleRef}>FAQ — General Questions</h2>
             <div className="about-faq__list">
               {faqs.map((faq, idx) => (
                 <div
@@ -921,7 +940,7 @@ const AboutUsPage = ({ scrollToFaq, scrollToMap }) => {
 
           <section className="about-map reveal" ref={(el) => { addToRefs(el); mapSectionRef.current = el }}>
             <div className="about-map__header">
-              <h2 className="about-map__title">Check us in Google Maps</h2>
+              <h2 className="about-map__title" ref={mapTitleRef}>Check us in Google Maps</h2>
               <p className="about-map__subtitle">3/F, Allianceland Tower, Paseo de Roxas cor. Dela Rosa St, Legazpi Village, Makati</p>
             </div>
             <iframe
