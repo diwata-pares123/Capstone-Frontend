@@ -9,6 +9,10 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
   const [isLoaded, setIsLoaded] = useState(false)
+  const [showForgotModal, setShowForgotModal] = useState(false)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotError, setForgotError] = useState('')
+  const [forgotSubmitted, setForgotSubmitted] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => setIsLoaded(true), 50)
@@ -22,6 +26,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
   const validate = () => {
     const errors = { email: '', password: '' }
     if (!email.trim()) errors.email = 'Please enter your email.'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Please enter a valid email.'
     if (!password.trim()) errors.password = 'Please enter your password.'
     setFieldErrors(errors)
     return !errors.email && !errors.password
@@ -70,6 +75,31 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
         setFieldErrors({ email: '', password: 'Invalid email or password.' })
       }
     }
+  }
+
+  const openForgotModal = () => {
+    setForgotEmail('')
+    setForgotError('')
+    setForgotSubmitted(false)
+    setShowForgotModal(true)
+  }
+
+  const closeForgotModal = () => {
+    setShowForgotModal(false)
+  }
+
+  const handleForgotSubmit = (e) => {
+    e.preventDefault()
+    if (!forgotEmail.trim()) {
+      setForgotError('Please enter your email.')
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotEmail.trim())) {
+      setForgotError('Please enter a valid email.')
+      return
+    }
+    setForgotError('')
+    setForgotSubmitted(true)
   }
 
   const features = [
@@ -457,7 +487,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
 
         .login-page__forgot {
           color: var(--teal-light);
-          text-decoration: none;
+          text-decoration: underline;
           font-size: 0.9rem;
           transition: color 0.2s;
           font-weight: 600;
@@ -614,6 +644,65 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
           .login-page__title { font-size: 1.35rem; }
           .login-page__back { width: 32px; height: 32px; }
         }
+
+        /* Forgot Password Modal */
+        .forgot-modal__overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(6, 29, 30, 0.55);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 1000;
+          padding: 1.5rem;
+          animation: fadeIn 0.2s ease-out;
+        }
+
+        .forgot-modal__card {
+          background: var(--white);
+          border-radius: 20px;
+          padding: 2rem;
+          width: 100%;
+          max-width: 400px;
+          position: relative;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+        }
+
+        .forgot-modal__close {
+          position: absolute;
+          top: 1rem;
+          right: 1rem;
+          width: 32px;
+          height: 32px;
+          border: none;
+          background: var(--cream);
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--teal);
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+
+        .forgot-modal__close:hover {
+          background: var(--gold);
+          color: var(--white);
+        }
+
+        .forgot-modal__title {
+          color: var(--teal);
+          font-size: 1.3rem;
+          font-weight: 800;
+          margin-bottom: 0.5rem;
+        }
+
+        .forgot-modal__text {
+          color: #666;
+          font-size: 0.9rem;
+          line-height: 1.5;
+          margin-bottom: 1.25rem;
+        }
       `}</style>
 
       <div className="login-page">
@@ -659,7 +748,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
               <p className="login-page__subtitle">Sign in to continue your pet's journey</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="login-page__form">
+            <form onSubmit={handleSubmit} className="login-page__form" noValidate>
               <div className={`login-page__field ${fieldErrors.email ? 'has-error' : ''}`}>
                 <label className="login-page__field-label">Email<span className="required">*</span></label>
                 <div className="login-page__field-inner">
@@ -748,10 +837,10 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
                   />
                   Remember me
                 </label>
-                <a href="#" className="login-page__forgot" onClick={(e) => e.preventDefault()}>Forgot Password?</a>
+                <a href="#" className="login-page__forgot" onClick={(e) => { e.preventDefault(); openForgotModal() }}>Forgot Password?</a>
               </div>
 
-              {(fieldErrors.email || fieldErrors.password) && (
+              {(fieldErrors.email === 'Please enter your email.' || fieldErrors.password === 'Please enter your password.') && (
                 <div className="login-page__form-error-summary">Please fill in all required fields.</div>
               )}
 
@@ -779,6 +868,62 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
           </div>
         </div>
       </div>
+
+      {showForgotModal && (
+        <div className="forgot-modal__overlay" onClick={closeForgotModal}>
+          <div className="forgot-modal__card" onClick={(e) => e.stopPropagation()}>
+            <button className="forgot-modal__close" onClick={closeForgotModal} aria-label="Close">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+
+            {forgotSubmitted ? (
+              <>
+                <h3 className="forgot-modal__title">Check your email</h3>
+                <p className="forgot-modal__text">
+                  If an account exists for <strong>{forgotEmail}</strong>, we've sent a link to reset your password.
+                </p>
+                <button className="login-page__button" onClick={closeForgotModal}>Done</button>
+              </>
+            ) : (
+              <>
+                <h3 className="forgot-modal__title">Reset your password</h3>
+                <p className="forgot-modal__text">Enter your email and we'll send you a link to reset your password.</p>
+                <form onSubmit={handleForgotSubmit} noValidate>
+                  <div className={`login-page__field ${forgotError ? 'has-error' : ''}`}>
+                    <div className="login-page__field-inner">
+                      <svg className="login-page__field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="2" />
+                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                      </svg>
+                      <input
+                        type="email"
+                        placeholder="Enter your email"
+                        className="login-page__field-input"
+                        value={forgotEmail}
+                        onChange={(e) => { setForgotEmail(e.target.value); setForgotError('') }}
+                      />
+                    </div>
+                    {forgotError && (
+                      <span className="login-page__field-error">
+                        <svg className="login-page__field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="10" />
+                          <line x1="12" y1="8" x2="12" y2="12" />
+                          <line x1="12" y1="16" x2="12.01" y2="16" />
+                        </svg>
+                        {forgotError}
+                      </span>
+                    )}
+                  </div>
+                  <button type="submit" className="login-page__button">Send Reset Link</button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </>
   )
 }

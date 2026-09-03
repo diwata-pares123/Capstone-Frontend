@@ -24,6 +24,7 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
   const validate = () => {
     const errors = { email: '', name: '', password: '', confirmPassword: '', terms: '' }
     if (!email.trim()) errors.email = 'Please enter your email.'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Please enter a valid email.'
     if (!name.trim()) errors.name = 'Please enter your full name.'
     if (!password.trim()) {
       errors.password = 'Please create a password.'
@@ -661,7 +662,7 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
               <p className="signup-page__subtitle">Join the Pawsitive family today</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="signup-page__form">
+            <form onSubmit={handleSubmit} className="signup-page__form" noValidate>
               <div className={`signup-page__field ${fieldErrors.email ? 'has-error' : ''}`}>
                 <label className="signup-page__field-label">Email<span className="required">*</span></label>
                 <div className="signup-page__field-inner">
@@ -842,7 +843,13 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                 </span>
               )}
 
-              {Object.values(fieldErrors).some(Boolean) && (
+              {[
+                'Please enter your email.',
+                'Please enter your full name.',
+                'Please create a password.',
+                'Please confirm your password.',
+                'Please agree to the Terms & Conditions.',
+              ].some((msg) => Object.values(fieldErrors).includes(msg)) && (
                 <div className="signup-page__form-error-summary">Please fill in all required fields.</div>
               )}
 

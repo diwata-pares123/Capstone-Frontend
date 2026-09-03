@@ -239,6 +239,13 @@ function App() {
     setCartItems(cartItems.filter(item => item.id !== productId))
   }
 
+  const updateCartQuantity = (productId, quantity) => {
+    if (quantity < 1) return
+    setCartItems(prev => prev.map(item => (
+      item.id === productId ? { ...item, quantity } : item
+    )))
+  }
+
   const toggleWishlist = (productId) => {
     setWishlist(prev => {
       const next = new Set(prev)
@@ -668,9 +675,11 @@ function App() {
           <CartPage
             onSwitchToLanding={() => setView('landing')}
             onSwitchToServices={() => setView('services')}
+            onGoToShop={() => setView('shop')}
             onGoToCheckout={() => setView('checkout')}
             cartItems={cartItems}
             onRemoveFromCart={removeFromCart}
+            onUpdateQuantity={updateCartQuantity}
           />
         </AuthGuard>
       )}
@@ -749,8 +758,11 @@ function App() {
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <BookedServicesPage
             token={token}
-            bookings={bookings}
-            onRemoveBooking={(id) => setBookings((prev) => prev.filter((b) => b.id !== id))}
+            isAuthenticated={isAuthenticated}
+            bookings={isAuthenticated ? bookings : []}
+            onRemoveBooking={(id) => setBookings((prev) => prev.map((booking) => (
+              booking.id === id ? { ...booking, status: 'Cancelled' } : booking
+            )))}
             onViewBooking={(booking) => {
               setSelectedBooking(booking)
               setView('booking-details')

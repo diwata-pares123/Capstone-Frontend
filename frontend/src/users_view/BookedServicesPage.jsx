@@ -1,22 +1,27 @@
 import { useState, useEffect, useRef } from 'react'
+import ConfirmModal from '../components/ConfirmModal.jsx'
 
 const statusStyles = {
   Upcoming: { bg: 'rgba(42,158,143,0.1)', color: '#2a9d8f', label: 'Upcoming' },
   Completed: { bg: 'rgba(102,102,102,0.1)', color: '#666', label: 'Completed' },
   Cancelled: { bg: 'rgba(231,111,81,0.1)', color: '#e76f51', label: 'Cancelled' },
   'In Progress': { bg: 'rgba(201,169,110,0.15)', color: '#b8860b', label: 'In Progress' },
-  'Checked In': { bg: 'rgba(11,60,63,0.08)', color: '#0b3c3f', label: 'Checked In' },
   'Checked Out': { bg: 'rgba(102,102,102,0.1)', color: '#666', label: 'Checked Out' },
 }
 
-const getStatusStyle = (status) => statusStyles[status] || { bg: 'rgba(102,102,102,0.1)', color: '#666', label: status }
+const normalizeStatus = (status) => status === 'Checked In' ? 'In Progress' : status
+const getStatusStyle = (status) => {
+  const normalizedStatus = normalizeStatus(status)
+  return statusStyles[normalizedStatus] || { bg: 'rgba(102,102,102,0.1)', color: '#666', label: normalizedStatus }
+}
 
-const BookedServicesPage = ({ bookings = [], onRemoveBooking, onViewBooking }) => {
+const BookedServicesPage = ({ bookings = [], isAuthenticated, onRemoveBooking, onViewBooking }) => {
   const [filter, setFilter] = useState('All')
+  const [bookingToRemove, setBookingToRemove] = useState(null)
 
   const filteredBookings = filter === 'All'
     ? bookings
-    : bookings.filter((b) => b.status === filter)
+    : bookings.filter((b) => normalizeStatus(b.status) === filter)
 
   const revealObserver = useRef(null)
   const revealRefs = useRef([])
@@ -212,6 +217,10 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking, onViewBooking }) =
           font-weight: 600;
         }
 
+        .booked-filter-btn--active:hover {
+          color: var(--white);
+        }
+
         .booked-grid {
           display: grid;
           grid-template-columns: repeat(2, 1fr);
@@ -351,14 +360,15 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking, onViewBooking }) =
         }
 
         .booked-card__btn--primary {
-          background: var(--gold);
+          background: var(--status-color, var(--gold));
           color: var(--white);
-          border-color: var(--gold);
+          border-color: var(--status-color, var(--gold));
         }
 
         .booked-card__btn--primary:hover {
-          background: var(--gold-light);
-          border-color: var(--gold-light);
+          background: var(--status-color, var(--gold));
+          border-color: var(--status-color, var(--gold));
+          filter: brightness(0.9);
         }
 
         .booked-empty {
@@ -430,8 +440,14 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking, onViewBooking }) =
                   <line x1="8" y1="2" x2="8" y2="6" />
                   <line x1="3" y1="10" x2="21" y2="10" />
                 </svg>
-                <p className="booked-empty__title">No bookings found</p>
-                <p>You don't have any {filter.toLowerCase()} appointments.</p>
+                <p className="booked-empty__title">
+                  {isAuthenticated ? 'No bookings found' : 'Sign up to book a service'}
+                </p>
+                <p>
+                  {isAuthenticated
+                    ? `You don't have any ${filter.toLowerCase()} appointments.`
+                    : 'Create an account first to book any of our available services.'}
+                </p>
               </div>
             ) : (
               filteredBookings.map((booking) => {
@@ -497,9 +513,15 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking, onViewBooking }) =
                       </div>
 
                       <div className="booked-card__actions">
-                        <button className="booked-card__btn booked-card__btn--primary" onClick={() => onViewBooking && onViewBooking(booking)}>View Details</button>
-                        {booking.status === 'Upcoming' && (
-                          <button className="booked-card__btn" onClick={() => onRemoveBooking && onRemoveBooking(booking.id)}>Remove</button>
+                        <button
+                          className="booked-card__btn booked-card__btn--primary"
+                          style={{ '--status-color': status.color }}
+                          onClick={() => onViewBooking && onViewBooking(booking)}
+                        >
+                          View Details
+                        </button>
+                        {normalizeStatus(booking.status) === 'Upcoming' && (
+                          <button className="booked-card__btn" onClick={() => setBookingToRemove(booking)}>Remove</button>
                         )}
                       </div>
                     </div>
@@ -510,6 +532,18 @@ const BookedServicesPage = ({ bookings = [], onRemoveBooking, onViewBooking }) =
           </div>
         </main>
       </div>
+      <ConfirmModal
+        isOpen={Boolean(bookingToRemove)}
+        onClose={() => setBookingToRemove(null)}
+        onConfirm={() => {
+          if (bookingToRemove && onRemoveBooking) onRemoveBooking(bookingToRemove.id)
+          setBookingToRemove(null)
+        }}
+        title="Cancel booking?"
+        message="Are you sure you want to remove this booking? This will cancel the service transaction."
+        confirmText="Cancel Booking"
+        cancelText="Keep Booking"
+      />
     </>
   )
 }

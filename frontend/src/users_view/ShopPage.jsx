@@ -8,17 +8,17 @@ const categories = [
 ]
 
 export const products = [
-  { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 720.00, rating: 5, image: '/products/pawvide-rabbit.png', badge: 'Sale', category: 'Pawvide Fresh Pet Meals' },
+  { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 360.00, originalPrice: 390.00, rating: 5, image: '/products/pawvide-rabbit.png', badge: 'Sale', category: 'Pawvide Fresh Pet Meals' },
   { id: 2, name: "Pawvide Buffalo Pet Food 500g", price: 390.00, rating: 5, image: '/products/pawvide-buffalo.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
   { id: 3, name: "Pawvide Salmon Pet Food 500g", price: 390.00, rating: 5, image: '/products/pawvide-salmon.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
   { id: 4, name: "Pawvide Chicken Pet Food 500g", price: 280.00, rating: 5, image: '/products/pawvide-chicken.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
   { id: 5, name: "Pawvide Beef and Pork Pet Food 500g", price: 280.00, rating: 5, image: '/products/pawvide-beef-pork.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
-  { id: 6, name: "Pawvide Freeze-dried Cat Grass Cubes 50g", price: 110.00, rating: 5, image: '/products/pawvide-cat-grass.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 7, name: "Pawvide Freeze-dried Salmon Fillet 50g", price: 280.00, rating: 5, image: '/products/pawvide-salmon-fillet.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 8, name: "Pawvide Freeze-dried Goat Milk Sticks 50g", price: 220.00, rating: 5, image: '/products/pawvide-goat-milk-sticks.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 9, name: "Pawvide Freeze-dried Duck Liver 50g", price: 220.00, rating: 5, image: '/products/pawvide-duck-liver.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 10, name: "Pawvide Freeze-dried Chicken Cubes 50g", price: 220.00, rating: 5, image: '/products/pawvide-chicken-cubes.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 11, name: "Pawvide Freeze-dried Beef Liver 50g", price: 220.00, rating: 5, image: '/products/pawvide-beef-liver.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 6, name: "Pawvide Freeze-Dried Cat Grass Cubes 50g", price: 110.00, rating: 5, image: '/products/pawvide-cat-grass.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 7, name: "Pawvide Freeze-Dried Salmon Fillet 50g", price: 280.00, rating: 5, image: '/products/pawvide-salmon-fillet.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 8, name: "Pawvide Freeze-Dried Goat Milk Sticks 50g", price: 220.00, rating: 5, image: '/products/pawvide-goat-milk-sticks.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 9, name: "Pawvide Freeze-Dried Duck Liver 50g", price: 220.00, rating: 5, image: '/products/pawvide-duck-liver.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 10, name: "Pawvide Freeze-Dried Chicken Cubes 50g", price: 220.00, rating: 5, image: '/products/pawvide-chicken-cubes.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
+  { id: 11, name: "Pawvide Freeze-Dried Beef Liver 50g", price: 220.00, rating: 5, image: '/products/pawvide-beef-liver.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
   { id: 12, name: "Pawvide Wheat Bran Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-wheat-bran.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
   { id: 13, name: "Pawvide Turmeric Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-turmeric.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
   { id: 14, name: "Pawvide Moringa Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-moringa.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
@@ -56,6 +56,16 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
   const [showWishlist, setShowWishlist] = useState(false)
   const [showNotification, setShowNotification] = useState(false)
   const [notificationMessage, setNotificationMessage] = useState('')
+  const [quantities, setQuantities] = useState({})
+
+  const getQuantity = (productId) => quantities[productId] || 1
+
+  const adjustQuantity = (productId, delta) => {
+    setQuantities((prev) => {
+      const next = Math.max(1, (prev[productId] || 1) + delta)
+      return { ...prev, [productId]: next }
+    })
+  }
 
   useEffect(() => {
     const handleResize = () => {
@@ -92,8 +102,10 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
     setPriceMax('')
   }
 
-  const handleAddToCart = (productId) => {
-    if (onAddToCart) onAddToCart(productId)
+  const handleAddToCart = (product) => {
+    const quantity = getQuantity(product.id)
+    if (onAddToCart) onAddToCart({ ...product, quantity })
+    setQuantities((prev) => ({ ...prev, [product.id]: 1 }))
     setNotificationMessage('Item added to cart!')
     setShowNotification(true)
     setTimeout(() => {
@@ -103,8 +115,13 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
 
   const productsToDisplay = useMemo(() => {
     if (!showWishlist) return filteredProducts
-    return products.filter(p => wishlist.has(p.id))
-  }, [filteredProducts, showWishlist, wishlist, products])
+    let result = products.filter((p) => wishlist.has(p.id))
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      result = result.filter((p) => p.name.toLowerCase().includes(q))
+    }
+    return result
+  }, [filteredProducts, showWishlist, wishlist, products, searchQuery])
 
   const revealRefs = useRef([])
   useEffect(() => {
@@ -544,15 +561,15 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
         }
 
         .filter-chip--clear {
-          background: var(--teal);
-          border-color: var(--teal);
+          background: #dc2626;
+          border-color: #dc2626;
           color: var(--white);
           font-weight: 600;
         }
 
         .filter-chip--clear:hover {
-          background: var(--teal-light);
-          border-color: var(--teal-light);
+          background: #b91c1c;
+          border-color: #b91c1c;
           color: var(--white);
         }
 
@@ -668,6 +685,58 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           font-size: 1.1rem;
           font-weight: 800;
           color: var(--teal);
+          display: flex;
+          align-items: baseline;
+          gap: 0.5rem;
+        }
+
+        .product-card__price--original {
+          font-size: 0.85rem;
+          font-weight: 500;
+          color: #999;
+          text-decoration: line-through;
+        }
+
+        .product-card__qty {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          margin-top: 0.5rem;
+        }
+
+        .product-card__qty-btn {
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          border: 1.5px solid rgba(0,0,0,0.1);
+          background: var(--white);
+          color: var(--teal);
+          font-size: 1rem;
+          font-weight: 700;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          line-height: 1;
+          transition: all 0.2s;
+        }
+
+        .product-card__qty-btn:hover:not(:disabled) {
+          border-color: var(--teal);
+          background: var(--cream);
+        }
+
+        .product-card__qty-btn:disabled {
+          opacity: 0.4;
+          cursor: not-allowed;
+        }
+
+        .product-card__qty-value {
+          font-size: 0.95rem;
+          font-weight: 700;
+          color: var(--text);
+          min-width: 1.25rem;
+          text-align: center;
         }
 
         .product-card__actions {
@@ -855,7 +924,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                 <input
                   className="shop-search__input"
                   type="text"
-                  placeholder="Search products..."
+                  placeholder="Search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -909,20 +978,20 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                   <div className="shop-sidebar__price-row">
                     <input
                       className="shop-sidebar__price-input"
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       placeholder="Min"
-                      min="0"
                       value={priceMin}
-                      onChange={(e) => setPriceMin(e.target.value)}
+                      onChange={(e) => setPriceMin(e.target.value.replace(/[^0-9]/g, ''))}
                     />
                     <span className="shop-sidebar__price-dash">–</span>
                     <input
                       className="shop-sidebar__price-input"
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       placeholder="Max"
-                      min="0"
                       value={priceMax}
-                      onChange={(e) => setPriceMax(e.target.value)}
+                      onChange={(e) => setPriceMax(e.target.value.replace(/[^0-9]/g, ''))}
                     />
                   </div>
                 </div>
@@ -934,8 +1003,8 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
               <div className="products-meta">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                   <p className="products-count">
-                    <span>{showWishlist ? wishlist.size : productsToDisplay.length}</span>{' '}
-                    {showWishlist ? 'item' : 'product'}{(showWishlist ? wishlist.size : productsToDisplay.length) !== 1 ? 's' : ''} {showWishlist ? 'in wishlist' : 'found'}
+                    <span>{productsToDisplay.length}</span>{' '}
+                    {showWishlist ? 'item' : 'product'}{productsToDisplay.length !== 1 ? 's' : ''} {showWishlist ? 'in wishlist' : 'found'}
                   </p>
                   <button
                     onClick={() => setShowWishlist(!showWishlist)}
@@ -1022,11 +1091,36 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                       <div className="product-card__body">
                         <span className="product-card__name">{product.name}</span>
                         <StarRating rating={product.rating} />
-                        <span className="product-card__price">₱{product.price.toFixed(2)}</span>
+                        <span className="product-card__price">
+                          {product.originalPrice && product.originalPrice > product.price && (
+                            <span className="product-card__price--original">₱{product.originalPrice.toFixed(2)}</span>
+                          )}
+                          ₱{product.price.toFixed(2)}
+                        </span>
+                        <div className="product-card__qty">
+                          <button
+                            type="button"
+                            className="product-card__qty-btn"
+                            onClick={() => adjustQuantity(product.id, -1)}
+                            disabled={getQuantity(product.id) <= 1}
+                            aria-label="Decrease quantity"
+                          >
+                            −
+                          </button>
+                          <span className="product-card__qty-value">{getQuantity(product.id)}</span>
+                          <button
+                            type="button"
+                            className="product-card__qty-btn"
+                            onClick={() => adjustQuantity(product.id, 1)}
+                            aria-label="Increase quantity"
+                          >
+                            +
+                          </button>
+                        </div>
                         <div className="product-card__actions">
                           <button
                             className="product-card__btn"
-                            onClick={() => handleAddToCart(product.id)}
+                            onClick={() => handleAddToCart(product)}
                           >
                             Add to Cart
                           </button>
