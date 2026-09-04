@@ -3,8 +3,15 @@ import { PawPrint } from 'lucide-react'
 import { usePromotions } from '../hooks/usePromotions.js'
 import { useFeedbacks } from '../hooks/useFeedbacks.js'
 
-const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToAbout, onGoToService, onBookVisit }) => {
+const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToAbout, onGoToService, onBookVisit, onGoToGallery, scrollTarget }) => {
   const [feedbacks] = useFeedbacks()
+  const gallerySectionRef = useRef(null)
+
+  useEffect(() => {
+    if (scrollTarget?.section === 'gallery' && gallerySectionRef.current) {
+      gallerySectionRef.current.scrollIntoView({ behavior: 'auto', block: 'start' })
+    }
+  }, [scrollTarget])
 
   const services = [
     { title: 'Pet Hotel', image: '/pethotel.png', desc: 'A cozy home away from home with premium boarding and 24/7 staff monitoring.', icon: 'hotel', view: 'pawtel' },
@@ -16,11 +23,11 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
   ]
 
   const galleryImages = [
-    { src: '/gallery1.png', alt: 'Happy dogs playing' },
-    { src: '/gallery2.png', alt: 'Cat grooming session' },
-    { src: '/gallery3.png', alt: 'Vet checking a puppy' },
-    { src: '/gallery4.png', alt: 'Pet training class' },
-    { src: '/gallery5.png', alt: 'More happy moments' },
+    { src: '/1.JPG', alt: 'Happy dogs playing' },
+    { src: '/8.JPG', alt: 'Cat grooming session' },
+    { src: '/15.JPG', alt: 'Vet checking a puppy' },
+    { src: '/22.JPG', alt: 'Pet training class' },
+    { src: '/30.JPG', alt: 'More happy moments' },
   ]
 
   const steps = [
@@ -1136,40 +1143,19 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           transform: scale(1.08);
         }
 
-        .gallery-item::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(to top, rgba(11,60,63,0.5), transparent 60%);
-          opacity: 0;
-          transition: opacity 0.3s;
-        }
-
-        .gallery-item:hover::after {
-          opacity: 1;
-        }
-
-        .gallery-item__label {
-          position: absolute;
-          bottom: 1rem;
-          left: 1rem;
-          color: var(--white);
-          font-weight: 600;
-          font-size: 0.9rem;
-          z-index: 2;
-          opacity: 0;
-          transform: translateY(10px);
-          transition: all 0.3s;
-        }
-
-        .gallery-item:hover .gallery-item__label {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
         .gallery-item--large {
           grid-column: span 2;
           grid-row: span 2;
+        }
+
+        .landing-gallery__more {
+          display: flex;
+          justify-content: center;
+          margin-top: 2.5rem;
+        }
+
+        .landing-gallery__more .landing-about__btn {
+          margin-top: 0;
         }
 
         /* ========== FEEDBACK ========== */
@@ -1990,7 +1976,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         </section>
 
         {/* ========== GALLERY ========== */}
-        <section className="landing-gallery">
+        <section className="landing-gallery" ref={gallerySectionRef}>
           <div className="landing-gallery__container">
             <div className="section-header" style={{ textAlign: 'center' }}>
               <div className="section-label" style={{ justifyContent: 'center' }}>Moments</div>
@@ -2000,24 +1986,22 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             <div className="gallery-masonry">
               <div className="gallery-item gallery-item--large">
                 <img src={galleryImages[0].src} alt={galleryImages[0].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
-                <span className="gallery-item__label">{galleryImages[0].alt}</span>
               </div>
               <div className="gallery-item">
                 <img src={galleryImages[1].src} alt={galleryImages[1].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
-                <span className="gallery-item__label">{galleryImages[1].alt}</span>
               </div>
               <div className="gallery-item">
                 <img src={galleryImages[2].src} alt={galleryImages[2].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
-                <span className="gallery-item__label">{galleryImages[2].alt}</span>
               </div>
               <div className="gallery-item">
                 <img src={galleryImages[3].src} alt={galleryImages[3].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
-                <span className="gallery-item__label">{galleryImages[3].alt}</span>
               </div>
               <div className="gallery-item">
                 <img src={galleryImages[4].src} alt={galleryImages[4].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
-                <span className="gallery-item__label">{galleryImages[4].alt}</span>
               </div>
+            </div>
+            <div className="landing-gallery__more">
+              <button className="landing-about__btn" onClick={onGoToGallery}>View More</button>
             </div>
           </div>
         </section>

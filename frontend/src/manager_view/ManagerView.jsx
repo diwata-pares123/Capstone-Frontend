@@ -6,6 +6,8 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import ManagerInventoryPage from './ManagerInventoryPage.jsx'
 import ManagerAccountsPage from './ManagerAccountsPage.jsx'
+import ManagerStaffPage from './ManagerStaffPage.jsx'
+import ManagerStaffProfilePage from './ManagerStaffProfilePage.jsx'
 import ManagerPetProfilesPage from './ManagerPetProfilesPage.jsx'
 import ManagerPetProfilePage from './ManagerPetProfilePage.jsx'
 import PetTrackingPage from '../users_view/PetTrackingPage.jsx'
@@ -41,6 +43,13 @@ const MANAGER_TAB_ICONS = {
       <path d="M16 3.13a4 4 0 0 1 0 7.75" />
     </svg>
   ),
+  Staff: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <polyline points="16 11 18 13 22 9" />
+    </svg>
+  ),
   'Pet Profiles': (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="11" cy="4" r="2" />
@@ -74,6 +83,7 @@ const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventor
   const [accounts, setAccounts] = useState(demoAccounts)
   const [pets] = useState(demoPets)
   const [selectedPet, setSelectedPet] = useState(null)
+  const [selectedStaff, setSelectedStaff] = useState(null)
   const [schedulePage, setSchedulePage] = useState(1)
   const [apiInventory, setApiInventory] = useState(null)
 
@@ -134,13 +144,18 @@ const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventor
     { label: 'Dashboard', icon: MANAGER_TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
     { label: 'Inventory', icon: MANAGER_TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
     { label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts') },
+    { label: 'Staff', icon: MANAGER_TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
     { label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
     { label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions') },
     { label: 'Feedback', icon: MANAGER_TAB_ICONS.Feedback, onClick: () => setActiveTab('Feedback') },
     { label: 'Settings', icon: MANAGER_TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
   ]
 
-  const activeNav = activeTab === 'Pet Profile' || activeTab === 'Pet Tracking' ? 'Pet Profiles' : activeTab
+  const activeNav = activeTab === 'Pet Profile' || activeTab === 'Pet Tracking'
+    ? 'Pet Profiles'
+    : activeTab === 'Staff Profile'
+      ? 'Staff'
+      : activeTab
 
   const todayBookings = bookings.length
   const activePets = bookings.filter((b) => b.status === 'Checked In').length
@@ -372,6 +387,25 @@ const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventor
           onAddAccount={handleAddAccount}
           onDeleteAccount={handleDeleteAccount}
           managerEmail="manager@gmail.com"
+        />
+      )}
+
+      {activeTab === 'Staff' && (
+        <ManagerStaffPage
+          onViewStaff={(member) => {
+            setSelectedStaff(member)
+            setActiveTab('Staff Profile')
+          }}
+        />
+      )}
+
+      {activeTab === 'Staff Profile' && selectedStaff && (
+        <ManagerStaffProfilePage
+          staff={selectedStaff}
+          onBack={() => {
+            setSelectedStaff(null)
+            setActiveTab('Staff')
+          }}
         />
       )}
 

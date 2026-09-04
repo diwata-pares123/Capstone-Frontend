@@ -14,6 +14,11 @@ const statusStyles = {
   active:        { bg: 'rgba(40, 167, 69, 0.13)',    color: '#28a745',  border: '1px solid rgba(40,167,69,0.25)' },
   off:           { bg: 'rgba(200, 200, 200, 0.2)',   color: '#888888',  border: '1px solid rgba(180,180,180,0.4)' },
   'day off':     { bg: 'rgba(200, 200, 200, 0.2)',   color: '#888888',  border: '1px solid rgba(180,180,180,0.4)' },
+  'on time':     { bg: '#e6f6e8',                    color: '#2e7d32',  border: 'none' },
+  'clocked in':  { bg: 'rgba(40, 167, 69, 0.13)',    color: '#28a745',  border: '1px solid rgba(40,167,69,0.25)' },
+  late:          { bg: '#fff3e0',                    color: '#ef6c00',  border: 'none' },
+  absent:        { bg: '#ffebee',                    color: '#c62828',  border: 'none' },
+  'on leave':    { bg: '#e3f2fd',                    color: '#1565c0',  border: 'none' },
 }
 
 const StatusBadge = ({ status }) => {

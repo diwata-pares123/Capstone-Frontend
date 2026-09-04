@@ -13,6 +13,7 @@ import ShopPage, { products as allProducts } from './users_view/ShopPage.jsx'
 import CartPage from './users_view/CartPage.jsx'
 import CheckoutPage from './users_view/CheckoutPage.jsx'
 import AboutUsPage from './users_view/AboutUsPage.jsx'
+import GalleryPage from './users_view/GalleryPage.jsx'
 import MyPetPage from './users_view/MyPetPage.jsx'
 import PetProfilePage from './users_view/PetProfilePage.jsx'
 import PetTrackingPage from './users_view/PetTrackingPage.jsx'
@@ -81,6 +82,7 @@ function App() {
   const [selectedPet, setSelectedPet] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
   const [aboutScrollTarget, setAboutScrollTarget] = useState(null)
+  const [landingScrollTarget, setLandingScrollTarget] = useState(null)
   const [cartItems, setCartItems] = useState([])
   const [wishlist, setWishlist] = useState(new Set())
   const LEGACY_CATEGORY_NAMES = {
@@ -131,7 +133,7 @@ function App() {
 
   // Redirect stale or removed views to landing
   useEffect(() => {
-    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking', 'booking-details']
+    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'gallery', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking', 'booking-details']
     if (!validViews.includes(view)) {
       setView('landing')
     }
@@ -371,9 +373,23 @@ function App() {
     }
   }, [view, aboutScrollTarget])
 
-  // Scroll to top on every page switch, except for special anchor links inside About Us
+  useEffect(() => {
+    if (view !== 'landing') {
+      if (landingScrollTarget) setLandingScrollTarget(null)
+      return
+    }
+    if (landingScrollTarget) {
+      const timer = setTimeout(() => {
+        setLandingScrollTarget(null)
+      }, 600)
+      return () => clearTimeout(timer)
+    }
+  }, [view, landingScrollTarget])
+
+  // Scroll to top on every page switch, except for special anchor links inside About Us / Landing
   useEffect(() => {
     if (view === 'about' && aboutScrollTarget) return
+    if (view === 'landing' && landingScrollTarget) return
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [view])
 
@@ -463,6 +479,30 @@ function App() {
           { label: 'Home', onClick: () => setView('landing') },
           { label: 'Services', onClick: () => setView('services'), dropdown: serviceDropdown },
           { label: 'About Us', onClick: () => {}, active: true, dropdown: aboutDropdown },
+          { label: 'My Pet', onClick: () => setView('mypet') },
+          { label: 'Bookings', onClick: () => setView('bookings') },
+          { label: 'Shop', onClick: () => setView('shop') },
+        ],
+        rightLinks: [
+          { label: 'Cart', onClick: () => setView('cart') },
+        ],
+        rightAction: isAuthenticated
+          ? { icon: 'user', onClick: () => setView('settings') }
+          : [
+              { label: 'Sign in', onClick: goToLoginWithReturn },
+              { label: 'Sign up', onClick: () => setView('signup') },
+            ],
+        pets,
+      }
+    }
+    if (view === 'gallery') {
+      return {
+        brandText: 'PAWSITIVE MAKATI CITY',
+        onBrandClick: () => setView('landing'),
+        links: [
+          { label: 'Home', onClick: () => setView('landing') },
+          { label: 'Services', onClick: () => setView('services'), dropdown: serviceDropdown },
+          { label: 'About Us', onClick: () => setView('about'), dropdown: aboutDropdown },
           { label: 'My Pet', onClick: () => setView('mypet') },
           { label: 'Bookings', onClick: () => setView('bookings') },
           { label: 'Shop', onClick: () => setView('shop') },
@@ -626,14 +666,14 @@ function App() {
     return null
   }, [view, isAuthenticated, pets])
 
-  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'booking-details' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'pawtect' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
+  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'gallery' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'booking-details' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'pawtect' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
   return (
     <>
       <LoadingScreen />
       {showNavbar && navbarProps && <Navbar {...navbarProps} userName={userName} />}
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-            <LandingPage isAuthenticated={isAuthenticated} onGoToServices={() => setView('services')} onGoToAbout={() => { setAboutScrollTarget({ section: 'team' }); setView('about') }} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => openBooking('pawlor')} />
+            <LandingPage isAuthenticated={isAuthenticated} scrollTarget={landingScrollTarget} onGoToServices={() => setView('services')} onGoToAbout={() => { setAboutScrollTarget({ section: 'team' }); setView('about') }} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => openBooking('pawlor')} onGoToGallery={() => setView('gallery')} />
         </AuthGuard>
       )}
       {view === 'login' && (
@@ -700,6 +740,9 @@ function App() {
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
             <AboutUsPage scrollTarget={aboutScrollTarget} />
         </AuthGuard>
+      )}
+      {view === 'gallery' && (
+        <GalleryPage onBack={() => { setLandingScrollTarget({ section: 'gallery' }); setView('landing') }} />
       )}
       {view === 'mypet' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
