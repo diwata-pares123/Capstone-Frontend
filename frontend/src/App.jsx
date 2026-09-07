@@ -783,6 +783,10 @@ function App() {
               setPets(prev => prev.filter(p => p.id !== petToDelete.id))
               setSelectedPet(null)
             }}
+            onUpdatePet={(updatedPet) => {
+              setPets(prev => prev.map(p => (p.id === updatedPet.id ? updatedPet : p)))
+              setSelectedPet(updatedPet)
+            }}
             onTrackPet={() => setView('pettracking')}
             isAuthenticated={isAuthenticated}
           />

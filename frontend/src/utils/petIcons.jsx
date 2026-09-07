@@ -11,6 +11,14 @@ const PET_COLORS = [
   '#fde2e4', // Soft pink
 ]
 
+// Fallback avatar background/icon color shown when a pet has no photo.
+export const getPetTypeStyle = (type) => {
+  const t = (type || '').toLowerCase()
+  if (t.includes('dog')) return { background: '#e6f6e8', color: '#2e7d32' }
+  if (t.includes('cat')) return { background: '#fef9e7', color: '#b8860b' }
+  return { background: '#f3f4f6', color: '#8a9bb0' }
+}
+
 export const getPetColor = (identifier) => {
   if (!identifier) return PET_COLORS[0]
   const str = String(identifier)

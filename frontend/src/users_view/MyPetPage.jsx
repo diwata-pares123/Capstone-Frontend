@@ -1,46 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import { Bird, Cat, Dog, PawPrint } from 'lucide-react'
-import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 import { registerPet, generateQrCode } from '../services/qrTrackingService.js'
-
-const DOG_BREEDS = [
-  'Akita', 'American Shorthair', 'Australian Shepherd', 'Abyssinian',
-  'Beagle', 'Bichon Frise', 'Birman', 'Bombay', 'Border Collie', 'Boxer', 'Brittany Spaniel', 'Bulldog', 'Burmese',
-  'Chihuahua', 'Chow Chow', 'Cocker Spaniel', 'Cornish Rex', 'Corgi',
-  'Dachshund', 'Dalmatian', 'Devon Rex', 'Doberman Pinscher',
-  'Egyptian Mau', 'Exotic Shorthair',
-  'German Shepherd', 'Golden Retriever', 'Great Dane', 'Greyhound',
-  'Husky',
-  'Jack Russell Terrier',
-  'Korat',
-  'Lhasa Apso', 'LaPerm', 'Labrador Retriever',
-  'Maltese', 'Mastiff', 'Maine Coon', 'Miniature Pinscher',
-  'Newfoundland',
-  'Ocicat',
-  'Papillon', 'Peterbald', 'Pitbull', 'Pomeranian', 'Poodle', 'Pug',
-  'Ragdoll', 'Ragamuffin', 'Rottweiler', 'Russian Blue',
-  'Saint Bernard', 'Samoyed', 'Savannah', 'Schnauzer', 'Scottish Fold', 'Selkirk Rex', 'Shar Pei', 'Shiba Inu', 'Shih Tzu', 'Siberian', 'Siamese', 'Singapura', 'Sphynx',
-  'Tonkinese', 'Turkish Angora', 'Turkish Van',
-  'Yorkshire Terrier'
-].sort()
-
-const CAT_BREEDS = [
-  'Abyssinian', 'American Shorthair', 'Ocicat',
-  'Balinese', 'Bengal', 'Birman', 'Bombay', 'British Shorthair', 'Burmese',
-  'Cornish Rex', 'Cymric',
-  'Devon Rex',
-  'Egyptian Mau', 'Exotic Shorthair',
-  'Javanese',
-  'Korat',
-  'LaPerm', 'Lhasa Apso',
-  'Maine Coon', 'Manx',
-  'Norwegian Forest Cat',
-  'Persian', 'Peterbald',
-  'Ragamuffin', 'Ragdoll', 'Russian Blue',
-  'Savannah', 'Scottish Fold', 'Selkirk Rex', 'Shar Pei', 'Shiba Inu', 'Shih Tzu', 'Siberian', 'Siamese', 'Singapura', 'Sphynx',
-  'Tonkinese', 'Turkish Angora', 'Turkish Van',
-  'Ragdoll'
-].sort()
+import {
+  DOG_BREEDS,
+  CAT_BREEDS,
+  PET_FORM_ERROR_MESSAGES,
+  FieldError,
+  CustomSelect,
+  BirthdatePicker,
+} from '../components/PetFormFields.jsx'
 
 const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
   const [selectedPet, setSelectedPet] = useState(null)
@@ -70,6 +39,16 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
     ownerName: '',
     contactNo: ''
   })
+  const [fieldErrors, setFieldErrors] = useState({})
+
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+  }
 
   const healthColor = (score) => {
     if (score >= 80) return '#2a9d8f'
@@ -91,11 +70,13 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
   const handleFormChange = (e) => {
     const { name, value } = e.target
     setFormData({ ...formData, [name]: value })
+    clearFieldError(name)
   }
 
   const handleContactNoChange = (e) => {
     const value = e.target.value.replace(/\D/g, '').slice(0, 11)
     setFormData({ ...formData, contactNo: value })
+    clearFieldError('contactNo')
   }
 
   const handleFileChange = (e) => {
@@ -114,12 +95,16 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
     const missingFields = requiredFields.filter(field => !formData[field])
 
     if (missingFields.length > 0) {
-      alert(`Please fill in all required fields: ${missingFields.join(', ')}`)
+      const errors = {}
+      missingFields.forEach((field) => {
+        errors[field] = PET_FORM_ERROR_MESSAGES[field] || 'This field is required.'
+      })
+      setFieldErrors(errors)
       return
     }
 
     if (!/^\d{11}$/.test(formData.contactNo)) {
-      alert('Contact number must be exactly 11 digits')
+      setFieldErrors((prev) => ({ ...prev, contactNo: 'Contact number must be exactly 11 digits.' }))
       return
     }
 
@@ -195,15 +180,32 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
       ownerName: '',
       contactNo: ''
     })
+    setFieldErrors({})
   }
 
   const handleCloseForm = () => {
     setShowPetForm(false)
     setSelectedPetType(null)
+    setFieldErrors({})
   }
 
   const displayPets = pets
   const isEmpty = pets.length === 0
+
+  useEffect(() => {
+    if (!showPetTypeModal && !showPetForm) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [showPetTypeModal, showPetForm])
+
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length === 0) return
+    const firstErrorEl = document.querySelector('.pet-form-modal .form-group.has-error')
+    firstErrorEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [fieldErrors])
 
   const revealObserver = useRef(null)
   const revealRefs = useRef([])
@@ -396,27 +398,6 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
           font-size: 1.4rem;
           font-weight: 700;
           color: var(--teal);
-        }
-
-        .mypet-add-btn {
-          background: var(--gold);
-          color: var(--teal-dark);
-          border: none;
-          border-radius: 999px;
-          padding: 0.55rem 1.25rem;
-          font-size: 0.95rem;
-          font-weight: 700;
-          cursor: pointer;
-          font-family: inherit;
-          transition: all 0.3s;
-          display: flex;
-          align-items: center;
-          gap: 0.4rem;
-        }
-
-        .mypet-add-btn:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 8px 20px rgba(201,169,110,0.4);
         }
 
         /* Pet Grid */
@@ -809,6 +790,28 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
           box-shadow: var(--shadow-lg);
           animation: slideUp 0.3s ease-out;
           font-family: 'Poppins', sans-serif;
+          scrollbar-width: thin;
+          scrollbar-color: var(--gold) transparent;
+        }
+
+        .pet-form-modal::-webkit-scrollbar {
+          width: 8px;
+        }
+
+        .pet-form-modal::-webkit-scrollbar-track {
+          background: transparent;
+          margin: 0.5rem 0;
+        }
+
+        .pet-form-modal::-webkit-scrollbar-thumb {
+          background-color: var(--gold);
+          border-radius: 999px;
+          border: 2px solid var(--white);
+          background-clip: padding-box;
+        }
+
+        .pet-form-modal::-webkit-scrollbar-thumb:hover {
+          background-color: var(--teal);
         }
 
         .pet-form-modal__header {
@@ -826,14 +829,24 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
 
         .pet-form-modal__close {
           background: none;
-          border: none;
-          font-size: 1.5rem;
+          border: 1px solid var(--gold);
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 1.1rem;
+          line-height: 1;
           cursor: pointer;
-          color: #ccc;
+          color: var(--gold);
+          transition: all 0.2s;
         }
 
         .pet-form-modal__close:hover {
-          color: var(--text);
+          color: var(--white);
+          background: var(--teal);
+          border-color: var(--teal);
         }
 
         .pet-form-avatar {
@@ -861,6 +874,15 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
           width: 100%;
           height: 100%;
           object-fit: cover;
+        }
+
+        .pet-form-avatar__preview span {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          height: 100%;
+          line-height: 0;
         }
 
         .pet-form-avatar__input {
@@ -908,8 +930,7 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
           margin-bottom: 0.4rem;
         }
 
-        .form-group__input,
-        .form-group__select {
+        .form-group__input {
           padding: 0.6rem;
           border: 1px solid #d0d0d0;
           border-radius: var(--radius-sm);
@@ -920,21 +941,366 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
           transition: all 0.2s ease;
         }
 
-        .form-group__select {
-          cursor: pointer;
-          appearance: none;
-          background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b3c3f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-          background-repeat: no-repeat;
-          background-position: right 0.5rem center;
-          background-size: 1.5em 1.5em;
-          padding-right: 2.5rem;
-        }
-
-        .form-group__input:focus,
-        .form-group__select:focus {
+        .form-group__input:focus {
           outline: none;
           border-color: var(--gold);
           box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1);
+        }
+
+        .form-group.has-error .form-group__label {
+          color: #e53e3e;
+        }
+
+        .form-group.has-error .form-group__input,
+        .form-group.has-error .custom-select__trigger,
+        .form-group.has-error .birthdate-select__trigger {
+          border-color: #e53e3e;
+          background-color: #fff5f5;
+        }
+
+        .pet-form-field-error {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          color: #e53e3e;
+          font-size: 0.8rem;
+          font-weight: 600;
+          margin-top: 0.4rem;
+        }
+
+        .pet-form-field-error-icon {
+          width: 14px;
+          height: 14px;
+          flex-shrink: 0;
+        }
+
+        /* Custom Breed Dropdown */
+        .custom-select {
+          position: relative;
+        }
+
+        .custom-select__trigger {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          padding: 0.6rem 0.75rem;
+          border: 1px solid #d0d0d0;
+          border-radius: var(--radius-sm);
+          font-family: inherit;
+          font-size: 0.9rem;
+          color: var(--text);
+          background-color: #fff;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          text-align: left;
+        }
+
+        .custom-select__trigger:hover {
+          border-color: var(--gold);
+        }
+
+        .custom-select__trigger--open {
+          border-color: var(--gold);
+          box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1);
+        }
+
+        .custom-select__placeholder {
+          color: #9aa0a6;
+        }
+
+        .custom-select__chevron {
+          flex-shrink: 0;
+          color: var(--teal);
+          transition: transform 0.2s ease;
+        }
+
+        .custom-select__trigger--open .custom-select__chevron {
+          transform: rotate(180deg);
+        }
+
+        .custom-select__menu {
+          position: absolute;
+          top: calc(100% + 0.5rem);
+          left: 0;
+          right: 0;
+          z-index: 20;
+          margin: 0;
+          padding: 0.4rem;
+          list-style: none;
+          max-height: 260px;
+          overflow-y: auto;
+          background: var(--white);
+          border-radius: var(--radius-md);
+          box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);
+          border: 1px solid rgba(11, 60, 63, 0.08);
+          animation: breedMenuOpen 0.15s ease-out;
+          scrollbar-width: thin;
+          scrollbar-color: var(--gold) transparent;
+        }
+
+        @keyframes breedMenuOpen {
+          from { opacity: 0; transform: translateY(-6px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        .custom-select__menu::-webkit-scrollbar {
+          width: 7px;
+        }
+
+        .custom-select__menu::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .custom-select__menu::-webkit-scrollbar-thumb {
+          background-color: var(--gold);
+          border-radius: 999px;
+        }
+
+        .custom-select__option {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          padding: 0.55rem 0.7rem;
+          border-radius: var(--radius-sm);
+          font-size: 0.88rem;
+          color: var(--text);
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .custom-select__option--placeholder {
+          color: #9aa0a6;
+          font-style: italic;
+        }
+
+        .custom-select__option:hover {
+          background: rgba(201, 169, 110, 0.14);
+          color: var(--teal-dark);
+        }
+
+        .custom-select__option--selected {
+          background: var(--teal);
+          color: var(--white);
+          font-weight: 600;
+        }
+
+        .custom-select__option--selected:hover {
+          background: var(--teal-light);
+          color: var(--white);
+        }
+
+        .custom-select__check {
+          flex-shrink: 0;
+        }
+
+        /* Custom Birthdate Picker */
+        .birthdate-select {
+          position: relative;
+        }
+
+        .birthdate-select__trigger {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          padding: 0.6rem 0.75rem;
+          border: 1px solid #d0d0d0;
+          border-radius: var(--radius-sm);
+          font-family: inherit;
+          font-size: 0.9rem;
+          color: var(--text);
+          background-color: #fff;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          text-align: left;
+        }
+
+        .birthdate-select__trigger:hover {
+          border-color: var(--gold);
+        }
+
+        .birthdate-select__trigger--open {
+          border-color: var(--gold);
+          box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1);
+        }
+
+        .birthdate-select__placeholder {
+          color: #9aa0a6;
+        }
+
+        .birthdate-select__icon {
+          flex-shrink: 0;
+          color: var(--teal);
+        }
+
+        .birthdate-select__panel {
+          position: absolute;
+          top: calc(100% + 0.5rem);
+          left: 0;
+          z-index: 20;
+          width: 280px;
+          padding: 0.85rem;
+          background: var(--white);
+          border-radius: var(--radius-md);
+          box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);
+          border: 1px solid rgba(11, 60, 63, 0.08);
+          animation: breedMenuOpen 0.15s ease-out;
+        }
+
+        .birthdate-select__header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 0.6rem;
+        }
+
+        .birthdate-select__nav {
+          background: none;
+          border: none;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--teal);
+          cursor: pointer;
+          transition: background 0.15s ease;
+        }
+
+        .birthdate-select__nav:hover:not(:disabled) {
+          background: rgba(201, 169, 110, 0.14);
+        }
+
+        .birthdate-select__nav:disabled {
+          color: #cfcfcf;
+          cursor: not-allowed;
+        }
+
+        .birthdate-select__label {
+          background: none;
+          border: none;
+          font-size: 0.9rem;
+          font-weight: 700;
+          color: var(--teal-dark);
+          cursor: pointer;
+          padding: 0.25rem 0.6rem;
+          border-radius: 999px;
+          transition: background 0.15s ease;
+        }
+
+        .birthdate-select__label:hover {
+          background: rgba(201, 169, 110, 0.14);
+        }
+
+        .birthdate-select__weekdays {
+          display: grid;
+          grid-template-columns: repeat(7, 1fr);
+          margin-bottom: 0.25rem;
+        }
+
+        .birthdate-select__weekdays span {
+          text-align: center;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: var(--text-light, #888);
+        }
+
+        .birthdate-select__grid {
+          display: grid;
+          grid-template-columns: repeat(7, 1fr);
+          gap: 2px;
+        }
+
+        .birthdate-select__day {
+          aspect-ratio: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: none;
+          border: none;
+          border-radius: 50%;
+          font-size: 0.82rem;
+          color: var(--text);
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .birthdate-select__day--empty {
+          cursor: default;
+        }
+
+        .birthdate-select__day:hover:not(:disabled):not(.birthdate-select__day--empty) {
+          background: rgba(201, 169, 110, 0.18);
+        }
+
+        .birthdate-select__day--today {
+          font-weight: 700;
+          color: var(--gold);
+        }
+
+        .birthdate-select__day--selected {
+          background: var(--teal);
+          color: var(--white);
+          font-weight: 700;
+        }
+
+        .birthdate-select__day--selected:hover {
+          background: var(--teal-light);
+        }
+
+        .birthdate-select__day--disabled {
+          color: #d8d8d8;
+          cursor: not-allowed;
+        }
+
+        .birthdate-select__years {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 0.35rem;
+          max-height: 220px;
+          overflow-y: auto;
+          scrollbar-width: thin;
+          scrollbar-color: var(--gold) transparent;
+        }
+
+        .birthdate-select__years::-webkit-scrollbar {
+          width: 7px;
+        }
+
+        .birthdate-select__years::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .birthdate-select__years::-webkit-scrollbar-thumb {
+          background-color: var(--gold);
+          border-radius: 999px;
+        }
+
+        .birthdate-select__year {
+          padding: 0.5rem 0.4rem;
+          background: none;
+          border: 1px solid transparent;
+          border-radius: var(--radius-sm);
+          font-size: 0.85rem;
+          color: var(--text);
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+
+        .birthdate-select__year:hover {
+          border-color: var(--gold);
+          background: rgba(201, 169, 110, 0.1);
+        }
+
+        .birthdate-select__year--selected {
+          background: var(--teal);
+          color: var(--white);
+          font-weight: 700;
         }
 
         .pet-form-modal__actions {
@@ -1011,19 +1377,12 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
             <>
               <div className="mypet-section__header">
                 <h2 className="mypet-section__title">Your Companions</h2>
-                <button className="mypet-add-btn" onClick={handleAddPetClick} data-require-auth="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-                    <line x1="12" y1="5" x2="12" y2="19" />
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                  </svg>
-                  Add Pet
-                </button>
               </div>
 
               <div className="mypet-grid">
                 {displayPets.map((pet) => (
                   <div key={pet.id} className="pet-card reveal" ref={addToRefs} onClick={() => onViewPet(pet)}>
-                    <div className="pet-card__image" style={pet.image ? { background: '#ffffff' } : { background: '#f3f4f6', color: '#8a9bb0' }}>
+                    <div className="pet-card__image" style={pet.image ? { background: '#ffffff' } : getPetTypeStyle(pet.type)}>
                       {pet.image ? (
                         <img src={pet.image} alt={pet.name} />
                       ) : (
@@ -1123,7 +1482,7 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
             <div className="form-section">
               <label className="form-section__title">Physical & Health Records</label>
               <div className="form-section__content">
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.name ? ' has-error' : ''}`}>
                   <label className="form-group__label">Pet Name <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1132,38 +1491,27 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.name}
                     onChange={handleFormChange}
                     placeholder="e.g., Bella"
-                    required
                   />
+                  <FieldError message={fieldErrors.name} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.breed ? ' has-error' : ''}`}>
                   <label className="form-group__label">Breed <span style={{ color: 'red' }}>*</span></label>
-                  <select
-                    className="form-group__select"
-                    name="breed"
+                  <CustomSelect
                     value={formData.breed}
-                    onChange={handleFormChange}
-                    required
-                  >
-                    <option value="">-- Select a Breed --</option>
-                    {(selectedPetType === 'Dog' ? DOG_BREEDS : CAT_BREEDS).map((breed) => (
-                      <option key={breed} value={breed}>
-                        {breed}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-group__label">Birthdate <span style={{ color: 'red' }}>*</span></label>
-                  <input
-                    type="date"
-                    className="form-group__input"
-                    name="birthdate"
-                    value={formData.birthdate}
-                    onChange={handleFormChange}
-                    required
+                    options={selectedPetType === 'Dog' ? DOG_BREEDS : CAT_BREEDS}
+                    onChange={(breed) => handleFormChange({ target: { name: 'breed', value: breed } })}
                   />
+                  <FieldError message={fieldErrors.breed} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.birthdate ? ' has-error' : ''}`}>
+                  <label className="form-group__label">Birthdate <span style={{ color: 'red' }}>*</span></label>
+                  <BirthdatePicker
+                    value={formData.birthdate}
+                    onChange={(date) => handleFormChange({ target: { name: 'birthdate', value: date } })}
+                  />
+                  <FieldError message={fieldErrors.birthdate} />
+                </div>
+                <div className={`form-group${fieldErrors.age ? ' has-error' : ''}`}>
                   <label className="form-group__label">Age <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1172,18 +1520,20 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.age}
                     onChange={handleFormChange}
                     placeholder="e.g., 4 months"
-                    required
                   />
+                  <FieldError message={fieldErrors.age} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.sex ? ' has-error' : ''}`}>
                   <label className="form-group__label">Sex <span style={{ color: 'red' }}>*</span></label>
-                  <select className="form-group__select" name="sex" value={formData.sex} onChange={handleFormChange} required>
-                    <option value="">Select</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                  </select>
+                  <CustomSelect
+                    value={formData.sex}
+                    options={['Male', 'Female']}
+                    placeholder="Select"
+                    onChange={(sex) => handleFormChange({ target: { name: 'sex', value: sex } })}
+                  />
+                  <FieldError message={fieldErrors.sex} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.weight ? ' has-error' : ''}`}>
                   <label className="form-group__label">Weight (kg) <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="number"
@@ -1194,10 +1544,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.weight}
                     onChange={handleFormChange}
                     placeholder="e.g., 8.5"
-                    required
                   />
+                  <FieldError message={fieldErrors.weight} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.vaccinationRecords ? ' has-error' : ''}`}>
                   <label className="form-group__label">Vaccination Records <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1206,10 +1556,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.vaccinationRecords}
                     onChange={handleFormChange}
                     placeholder="e.g., None"
-                    required
                   />
+                  <FieldError message={fieldErrors.vaccinationRecords} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.dietaryRestrictions ? ' has-error' : ''}`}>
                   <label className="form-group__label">Dietary Restrictions <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1218,10 +1568,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.dietaryRestrictions}
                     onChange={handleFormChange}
                     placeholder="e.g., None"
-                    required
                   />
+                  <FieldError message={fieldErrors.dietaryRestrictions} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.allergies ? ' has-error' : ''}`}>
                   <label className="form-group__label">Allergies <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1230,10 +1580,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.allergies}
                     onChange={handleFormChange}
                     placeholder="e.g., None"
-                    required
                   />
+                  <FieldError message={fieldErrors.allergies} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.disability ? ' has-error' : ''}`}>
                   <label className="form-group__label">Disability <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1242,10 +1592,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.disability}
                     onChange={handleFormChange}
                     placeholder="e.g., None"
-                    required
                   />
+                  <FieldError message={fieldErrors.disability} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.medications ? ' has-error' : ''}`}>
                   <label className="form-group__label">Medications <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1254,8 +1604,8 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.medications}
                     onChange={handleFormChange}
                     placeholder="e.g., Vitamins"
-                    required
                   />
+                  <FieldError message={fieldErrors.medications} />
                 </div>
               </div>
             </div>
@@ -1264,7 +1614,7 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
             <div className="form-section">
               <label className="form-section__title">Behavioral & Conflict-Aware</label>
               <div className="form-section__content">
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.temperament ? ' has-error' : ''}`}>
                   <label className="form-group__label">Temperament <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1273,10 +1623,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.temperament}
                     onChange={handleFormChange}
                     placeholder="e.g., Amicous"
-                    required
                   />
+                  <FieldError message={fieldErrors.temperament} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.triggers ? ' has-error' : ''}`}>
                   <label className="form-group__label">Triggers <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1285,10 +1635,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.triggers}
                     onChange={handleFormChange}
                     placeholder="e.g., Loud Noise"
-                    required
                   />
+                  <FieldError message={fieldErrors.triggers} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.socialPreference ? ' has-error' : ''}`}>
                   <label className="form-group__label">Social Preference <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1297,10 +1647,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.socialPreference}
                     onChange={handleFormChange}
                     placeholder="e.g., Solo"
-                    required
                   />
+                  <FieldError message={fieldErrors.socialPreference} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.compatibility ? ' has-error' : ''}`}>
                   <label className="form-group__label">Compatibility <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1309,8 +1659,8 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.compatibility}
                     onChange={handleFormChange}
                     placeholder="e.g., Dogs"
-                    required
                   />
+                  <FieldError message={fieldErrors.compatibility} />
                 </div>
               </div>
             </div>
@@ -1321,7 +1671,7 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
             <div className="form-section">
               <label className="form-section__title">Contact Details</label>
               <div className="form-section__content">
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.ownerName ? ' has-error' : ''}`}>
                   <label className="form-group__label">Owner's Name <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="text"
@@ -1330,10 +1680,10 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     value={formData.ownerName}
                     onChange={handleFormChange}
                     placeholder="e.g., Paolo De Jesus"
-                    required
                   />
+                  <FieldError message={fieldErrors.ownerName} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group${fieldErrors.contactNo ? ' has-error' : ''}`}>
                   <label className="form-group__label">Contact No. <span style={{ color: 'red' }}>*</span></label>
                   <input
                     type="tel"
@@ -1344,15 +1694,15 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                     placeholder="e.g., 09123456789"
                     maxLength={11}
                     pattern="\d{11}"
-                    required
                   />
+                  <FieldError message={fieldErrors.contactNo} />
                 </div>
               </div>
             </div>
 
             <div className="pet-form-modal__actions">
-              <button className="pet-form-modal__action-btn pet-form-modal__action-btn--save" onClick={handleSavePet}>Save</button>
               <button className="pet-form-modal__action-btn pet-form-modal__action-btn--cancel" onClick={handleCloseForm}>Cancel</button>
+              <button className="pet-form-modal__action-btn pet-form-modal__action-btn--save" onClick={handleSavePet}>Save</button>
             </div>
           </div>
         </div>

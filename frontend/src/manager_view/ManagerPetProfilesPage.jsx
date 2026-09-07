@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
-import { PetIcon, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 
 const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
   const [search, setSearch] = useState('')
@@ -54,7 +54,7 @@ const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
                 <td><strong>{pet.id}</strong></td>
                 <td>
                   <div className="pet-profiles-avatar-cell">
-                    <div className="pet-profiles-avatar" style={pet.image ? { background: '#ffffff' } : { background: '#f3f4f6', color: '#8a9bb0' }}>
+                    <div className="pet-profiles-avatar" style={pet.image ? { background: '#ffffff' } : getPetTypeStyle(pet.type)}>
                       {pet.image ? (
                         <img src={pet.image} alt={pet.name} />
                       ) : (

@@ -1,10 +1,23 @@
 import { useState } from 'react'
-import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 import BackButton from '../components/BackButton.jsx'
+import {
+  DOG_BREEDS,
+  CAT_BREEDS,
+  PET_FORM_ERROR_MESSAGES,
+  FieldError,
+  CustomSelect,
+  BirthdatePicker,
+} from '../components/PetFormFields.jsx'
 
-const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems, onTrackPet }) => {
+const EDITABLE_REQUIRED_FIELDS = ['name', 'breed', 'birthdate', 'age', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
+
+const PetProfilePage = ({ pet, onBack, onDelete, onUpdatePet, isAuthenticated, userMenuItems, onTrackPet }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [editData, setEditData] = useState(null)
+  const [fieldErrors, setFieldErrors] = useState({})
 
   if (!pet) return null
 
@@ -25,6 +38,62 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
   const handleCancelDelete = () => {
     setShowDeleteConfirm(false)
   }
+
+  const handleStartEdit = () => {
+    setEditData({ ...pet })
+    setFieldErrors({})
+    setIsEditing(true)
+  }
+
+  const handleCancelEdit = () => {
+    setIsEditing(false)
+    setEditData(null)
+    setFieldErrors({})
+  }
+
+  const handleEditImageChange = (e) => {
+    const file = e.target.files && e.target.files[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      handleEditFieldChange('image', event.target.result)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleEditFieldChange = (field, value) => {
+    setEditData((prev) => ({ ...prev, [field]: value }))
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+  }
+
+  const handleSaveEdit = () => {
+    const missingFields = EDITABLE_REQUIRED_FIELDS.filter((field) => !editData[field])
+    if (missingFields.length > 0) {
+      const errors = {}
+      missingFields.forEach((field) => {
+        errors[field] = PET_FORM_ERROR_MESSAGES[field] || 'This field is required.'
+      })
+      setFieldErrors(errors)
+      return
+    }
+    if (!/^\d{11}$/.test(editData.contactNo)) {
+      setFieldErrors((prev) => ({ ...prev, contactNo: 'Contact number must be exactly 11 digits.' }))
+      return
+    }
+    if (onUpdatePet) {
+      onUpdatePet(editData)
+    }
+    setIsEditing(false)
+    setEditData(null)
+    setFieldErrors({})
+  }
+
+  const display = isEditing ? editData : pet
 
   return (
     <>
@@ -72,13 +141,19 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
           overflow: hidden;
         }
 
-        .petprofile-hero__delete {
+        .petprofile-hero__actions {
           position: absolute;
           top: 1.5rem;
           right: 1.5rem;
-          background: rgba(231,111,81,0.18);
-          border: 1px solid rgba(231,111,81,0.4);
-          color: #ffd9cc;
+          display: flex;
+          gap: 0.6rem;
+          z-index: 2;
+        }
+
+        .petprofile-hero__action {
+          background: rgba(255,255,255,0.12);
+          border: 1px solid rgba(255,255,255,0.3);
+          color: var(--white);
           border-radius: 999px;
           padding: 0.4rem 1rem;
           font-size: 0.9rem;
@@ -90,10 +165,35 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
           gap: 0.4rem;
         }
 
-        .petprofile-hero__delete:hover {
-          background: var(--danger);
+        .petprofile-hero__action:hover {
+          background: rgba(255,255,255,0.22);
+        }
+
+        .petprofile-hero__action--delete {
+          background: rgba(229,62,62,0.2);
+          border-color: rgba(229,62,62,0.5);
+          color: #ffd2d2;
+        }
+
+        .petprofile-hero__action--delete:hover {
+          background: #e53e3e;
           color: var(--white);
-          border-color: var(--danger);
+          border-color: #e53e3e;
+        }
+
+        .petprofile-hero__action--cancel {
+          background: rgba(255,255,255,0.12);
+        }
+
+        .petprofile-hero__action--save {
+          background: var(--gold);
+          border-color: var(--gold);
+          color: var(--teal-dark);
+          font-weight: 700;
+        }
+
+        .petprofile-hero__action--save:hover {
+          background: #d4b87e;
         }
 
         .petprofile-hero__content {
@@ -108,23 +208,61 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
         }
 
         .petprofile-hero__image {
+          position: relative;
           width: 100px;
           height: 100px;
           border-radius: 50%;
           background: var(--white);
           border: 4px solid rgba(255,255,255,0.3);
+          flex-shrink: 0;
+        }
+
+        .petprofile-hero__image-inner {
+          width: 100%;
+          height: 100%;
+          border-radius: 50%;
+          overflow: hidden;
           display: flex;
           align-items: center;
           justify-content: center;
           font-size: 3rem;
-          flex-shrink: 0;
-          overflow: hidden;
         }
 
         .petprofile-hero__image img {
           width: 100%;
           height: 100%;
           object-fit: cover;
+        }
+
+        .petprofile-hero__image-edit {
+          position: absolute;
+          bottom: -4px;
+          right: -4px;
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: var(--gold);
+          color: var(--teal-dark);
+          border: 2px solid var(--white);
+          cursor: pointer;
+          transition: background 0.2s ease;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+        }
+
+        .petprofile-hero__image-edit:hover {
+          background: #d4b87e;
+        }
+
+        .petprofile-hero__image-edit input {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          opacity: 0;
+          cursor: pointer;
         }
 
         .petprofile-hero__info {
@@ -249,6 +387,406 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
           font-weight: 500;
         }
 
+        .petprofile-item__input {
+          padding: 0.55rem 0.7rem;
+          border: 1px solid #d0d0d0;
+          border-radius: var(--radius-sm, 10px);
+          font-family: inherit;
+          font-size: 0.9rem;
+          color: var(--text);
+          background-color: #fff;
+          transition: all 0.2s ease;
+        }
+
+        .petprofile-item__input:focus {
+          outline: none;
+          border-color: var(--gold);
+          box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1);
+        }
+
+        .petprofile-item.has-error .petprofile-item__label {
+          color: #e53e3e;
+        }
+
+        .petprofile-item.has-error .petprofile-item__input,
+        .petprofile-item.has-error .custom-select__trigger,
+        .petprofile-item.has-error .birthdate-select__trigger {
+          border-color: #e53e3e;
+          background-color: #fff5f5;
+        }
+
+        .petprofile-hero__name-input {
+          font-size: 2rem;
+          font-weight: 800;
+          margin-bottom: 0.25rem;
+          padding: 0.3rem 0.6rem;
+          border-radius: var(--radius-sm, 10px);
+          border: 1px solid rgba(255,255,255,0.4);
+          background: rgba(255,255,255,0.12);
+          color: var(--white);
+          font-family: inherit;
+          width: 100%;
+        }
+
+        .petprofile-hero__name-input::placeholder {
+          color: rgba(255,255,255,0.6);
+        }
+
+        .petprofile-hero__name-input.has-error {
+          border-color: #ffb4a8;
+          background: rgba(231,111,81,0.25);
+        }
+
+        .petprofile-hero__name-input:focus {
+          outline: none;
+          border-color: var(--gold);
+        }
+
+        .pet-form-field-error {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          color: #e53e3e;
+          font-size: 0.8rem;
+          font-weight: 600;
+          margin-top: 0.4rem;
+        }
+
+        .pet-form-field-error-icon {
+          width: 14px;
+          height: 14px;
+          flex-shrink: 0;
+        }
+
+        /* Custom Breed Dropdown */
+        .custom-select {
+          position: relative;
+        }
+
+        .custom-select__trigger {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          padding: 0.55rem 0.7rem;
+          border: 1px solid #d0d0d0;
+          border-radius: var(--radius-sm, 10px);
+          font-family: inherit;
+          font-size: 0.9rem;
+          color: var(--text);
+          background-color: #fff;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          text-align: left;
+        }
+
+        .custom-select__trigger:hover {
+          border-color: var(--gold);
+        }
+
+        .custom-select__trigger--open {
+          border-color: var(--gold);
+          box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1);
+        }
+
+        .custom-select__placeholder {
+          color: #9aa0a6;
+        }
+
+        .custom-select__chevron {
+          flex-shrink: 0;
+          color: var(--teal);
+          transition: transform 0.2s ease;
+        }
+
+        .custom-select__trigger--open .custom-select__chevron {
+          transform: rotate(180deg);
+        }
+
+        .custom-select__menu {
+          position: absolute;
+          top: calc(100% + 0.5rem);
+          left: 0;
+          right: 0;
+          z-index: 20;
+          margin: 0;
+          padding: 0.4rem;
+          list-style: none;
+          max-height: 260px;
+          overflow-y: auto;
+          background: var(--white);
+          border-radius: var(--radius-lg);
+          box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);
+          border: 1px solid rgba(11, 60, 63, 0.08);
+          animation: petSelectMenuOpen 0.15s ease-out;
+          scrollbar-width: thin;
+          scrollbar-color: var(--gold) transparent;
+        }
+
+        @keyframes petSelectMenuOpen {
+          from { opacity: 0; transform: translateY(-6px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        .custom-select__menu::-webkit-scrollbar {
+          width: 7px;
+        }
+
+        .custom-select__menu::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .custom-select__menu::-webkit-scrollbar-thumb {
+          background-color: var(--gold);
+          border-radius: 999px;
+        }
+
+        .custom-select__option {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          padding: 0.55rem 0.7rem;
+          border-radius: var(--radius-sm, 10px);
+          font-size: 0.88rem;
+          color: var(--text);
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .custom-select__option--placeholder {
+          color: #9aa0a6;
+          font-style: italic;
+        }
+
+        .custom-select__option:hover {
+          background: rgba(201, 169, 110, 0.14);
+          color: var(--teal-dark);
+        }
+
+        .custom-select__option--selected {
+          background: var(--teal);
+          color: var(--white);
+          font-weight: 600;
+        }
+
+        .custom-select__option--selected:hover {
+          background: var(--teal-light);
+          color: var(--white);
+        }
+
+        .custom-select__check {
+          flex-shrink: 0;
+        }
+
+        /* Custom Birthdate Picker */
+        .birthdate-select {
+          position: relative;
+        }
+
+        .birthdate-select__trigger {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          padding: 0.55rem 0.7rem;
+          border: 1px solid #d0d0d0;
+          border-radius: var(--radius-sm, 10px);
+          font-family: inherit;
+          font-size: 0.9rem;
+          color: var(--text);
+          background-color: #fff;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          text-align: left;
+        }
+
+        .birthdate-select__trigger:hover {
+          border-color: var(--gold);
+        }
+
+        .birthdate-select__trigger--open {
+          border-color: var(--gold);
+          box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1);
+        }
+
+        .birthdate-select__placeholder {
+          color: #9aa0a6;
+        }
+
+        .birthdate-select__icon {
+          flex-shrink: 0;
+          color: var(--teal);
+        }
+
+        .birthdate-select__panel {
+          position: absolute;
+          top: calc(100% + 0.5rem);
+          left: 0;
+          z-index: 20;
+          width: 280px;
+          padding: 0.85rem;
+          background: var(--white);
+          border-radius: var(--radius-lg);
+          box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);
+          border: 1px solid rgba(11, 60, 63, 0.08);
+          animation: petSelectMenuOpen 0.15s ease-out;
+        }
+
+        .birthdate-select__header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 0.6rem;
+        }
+
+        .birthdate-select__nav {
+          background: none;
+          border: none;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--teal);
+          cursor: pointer;
+          transition: background 0.15s ease;
+        }
+
+        .birthdate-select__nav:hover:not(:disabled) {
+          background: rgba(201, 169, 110, 0.14);
+        }
+
+        .birthdate-select__nav:disabled {
+          color: #cfcfcf;
+          cursor: not-allowed;
+        }
+
+        .birthdate-select__label {
+          background: none;
+          border: none;
+          font-size: 0.9rem;
+          font-weight: 700;
+          color: var(--teal-dark);
+          cursor: pointer;
+          padding: 0.25rem 0.6rem;
+          border-radius: 999px;
+          transition: background 0.15s ease;
+        }
+
+        .birthdate-select__label:hover {
+          background: rgba(201, 169, 110, 0.14);
+        }
+
+        .birthdate-select__weekdays {
+          display: grid;
+          grid-template-columns: repeat(7, 1fr);
+          margin-bottom: 0.25rem;
+        }
+
+        .birthdate-select__weekdays span {
+          text-align: center;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: var(--text-light);
+        }
+
+        .birthdate-select__grid {
+          display: grid;
+          grid-template-columns: repeat(7, 1fr);
+          gap: 2px;
+        }
+
+        .birthdate-select__day {
+          aspect-ratio: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: none;
+          border: none;
+          border-radius: 50%;
+          font-size: 0.82rem;
+          color: var(--text);
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .birthdate-select__day--empty {
+          cursor: default;
+        }
+
+        .birthdate-select__day:hover:not(:disabled):not(.birthdate-select__day--empty) {
+          background: rgba(201, 169, 110, 0.18);
+        }
+
+        .birthdate-select__day--today {
+          font-weight: 700;
+          color: var(--gold);
+        }
+
+        .birthdate-select__day--selected {
+          background: var(--teal);
+          color: var(--white);
+          font-weight: 700;
+        }
+
+        .birthdate-select__day--selected:hover {
+          background: var(--teal-light);
+        }
+
+        .birthdate-select__day--disabled {
+          color: #d8d8d8;
+          cursor: not-allowed;
+        }
+
+        .birthdate-select__years {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 0.35rem;
+          max-height: 220px;
+          overflow-y: auto;
+          scrollbar-width: thin;
+          scrollbar-color: var(--gold) transparent;
+        }
+
+        .birthdate-select__years::-webkit-scrollbar {
+          width: 7px;
+        }
+
+        .birthdate-select__years::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .birthdate-select__years::-webkit-scrollbar-thumb {
+          background-color: var(--gold);
+          border-radius: 999px;
+        }
+
+        .birthdate-select__year {
+          padding: 0.5rem 0.4rem;
+          background: none;
+          border: 1px solid transparent;
+          border-radius: var(--radius-sm, 10px);
+          font-size: 0.85rem;
+          color: var(--text);
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+
+        .birthdate-select__year:hover {
+          border-color: var(--gold);
+          background: rgba(201, 169, 110, 0.1);
+        }
+
+        .birthdate-select__year--selected {
+          background: var(--teal);
+          color: var(--white);
+          font-weight: 700;
+        }
+
         /* Delete Confirmation Modal */
         .modal-overlay {
           position: fixed;
@@ -369,7 +907,7 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
           .petprofile-section {
             padding: 1.5rem;
           }
-          .petprofile-hero__delete span {
+          .petprofile-hero__action span {
             display: none;
           }
         }
@@ -378,27 +916,81 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
       <div className="petprofile-page">
         <div className="petprofile-hero">
           <BackButton onClick={onBack} />
-          <button className="petprofile-hero__delete" onClick={handleDeleteClick}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="3 6 5 6 21 6" />
-              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-              <path d="M10 11v6" />
-              <path d="M14 11v6" />
-              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-            </svg>
-            <span>Delete</span>
-          </button>
+          <div className="petprofile-hero__actions">
+            {isEditing ? (
+              <>
+                <button className="petprofile-hero__action petprofile-hero__action--cancel" onClick={handleCancelEdit}>
+                  <span>Cancel</span>
+                </button>
+                <button className="petprofile-hero__action petprofile-hero__action--save" onClick={handleSaveEdit}>
+                  <span>Save</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="petprofile-hero__action" onClick={handleStartEdit}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z" />
+                  </svg>
+                  <span>Edit</span>
+                </button>
+                <button className="petprofile-hero__action petprofile-hero__action--delete" onClick={handleDeleteClick}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                    <path d="M10 11v6" />
+                    <path d="M14 11v6" />
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                  </svg>
+                  <span>Delete</span>
+                </button>
+              </>
+            )}
+          </div>
           <div className="petprofile-hero__content">
-            <div className="petprofile-hero__image" style={pet.image ? { background: pet.color || getPetColor(pet.id || pet.name) } : { background: '#f3f4f6', color: '#8a9bb0' }}>
-              {pet.image ? (
-                <img src={pet.image} alt={pet.name} />
-              ) : (
-                <PetIcon type={pet.type} breed={pet.breed} size={80} />
+            <div
+              className={`petprofile-hero__image${isEditing ? ' petprofile-hero__image--editable' : ''}`}
+              style={display.image ? { background: pet.color || getPetColor(pet.id || pet.name) } : getPetTypeStyle(pet.type)}
+            >
+              <div className="petprofile-hero__image-inner">
+                {display.image ? (
+                  <img src={display.image} alt={pet.name} />
+                ) : (
+                  <PetIcon type={pet.type} breed={pet.breed} size={48} />
+                )}
+              </div>
+              {isEditing && (
+                <label className="petprofile-hero__image-edit" htmlFor="petprofile-image-input">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
+                  <input
+                    id="petprofile-image-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleEditImageChange}
+                  />
+                </label>
               )}
             </div>
             <div className="petprofile-hero__info">
-              <h1 className="petprofile-hero__title">{pet.name}</h1>
-              <p className="petprofile-hero__breed">Breed: {pet.breed}</p>
+              {isEditing ? (
+                <>
+                  <input
+                    type="text"
+                    className={`petprofile-hero__name-input${fieldErrors.name ? ' has-error' : ''}`}
+                    value={display.name}
+                    onChange={(e) => handleEditFieldChange('name', e.target.value)}
+                    placeholder="Pet name"
+                  />
+                  <FieldError message={fieldErrors.name} />
+                </>
+              ) : (
+                <h1 className="petprofile-hero__title">{pet.name}</h1>
+              )}
+              <p className="petprofile-hero__breed">Breed: {display.breed || '—'}</p>
               <p className="petprofile-hero__id">ID: {pet.id}</p>
             </div>
             <div className="petprofile-hero__qr">
@@ -431,25 +1023,76 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
                   <span className="petprofile-item__label">Pet ID</span>
                   <span className="petprofile-item__value">{pet.id}</span>
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.breed ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Breed</span>
-                  <span className="petprofile-item__value">{pet.breed}</span>
+                  {isEditing ? (
+                    <CustomSelect
+                      value={display.breed}
+                      options={pet.type === 'Dog' ? DOG_BREEDS : CAT_BREEDS}
+                      onChange={(breed) => handleEditFieldChange('breed', breed)}
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.breed}</span>
+                  )}
+                  <FieldError message={fieldErrors.breed} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.birthdate ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Birthdate</span>
-                  <span className="petprofile-item__value">{pet.birthdate}</span>
+                  {isEditing ? (
+                    <BirthdatePicker
+                      value={display.birthdate}
+                      onChange={(date) => handleEditFieldChange('birthdate', date)}
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.birthdate}</span>
+                  )}
+                  <FieldError message={fieldErrors.birthdate} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.age ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Age</span>
-                  <span className="petprofile-item__value">{formatPetAge(pet.age)}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.age}
+                      onChange={(e) => handleEditFieldChange('age', e.target.value)}
+                      placeholder="e.g., 4 months"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{formatPetAge(pet.age)}</span>
+                  )}
+                  <FieldError message={fieldErrors.age} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.sex ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Sex</span>
-                  <span className="petprofile-item__value">{pet.sex}</span>
+                  {isEditing ? (
+                    <CustomSelect
+                      value={display.sex}
+                      options={['Male', 'Female']}
+                      placeholder="Select"
+                      onChange={(sex) => handleEditFieldChange('sex', sex)}
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.sex}</span>
+                  )}
+                  <FieldError message={fieldErrors.sex} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.weight ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Weight</span>
-                  <span className="petprofile-item__value">{pet.weight}</span>
+                  {isEditing ? (
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      className="petprofile-item__input"
+                      value={display.weight}
+                      onChange={(e) => handleEditFieldChange('weight', e.target.value)}
+                      placeholder="e.g., 8.5"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.weight}</span>
+                  )}
+                  <FieldError message={fieldErrors.weight} />
                 </div>
               </div>
             </div>
@@ -458,25 +1101,80 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
             <div className="petprofile-section">
               <h2 className="petprofile-section__title">Health Information</h2>
               <div className="petprofile-grid">
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.vaccinationRecords ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Vaccination Records</span>
-                  <span className="petprofile-item__value">{pet.vaccinationRecords}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.vaccinationRecords}
+                      onChange={(e) => handleEditFieldChange('vaccinationRecords', e.target.value)}
+                      placeholder="e.g., None"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.vaccinationRecords}</span>
+                  )}
+                  <FieldError message={fieldErrors.vaccinationRecords} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.dietaryRestrictions ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Dietary Restrictions</span>
-                  <span className="petprofile-item__value">{pet.dietaryRestrictions}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.dietaryRestrictions}
+                      onChange={(e) => handleEditFieldChange('dietaryRestrictions', e.target.value)}
+                      placeholder="e.g., None"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.dietaryRestrictions}</span>
+                  )}
+                  <FieldError message={fieldErrors.dietaryRestrictions} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.allergies ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Allergies</span>
-                  <span className="petprofile-item__value">{pet.allergies}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.allergies}
+                      onChange={(e) => handleEditFieldChange('allergies', e.target.value)}
+                      placeholder="e.g., None"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.allergies}</span>
+                  )}
+                  <FieldError message={fieldErrors.allergies} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.medications ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Medications</span>
-                  <span className="petprofile-item__value">{pet.medications}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.medications}
+                      onChange={(e) => handleEditFieldChange('medications', e.target.value)}
+                      placeholder="e.g., Vitamins"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.medications}</span>
+                  )}
+                  <FieldError message={fieldErrors.medications} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.disability ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Disability</span>
-                  <span className="petprofile-item__value">{pet.disability || 'None'}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.disability}
+                      onChange={(e) => handleEditFieldChange('disability', e.target.value)}
+                      placeholder="e.g., None"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.disability || 'None'}</span>
+                  )}
+                  <FieldError message={fieldErrors.disability} />
                 </div>
               </div>
             </div>
@@ -485,21 +1183,65 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
             <div className="petprofile-section">
               <h2 className="petprofile-section__title">Behavioral Information</h2>
               <div className="petprofile-grid">
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.temperament ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Temperament</span>
-                  <span className="petprofile-item__value">{pet.temperament}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.temperament}
+                      onChange={(e) => handleEditFieldChange('temperament', e.target.value)}
+                      placeholder="e.g., Amicable"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.temperament}</span>
+                  )}
+                  <FieldError message={fieldErrors.temperament} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.triggers ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Triggers</span>
-                  <span className="petprofile-item__value">{pet.triggers}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.triggers}
+                      onChange={(e) => handleEditFieldChange('triggers', e.target.value)}
+                      placeholder="e.g., Loud Noise"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.triggers}</span>
+                  )}
+                  <FieldError message={fieldErrors.triggers} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.socialPreference ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Social Preference</span>
-                  <span className="petprofile-item__value">{pet.socialPreference}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.socialPreference}
+                      onChange={(e) => handleEditFieldChange('socialPreference', e.target.value)}
+                      placeholder="e.g., Solo"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.socialPreference}</span>
+                  )}
+                  <FieldError message={fieldErrors.socialPreference} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.compatibility ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Compatibility</span>
-                  <span className="petprofile-item__value">{pet.compatibility}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.compatibility}
+                      onChange={(e) => handleEditFieldChange('compatibility', e.target.value)}
+                      placeholder="e.g., Dogs"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.compatibility}</span>
+                  )}
+                  <FieldError message={fieldErrors.compatibility} />
                 </div>
               </div>
             </div>
@@ -508,13 +1250,36 @@ const PetProfilePage = ({ pet, onBack, onDelete, isAuthenticated, userMenuItems,
             <div className="petprofile-section">
               <h2 className="petprofile-section__title">Owner Contact</h2>
               <div className="petprofile-grid">
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.ownerName ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Owner Name</span>
-                  <span className="petprofile-item__value">{pet.ownerName}</span>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      className="petprofile-item__input"
+                      value={display.ownerName}
+                      onChange={(e) => handleEditFieldChange('ownerName', e.target.value)}
+                      placeholder="e.g., Paolo De Jesus"
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.ownerName}</span>
+                  )}
+                  <FieldError message={fieldErrors.ownerName} />
                 </div>
-                <div className="petprofile-item">
+                <div className={`petprofile-item${fieldErrors.contactNo ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Contact Number</span>
-                  <span className="petprofile-item__value">{pet.contactNo}</span>
+                  {isEditing ? (
+                    <input
+                      type="tel"
+                      className="petprofile-item__input"
+                      value={display.contactNo}
+                      onChange={(e) => handleEditFieldChange('contactNo', e.target.value.replace(/\D/g, '').slice(0, 11))}
+                      placeholder="e.g., 09123456789"
+                      maxLength={11}
+                    />
+                  ) : (
+                    <span className="petprofile-item__value">{pet.contactNo}</span>
+                  )}
+                  <FieldError message={fieldErrors.contactNo} />
                 </div>
               </div>
             </div>

@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { PawPrint } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import { petTransactions } from '../data/petData.js'
-import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 
 const IconHeart = () => (
@@ -116,8 +116,8 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
       <button className="pet-profile-back" onClick={onBack}>← Back to Pet Profiles</button>
 
       <div className="pet-profile-hero">
-        <div className="pet-profile-hero__image" style={pet.image ? { background: '#ffffff' } : { background: '#f3f4f6', color: '#8a9bb0' }}>
-          {pet.image ? <img src={pet.image} alt={pet.name} /> : <PetIcon type={pet.type} breed={pet.breed} size={80} />}
+        <div className="pet-profile-hero__image" style={pet.image ? { background: '#ffffff' } : getPetTypeStyle(pet.type)}>
+          {pet.image ? <img src={pet.image} alt={pet.name} /> : <PetIcon type={pet.type} breed={pet.breed} size={48} />}
         </div>
         <div className="pet-profile-hero__content">
           <h2 className="pet-profile-hero__name">{pet.name}</h2>

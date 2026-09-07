@@ -1,0 +1,303 @@
+import { useState, useEffect, useRef } from 'react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
+
+export const DOG_BREEDS = [
+  'Akita', 'Australian Shepherd',
+  'Beagle', 'Bichon Frise', 'Border Collie', 'Boxer', 'Brittany Spaniel', 'Bulldog',
+  'Chihuahua', 'Chow Chow', 'Cocker Spaniel', 'Corgi',
+  'Dachshund', 'Dalmatian', 'Doberman Pinscher',
+  'German Shepherd', 'Golden Retriever', 'Great Dane', 'Greyhound',
+  'Husky',
+  'Jack Russell Terrier',
+  'Labrador Retriever', 'Lhasa Apso',
+  'Maltese', 'Mastiff', 'Miniature Pinscher',
+  'Newfoundland',
+  'Papillon', 'Pitbull', 'Pomeranian', 'Poodle', 'Pug',
+  'Rottweiler',
+  'Saint Bernard', 'Samoyed', 'Schnauzer', 'Shar Pei', 'Shiba Inu', 'Shih Tzu',
+  'Yorkshire Terrier'
+].sort()
+
+export const CAT_BREEDS = [
+  'Abyssinian', 'American Shorthair',
+  'Balinese', 'Bengal', 'Birman', 'Bombay', 'British Shorthair', 'Burmese',
+  'Cornish Rex', 'Cymric',
+  'Devon Rex',
+  'Egyptian Mau', 'Exotic Shorthair',
+  'Javanese',
+  'Korat',
+  'LaPerm',
+  'Maine Coon', 'Manx',
+  'Norwegian Forest Cat',
+  'Ocicat',
+  'Persian', 'Peterbald',
+  'Ragamuffin', 'Ragdoll', 'Russian Blue',
+  'Savannah', 'Scottish Fold', 'Selkirk Rex', 'Siamese', 'Siberian', 'Singapura', 'Sphynx',
+  'Tonkinese', 'Turkish Angora', 'Turkish Van'
+].sort()
+
+export const PET_FORM_ERROR_MESSAGES = {
+  name: "Please enter your pet's name.",
+  breed: 'Please select a breed.',
+  birthdate: 'Please select a birthdate.',
+  age: "Please enter your pet's age.",
+  sex: 'Please select a sex.',
+  weight: "Please enter your pet's weight.",
+  vaccinationRecords: 'Please enter vaccination records.',
+  dietaryRestrictions: 'Please enter dietary restrictions.',
+  allergies: 'Please enter allergies.',
+  disability: 'Please enter disability information.',
+  medications: 'Please enter medications.',
+  temperament: 'Please enter temperament.',
+  triggers: 'Please enter triggers.',
+  socialPreference: 'Please enter social preference.',
+  compatibility: 'Please enter compatibility.',
+  ownerName: "Please enter the owner's name.",
+  contactNo: 'Please enter a contact number.',
+}
+
+export const FieldError = ({ message }) => {
+  if (!message) return null
+  return (
+    <span className="pet-form-field-error">
+      <svg className="pet-form-field-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="8" x2="12" y2="12" />
+        <line x1="12" y1="16" x2="12.01" y2="16" />
+      </svg>
+      {message}
+    </span>
+  )
+}
+
+export const CustomSelect = ({ value, options, onChange, placeholder = '-- Select a Breed --' }) => {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef(null)
+  const listRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    const handleClickOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+    }
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (open && listRef.current) {
+      const selectedEl = listRef.current.querySelector('.custom-select__option--selected')
+      selectedEl?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [open])
+
+  return (
+    <div className="custom-select" ref={wrapRef}>
+      <button
+        type="button"
+        className={`custom-select__trigger${open ? ' custom-select__trigger--open' : ''}`}
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={value ? '' : 'custom-select__placeholder'}>{value || placeholder}</span>
+        <ChevronDown size={18} className="custom-select__chevron" />
+      </button>
+      {open && (
+        <ul className="custom-select__menu" role="listbox" ref={listRef}>
+          <li
+            role="option"
+            aria-selected={!value}
+            className={`custom-select__option custom-select__option--placeholder${!value ? ' custom-select__option--selected' : ''}`}
+            onClick={() => { onChange(''); setOpen(false) }}
+          >
+            {placeholder}
+          </li>
+          {options.map((breed) => (
+            <li
+              key={breed}
+              role="option"
+              aria-selected={value === breed}
+              className={`custom-select__option${value === breed ? ' custom-select__option--selected' : ''}`}
+              onClick={() => { onChange(breed); setOpen(false) }}
+            >
+              <span>{breed}</span>
+              {value === breed && <Check size={16} className="custom-select__check" />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+const parseISODate = (value) => {
+  if (!value) return null
+  const [y, m, d] = value.split('-').map(Number)
+  if (!y || !m || !d) return null
+  return new Date(y, m - 1, d)
+}
+
+const toISODate = (date) => {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export const formatDateDisplay = (value) => {
+  const date = parseISODate(value)
+  if (!date) return ''
+  return `${MONTH_LABELS[date.getMonth()].slice(0, 3)} ${date.getDate()}, ${date.getFullYear()}`
+}
+
+const isSameCalendarDay = (a, b) => (
+  !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+)
+
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
+
+export const BirthdatePicker = ({ value, onChange, placeholder = 'Select birthdate' }) => {
+  const today = startOfDay(new Date())
+  const selectedDate = parseISODate(value)
+  const [open, setOpen] = useState(false)
+  const [view, setView] = useState('days') // 'days' | 'years'
+  const [viewDate, setViewDate] = useState(selectedDate || today)
+  const wrapRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    setView('days')
+    setViewDate(selectedDate || today)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const handleClickOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+    }
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
+  const year = viewDate.getFullYear()
+  const month = viewDate.getMonth()
+  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth()
+
+  const calendarDays = (() => {
+    const firstDay = new Date(year, month, 1)
+    const daysInMonth = new Date(year, month + 1, 0).getDate()
+    const days = Array(firstDay.getDay()).fill(null)
+    for (let i = 1; i <= daysInMonth; i++) days.push(new Date(year, month, i))
+    return days
+  })()
+
+  const goPrevMonth = () => setViewDate(new Date(year, month - 1, 1))
+  const goNextMonth = () => { if (!isCurrentMonth) setViewDate(new Date(year, month + 1, 1)) }
+
+  const handlePickDay = (date) => {
+    if (!date || date > today) return
+    onChange(toISODate(date))
+    setOpen(false)
+  }
+
+  const yearOptions = Array.from({ length: today.getFullYear() - 1980 + 1 }, (_, i) => today.getFullYear() - i)
+
+  return (
+    <div className="birthdate-select" ref={wrapRef}>
+      <button
+        type="button"
+        className={`birthdate-select__trigger${open ? ' birthdate-select__trigger--open' : ''}`}
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      >
+        <span className={value ? '' : 'birthdate-select__placeholder'}>{value ? formatDateDisplay(value) : placeholder}</span>
+        <Calendar size={16} className="birthdate-select__icon" />
+      </button>
+      {open && (
+        <div className="birthdate-select__panel" role="dialog">
+          {view === 'days' ? (
+            <>
+              <div className="birthdate-select__header">
+                <button type="button" className="birthdate-select__nav" onClick={goPrevMonth} aria-label="Previous month">
+                  <ChevronLeft size={16} />
+                </button>
+                <button type="button" className="birthdate-select__label" onClick={() => setView('years')}>
+                  {MONTH_LABELS[month]} {year}
+                </button>
+                <button
+                  type="button"
+                  className="birthdate-select__nav"
+                  onClick={goNextMonth}
+                  disabled={isCurrentMonth}
+                  aria-label="Next month"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+              <div className="birthdate-select__weekdays">
+                {WEEKDAY_LABELS.map((d, i) => <span key={i}>{d}</span>)}
+              </div>
+              <div className="birthdate-select__grid">
+                {calendarDays.map((date, idx) => {
+                  if (!date) return <span key={idx} className="birthdate-select__day birthdate-select__day--empty" />
+                  const disabled = date > today
+                  const selected = isSameCalendarDay(date, selectedDate)
+                  const isToday = isSameCalendarDay(date, today)
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      className={[
+                        'birthdate-select__day',
+                        selected ? 'birthdate-select__day--selected' : '',
+                        isToday && !selected ? 'birthdate-select__day--today' : '',
+                        disabled ? 'birthdate-select__day--disabled' : '',
+                      ].filter(Boolean).join(' ')}
+                      onClick={() => handlePickDay(date)}
+                      disabled={disabled}
+                    >
+                      {date.getDate()}
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="birthdate-select__years">
+              {yearOptions.map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  className={`birthdate-select__year${y === year ? ' birthdate-select__year--selected' : ''}`}
+                  onClick={() => { setViewDate(new Date(y, month, 1)); setView('days') }}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

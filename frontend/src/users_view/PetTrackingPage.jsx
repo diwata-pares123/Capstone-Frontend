@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 import { getCustomerPetFeed } from '../services/trackingService.js'
 import BackButton from '../components/BackButton.jsx'
 
@@ -789,8 +789,8 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
 
           <div className="tracking-hero-card">
             <div className="tracking-hero-card__left">
-              <div className="tracking-hero-card__avatar" style={pet.image ? { background: pet.color || getPetColor(pet.id || pet.name) } : { background: '#f3f4f6' }}>
-                <div className="tracking-hero-card__image" style={pet.image ? {} : { background: '#f3f4f6', color: '#8a9bb0' }}>
+              <div className="tracking-hero-card__avatar" style={pet.image ? { background: pet.color || getPetColor(pet.id || pet.name) } : { background: getPetTypeStyle(pet.type).background }}>
+                <div className="tracking-hero-card__image" style={pet.image ? {} : getPetTypeStyle(pet.type)}>
                   {pet.image ? (
                     <img src={pet.image} alt={pet.name} />
                   ) : (

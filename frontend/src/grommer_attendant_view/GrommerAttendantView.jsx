@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
-import { PetIcon, getPetColor, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 import { QrCode } from 'lucide-react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
@@ -778,7 +778,7 @@ const PetProfilesView = () => {
       <div className="petprofiles-list">
         {filtered.map(pet => (
           <div key={pet.id} className="petprofile-card">
-            <div className="petprofile-avatar" style={pet.image ? { border: '1px solid #eaeaea' } : { background: '#f3f4f6', color: '#8a9bb0', border: '1px solid #eaeaea' }}>
+            <div className="petprofile-avatar" style={pet.image ? { border: '1px solid #eaeaea' } : { ...getPetTypeStyle(pet.type), border: '1px solid #eaeaea' }}>
               {pet.image ? <img src={pet.image} alt="Pet Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <PetIcon type={pet.type} breed={pet.breed} size={28} />}
             </div>
             <div className="petprofile-info">
@@ -799,7 +799,7 @@ const PetProfilesView = () => {
           <div className="pet-modal-content" onClick={e => e.stopPropagation()}>
             <button className="pet-modal-close" onClick={() => setSelectedPet(null)}>✕</button>
             <div className="pet-modal-header">
-              <div className="pet-modal-avatar" style={selectedPet.image ? { border: '1px solid #eaeaea' } : { background: '#f3f4f6', color: '#8a9bb0', border: '1px solid #eaeaea' }}>
+              <div className="pet-modal-avatar" style={selectedPet.image ? { border: '1px solid #eaeaea' } : { ...getPetTypeStyle(selectedPet.type), border: '1px solid #eaeaea' }}>
                 {selectedPet.image ? <img src={selectedPet.image} alt="Pet Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <PetIcon type={selectedPet.type} breed={selectedPet.breed} size={36} />}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -1605,7 +1605,7 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
               <div className="scanned-pet-wrap">
                 {/* Header */}
                 <div className="scanned-pet-header">
-                  <div className="scanned-pet-avatar" style={scannedPet.image ? {} : { background: '#f3f4f6', color: '#8a9bb0' }}>
+                  <div className="scanned-pet-avatar" style={scannedPet.image ? {} : getPetTypeStyle(scannedPet.type)}>
                     {scannedPet.image
                       ? <img src={scannedPet.image} alt="Pet" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
                       : <PetIcon type={scannedPet.type} breed={scannedPet.breed} size={32} />
