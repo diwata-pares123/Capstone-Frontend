@@ -13,6 +13,7 @@ import { bookings, tasks as initialTasks } from '../data/dashboardData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
+import { logAuditEvent } from '../utils/auditLog.js'
 
 /* ─── static data for tabs ─── */
 const appointments = [
@@ -454,7 +455,7 @@ const BarcodeScannerView = ({ onScanSuccess, onScanError }) => {
 }
 
 /* ─── Records tab ─── */
-const RecordsView = () => {
+const RecordsView = ({ role, userName }) => {
   const [filter, setFilter] = useState('All')
   const [recordsList, setRecordsList] = useState(appointments)
   const months = ['All', 'April 2026', 'May 2026', 'June 2026']
@@ -463,7 +464,17 @@ const RecordsView = () => {
     : recordsList.filter(a => a.date && a.date.includes(filter.split(' ')[0]) && a.date.includes(filter.split(' ')[1]))
 
   const handleStatusChange = (serviceId, newStatus) => {
+    const record = recordsList.find(r => r.serviceId === serviceId)
     setRecordsList(prev => prev.map(r => r.serviceId === serviceId ? { ...r, status: newStatus } : r))
+    if (record) {
+      logAuditEvent({
+        role,
+        actor: userName,
+        module: 'Records',
+        action: `Updated service status to ${newStatus}`,
+        details: `${record.serviceId} — ${record.petName}`,
+      })
+    }
   }
 
   return (
@@ -957,6 +968,13 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
       setShowPopup(false)
       setScannedPet(foundPet)
     }, 1800)
+    logAuditEvent({
+      role,
+      actor: userName,
+      module: 'Scanner',
+      action: 'Scanned pet QR code',
+      details: `Viewed pet profile — ${foundPet.name || petId}`,
+    })
   }
 
   const handleProductScanSuccess = async (rawData) => {
@@ -975,6 +993,13 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
           setSuccessMsg(`Deducted 1 of ${response.item_name} (remaining: ${response.remaining_stock})`)
           setShowPopup(true)
           setTimeout(() => setShowPopup(false), 2000)
+          logAuditEvent({
+            role,
+            actor: userName,
+            module: 'Scanner',
+            action: 'Scanned product barcode',
+            details: `Deducted 1 of ${response.item_name} (remaining: ${response.remaining_stock})`,
+          })
           return
         }
       } catch (err) {
@@ -998,6 +1023,13 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
     setTimeout(() => {
       setShowPopup(false)
     }, 2000)
+    logAuditEvent({
+      role,
+      actor: userName,
+      module: 'Scanner',
+      action: 'Scanned product barcode',
+      details: `Deducted 1 ${foundProduct.unit} of ${foundProduct.name}`,
+    })
   }
 
   const handleKennelScanSuccess = async (rawData) => {
@@ -1014,6 +1046,13 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
         setSuccessMsg(`Kennel ${rawData} scanned successfully.`)
         setShowPopup(true)
         setTimeout(() => setShowPopup(false), 2000)
+        logAuditEvent({
+          role,
+          actor: userName,
+          module: 'Scanner',
+          action: 'Scanned kennel QR code',
+          details: `Kennel ${rawData}${response.pet_id ? ` — ${response.pet_id}` : ''}`,
+        })
       } else {
         setScanError(response?.message || 'Failed to scan kennel.')
       }
@@ -1051,6 +1090,13 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
         setSuccessMsg(`Logged activity: ${activityType.trim()}`)
         setShowPopup(true)
         setTimeout(() => setShowPopup(false), 2000)
+        logAuditEvent({
+          role,
+          actor: userName,
+          module: 'Activity Log',
+          action: `Logged pet activity: ${activityType.trim()}`,
+          details: activityNotes.trim() || `Kennel ${payload.kennel_id}`,
+        })
         setActivityType('')
         setActivityNotes('')
       } else {
@@ -1655,7 +1701,7 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
       {/* ── Records Tab ── */}
       {activeTab === 'Records' && (
         <div className="ga-section">
-          <RecordsView />
+          <RecordsView role={role} userName={userName} />
         </div>
       )}
 

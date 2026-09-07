@@ -13,6 +13,7 @@ import ManagerPetProfilePage from './ManagerPetProfilePage.jsx'
 import PetTrackingPage from '../users_view/PetTrackingPage.jsx'
 import ManagerPromotionsPage from './ManagerPromotionsPage.jsx'
 import ManagerFeedbackPage from './ManagerFeedbackPage.jsx'
+import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { demoAccounts } from '../utils/accounts.js'
 import { demoPets } from '../data/petData.js'
@@ -67,6 +68,13 @@ const MANAGER_TAB_ICONS = {
   Feedback: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  ),
+  'Audit Trail': (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M9 13h6M9 17h6M9 9h1" />
     </svg>
   ),
   Settings: (
@@ -148,6 +156,7 @@ const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventor
     { label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
     { label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions') },
     { label: 'Feedback', icon: MANAGER_TAB_ICONS.Feedback, onClick: () => setActiveTab('Feedback') },
+    { label: 'Audit Trail', icon: MANAGER_TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
     { label: 'Settings', icon: MANAGER_TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
   ]
 
@@ -441,6 +450,8 @@ const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventor
       {activeTab === 'Promotions' && <ManagerPromotionsPage />}
 
       {activeTab === 'Feedback' && <ManagerFeedbackPage />}
+
+      {activeTab === 'Audit Trail' && <AuditTrailPage canClear />}
 
       {activeTab === 'Settings' && <InlineSettings />}
     </SidebarLayout>

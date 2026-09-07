@@ -5,9 +5,11 @@ import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
+import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems, getInStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
+import { logAuditEvent } from '../utils/auditLog.js'
 
 const TAB_ICONS = {
   Dashboard: (
@@ -20,6 +22,13 @@ const TAB_ICONS = {
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="3" />
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.18a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.18a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.82V3a2 2 0 0 1 4 0v.18a1.65 1.65 0 0 0 1 1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.82 1H21a2 2 0 0 1 0 4h-.18a1.65 1.65 0 0 0-1.82 1.82z" />
+    </svg>
+  ),
+  'Audit Trail': (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M9 13h6M9 17h6M9 9h1" />
     </svg>
   ),
 }
@@ -97,15 +106,35 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
     .slice(0, 5)
 
   const handleCheckIn = (id) => {
+    const booking = schedule.find((b) => b.id === id)
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'In Progress' } : b))
     )
+    if (booking) {
+      logAuditEvent({
+        role: 'frontdesk',
+        actor: userName,
+        module: 'Appointments',
+        action: 'Checked in booking',
+        details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+      })
+    }
   }
 
   const handleCheckOut = (id) => {
+    const booking = schedule.find((b) => b.id === id)
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'Checked Out' } : b))
     )
+    if (booking) {
+      logAuditEvent({
+        role: 'frontdesk',
+        actor: userName,
+        module: 'Appointments',
+        action: 'Checked out booking',
+        details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+      })
+    }
   }
 
   const handleConfirm = async (id) => {
@@ -114,9 +143,19 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
     try {
       const response = await confirmBooking({ token, booking_id: id })
       if (response?.success) {
+        const booking = schedule.find((b) => b.id === id)
         setSchedule((prev) =>
           prev.map((b) => (b.id === id ? { ...b, status: 'Confirmed' } : b))
         )
+        if (booking) {
+          logAuditEvent({
+            role: 'frontdesk',
+            actor: userName,
+            module: 'Appointments',
+            action: 'Confirmed booking',
+            details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+          })
+        }
       }
     } catch (err) {
       alert(err.message || 'Failed to confirm booking.')
@@ -152,6 +191,7 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
       activeNav={activeTab}
       navItems={[
         { label: 'Dashboard', icon: TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
+        { label: 'Audit Trail', icon: TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
         { label: 'Settings', icon: TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
       ]}
     >
@@ -507,6 +547,8 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
           </DashboardCard>
         </>
       )}
+
+      {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 
       {activeTab === 'Settings' && <InlineSettings />}
     </SidebarLayout>
