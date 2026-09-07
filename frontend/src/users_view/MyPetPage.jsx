@@ -114,7 +114,7 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
     const missingFields = requiredFields.filter(field => !formData[field])
 
     if (missingFields.length > 0) {
-      alert('Please fill in all required fields')
+      alert(`Please fill in all required fields: ${missingFields.join(', ')}`)
       return
     }
 
@@ -133,15 +133,23 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
 
     if (token) {
       try {
-        const registerResponse = await registerPet({
+        const petPayload = {
           token,
           name: formData.name,
           breed: formData.breed,
+          species: selectedPetType,
           age: parseInt(formData.age, 10) || 0,
-          weight: formData.weight,
+          weight: parseFloat(formData.weight) || 0,
           sex: formData.sex,
           vaccination_status: formData.vaccinationRecords,
-        })
+          allergies: formData.allergies,
+          medications: formData.medications,
+          dietary_restrictions: formData.dietaryRestrictions,
+          temperament: formData.temperament,
+          social_preference: formData.socialPreference,
+        }
+        console.log('PET PAYLOAD:', JSON.stringify(petPayload))
+        const registerResponse = await registerPet(petPayload)
         if (registerResponse?.success) {
           const petBackendId = registerResponse.pet_id || petId
           const qrResponse = await generateQrCode({ token, pet_id: petBackendId })
@@ -1176,14 +1184,16 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-group__label">Weight <span style={{ color: 'red' }}>*</span></label>
+                  <label className="form-group__label">Weight (kg) <span style={{ color: 'red' }}>*</span></label>
                   <input
-                    type="text"
+                    type="number"
+                    step="0.1"
+                    min="0"
                     className="form-group__input"
                     name="weight"
                     value={formData.weight}
                     onChange={handleFormChange}
-                    placeholder="e.g., 8 lbs"
+                    placeholder="e.g., 8.5"
                     required
                   />
                 </div>
