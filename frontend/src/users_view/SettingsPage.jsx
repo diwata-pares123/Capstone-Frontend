@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { changePassword } from '../services/authService.js'
 
-const SettingsPage = ({ onLogout, onBack }) => {
+const SettingsPage = ({ token, onLogout, onBack }) => {
   const [activeTab, setActiveTab] = useState('userInfo')
   const [formData, setFormData] = useState({
     currentPassword: '',
@@ -49,14 +50,38 @@ const SettingsPage = ({ onLogout, onBack }) => {
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
-  const handleSavePassword = (e) => {
+  const handleSavePassword = async (e) => {
     e.preventDefault()
+    if (!formData.currentPassword || !formData.newPassword || !formData.confirmPassword) {
+      alert('Please fill in all password fields.')
+      return
+    }
     if (formData.newPassword !== formData.confirmPassword) {
       alert('New passwords do not match.')
       return
     }
-    alert('Password updated successfully.')
-    setFormData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+
+    try {
+      const response = await changePassword({
+        token,
+        current_password: formData.currentPassword,
+        new_password: formData.newPassword,
+      })
+      if (response?.success) {
+        alert(response.message || 'Password updated successfully.')
+        setFormData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      } else {
+        alert(response?.message || 'Could not update password. Please try again.')
+      }
+    } catch (err) {
+      if (err?.status === 401) {
+        alert('Your current password is incorrect, or your session has expired. Please try again.')
+      } else if (err?.status === 400) {
+        alert('Please fill in both your current and new password.')
+      } else {
+        alert(err?.message || 'Something went wrong updating your password. Please try again.')
+      }
+    }
   }
 
   const tabs = [

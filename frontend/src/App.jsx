@@ -921,7 +921,7 @@ function App() {
               onBack={() => setView(role === 'manager' ? 'manager' : role === 'frontdesk' ? 'frontdesk' : role === 'grommer_attendant' ? 'grommer_attendant' : 'bussowner')}
             />
           ) : (
-            <SettingsPage onLogout={handleLogout} onBack={() => setView('landing')} />
+            <SettingsPage token={token} onLogout={handleLogout} onBack={() => setView('landing')} />
           )}
         </AuthGuard>
       )}

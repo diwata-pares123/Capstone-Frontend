@@ -12,6 +12,14 @@ export async function login({ email, password }) {
   });
 }
 
+export async function changePassword({ token, current_password, new_password }) {
+  return apiClient('auth/change-password', {
+    method: 'POST',
+    token,
+    body: { current_password, new_password },
+  });
+}
+
 export async function signup({
   email,
   password,
