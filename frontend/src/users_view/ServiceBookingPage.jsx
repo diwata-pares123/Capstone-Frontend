@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Calendar, Cat, ClipboardList, Dog, FileText, Paperclip, PawPrint, ShoppingCart, Sparkles } from 'lucide-react'
+import { Calendar, Cat, ClipboardList, Dog, Download, FileText, Paperclip, PawPrint, ShoppingCart, Sparkles } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 import { submitBooking as submitBookingApi } from '../services/bookingService.js'
 
@@ -82,6 +82,18 @@ const formatDateKey = (date) => {
   return `${y}-${m}-${d}`
 }
 
+const parseSlotTime = (date, time) => {
+  const match = time.match(/^(\d{1,2}):(\d{2})\s?(AM|PM)$/i)
+  if (!match) return new Date(date)
+  let [, hours, minutes, meridiem] = match
+  hours = parseInt(hours, 10)
+  if (meridiem.toUpperCase() === 'PM' && hours !== 12) hours += 12
+  if (meridiem.toUpperCase() === 'AM' && hours === 12) hours = 0
+  const result = new Date(date)
+  result.setHours(hours, parseInt(minutes, 10), 0, 0)
+  return result
+}
+
 const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existingBookings = [], userName = '', onBack, onBook, onAddPet, onAddToCart, onGoToCart }) => {
   const config = serviceConfig[serviceType] || serviceConfig.pawlor
 
@@ -133,7 +145,9 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   const dateKey = formatDateKey(selectedDate)
 
   const isSlotAvailable = (time) => {
-    return !bookedTimesByDate.get(`${dateKey}__${time}`)
+    if (bookedTimesByDate.get(`${dateKey}__${time}`)) return false
+    if (isSameDay(selectedDate, today) && parseSlotTime(selectedDate, time) < today) return false
+    return true
   }
 
   const toggleAddOn = (key) => {
@@ -399,7 +413,7 @@ Date Signed: _______________________
           justify-content: center;
           transition: all 0.2s;
         }
-        .calendar-nav:hover { background: var(--gold-light); border-color: var(--gold); }
+        .calendar-nav:hover { background: var(--cream); border-color: var(--gold); }
         .calendar-grid {
           display: grid;
           grid-template-columns: repeat(7, 1fr);
@@ -471,6 +485,7 @@ Date Signed: _______________________
         }
         .slot-btn:hover:not(:disabled) { border-color: var(--gold); color: var(--teal); }
         .slot-btn--selected { background: var(--teal); border-color: var(--teal); color: var(--white); }
+        .slot-btn--selected:hover:not(:disabled) { border-color: var(--gold); color: var(--white); }
         .slot-btn:disabled {
           opacity: 0.4;
           cursor: not-allowed;
@@ -532,11 +547,17 @@ Date Signed: _______________________
         .waiver-box__text { font-size: 0.95rem; color: var(--text); line-height: 1.5; }
         .waiver-download-btn {
           width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
           background: var(--teal);
           color: var(--white);
           border: none;
           border-radius: 999px;
           padding: 0.75rem 1rem;
+          font-family: inherit;
+          font-size: 0.95rem;
           font-weight: 700;
           cursor: pointer;
           transition: all 0.2s;
@@ -544,13 +565,17 @@ Date Signed: _______________________
         }
         .waiver-download-btn:hover { background: var(--teal-light); }
         .waiver-upload-label {
-          display: block;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
           border: 2px dashed var(--border);
           border-radius: var(--radius-sm);
           padding: 1rem;
           text-align: center;
           cursor: pointer;
           color: var(--text-light);
+          font-size: 0.95rem;
           font-weight: 600;
           transition: all 0.2s;
         }
@@ -774,7 +799,7 @@ Date Signed: _______________________
             </label>
 
             <button type="button" className="waiver-download-btn" onClick={handleDownloadWaiver}>
-              ⬇️ Download Temporary Waiver
+              <Download size={18} /> Download Temporary Waiver
             </button>
 
             <label className="waiver-upload-label">

@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import { signup as signupApi } from '../services/authService.js'
+import LegalModal from './LegalPage.jsx'
 
 const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
+  const [legalModal, setLegalModal] = useState(null)
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
@@ -829,7 +831,7 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                   onChange={(e) => { setAgreeTerms(e.target.checked); clearFieldError('terms') }}
                 />
                 <span className="signup-page__terms-text">
-                  I agree to the <a href="#" onClick={(e) => e.preventDefault()}>Terms & Conditions</a> and <a href="#" onClick={(e) => e.preventDefault()}>Privacy Policy</a>
+                  I agree to the <a href="#" onClick={(e) => { e.preventDefault(); setLegalModal('terms') }}>Terms & Conditions</a> and <a href="#" onClick={(e) => { e.preventDefault(); setLegalModal('privacy') }}>Privacy Policy</a>
                 </span>
               </div>
               {fieldErrors.terms && (
@@ -877,6 +879,8 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
           </div>
         </div>
       </div>
+
+      <LegalModal type={legalModal} onClose={() => setLegalModal(null)} />
     </>
   )
 }

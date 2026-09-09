@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import Lightbox from '../components/Lightbox'
 
 const VIDEO_NUMBERS = new Set([26, 27, 28, 29])
 
@@ -6,9 +8,12 @@ const galleryItems = Array.from({ length: 30 }, (_, i) => i + 1).map((num) => ({
   num,
   isVideo: VIDEO_NUMBERS.has(num),
   src: `/${num}.${VIDEO_NUMBERS.has(num) ? 'mp4' : 'JPG'}`,
+  alt: `Pawsitive moment ${num}`,
 }))
 
 const GalleryPage = ({ onBack }) => {
+  const [activeItem, setActiveItem] = useState(null)
+
   return (
     <>
       <style>{`
@@ -71,6 +76,13 @@ const GalleryPage = ({ onBack }) => {
           object-fit: cover;
           display: block;
         }
+        .gallery-page__item img {
+          cursor: pointer;
+          transition: transform 0.25s ease;
+        }
+        .gallery-page__item img:hover {
+          transform: scale(1.04);
+        }
         @media (max-width: 640px) {
           .gallery-page { padding: 2rem 1rem 3rem; }
           .gallery-page__title { font-size: 1.75rem; }
@@ -95,13 +107,20 @@ const GalleryPage = ({ onBack }) => {
                 {item.isVideo ? (
                   <video src={item.src} controls preload="metadata" />
                 ) : (
-                  <img src={item.src} alt={`Pawsitive moment ${item.num}`} loading="lazy" />
+                  <img
+                    src={item.src}
+                    alt={item.alt}
+                    loading="lazy"
+                    onClick={() => setActiveItem(item)}
+                  />
                 )}
               </div>
             ))}
           </div>
         </div>
       </div>
+
+      <Lightbox item={activeItem} onClose={() => setActiveItem(null)} />
     </>
   )
 }

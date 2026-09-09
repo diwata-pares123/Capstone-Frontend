@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from 'react'
 import { PawPrint } from 'lucide-react'
 import { usePromotions } from '../hooks/usePromotions.js'
 import { useFeedbacks } from '../hooks/useFeedbacks.js'
+import Lightbox from '../components/Lightbox'
 
 const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToAbout, onGoToService, onBookVisit, onGoToGallery, scrollTarget }) => {
   const [feedbacks] = useFeedbacks()
   const gallerySectionRef = useRef(null)
+  const [activeImage, setActiveImage] = useState(null)
 
   useEffect(() => {
     if (scrollTarget?.section === 'gallery' && gallerySectionRef.current) {
@@ -1984,19 +1986,19 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
               <p className="section-header__subtitle" style={{ margin: '0 auto' }}>Snapshots of joy, care, and tail-wagging moments at our facility.</p>
             </div>
             <div className="gallery-masonry">
-              <div className="gallery-item gallery-item--large">
+              <div className="gallery-item gallery-item--large" onClick={() => setActiveImage(galleryImages[0])}>
                 <img src={galleryImages[0].src} alt={galleryImages[0].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
               </div>
-              <div className="gallery-item">
+              <div className="gallery-item" onClick={() => setActiveImage(galleryImages[1])}>
                 <img src={galleryImages[1].src} alt={galleryImages[1].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
               </div>
-              <div className="gallery-item">
+              <div className="gallery-item" onClick={() => setActiveImage(galleryImages[2])}>
                 <img src={galleryImages[2].src} alt={galleryImages[2].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
               </div>
-              <div className="gallery-item">
+              <div className="gallery-item" onClick={() => setActiveImage(galleryImages[3])}>
                 <img src={galleryImages[3].src} alt={galleryImages[3].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
               </div>
-              <div className="gallery-item">
+              <div className="gallery-item" onClick={() => setActiveImage(galleryImages[4])}>
                 <img src={galleryImages[4].src} alt={galleryImages[4].alt} onError={(e) => { e.target.parentNode.style.background = 'linear-gradient(135deg, #ddd, #ccc)' }} />
               </div>
             </div>
@@ -2005,6 +2007,8 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             </div>
           </div>
         </section>
+
+        <Lightbox item={activeImage} onClose={() => setActiveImage(null)} />
 
         {/* ========== FEEDBACK ========== */}
         <section className="landing-feedback">
