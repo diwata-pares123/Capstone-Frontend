@@ -1,6 +1,7 @@
 const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
-  const locationStatus = pet?.locationStatus || 'Currently at home'
-  const lastUpdated = pet?.lastUpdated || '2 min ago'
+  const hasTrackingActivity = Boolean(pet?.locationStatus)
+  const locationStatus = pet?.locationStatus || 'No tracking activity yet'
+  const lastUpdated = pet?.lastUpdated
 
   return (
     <>
@@ -45,6 +46,12 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
           animation: pulseDot 1.5s infinite;
         }
 
+        .live-tracking__dot--idle {
+          background: #b0b0b0;
+          box-shadow: 0 0 0 3px rgba(176, 176, 176, 0.2);
+          animation: none;
+        }
+
         @keyframes pulseDot {
           0% { box-shadow: 0 0 0 3px rgba(42, 157, 143, 0.2); }
           50% { box-shadow: 0 0 0 6px rgba(42, 157, 143, 0.1); }
@@ -85,8 +92,8 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
         {showTitle && <h2 className="live-tracking__title">Live tracking</h2>}
         <div className="live-tracking__row">
           <div className="live-tracking__status">
-            <span className="live-tracking__dot" />
-            <span>{locationStatus} · updated {lastUpdated}</span>
+            <span className={`live-tracking__dot${hasTrackingActivity ? '' : ' live-tracking__dot--idle'}`} />
+            <span>{hasTrackingActivity ? `${locationStatus} · updated ${lastUpdated}` : locationStatus}</span>
           </div>
           <button className="live-tracking__button" onClick={onTrack}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

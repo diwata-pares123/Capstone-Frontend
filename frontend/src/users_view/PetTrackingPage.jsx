@@ -50,15 +50,6 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
       })
   }, [token, pet?.id])
 
-  const formatTrackingId = (id) => {
-    const numeric = id.replace(/\D/g, '')
-    if (!numeric) return 'PAW-000000'
-    const suffix = numeric.slice(-6).padStart(6, '0')
-    return `PAW-${suffix}`
-  }
-
-  const formattedId = formatTrackingId(pet.id)
-
   const samplePhotos = [
     'https://images.unsplash.com/photo-1583511655857-d19f5f5d2dca?w=600&h=400&fit=crop',
     'https://images.unsplash.com/photo-1601758124510-5a0b8f8a1264?w=600&h=400&fit=crop',
@@ -72,7 +63,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
 
   const stays = [
     {
-      serviceId: '#PAW-061523',
+      serviceId: 'SVC-2026-04081',
       date: '04-08-2026',
       kennel: '4',
       attendant: 'Maria S.',
@@ -142,7 +133,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
       },
     },
     {
-      serviceId: '#PAW-072034',
+      serviceId: 'SVC-2026-05152',
       date: '05-15-2026',
       kennel: '2',
       attendant: 'John D.',
@@ -189,7 +180,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
       },
     },
     {
-      serviceId: '#PAW-083112',
+      serviceId: 'SVC-2026-06201',
       date: '06-20-2026',
       kennel: '7',
       attendant: 'Sarah L.',
@@ -305,7 +296,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
         .tracking-container {
           max-width: 1000px;
           margin: 0 auto;
-          padding: 2rem;
+          padding: 4.5rem 2rem 2rem;
           position: relative;
           z-index: 1;
         }
@@ -757,7 +748,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
         }
 
         @media (max-width: 768px) {
-          .tracking-container { padding: 1rem; }
+          .tracking-container { padding: 4rem 1rem 1rem; }
           .tracking-hero-card { flex-direction: column; align-items: flex-start; padding: 1.5rem; }
           .tracking-hero-card__right { align-items: flex-start; text-align: left; width: 100%; }
           .tracking-stay-card { padding: 1.5rem; }
@@ -804,7 +795,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
               </div>
             </div>
             <div className="tracking-hero-card__right">
-              <div className="tracking-hero-card__id">ID: {formattedId}</div>
+              <div className="tracking-hero-card__id">ID: {pet.id}</div>
               <div className="tracking-hero-card__badge">{stay.status}</div>
             </div>
           </div>

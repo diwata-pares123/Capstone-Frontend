@@ -140,16 +140,16 @@ export const staffAttendance = [
 export const staffAssignments = [
   { staffId: 'STF-001', petId: 'PET-20260101-080000-B3LL', petName: 'Bella', ownerName: 'Maria Santos', contactNo: '0917 123 4567', service: 'Pet Grooming' },
   { staffId: 'STF-001', petId: 'PET-20260101-080300-CK9R', petName: 'Coco', ownerName: 'Ana Reyes', contactNo: '0920 456 7890', service: 'Pet Grooming' },
-  { staffId: 'STF-001', petId: 'PET-CHOCO', petName: 'Choco', ownerName: 'Liza Gomez', contactNo: '0924 890 1234', service: 'Pet Grooming' },
-  { staffId: 'STF-001', petId: 'PET-GINGER', petName: 'Ginger', ownerName: 'Tina Ramos', contactNo: '0925 901 2345', service: 'Pet Grooming' },
+  { staffId: 'STF-001', petId: 'PET-20260101-080700-CH0C', petName: 'Choco', ownerName: 'Liza Gomez', contactNo: '0924 890 1234', service: 'Pet Grooming' },
+  { staffId: 'STF-001', petId: 'PET-20260101-080800-G1NG', petName: 'Ginger', ownerName: 'Tina Ramos', contactNo: '0925 901 2345', service: 'Pet Grooming' },
 
   { staffId: 'STF-002', petId: 'PET-20260101-080100-M4XX', petName: 'Max', ownerName: 'Juan Cruz', contactNo: '0918 234 5678', service: 'Daycare' },
   { staffId: 'STF-002', petId: 'PET-20260101-080400-BR7N', petName: 'Bruno', ownerName: 'Pedro Lim', contactNo: '0921 567 8901', service: 'Boarding' },
   { staffId: 'STF-002', petId: 'PET-20260101-080600-NL4A', petName: 'Nala', ownerName: 'Kevin Sy', contactNo: '0923 789 0123', service: 'Daycare' },
-  { staffId: 'STF-002', petId: 'PET-SCOUT', petName: 'Scout', ownerName: 'Rico Dela Cruz', contactNo: '0926 012 3456', service: 'Boarding' },
-  { staffId: 'STF-002', petId: 'PET-TOFU', petName: 'Tofu', ownerName: 'Mei Huang', contactNo: '0927 123 4567', service: 'Daycare' },
+  { staffId: 'STF-002', petId: 'PET-20260101-080900-SC0T', petName: 'Scout', ownerName: 'Rico Dela Cruz', contactNo: '0926 012 3456', service: 'Boarding' },
+  { staffId: 'STF-002', petId: 'PET-20260101-081000-T0FU', petName: 'Tofu', ownerName: 'Mei Huang', contactNo: '0927 123 4567', service: 'Daycare' },
 
   { staffId: 'STF-003', petId: 'PET-20260101-080200-LU5N', petName: 'Luna', ownerName: 'Sarah Lee', contactNo: '0919 345 6789', service: 'Vet Consultation' },
   { staffId: 'STF-003', petId: 'PET-20260101-080500-MC2H', petName: 'Mochi', ownerName: 'Grace Tan', contactNo: '0922 678 9012', service: 'Vet Consultation' },
-  { staffId: 'STF-003', petId: 'PET-PEANUT', petName: 'Peanut', ownerName: 'Chris Vera', contactNo: '0928 234 5678', service: 'Vet Consultation' },
+  { staffId: 'STF-003', petId: 'PET-20260101-081100-PNUT', petName: 'Peanut', ownerName: 'Chris Vera', contactNo: '0928 234 5678', service: 'Vet Consultation' },
 ]

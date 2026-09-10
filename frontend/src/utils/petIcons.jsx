@@ -33,9 +33,10 @@ export const PawIcon = (props) => <PawPrint {...props} />
 
 export const PetIcon = ({ type, breed, size = 24, className, style, ...props }) => {
   const t = (type || '').toLowerCase()
-  
-  // Combine all props for lucide-react icons
-  const iconProps = { size, className, style, ...props }
+
+  // SVGs default to display:inline, which leaves a baseline gap below the icon
+  // and makes it sit visually high inside flex-centered circular avatars.
+  const iconProps = { size, className, style: { display: 'block', ...style }, ...props }
 
   if (t.includes('cat')) return <Cat {...iconProps} />
   if (t.includes('bird')) return <Bird {...iconProps} />

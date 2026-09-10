@@ -10,6 +10,7 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { bookings, tasks as initialTasks } from '../data/dashboardData.js'
+import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
@@ -31,8 +32,21 @@ const appointments = [
   { serviceId: 'PG-361', petName: 'Luna',  status: 'In Progress', date: 'June 8, 2026' },
 ]
 
+const canonicalBella = demoPets.find((p) => p.name === 'Bella')
+
 const petProfiles = [
-  { id: 1, name: 'Bella',  owner: 'Pet Owner: Pablo De Jesus', breed: 'Shih Tzu',    age: '2 years old', color: '#c9a96e', type: 'Dog', status: 'Checked In', missingQr: false, missingVax: false },
+  {
+    id: canonicalBella.id,
+    name: canonicalBella.name,
+    owner: `Pet Owner: ${canonicalBella.ownerName}`,
+    breed: canonicalBella.breed,
+    age: canonicalBella.age,
+    color: '#c9a96e',
+    type: canonicalBella.type,
+    status: 'Checked In',
+    missingQr: false,
+    missingVax: false,
+  },
   { id: 2, name: 'Kimchi', owner: 'Pet Owner: Mhae Regaliza',  breed: 'Poodle',      age: '3 years old', color: '#0b3c3f', type: 'Dog', status: 'Upcoming Stay', missingQr: true, missingVax: false },
   { id: 3, name: 'Buddy',  owner: 'Pet Owner: Trish Morgan',   breed: 'Husky',       age: '4 years old', color: '#164f52', type: 'Dog', status: 'Inactive', missingQr: false, missingVax: false },
   { id: 4, name: 'Snow',   owner: 'Pet Owner: Sasha Cruz',     breed: 'Persian Cat', age: '1 year old',  color: '#8a9bb0', type: 'Cat', status: 'Checked In', missingQr: false, missingVax: true },
