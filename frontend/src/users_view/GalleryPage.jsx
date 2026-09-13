@@ -14,11 +14,33 @@ const galleryItems = Array.from({ length: 30 }, (_, i) => i + 1).map((num) => ({
 const ITEMS_PER_PAGE = 15
 const totalPages = Math.ceil(galleryItems.length / ITEMS_PER_PAGE)
 
+const ROW_VARIANTS = {
+  left: '2fr 1fr 1fr',
+  middle: '1fr 2fr 1fr',
+  right: '1fr 1fr 2fr',
+}
+
+// Cycles which tile is the "wide" one row by row: left, middle, right, middle, left, ...
+const ROW_VARIANT_CYCLE = ['left', 'middle', 'right', 'middle']
+
+const getRowTemplate = (row, rowIdx) => {
+  if (row.length === 3) return ROW_VARIANTS[ROW_VARIANT_CYCLE[rowIdx % ROW_VARIANT_CYCLE.length]]
+  if (row.length === 2) return '1fr 1fr'
+  return '1fr'
+}
+
+const chunk = (arr, size) => {
+  const rows = []
+  for (let i = 0; i < arr.length; i += size) rows.push(arr.slice(i, i + size))
+  return rows
+}
+
 const GalleryPage = ({ onBack }) => {
   const [activeItem, setActiveItem] = useState(null)
   const [page, setPage] = useState(0)
 
   const pageItems = galleryItems.slice(page * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE + ITEMS_PER_PAGE)
+  const rows = chunk(pageItems, 3)
 
   const goToPage = (next) => {
     setPage(next)
@@ -69,18 +91,24 @@ const GalleryPage = ({ onBack }) => {
           margin: 0;
         }
         .gallery-page__grid {
-          display: grid;
-          grid-template-columns: repeat(5, 1fr);
+          display: flex;
+          flex-direction: column;
           gap: 1.25rem;
         }
+        .gallery-page__row {
+          display: grid;
+          gap: 1.25rem;
+          height: 260px;
+        }
         @media (max-width: 1024px) {
-          .gallery-page__grid {
-            grid-template-columns: repeat(3, 1fr);
+          .gallery-page__row {
+            height: 220px;
           }
         }
         @media (max-width: 640px) {
-          .gallery-page__grid {
-            grid-template-columns: repeat(2, 1fr);
+          .gallery-page__row {
+            grid-template-columns: 1fr !important;
+            height: auto;
           }
         }
         .gallery-page__item {
@@ -88,13 +116,18 @@ const GalleryPage = ({ onBack }) => {
           border-radius: var(--radius-md, 12px);
           overflow: hidden;
           background: linear-gradient(135deg, #e0e0e0, #d0d0d0);
-          aspect-ratio: 4 / 3;
+          height: 100%;
+        }
+        @media (max-width: 640px) {
+          .gallery-page__item {
+            height: 220px;
+          }
         }
         .gallery-page__item img,
         .gallery-page__item video {
           width: 100%;
           height: 100%;
-          object-fit: contain;
+          object-fit: cover;
           display: block;
         }
         .gallery-page__item img {
@@ -175,27 +208,35 @@ const GalleryPage = ({ onBack }) => {
           </div>
 
           <div className="gallery-page__grid">
-            {pageItems.map((item) => (
+            {rows.map((row, rowIdx) => (
               <div
-                key={item.num}
-                className={`gallery-page__item${item.isVideo ? ' gallery-page__item--video' : ''}`}
-                onClick={item.isVideo ? () => setActiveItem(item) : undefined}
+                key={rowIdx}
+                className="gallery-page__row"
+                style={{ gridTemplateColumns: getRowTemplate(row, rowIdx) }}
               >
-                {item.isVideo ? (
-                  <>
-                    <video src={item.src} preload="metadata" muted />
-                    <div className="gallery-page__play">
-                      <Play size={40} fill="currentColor" />
-                    </div>
-                  </>
-                ) : (
-                  <img
-                    src={item.src}
-                    alt={item.alt}
-                    loading="lazy"
-                    onClick={() => setActiveItem(item)}
-                  />
-                )}
+                {row.map((item) => (
+                  <div
+                    key={item.num}
+                    className={`gallery-page__item${item.isVideo ? ' gallery-page__item--video' : ''}`}
+                    onClick={item.isVideo ? () => setActiveItem(item) : undefined}
+                  >
+                    {item.isVideo ? (
+                      <>
+                        <video src={item.src} preload="metadata" muted />
+                        <div className="gallery-page__play">
+                          <Play size={40} fill="currentColor" />
+                        </div>
+                      </>
+                    ) : (
+                      <img
+                        src={item.src}
+                        alt={item.alt}
+                        loading="lazy"
+                        onClick={() => setActiveItem(item)}
+                      />
+                    )}
+                  </div>
+                ))}
               </div>
             ))}
           </div>

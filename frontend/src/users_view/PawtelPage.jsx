@@ -371,7 +371,7 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
           <BackButton onClick={onSwitchToServices} />
           <div className="pawtel-hero__content">
             <h1 className="pawtel-hero__title">Pawtel</h1>
-            <p className="pawtel-hero__subtitle">Premium Hotel & Daycare</p>
+            <p className="pawtel-hero__subtitle">Premium Pet Hotel</p>
           </div>
         </section>
 

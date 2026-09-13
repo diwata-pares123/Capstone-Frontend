@@ -393,11 +393,20 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
         }
 
         /* Error */
+        .signup-page__field.has-error .signup-page__field-inner {
+          border-color: #e53e3e;
+          background: #fff5f5;
+        }
+
+        .signup-page__field.has-error .signup-page__field-icon {
+          color: #e53e3e;
+        }
+
         .signup-page__field-error {
           display: inline-flex;
           align-items: center;
           gap: 0.35rem;
-          color: var(--teal);
+          color: #e53e3e;
           font-size: 0.8rem;
           font-weight: 600;
           margin-top: 0.35rem;
@@ -411,15 +420,15 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
         }
 
         .signup-page__form-error-summary {
-          background: var(--cream);
-          color: var(--teal);
+          background: #fff5f5;
+          color: #e53e3e;
           padding: 0.75rem 1rem;
           border-radius: 10px;
           font-size: 0.85rem;
           font-weight: 600;
           text-align: center;
           margin-bottom: 0.75rem;
-          border: 1px solid rgba(11, 60, 63, 0.15);
+          border: 1px solid #e53e3e;
         }
 
         .signup-page__terms.has-error .signup-page__terms-text {

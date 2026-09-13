@@ -388,7 +388,7 @@ const AboutUsPage = ({ scrollTarget }) => {
         .about-team__header {
           padding: 2.5rem 2.5rem 1.5rem;
           text-align: center;
-          background: var(--cream);
+          background: var(--white);
         }
 
         .about-team__brand {

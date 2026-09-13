@@ -701,16 +701,14 @@ function App() {
         </AuthGuard>
       )}
       {view === 'shop' && (
-        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <ShopPage
-            cartItems={cartItems}
-            wishlist={wishlist}
-            onAddToCart={addToCart}
-            onRemoveFromCart={removeFromCart}
-            onToggleWishlist={toggleWishlist}
-            onGoToCart={() => setView('cart')}
-          />
-        </AuthGuard>
+        <ShopPage
+          cartItems={cartItems}
+          wishlist={wishlist}
+          onAddToCart={addToCart}
+          onRemoveFromCart={removeFromCart}
+          onToggleWishlist={toggleWishlist}
+          onGoToCart={() => setView('cart')}
+        />
       )}
       {view === 'cart' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>

@@ -1372,7 +1372,6 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                           <button
                             className="product-card__btn"
                             onClick={(e) => { e.stopPropagation(); handleAddToCart(product) }}
-                            data-require-auth="true"
                           >
                             Add to Cart
                           </button>
@@ -1380,7 +1379,6 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                             className={`product-card__wishlist ${wishlist.has(product.id) ? 'product-card__wishlist--active' : ''}`}
                             onClick={(e) => { e.stopPropagation(); onToggleWishlist(product.id) }}
                             aria-label="Add to wishlist"
-                            data-require-auth="true"
                           >
                             <svg width="18" height="18" viewBox="0 0 24 24" fill={wishlist.has(product.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                               <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
@@ -1498,7 +1496,6 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                     <button
                       className="product-card__btn"
                       onClick={() => handleAddToCart(detailProduct)}
-                      data-require-auth="true"
                     >
                       Add to Cart
                     </button>
@@ -1506,7 +1503,6 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                       className={`product-card__wishlist ${wishlist.has(detailProduct.id) ? 'product-card__wishlist--active' : ''}`}
                       onClick={() => onToggleWishlist(detailProduct.id)}
                       aria-label="Add to wishlist"
-                      data-require-auth="true"
                     >
                       <svg width="18" height="18" viewBox="0 0 24 24" fill={wishlist.has(detailProduct.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
