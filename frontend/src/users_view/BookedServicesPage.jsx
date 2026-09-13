@@ -2,14 +2,17 @@ import { useState, useEffect, useRef } from 'react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 
 const statusStyles = {
-  Upcoming: { bg: 'rgba(42,158,143,0.1)', color: '#2a9d8f', label: 'Upcoming' },
-  Completed: { bg: 'rgba(102,102,102,0.1)', color: '#666', label: 'Completed' },
-  Cancelled: { bg: 'rgba(231,111,81,0.1)', color: '#e76f51', label: 'Cancelled' },
-  'In Progress': { bg: 'rgba(201,169,110,0.15)', color: '#b8860b', label: 'In Progress' },
-  'Checked Out': { bg: 'rgba(102,102,102,0.1)', color: '#666', label: 'Checked Out' },
+  Upcoming: { bg: 'rgba(147,112,219,0.12)', color: '#8462c9', label: 'Upcoming' },
+  Completed: { bg: 'rgba(76,175,127,0.12)', color: '#4caf7f', label: 'Completed' },
+  Cancelled: { bg: 'rgba(140,90,90,0.12)', color: '#8c5a5a', label: 'Cancelled' },
+  'In Progress': { bg: 'rgba(74,144,217,0.12)', color: '#4a90d9', label: 'In Progress' },
 }
 
-const normalizeStatus = (status) => status === 'Checked In' ? 'In Progress' : status
+const normalizeStatus = (status) => {
+  if (status === 'Checked In') return 'In Progress'
+  if (status === 'Checked Out') return 'Completed'
+  return status
+}
 const getStatusStyle = (status) => {
   const normalizedStatus = normalizeStatus(status)
   return statusStyles[normalizedStatus] || { bg: 'rgba(102,102,102,0.1)', color: '#666', label: normalizedStatus }
@@ -521,7 +524,7 @@ const BookedServicesPage = ({ bookings = [], isAuthenticated, onRemoveBooking, o
                           View Details
                         </button>
                         {normalizeStatus(booking.status) === 'Upcoming' && (
-                          <button className="booked-card__btn" onClick={() => setBookingToRemove(booking)}>Remove</button>
+                          <button className="booked-card__btn" onClick={() => setBookingToRemove(booking)}>Cancel</button>
                         )}
                       </div>
                     </div>
@@ -540,8 +543,8 @@ const BookedServicesPage = ({ bookings = [], isAuthenticated, onRemoveBooking, o
           setBookingToRemove(null)
         }}
         title="Cancel booking?"
-        message="Are you sure you want to remove this booking? This will cancel the service transaction."
-        confirmText="Cancel Booking"
+        message="Are you sure you want to cancel this booking? This action cannot be undone."
+        confirmText="Cancel"
         cancelText="Keep Booking"
       />
     </>

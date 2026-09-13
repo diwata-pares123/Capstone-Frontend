@@ -14,7 +14,10 @@ const isServiceItem = (item) => item.category === 'Service'
 
 const getItemImage = (item) => {
   if (item.images && item.images.length > 0) return item.images[0]
-  if (isServiceItem(item)) return SERVICE_IMAGES[item.name.replace(/ Booking$/, '')]
+  if (isServiceItem(item)) {
+    const match = Object.keys(SERVICE_IMAGES).find((name) => item.name.startsWith(name))
+    return match ? SERVICE_IMAGES[match] : null
+  }
   return null
 }
 
@@ -170,9 +173,10 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
 
         .cart-item {
           display: flex;
-          align-items: center;
+          align-items: flex-start;
           justify-content: space-between;
-          padding: 1.25rem 0;
+          gap: 1.25rem;
+          padding: 1.5rem 0;
           border-bottom: 1px solid rgba(0,0,0,0.06);
         }
 
@@ -182,13 +186,15 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
 
         .cart-item__info {
           display: flex;
-          align-items: center;
+          align-items: flex-start;
           gap: 1rem;
+          flex: 1;
+          min-width: 0;
         }
 
         .cart-item__icon {
-          width: 48px;
-          height: 48px;
+          width: 96px;
+          height: 96px;
           flex-shrink: 0;
           background: linear-gradient(135deg, rgba(201,169,110,0.12), rgba(201,169,110,0.05));
           border-radius: var(--radius-sm);
@@ -206,26 +212,38 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
           display: block;
         }
 
+        .cart-item__details {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.4rem;
+          min-width: 0;
+          flex: 1;
+        }
+
         .cart-item__name-row {
           display: flex;
-          align-items: center;
-          gap: 0.5rem;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 1rem;
+          width: 100%;
         }
 
         .cart-item__name {
-          font-size: 1.05rem;
+          font-size: 1rem;
           font-weight: 700;
           color: var(--text);
+          line-height: 1.4;
+          word-break: break-word;
         }
 
         .cart-item__badge {
-          font-size: 0.7rem;
+          font-size: 0.68rem;
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.4px;
-          padding: 0.15rem 0.55rem;
+          padding: 0.2rem 0.6rem;
           border-radius: 999px;
-          flex-shrink: 0;
         }
 
         .cart-item__badge--product {
@@ -242,7 +260,7 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
           display: flex;
           align-items: center;
           gap: 0.5rem;
-          margin-top: 0.35rem;
+          margin-top: 0.15rem;
         }
 
         .cart-item__qty-btn {
@@ -286,10 +304,35 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
           margin-left: 0.25rem;
         }
 
+        .cart-item__aside {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          flex-shrink: 0;
+        }
+
         .cart-item__price {
           font-size: 1.1rem;
           font-weight: 700;
           color: var(--teal);
+          white-space: nowrap;
+        }
+
+        .cart-item__remove {
+          background: none;
+          border: none;
+          color: var(--gold);
+          cursor: pointer;
+          font-size: 1.1rem;
+          padding: 0.5rem;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: color 0.3s;
+        }
+
+        .cart-item__remove:hover {
+          color: #e74c3c;
         }
 
         .cart-empty {
@@ -457,6 +500,12 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
           .cart-actions__secondary { flex-direction: column; }
           .cart-btn { width: 100%; justify-content: center; }
           .cart-hero__title { font-size: 2.4rem; }
+          .cart-item__name-row { flex-wrap: wrap; }
+        }
+
+        @media (max-width: 480px) {
+          .cart-item__icon { width: 76px; height: 76px; }
+          .cart-item__name-row { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
         }
       `}</style>
 
@@ -501,12 +550,22 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                         </svg>
                       )}
                     </div>
-                    <div>
+                    <div className="cart-item__details">
+                      <span className={`cart-item__badge ${isServiceItem(item) ? 'cart-item__badge--service' : 'cart-item__badge--product'}`}>
+                        {isServiceItem(item) ? 'Service' : 'Product'}
+                      </span>
                       <div className="cart-item__name-row">
                         <p className="cart-item__name">{item.name}</p>
-                        <span className={`cart-item__badge ${isServiceItem(item) ? 'cart-item__badge--service' : 'cart-item__badge--product'}`}>
-                          {isServiceItem(item) ? 'Service' : 'Product'}
-                        </span>
+                        <div className="cart-item__aside">
+                          <span className="cart-item__price">₱{(item.price * item.quantity).toFixed(2)}</span>
+                          <button
+                            className="cart-item__remove"
+                            onClick={() => onRemoveFromCart(item.id)}
+                            title="Remove item"
+                          >
+                            ✕
+                          </button>
+                        </div>
                       </div>
                       <div className="cart-item__qty-control">
                         <button
@@ -530,29 +589,6 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                         <span className="cart-item__qty-unit">× ₱{item.price.toFixed(2)}</span>
                       </div>
                     </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                    <span className="cart-item__price">₱{(item.price * item.quantity).toFixed(2)}</span>
-                    <button
-                      onClick={() => onRemoveFromCart(item.id)}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#c9a96e',
-                        cursor: 'pointer',
-                        fontSize: '1.1rem',
-                        padding: '0.5rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: 'color 0.3s'
-                      }}
-                      onMouseEnter={(e) => e.target.style.color = '#e74c3c'}
-                      onMouseLeave={(e) => e.target.style.color = '#c9a96e'}
-                      title="Remove item"
-                    >
-                      ✕
-                    </button>
                   </div>
                 </div>
               ))

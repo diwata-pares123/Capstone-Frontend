@@ -551,10 +551,6 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
                     <td>Minor Procedures</td>
                     <td>₱1,000-3,000</td>
                   </tr>
-                  <tr>
-                    <td>Emergency Consultation (after hours)</td>
-                    <td>₱800</td>
-                  </tr>
                 </tbody>
               </table>
             </div>

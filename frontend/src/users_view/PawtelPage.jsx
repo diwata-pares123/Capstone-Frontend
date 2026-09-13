@@ -249,6 +249,88 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
           background: rgba(201,169,110,0.05);
         }
 
+        /* ========== CHECKLIST ========== */
+        .checklist {
+          list-style: none;
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+          gap: 0.6rem 1.5rem;
+        }
+
+        .checklist li {
+          position: relative;
+          padding-left: 1.5rem;
+          font-size: 1rem;
+          line-height: 1.6;
+          color: var(--text-light);
+        }
+
+        .checklist li::before {
+          content: '✔';
+          position: absolute;
+          left: 0;
+          color: var(--teal);
+          font-weight: 700;
+        }
+
+        /* ========== ADD-ON GROUPS ========== */
+        .addon-groups {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 1.5rem;
+          margin-top: 1.5rem;
+        }
+
+        .addon-group {
+          background: var(--white);
+          border-radius: var(--radius-md);
+          padding: 1.5rem;
+          box-shadow: var(--shadow-sm);
+        }
+
+        .addon-group__title {
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: var(--teal);
+          margin-bottom: 0.75rem;
+        }
+
+        .addon-group__note {
+          font-size: 0.8rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: var(--gold);
+          margin: 0.75rem 0 0.4rem;
+        }
+
+        .addon-list {
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+
+        .addon-list li {
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          gap: 1rem;
+          font-size: 0.92rem;
+          color: var(--text);
+          padding-bottom: 0.5rem;
+          border-bottom: 1px dashed rgba(0,0,0,0.08);
+        }
+
+        .addon-list li:last-child {
+          border-bottom: none;
+          padding-bottom: 0;
+        }
+
+        .addon-list li span { flex: 1; }
+        .addon-list li em { display: block; font-size: 0.8rem; font-style: normal; color: var(--text-light); margin-top: 0.15rem; }
+        .addon-list li strong { color: var(--teal); font-weight: 700; white-space: nowrap; }
+
         /* ========== CTA ========== */
         .pawtel-cta {
           background: linear-gradient(135deg, var(--teal), var(--teal-light));
@@ -473,50 +555,127 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
               <table>
                 <thead>
                   <tr>
-                    <th>Service</th>
-                    <th>Small Pets</th>
-                    <th>Medium Pets</th>
-                    <th>Large Pets</th>
+                    <th>Pet Size</th>
+                    <th>Hourly</th>
+                    <th>Weekday</th>
+                    <th>Weekend</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>Daycare (per day)</td>
-                    <td>₱400</td>
-                    <td>₱500</td>
-                    <td>₱600</td>
-                  </tr>
-                  <tr>
-                    <td>Overnight Stay</td>
-                    <td>₱800</td>
-                    <td>₱1,000</td>
-                    <td>₱1,200</td>
-                  </tr>
-                  <tr>
-                    <td>Weekend Package (2 nights)</td>
-                    <td>₱1,500</td>
-                    <td>₱1,800</td>
-                    <td>₱2,100</td>
-                  </tr>
-                  <tr>
-                    <td>Weekly Stay (7 nights)</td>
-                    <td>₱5,200</td>
-                    <td>₱6,500</td>
-                    <td>₱7,500</td>
-                  </tr>
-                  <tr>
-                    <td>Grooming Add-on</td>
-                    <td>₱400</td>
-                    <td>₱600</td>
-                    <td>₱800</td>
-                  </tr>
-                  <tr>
-                    <td>Pick-up/Drop-off</td>
-                    <td colspan="3">₱300 (per trip)</td>
-                  </tr>
+                  <tr><td>Dog Small (7kg & Below)</td><td>₱110.00</td><td>₱770.00</td><td>₱830.00</td></tr>
+                  <tr><td>Dog Medium (7.01kg - 12kg)</td><td>₱130.00</td><td>₱880.00</td><td>₱940.00</td></tr>
+                  <tr><td>Dog Large (12.01kg - 19kg)</td><td>₱170.00</td><td>₱990.00</td><td>₱1,050.00</td></tr>
+                  <tr><td>Dog XL (19.01kg - 25kg)</td><td>₱280.00</td><td>₱1,100.00</td><td>₱1,160.00</td></tr>
+                  <tr><td>Dog Giant (25.01kg - up)</td><td>₱390.00</td><td>₱1,200.00</td><td>₱1,270.00</td></tr>
+                  <tr><td>Cat</td><td>₱110.00</td><td>₱880.00</td><td>₱940.00</td></tr>
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* What's Included */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">What's Included</h2>
+            <ul className="checklist">
+              <li>24/7 stay-in pet attendant</li>
+              <li>Shared CCTV access</li>
+              <li>Regular updates (photos/videos upon request)</li>
+              <li>Air-conditioned facility</li>
+              <li>Daily sanitation + UV & ozone sterilization</li>
+              <li>Pet bed and feeding bowls</li>
+              <li>Meal and water service</li>
+              <li>Routine potty breaks</li>
+              <li>Playtime and enrichment</li>
+              <li>Outdoor walks (upon approval)</li>
+            </ul>
+          </section>
+
+          {/* Add-ons */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Add-ons</h2>
+            <div className="addon-groups">
+              <div className="addon-group">
+                <ul className="addon-list">
+                  <li><span>Wet food refrigeration</span><strong>₱50/day</strong></li>
+                  <li><span>Food reheating</span><strong>₱50/meal</strong></li>
+                  <li><span>Vitamins/supplements</span><strong>No charge</strong></li>
+                  <li><span>Medication administration</span><strong>For approval</strong></li>
+                  <li><span>In-house human-grade pet food</span><strong>Upon request</strong></li>
+                </ul>
+              </div>
+              <div className="addon-group">
+                <h3 className="addon-group__title">Promos / Freebies</h3>
+                <ul className="addon-list">
+                  <li><span>Complimentary bath & dry</span><strong>3+ nights stay</strong></li>
+                  <li><span>Complimentary full grooming</span><strong>7+ nights stay</strong></li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* Requirements */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Requirements</h2>
+            <p className="section__text">Please bring:</p>
+            <ul className="checklist">
+              <li>Updated vaccination card</li>
+              <li>Meals + feeding instructions</li>
+              <li>Leash or carrier</li>
+              <li>Poop bags</li>
+            </ul>
+            <p className="section__text" style={{ marginTop: '1rem' }}>
+              Highly recommended: your pet's own bed, bowls, toys, and comfort items.
+            </p>
+          </section>
+
+          {/* Admission Policies */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Admission Policies</h2>
+            <ul className="checklist">
+              <li>Pets must be healthy and parasite-free</li>
+              <li>Not allowed: pets in heat or pregnant</li>
+              <li>Senior pets (10+ years) subject to approval</li>
+              <li>Vaccinations required (rabies, 5-in-1, bordetella, etc.)</li>
+              <li>50% reservation fee required</li>
+            </ul>
+          </section>
+
+          {/* Stay Terms */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Stay Terms</h2>
+            <ul className="checklist">
+              <li>Standard hotel stay: 24 hours</li>
+              <li>Early check-in before 9AM: +₱500</li>
+              <li>Late check-out after 6PM: +₱500 + hourly rates</li>
+              <li>5-minute grace period applies</li>
+            </ul>
+          </section>
+
+          {/* Safety & Care */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Safety & Care</h2>
+            <p className="section__text">We maintain strict cleanliness and safety protocols:</p>
+            <ul className="checklist">
+              <li>Sanitized feeding equipment</li>
+              <li>Proper food storage</li>
+              <li>Daily UV & ozone disinfection</li>
+              <li>Secure storage of pet belongings</li>
+              <li>Continuous monitoring by staff</li>
+            </ul>
+          </section>
+
+          {/* Emergency Protocols */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Emergency Protocols</h2>
+            <p className="section__text">
+              In case of emergency, we will immediately contact you. If unreachable, your pet will be brought to a veterinarian to ensure their safety and well-being.
+            </p>
+            <p className="section__text">
+              When your pet experiences vomiting or diarrhea, veterinary assistance will be sought — no compromise.
+            </p>
+            <p className="section__text">
+              Any veterinary expenses will be billed accordingly unless caused by handling under our care.
+            </p>
           </section>
 
           {/* CTA */}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { changePassword } from '../services/authService.js'
 
-const SettingsPage = ({ token, onLogout, onBack }) => {
+const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', onUpdateProfile, onLogout, onBack }) => {
   const [activeTab, setActiveTab] = useState('userInfo')
   const [formData, setFormData] = useState({
     currentPassword: '',
@@ -14,7 +14,7 @@ const SettingsPage = ({ token, onLogout, onBack }) => {
     profileVisible: true,
   })
   const [billing, setBilling] = useState({
-    cardName: '',
+    cardName: userName,
     cardNumber: '',
     expiry: '',
     cvv: '',
@@ -27,8 +27,10 @@ const SettingsPage = ({ token, onLogout, onBack }) => {
   const [editingUserInfo, setEditingUserInfo] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [userInfo, setUserInfo] = useState({
+    name: userName,
+    phone: userPhone,
     role: 'Customer',
-    email: 'user@gmail.com',
+    email: userEmail || 'user@gmail.com',
     memberSince: '21 June 2026',
     status: 'Active',
     address: 'Makati City, Philippines',
@@ -41,6 +43,7 @@ const SettingsPage = ({ token, onLogout, onBack }) => {
 
   const handleSaveUserInfo = (e) => {
     e.preventDefault()
+    if (onUpdateProfile) onUpdateProfile({ name: userInfo.name, phone: userInfo.phone })
     alert('User information updated.')
     setEditingUserInfo(false)
   }
@@ -348,6 +351,11 @@ const SettingsPage = ({ token, onLogout, onBack }) => {
           font-weight: 600;
           color: var(--text-light);
         }
+        .settings-field__hint {
+          font-size: 0.85rem;
+          color: var(--text-light);
+          margin-bottom: 1rem;
+        }
         .settings-field__value {
           font-size: 0.95rem;
           color: var(--text);
@@ -616,6 +624,22 @@ const SettingsPage = ({ token, onLogout, onBack }) => {
                   )}
                 </div>
                 <div className="settings-field--inline">
+                  <span className="settings-field__label">Full name</span>
+                  {editingUserInfo ? (
+                    <input className="settings-field__input" type="text" name="name" value={userInfo.name} onChange={handleUserInfoChange} />
+                  ) : (
+                    <span className="settings-field__value">{userInfo.name || '—'}</span>
+                  )}
+                </div>
+                <div className="settings-field--inline">
+                  <span className="settings-field__label">Phone number</span>
+                  {editingUserInfo ? (
+                    <input className="settings-field__input" type="tel" name="phone" value={userInfo.phone} onChange={handleUserInfoChange} />
+                  ) : (
+                    <span className="settings-field__value">{userInfo.phone || '—'}</span>
+                  )}
+                </div>
+                <div className="settings-field--inline">
                   <span className="settings-field__label">Role</span>
                   {editingUserInfo ? (
                     <input className="settings-field__input" type="text" name="role" value={userInfo.role} onChange={handleUserInfoChange} />
@@ -667,15 +691,10 @@ const SettingsPage = ({ token, onLogout, onBack }) => {
                   </svg>
                   Account settings
                 </h2>
+                <p className="settings-field__hint">
+                  Your display name and phone number are managed under the <strong>User information</strong> tab.
+                </p>
                 <form className="settings-form" onSubmit={(e) => { e.preventDefault(); alert('Account updated.') }}>
-                  <div className="settings-field">
-                    <label className="settings-field__label">Display name</label>
-                    <input className="settings-field__input" type="text" placeholder="Your name" />
-                  </div>
-                  <div className="settings-field">
-                    <label className="settings-field__label">Phone number</label>
-                    <input className="settings-field__input" type="tel" placeholder="09123456789" />
-                  </div>
                   <div className="settings-field">
                     <label className="settings-field__label">Country</label>
                     <select className="settings-field__select">

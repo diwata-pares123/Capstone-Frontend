@@ -249,6 +249,88 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
           background: rgba(201,169,110,0.05);
         }
 
+        /* ========== CHECKLIST ========== */
+        .checklist {
+          list-style: none;
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+          gap: 0.6rem 1.5rem;
+        }
+
+        .checklist li {
+          position: relative;
+          padding-left: 1.5rem;
+          font-size: 1rem;
+          line-height: 1.6;
+          color: var(--text-light);
+        }
+
+        .checklist li::before {
+          content: '✔';
+          position: absolute;
+          left: 0;
+          color: var(--teal);
+          font-weight: 700;
+        }
+
+        /* ========== ADD-ON GROUPS ========== */
+        .addon-groups {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 1.5rem;
+          margin-top: 1.5rem;
+        }
+
+        .addon-group {
+          background: var(--white);
+          border-radius: var(--radius-md);
+          padding: 1.5rem;
+          box-shadow: var(--shadow-sm);
+        }
+
+        .addon-group__title {
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: var(--teal);
+          margin-bottom: 0.75rem;
+        }
+
+        .addon-group__note {
+          font-size: 0.8rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: var(--gold);
+          margin: 0.75rem 0 0.4rem;
+        }
+
+        .addon-list {
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+
+        .addon-list li {
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          gap: 1rem;
+          font-size: 0.92rem;
+          color: var(--text);
+          padding-bottom: 0.5rem;
+          border-bottom: 1px dashed rgba(0,0,0,0.08);
+        }
+
+        .addon-list li:last-child {
+          border-bottom: none;
+          padding-bottom: 0;
+        }
+
+        .addon-list li span { flex: 1; }
+        .addon-list li em { display: block; font-size: 0.8rem; font-style: normal; color: var(--text-light); margin-top: 0.15rem; }
+        .addon-list li strong { color: var(--teal); font-weight: 700; white-space: nowrap; }
+
         /* ========== CTA ========== */
         .pawlor-cta {
           background: linear-gradient(135deg, var(--teal), var(--teal-light));
@@ -436,52 +518,137 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
               <table>
                 <thead>
                   <tr>
-                    <th>Service</th>
-                    <th>Small Pets (Under 10 kg)</th>
-                    <th>Medium Pets (10-25 kg)</th>
-                    <th>Large Pets (25+ kg)</th>
+                    <th>Pet Size</th>
+                    <th>Bath & Blow-Dry / Full Shave Only</th>
+                    <th>Full Grooming</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>Full Spa Treatment</td>
-                    <td>₱800</td>
-                    <td>₱1,200</td>
-                    <td>₱1,500</td>
-                  </tr>
-                  <tr>
-                    <td>Haircut & Styling</td>
-                    <td>₱600</td>
-                    <td>₱900</td>
-                    <td>₱1,200</td>
-                  </tr>
-                  <tr>
-                    <td>Nail Trimming</td>
-                    <td>₱200</td>
-                    <td>₱250</td>
-                    <td>₱300</td>
-                  </tr>
-                  <tr>
-                    <td>Ear Cleaning</td>
-                    <td>₱250</td>
-                    <td>₱300</td>
-                    <td>₱350</td>
-                  </tr>
-                  <tr>
-                    <td>De-shedding Treatment</td>
-                    <td>₱400</td>
-                    <td>₱600</td>
-                    <td>₱800</td>
-                  </tr>
-                  <tr>
-                    <td>Complete Package (All Services)</td>
-                    <td>₱1,400</td>
-                    <td>₱2,100</td>
-                    <td>₱2,800</td>
-                  </tr>
+                  <tr><td>Dog Small (7kg & Below)</td><td>₱330.00</td><td>₱600.00</td></tr>
+                  <tr><td>Dog Medium (7.01kg - 12kg)</td><td>₱440.00</td><td>₱700.00</td></tr>
+                  <tr><td>Dog Large (12.01kg - 19kg)</td><td>₱550.00</td><td>₱940.00</td></tr>
+                  <tr><td>Dog XL (19.01kg - 25kg)</td><td>₱660.00</td><td>₱1,050.00</td></tr>
+                  <tr><td>Dog Giant (25.01kg - up)</td><td>₱770.00</td><td>₱1,150.00</td></tr>
+                  <tr><td>Cat</td><td>₱550.00</td><td>₱820.00</td></tr>
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* Full Grooming Inclusions */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Full Grooming Inclusions</h2>
+            <ul className="checklist">
+              <li>Full body cut</li>
+              <li>Bath & blow-dry</li>
+              <li>Nail clipping & filing</li>
+              <li>Ear cleaning</li>
+              <li>Face trim</li>
+              <li>Paw pads shaving</li>
+              <li>Sanitary trim</li>
+              <li>Toothbrush service</li>
+              <li>Cologne</li>
+            </ul>
+          </section>
+
+          {/* Upgrades & Add-ons */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Upgrades & Add-ons</h2>
+            <p className="section__text">Avail of upgrades at the salon.</p>
+            <div className="addon-groups">
+              <div className="addon-group">
+                <h3 className="addon-group__title">Upgrades</h3>
+                <ul className="addon-list">
+                  <li><span>Styled Cut <em>(Puppy cut, poodle feet, bear cut, full body, lion cut, summer cut with round face)</em></span><strong>+₱200</strong></li>
+                  <li><span>Creative Cut <em>(Breed-specific haircut, Asian fusion, style of choice — reference photo required)</em></span><strong>+₱500</strong></li>
+                </ul>
+              </div>
+
+              <div className="addon-group">
+                <h3 className="addon-group__title">A la Carte Services</h3>
+                <ul className="addon-list">
+                  <li><span>Nail trim & file</span><strong>₱100</strong></li>
+                  <li><span>Ear cleaning</span><strong>₱100</strong></li>
+                  <li><span>Paw pads trim</span><strong>₱100</strong></li>
+                  <li><span>Face/head trim</span><strong>₱150</strong></li>
+                  <li><span>Sanitary trim</span><strong>₱150</strong></li>
+                  <li><span>Anal sac draining</span><strong>₱150</strong></li>
+                  <li><span>Toothbrush service</span><strong>₱100</strong></li>
+                  <li><span>Toothbrush</span><strong>₱30</strong></li>
+                </ul>
+              </div>
+
+              <div className="addon-group">
+                <h3 className="addon-group__title">Detangling / Deshedding</h3>
+                <ul className="addon-list">
+                  <li><span>Light</span><strong>₱300</strong></li>
+                  <li><span>Moderate</span><strong>₱400</strong></li>
+                  <li><span>Heavy</span><strong>₱600</strong></li>
+                  <li><span>Extreme</span><strong>For shaving</strong></li>
+                </ul>
+              </div>
+
+              <div className="addon-group">
+                <h3 className="addon-group__title">Coat Care & Treatments</h3>
+                <p className="addon-group__note">Hydra Professional System</p>
+                <ul className="addon-list">
+                  <li><span>Keratin Treatment</span><strong>₱200</strong></li>
+                  <li><span>Volumizing Treatment</span><strong>₱200</strong></li>
+                  <li><span>Detox Mud Treatment</span><strong>₱500</strong></li>
+                </ul>
+                <p className="addon-group__note">Hyponic Hypoallergenic System</p>
+                <ul className="addon-list">
+                  <li><span>Whitening Treatment</span><strong>₱200</strong></li>
+                </ul>
+                <p className="addon-group__note">Vet Expert Specialist</p>
+                <ul className="addon-list">
+                  <li><span>Medicated Bath</span><strong>₱300</strong></li>
+                </ul>
+              </div>
+
+              <div className="addon-group">
+                <h3 className="addon-group__title">Spa Add-ons</h3>
+                <ul className="addon-list">
+                  <li><span>Aromatherapy Spa Ritual</span><strong>₱1,000</strong></li>
+                  <li><span>Relaxation Hand Massage</span><strong>₱200</strong></li>
+                  <li><span>Low Noise Cozy Dryer Box</span><strong>₱200</strong></li>
+                  <li><span>Hydro Spa Bath <em>(Jacuzzi Massage)</em></span><strong>₱500</strong></li>
+                </ul>
+              </div>
+
+              <div className="addon-group">
+                <h3 className="addon-group__title">Hair Dye</h3>
+                <p className="addon-group__note">One Color</p>
+                <ul className="addon-list">
+                  <li><span>Ears / Tail / Paws</span><strong>₱300</strong></li>
+                  <li><span>Ears + Tail + Paws</span><strong>₱600</strong></li>
+                </ul>
+                <p className="addon-group__note">Ombre</p>
+                <ul className="addon-list">
+                  <li><span>Ears / Tail / Paws</span><strong>₱600</strong></li>
+                  <li><span>Full set</span><strong>₱1,000</strong></li>
+                  <li><span>Creative styling</span><strong>For inquiry</strong></li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* Reminders & Policies */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Friendly Reminders</h2>
+            <ul className="checklist">
+              <li>Pets must be at least 6 months old with complete vaccinations</li>
+              <li>Pets must be free from illness, injury, and parasites</li>
+              <li>Walk-ins are not guaranteed</li>
+              <li>A ₱100 non-refundable booking fee is required to secure your slot (deductible from final bill)</li>
+            </ul>
+          </section>
+
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Emergency Protocols</h2>
+            <p className="section__text">In case of emergency, we will immediately contact you.</p>
+            <p className="section__text">If unreachable, your pet will be brought to a veterinarian to ensure their safety and wellbeing.</p>
+            <p className="section__text">Any related veterinary expenses will be added to the final bill unless caused by handling under our care.</p>
           </section>
 
           {/* Why Choose */}

@@ -54,7 +54,7 @@ export const bookings = [
     customer: 'Pedro Lim',
     date: '2026-08-21',
     time: '01:00 PM',
-    status: 'Pending',
+    status: 'Upcoming',
     staff: 'Carlo',
     type: 'boarding',
     addOns: [],

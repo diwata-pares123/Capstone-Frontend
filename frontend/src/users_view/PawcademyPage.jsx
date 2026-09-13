@@ -249,6 +249,88 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
           background: rgba(201,169,110,0.05);
         }
 
+        /* ========== CHECKLIST ========== */
+        .checklist {
+          list-style: none;
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+          gap: 0.6rem 1.5rem;
+        }
+
+        .checklist li {
+          position: relative;
+          padding-left: 1.5rem;
+          font-size: 1rem;
+          line-height: 1.6;
+          color: var(--text-light);
+        }
+
+        .checklist li::before {
+          content: '✔';
+          position: absolute;
+          left: 0;
+          color: var(--teal);
+          font-weight: 700;
+        }
+
+        /* ========== ADD-ON GROUPS ========== */
+        .addon-groups {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 1.5rem;
+          margin-top: 1.5rem;
+        }
+
+        .addon-group {
+          background: var(--white);
+          border-radius: var(--radius-md);
+          padding: 1.5rem;
+          box-shadow: var(--shadow-sm);
+        }
+
+        .addon-group__title {
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: var(--teal);
+          margin-bottom: 0.75rem;
+        }
+
+        .addon-group__note {
+          font-size: 0.8rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: var(--gold);
+          margin: 0.75rem 0 0.4rem;
+        }
+
+        .addon-list {
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+
+        .addon-list li {
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          gap: 1rem;
+          font-size: 0.92rem;
+          color: var(--text);
+          padding-bottom: 0.5rem;
+          border-bottom: 1px dashed rgba(0,0,0,0.08);
+        }
+
+        .addon-list li:last-child {
+          border-bottom: none;
+          padding-bottom: 0;
+        }
+
+        .addon-list li span { flex: 1; }
+        .addon-list li em { display: block; font-size: 0.8rem; font-style: normal; color: var(--text-light); margin-top: 0.15rem; }
+        .addon-list li strong { color: var(--teal); font-weight: 700; white-space: nowrap; }
+
         /* ========== CTA ========== */
         .pawcademy-cta {
           background: linear-gradient(135deg, var(--teal), var(--teal-light));
@@ -474,58 +556,94 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
               <table>
                 <thead>
                   <tr>
-                    <th>Program</th>
-                    <th>Duration</th>
-                    <th>Sessions</th>
+                    <th>Training Type</th>
                     <th>Price</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>Puppy Kindergarten</td>
-                    <td>4 weeks</td>
-                    <td>4 sessions</td>
-                    <td>₱2,400</td>
-                  </tr>
-                  <tr>
-                    <td>Basic Obedience</td>
-                    <td>8 weeks</td>
-                    <td>8 sessions</td>
-                    <td>₱4,800</td>
-                  </tr>
-                  <tr>
-                    <td>Advanced Obedience</td>
-                    <td>12 weeks</td>
-                    <td>12 sessions</td>
-                    <td>₱7,200</td>
-                  </tr>
-                  <tr>
-                    <td>Socialization Program</td>
-                    <td>6 weeks</td>
-                    <td>6 sessions</td>
-                    <td>₱3,600</td>
-                  </tr>
-                  <tr>
-                    <td>Trick Classes</td>
-                    <td>4 weeks</td>
-                    <td>4 sessions</td>
-                    <td>₱2,000</td>
-                  </tr>
-                  <tr>
-                    <td>Behavioral Modification</td>
-                    <td>Custom</td>
-                    <td>Variable</td>
-                    <td>₱800/session</td>
-                  </tr>
-                  <tr>
-                    <td>One-on-One Session</td>
-                    <td>1 hour</td>
-                    <td>Single</td>
-                    <td>₱800</td>
-                  </tr>
+                  <tr><td>Basic Obedience Training</td><td>₱15,500.00</td></tr>
+                  <tr><td>Advanced Obedience Training</td><td>₱15,500.00</td></tr>
+                  <tr><td>Basic + Advanced Obedience Training <em style={{ fontStyle: 'normal', color: 'var(--gold)', fontWeight: 700 }}> — Bundle, save ₱5,500</em></td><td>₱25,000.00</td></tr>
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* Program Details */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Program Details</h2>
+            <div className="addon-groups">
+              <div className="addon-group">
+                <h3 className="addon-group__title">A. Basic Obedience Training</h3>
+                <p className="section__text" style={{ fontSize: '0.92rem', marginBottom: '0.75rem' }}>Ideal for puppies and beginner dogs. Aims to build foundational behavior and communication skills.</p>
+                <ul className="checklist" style={{ gridTemplateColumns: '1fr', marginBottom: '0.75rem' }}>
+                  <li>15 sessions</li>
+                  <li>45 minutes per session</li>
+                  <li>Recommended: 1–3 sessions per week</li>
+                </ul>
+                <p className="addon-group__note">Focus Areas</p>
+                <p className="section__text" style={{ fontSize: '0.9rem', marginBottom: 0 }}>Basic commands, good manners, owner communication</p>
+              </div>
+
+              <div className="addon-group">
+                <h3 className="addon-group__title">B. Advanced Obedience Training</h3>
+                <p className="section__text" style={{ fontSize: '0.92rem', marginBottom: '0.75rem' }}>For dogs that completed basic training. Aims to refine control and responsiveness, even with distractions.</p>
+                <ul className="checklist" style={{ gridTemplateColumns: '1fr', marginBottom: '0.75rem' }}>
+                  <li>15 sessions</li>
+                  <li>45 minutes per session</li>
+                  <li>Recommended: 1–3 sessions per week</li>
+                </ul>
+                <p className="addon-group__note">Focus Areas</p>
+                <p className="section__text" style={{ fontSize: '0.9rem', marginBottom: 0 }}>Advanced commands, behavior control, distraction training</p>
+              </div>
+
+              <div className="addon-group">
+                <h3 className="addon-group__title">C. Basic + Advanced Training</h3>
+                <p className="section__text" style={{ fontSize: '0.92rem', marginBottom: '0.75rem' }}>Bundle offer for continuous progression.</p>
+                <ul className="checklist" style={{ gridTemplateColumns: '1fr' }}>
+                  <li>Get better value (Save ₱5,500)</li>
+                  <li>For continuous progression</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* Training Focus Areas */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Training Focus Areas</h2>
+            <p className="section__text">Programs may include:</p>
+            <ul className="checklist">
+              <li>Potty training</li>
+              <li>Excessive barking control</li>
+              <li>Leash walking / leash pulling</li>
+              <li>Basic and advanced commands</li>
+            </ul>
+          </section>
+
+          {/* Owner Participation */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Owner Participation</h2>
+            <ul className="checklist">
+              <li>Owners are encouraged to attend sessions</li>
+              <li>Final session includes command turnover</li>
+              <li>Training adapts to owner's preferred commands & language</li>
+            </ul>
+          </section>
+
+          {/* Requirements & Schedule */}
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Requirements</h2>
+            <ul className="checklist">
+              <li>Dogs must be healthy, fully vaccinated, and flea/tick-free</li>
+              <li>Bring treats (for small dogs) or training leash (for large dogs)</li>
+              <li>For potty training: bring potty tray or pee pads</li>
+            </ul>
+          </section>
+
+          <section className="section reveal" ref={addToRefs}>
+            <h2 className="section__title">Schedule Guide</h2>
+            <p className="section__text">Booking is by appointment only.</p>
+            <p className="section__text">Sessions may be rescheduled if the dog is unwell.</p>
           </section>
 
           {/* CTA */}

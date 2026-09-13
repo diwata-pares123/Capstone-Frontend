@@ -1,5 +1,5 @@
 export const demoAccounts = [
-  { email: 'user@gmail.com', password: 'user123!', role: 'user', name: 'User' },
+  { email: 'user@gmail.com', password: 'user123!', role: 'user', name: 'Irene Kim', phone: '09171234567' },
   { email: 'petatt@gmail.com', password: 'petatt123!', role: 'pet_attendant', name: 'Pet Attendant' },
   { email: 'petgroom@gmail.com', password: 'petgroom123!', role: 'pet_groomer', name: 'Pet Groomer' },
   { email: 'frontdesk@gmail.com', password: 'frontdesk123!', role: 'frontdesk', name: 'Frontdesk' },

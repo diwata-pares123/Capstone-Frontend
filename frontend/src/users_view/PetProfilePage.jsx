@@ -1248,7 +1248,7 @@ const PetProfilePage = ({ pet, onBack, onDelete, onUpdatePet, isAuthenticated, u
 
             {/* Owner Contact */}
             <div className="petprofile-section">
-              <h2 className="petprofile-section__title">Owner Contact</h2>
+              <h2 className="petprofile-section__title">Owner Information</h2>
               <div className="petprofile-grid">
                 <div className={`petprofile-item${fieldErrors.ownerName ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Owner Name</span>

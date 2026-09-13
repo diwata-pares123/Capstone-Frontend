@@ -19,6 +19,15 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
     return () => clearTimeout(timer)
   }, [])
 
+  useEffect(() => {
+    const hasError = Object.values(fieldErrors).some(Boolean)
+    if (!hasError) return undefined
+    const timer = setTimeout(() => {
+      setFieldErrors({ email: '', password: '' })
+    }, 2000)
+    return () => clearTimeout(timer)
+  }, [fieldErrors])
+
   const clearFieldError = (field) => {
     setFieldErrors((prev) => ({ ...prev, [field]: '' }))
   }

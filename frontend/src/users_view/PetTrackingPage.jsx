@@ -61,7 +61,54 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
     'https://sample-videos.com/video321/mp4/720/big_buck_bunny_720p_1mb.mp4',
   ]
 
-  const stays = [
+  const today = new Date()
+  const addDays = (date, n) => {
+    const d = new Date(date)
+    d.setDate(d.getDate() + n)
+    return d
+  }
+  const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const monthsFull = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const fmtShort = (d) => `${monthsShort[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')}`
+  const fmtFull = (d) => `${monthsFull[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+  const fmtSlash = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${d.getFullYear()}`
+
+  const applyRealDates = (stayData, startOffsetDays) => {
+    const startDate = addDays(today, -startOffsetDays)
+    const totalDays = stayData.days.length
+    const days = stayData.days.map((d, idx) => {
+      const date = addDays(startDate, idx)
+      const activities = stayData.dayDetails[d.day]?.activities || []
+      const completedCount = activities.filter((a) => a.completed).length
+      const totalCount = activities.length
+      let taskState
+      if (totalCount > 0 && completedCount === totalCount) taskState = 'past'
+      else if (completedCount > 0) taskState = 'today'
+      else taskState = 'upcoming'
+      return { ...d, date: fmtShort(date), state: taskState }
+    })
+    const currentDayIndex = days.findIndex((d) => d.state === 'today')
+    const currentDay = currentDayIndex >= 0 ? currentDayIndex + 1 : Math.min(startOffsetDays + 1, totalDays)
+    const dayDetails = {}
+    Object.keys(stayData.dayDetails).forEach((key) => {
+      const idx = Number(key) - 1
+      const date = addDays(startDate, idx)
+      const oldTitle = stayData.dayDetails[key].title
+      const suffix = oldTitle.split('·')[1]?.trim() || `Day ${key} of ${totalDays}`
+      dayDetails[key] = { ...stayData.dayDetails[key], title: `${fmtFull(date)} · ${suffix}` }
+    })
+    const statusSuffix = stayData.currentDayText.split('—')[1]?.trim() || ''
+    return {
+      ...stayData,
+      date: fmtSlash(startDate),
+      days,
+      currentDay,
+      currentDayText: `Day ${currentDay} of ${totalDays}${statusSuffix ? ` — ${statusSuffix}` : ''}`,
+      dayDetails,
+    }
+  }
+
+  const rawStays = [
     {
       serviceId: 'SVC-2026-04081',
       date: '04-08-2026',
@@ -206,6 +253,9 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
     },
   ]
 
+  const stayOffsets = [2, 1, 0]
+  const stays = rawStays.map((s, idx) => applyRealDates(s, stayOffsets[idx] ?? 0))
+
   const [selectedStayIndex, setSelectedStayIndex] = useState(0)
   const stay = stays[selectedStayIndex]
   const [selectedDay, setSelectedDay] = useState(stay.currentDay)
@@ -236,6 +286,10 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
           --green-light: #e8f5e9;
           --green-dark: #2e7d52;
           --red: #c85a5a;
+          --blue: #4a90d9;
+          --blue-light: #e8f1fb;
+          --orange: #e0a458;
+          --orange-light: #fbf0e0;
         }
 
         @keyframes fadeIn {
@@ -251,6 +305,16 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
         @keyframes pulse {
           0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(76, 175, 127, 0.4); }
           50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(76, 175, 127, 0); }
+        }
+
+        @keyframes pulseBlue {
+          0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(74, 144, 217, 0.4); }
+          50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(74, 144, 217, 0); }
+        }
+
+        @keyframes pulseOrange {
+          0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(224, 164, 88, 0.4); }
+          50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(224, 164, 88, 0); }
         }
 
         @keyframes modalFadeIn {
@@ -424,7 +488,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
           appearance: none;
           background: var(--white);
           border: 2px solid rgba(11, 60, 63, 0.1);
-          border-radius: 12px;
+          border-radius: 16px;
           padding: 0.6rem 2.2rem 0.6rem 0.9rem;
           font-size: 0.95rem;
           font-weight: 700;
@@ -460,9 +524,9 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
         .tracking-stay__status {
           font-size: 0.95rem;
           font-weight: 700;
-          color: var(--red);
+          color: var(--blue);
           margin-left: auto;
-          background: rgba(200, 90, 90, 0.06);
+          background: var(--blue-light);
           padding: 0.45rem 1rem;
           border-radius: 10px;
         }
@@ -503,6 +567,9 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
 
         .tracking-timeline__day:hover { background: rgba(11, 60, 63, 0.03); transform: translateY(-2px); }
         .tracking-timeline__day--selected { background: rgba(76, 175, 127, 0.1); box-shadow: 0 4px 15px rgba(76, 175, 127, 0.12); }
+        .tracking-timeline__day--selected.tracking-timeline__day--past { background: var(--green-light, rgba(76, 175, 127, 0.1)); box-shadow: 0 4px 15px rgba(76, 175, 127, 0.12); }
+        .tracking-timeline__day--selected.tracking-timeline__day--today { background: var(--blue-light); box-shadow: 0 4px 15px rgba(74, 144, 217, 0.15); }
+        .tracking-timeline__day--selected.tracking-timeline__day--upcoming { background: var(--orange-light); box-shadow: 0 4px 15px rgba(224, 164, 88, 0.15); }
 
         .tracking-timeline__dot {
           width: 16px;
@@ -515,11 +582,24 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
         }
 
         .tracking-timeline__day--past .tracking-timeline__dot { background: var(--green); box-shadow: 0 0 0 2px var(--green); }
+        .tracking-timeline__day--today .tracking-timeline__dot { background: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
 
-        .tracking-timeline__day--selected .tracking-timeline__dot {
-          background: var(--red);
-          box-shadow: 0 0 0 2px var(--red);
+        .tracking-timeline__day--selected.tracking-timeline__day--past .tracking-timeline__dot {
+          background: var(--green);
+          box-shadow: 0 0 0 2px var(--green);
           animation: pulse 2s infinite;
+        }
+
+        .tracking-timeline__day--selected.tracking-timeline__day--today .tracking-timeline__dot {
+          background: var(--blue);
+          box-shadow: 0 0 0 2px var(--blue);
+          animation: pulseBlue 2s infinite;
+        }
+
+        .tracking-timeline__day--selected.tracking-timeline__day--upcoming .tracking-timeline__dot {
+          background: var(--orange);
+          box-shadow: 0 0 0 2px var(--orange);
+          animation: pulseOrange 2s infinite;
         }
 
         .tracking-timeline__label { font-size: 0.85rem; font-weight: 800; color: var(--teal); text-align: center; }
@@ -802,7 +882,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
 
           <div className="tracking-stay-card">
             <div className="tracking-stay__header">
-              <h2 className="tracking-stay__title">{pet.name}'s stay this week</h2>
+              <h2 className="tracking-stay__title">{pet.name}'s activity this week</h2>
               <div className="tracking-stay__controls">
                 <div className="tracking-stay__control">
                   <span className="tracking-stay__label">Service ID:</span>
@@ -826,7 +906,7 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
               {stay.days.map((day) => (
                 <div
                   key={day.day}
-                  className={`tracking-timeline__day ${selectedDay === day.day ? 'tracking-timeline__day--selected' : ''} ${day.state === 'past' ? 'tracking-timeline__day--past' : ''}`}
+                  className={`tracking-timeline__day ${selectedDay === day.day ? 'tracking-timeline__day--selected' : ''} ${day.state === 'past' ? 'tracking-timeline__day--past' : ''} ${day.state === 'today' ? 'tracking-timeline__day--today' : ''} ${day.state === 'upcoming' ? 'tracking-timeline__day--upcoming' : ''}`}
                   onClick={() => setSelectedDay(day.day)}
                 >
                   <div className="tracking-timeline__dot" />

@@ -53,6 +53,7 @@ function App() {
       isAuthenticated: isAuth,
       role: storage.getItem('role'),
       userName: storage.getItem('userName') || '',
+      userPhone: storage.getItem('userPhone') || '',
       userEmail: storage.getItem('currentUserEmail') || '',
       token: storage.getItem('access_token') || '',
       userId: storage.getItem('user_id') || '',
@@ -65,6 +66,7 @@ function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(initialAuth.isAuthenticated)
   const [role, setRole] = useState(initialAuth.role)
   const [userName, setUserName] = useState(initialAuth.userName)
+  const [userPhone, setUserPhone] = useState(initialAuth.userPhone)
   const [returnTo, setReturnTo] = useState('landing')
   const [userEmail, setUserEmail] = useState(initialAuth.userEmail)
   const [token, setToken] = useState(initialAuth.token)
@@ -162,6 +164,15 @@ function App() {
       storage.removeItem('userName')
     }
   }, [userName, authStorage])
+
+  useEffect(() => {
+    const storage = getAuthStorage()
+    if (userPhone) {
+      storage.setItem('userPhone', userPhone)
+    } else {
+      storage.removeItem('userPhone')
+    }
+  }, [userPhone, authStorage])
 
   useEffect(() => {
     const storage = getAuthStorage()
@@ -267,10 +278,6 @@ function App() {
     )
   }
 
-  const handleAddBooking = (booking) => {
-    setBookings(prev => [booking, ...prev])
-  }
-
   const openBooking = (serviceType) => {
     setBookingService(serviceType)
     setView('booking')
@@ -304,6 +311,7 @@ function App() {
       s.removeItem('isAuthenticated')
       s.removeItem('role')
       s.removeItem('userName')
+      s.removeItem('userPhone')
       s.removeItem('currentUserEmail')
       s.removeItem('access_token')
       s.removeItem('user_id')
@@ -313,6 +321,7 @@ function App() {
     setIsAuthenticated(true)
     setRole(account.role)
     setUserName(account.name || '')
+    setUserPhone(account.phone || '')
     setUserEmail(account.email || '')
     setToken(account.token || '')
     setUserId(account.userId || '')
@@ -320,6 +329,7 @@ function App() {
     storage.setItem('isAuthenticated', 'true')
     storage.setItem('role', account.role)
     storage.setItem('userName', account.name || '')
+    storage.setItem('userPhone', account.phone || '')
     storage.setItem('currentUserEmail', account.email || '')
     storage.setItem('access_token', account.token || '')
     storage.setItem('user_id', account.userId || '')
@@ -346,6 +356,7 @@ function App() {
       s.removeItem('isAuthenticated')
       s.removeItem('role')
       s.removeItem('userName')
+      s.removeItem('userPhone')
       s.removeItem('currentUserEmail')
       s.removeItem('access_token')
       s.removeItem('user_id')
@@ -354,10 +365,16 @@ function App() {
     setIsAuthenticated(false)
     setRole(null)
     setUserName('')
+    setUserPhone('')
     setUserEmail('')
     setToken('')
     setUserId('')
     setView('landing')
+  }
+
+  const handleUpdateProfile = ({ name, phone } = {}) => {
+    if (name !== undefined) setUserName(name)
+    if (phone !== undefined) setUserPhone(phone)
   }
 
   useEffect(() => {
@@ -670,7 +687,17 @@ function App() {
   return (
     <>
       <LoadingScreen />
-      {showNavbar && navbarProps && <Navbar {...navbarProps} userName={userName} />}
+      {showNavbar && navbarProps && (
+        <Navbar
+          {...navbarProps}
+          userName={userName}
+          pets={pets}
+          onSelectPet={(pet) => {
+            setSelectedPet(pet)
+            setView('petprofile')
+          }}
+        />
+      )}
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
             <LandingPage isAuthenticated={isAuthenticated} scrollTarget={landingScrollTarget} onGoToServices={() => setView('services')} onGoToAbout={() => { setAboutScrollTarget({ section: 'team' }); setView('about') }} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => openBooking('pawlor')} onGoToGallery={() => setView('gallery')} />
@@ -729,7 +756,13 @@ function App() {
             cartItems={cartItems}
             userName={userName}
             onBack={() => setView('cart')}
-            onPlaceOrder={() => {
+            onPlaceOrder={(order) => {
+              const bookedServices = (order?.items || [])
+                .filter((item) => item.category === 'Service' && item.bookingDetails)
+                .map((item) => item.bookingDetails)
+              if (bookedServices.length > 0) {
+                setBookings((prev) => [...bookedServices, ...prev])
+              }
               setCartItems([])
             }}
             onContinueShopping={() => setView('shop')}
@@ -749,6 +782,8 @@ function App() {
           <MyPetPage
             token={token}
             pets={pets}
+            userName={userName}
+            userPhone={userPhone}
             onAddPet={(newPet) => {
               const now = new Date()
               const pad = (n) => String(n).padStart(2, '0')
@@ -845,7 +880,6 @@ function App() {
             existingBookings={bookings}
             userName={userName}
             onBack={() => setView(bookingService === 'daycare' ? 'pawtect' : bookingService)}
-            onBook={handleAddBooking}
             onAddPet={() => setView('mypet')}
             onAddToCart={addToCart}
             onGoToCart={() => setView('cart')}
@@ -925,7 +959,15 @@ function App() {
               onBack={() => setView(role === 'manager' ? 'manager' : role === 'frontdesk' ? 'frontdesk' : role === 'grommer_attendant' ? 'grommer_attendant' : 'bussowner')}
             />
           ) : (
-            <SettingsPage token={token} onLogout={handleLogout} onBack={() => setView('landing')} />
+            <SettingsPage
+              token={token}
+              userName={userName}
+              userPhone={userPhone}
+              userEmail={userEmail}
+              onUpdateProfile={handleUpdateProfile}
+              onLogout={handleLogout}
+              onBack={() => setView('landing')}
+            />
           )}
         </AuthGuard>
       )}

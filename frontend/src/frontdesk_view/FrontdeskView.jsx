@@ -478,8 +478,8 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
                   <td>{item.customer}</td>
                   <td><StatusBadge status={item.status} /></td>
                   <td>
-                    {/* Upcoming / Pending → Confirm + Check In */}
-                    {(item.status === 'Upcoming' || item.status === 'Pending') && (
+                    {/* Upcoming → Confirm + Check In */}
+                    {item.status === 'Upcoming' && (
                       <>
                         <button
                           className="frontdesk-btn"

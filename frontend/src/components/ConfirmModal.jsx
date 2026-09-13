@@ -42,14 +42,14 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
           justify-content: flex-end;
         }
         .confirm-modal__btn {
-          padding: 0.75rem 1.5rem;
+          padding: 0.55rem 1.1rem;
           border-radius: 999px;
-          font-size: 0.95rem;
+          font-size: 0.85rem;
           font-weight: 700;
           cursor: pointer;
           border: none;
           font-family: inherit;
-          transition: opacity 0.2s, transform 0.15s;
+          transition: opacity 0.2s, transform 0.15s, background 0.2s;
         }
         .confirm-modal__btn:hover {
           opacity: 0.92;
@@ -60,8 +60,12 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
           color: var(--teal-dark, #061d1e);
         }
         .confirm-modal__btn--danger {
-          background: #c62828;
+          background: #dc2626;
           color: #ffffff;
+        }
+        .confirm-modal__btn--danger:hover {
+          background: #b91c1c;
+          opacity: 1;
         }
         .confirm-modal__btn--secondary {
           background: transparent;
@@ -86,7 +90,7 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
               {cancelText}
             </button>
             <button
-              className={`confirm-modal__btn ${confirmText.toLowerCase().includes('delete') ? 'confirm-modal__btn--danger' : 'confirm-modal__btn--primary'}`}
+              className={`confirm-modal__btn ${/delete|cancel/i.test(confirmText) ? 'confirm-modal__btn--danger' : 'confirm-modal__btn--primary'}`}
               onClick={onConfirm}
             >
               {confirmText}

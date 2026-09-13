@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets = [], userName = '' }) => {
+const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets = [], userName = '', onSelectPet }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   return (
@@ -319,9 +319,13 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
                   <div className="navbar__dropdown-title">My Pets</div>
                   {pets && pets.length > 0 ? (
                     pets.map((pet, idx) => (
-                      <span key={idx} className="navbar__dropdown-item navbar__dropdown-item--muted">
+                      <button
+                        key={idx}
+                        className="navbar__dropdown-item"
+                        onClick={() => { setMobileMenuOpen(false); onSelectPet ? onSelectPet(pet) : link.onClick() }}
+                      >
                         {pet.name || pet}
-                      </span>
+                      </button>
                     ))
                   ) : (
                     <span className="navbar__dropdown-item navbar__dropdown-item--muted">No pets added yet</span>

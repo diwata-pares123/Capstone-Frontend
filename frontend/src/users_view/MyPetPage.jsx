@@ -11,7 +11,7 @@ import {
   BirthdatePicker,
 } from '../components/PetFormFields.jsx'
 
-const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
+const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, onViewPet, onBack }) => {
   const [selectedPet, setSelectedPet] = useState(null)
   const [showPetTypeModal, setShowPetTypeModal] = useState(false)
   const [selectedPetType, setSelectedPetType] = useState(null)
@@ -36,8 +36,8 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
     compatibility: '',
     room: '',
     kennelNo: '',
-    ownerName: '',
-    contactNo: ''
+    ownerName: userName,
+    contactNo: userPhone
   })
   const [fieldErrors, setFieldErrors] = useState({})
 
@@ -177,8 +177,8 @@ const MyPetPage = ({ token, pets = [], onAddPet, onViewPet, onBack }) => {
       compatibility: '',
       room: '',
       kennelNo: '',
-      ownerName: '',
-      contactNo: ''
+      ownerName: userName,
+      contactNo: userPhone
     })
     setFieldErrors({})
   }
