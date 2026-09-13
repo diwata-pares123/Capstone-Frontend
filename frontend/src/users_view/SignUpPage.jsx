@@ -19,6 +19,15 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
     return () => clearTimeout(timer)
   }, [])
 
+  useEffect(() => {
+    const hasError = Object.values(fieldErrors).some(Boolean)
+    if (!hasError) return undefined
+    const timer = setTimeout(() => {
+      setFieldErrors({ email: '', name: '', password: '', confirmPassword: '', terms: '' })
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [fieldErrors])
+
   const clearFieldError = (field) => {
     setFieldErrors((prev) => ({ ...prev, [field]: '' }))
   }
@@ -39,7 +48,7 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
     } else if (password !== confirmPassword) {
       errors.confirmPassword = 'Passwords do not match.'
     }
-    if (!agreeTerms) errors.terms = 'Please agree to the Terms & Conditions.'
+    if (!agreeTerms) errors.terms = 'Please agree to the Terms & Conditions and Privacy Policy.'
     setFieldErrors(errors)
     return !Object.values(errors).some(Boolean)
   }
@@ -384,24 +393,11 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
         }
 
         /* Error */
-        .signup-page__field.has-error .signup-page__field-label {
-          color: #e53e3e;
-        }
-
-        .signup-page__field.has-error .signup-page__field-inner {
-          border-color: #e53e3e;
-          background: #fff5f5;
-        }
-
-        .signup-page__field.has-error .signup-page__field-icon {
-          color: #e53e3e;
-        }
-
         .signup-page__field-error {
           display: inline-flex;
           align-items: center;
           gap: 0.35rem;
-          color: #e53e3e;
+          color: var(--teal);
           font-size: 0.8rem;
           font-weight: 600;
           margin-top: 0.35rem;
@@ -415,15 +411,15 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
         }
 
         .signup-page__form-error-summary {
-          background: #fff5f5;
-          color: #e53e3e;
+          background: var(--cream);
+          color: var(--teal);
           padding: 0.75rem 1rem;
           border-radius: 10px;
           font-size: 0.85rem;
           font-weight: 600;
           text-align: center;
           margin-bottom: 0.75rem;
-          border: 1px solid #e53e3e;
+          border: 1px solid rgba(11, 60, 63, 0.15);
         }
 
         .signup-page__terms.has-error .signup-page__terms-text {
@@ -431,6 +427,7 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
         }
 
         .signup-page__terms-error {
+          color: #e53e3e;
           margin-left: 0;
           margin-top: -0.5rem;
           margin-bottom: 0.5rem;
@@ -850,7 +847,7 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
                 'Please enter your full name.',
                 'Please create a password.',
                 'Please confirm your password.',
-                'Please agree to the Terms & Conditions.',
+                'Please agree to the Terms & Conditions and Privacy Policy.',
               ].some((msg) => Object.values(fieldErrors).includes(msg)) && (
                 <div className="signup-page__form-error-summary">Please fill in all required fields.</div>
               )}

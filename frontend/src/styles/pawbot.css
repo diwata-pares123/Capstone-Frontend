@@ -1,3 +1,8 @@
+body.lightbox-open .pawbot-fab,
+body.lightbox-open .pawbot-chat {
+  display: none;
+}
+
 .pawbot-fab {
   position: fixed;
   right: 20px;

@@ -417,10 +417,6 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
         }
 
         /* Error */
-        .login-page__field.has-error .login-page__field-label {
-          color: #e53e3e;
-        }
-
         .login-page__field.has-error .login-page__field-inner {
           border-color: #e53e3e;
           background: #fff5f5;
@@ -686,8 +682,8 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
         }
 
         .forgot-modal__close:hover {
-          background: var(--gold);
-          color: var(--white);
+          background: rgba(11, 60, 63, 0.1);
+          color: var(--teal);
         }
 
         .forgot-modal__title {

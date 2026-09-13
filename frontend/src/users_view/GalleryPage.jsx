@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import Lightbox from '../components/Lightbox'
 
 const VIDEO_NUMBERS = new Set([26, 27, 28, 29])
@@ -11,8 +11,19 @@ const galleryItems = Array.from({ length: 30 }, (_, i) => i + 1).map((num) => ({
   alt: `Pawsitive moment ${num}`,
 }))
 
+const ITEMS_PER_PAGE = 15
+const totalPages = Math.ceil(galleryItems.length / ITEMS_PER_PAGE)
+
 const GalleryPage = ({ onBack }) => {
   const [activeItem, setActiveItem] = useState(null)
+  const [page, setPage] = useState(0)
+
+  const pageItems = galleryItems.slice(page * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE + ITEMS_PER_PAGE)
+
+  const goToPage = (next) => {
+    setPage(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   return (
     <>
@@ -59,8 +70,18 @@ const GalleryPage = ({ onBack }) => {
         }
         .gallery-page__grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+          grid-template-columns: repeat(5, 1fr);
           gap: 1.25rem;
+        }
+        @media (max-width: 1024px) {
+          .gallery-page__grid {
+            grid-template-columns: repeat(3, 1fr);
+          }
+        }
+        @media (max-width: 640px) {
+          .gallery-page__grid {
+            grid-template-columns: repeat(2, 1fr);
+          }
         }
         .gallery-page__item {
           position: relative;
@@ -73,7 +94,7 @@ const GalleryPage = ({ onBack }) => {
         .gallery-page__item video {
           width: 100%;
           height: 100%;
-          object-fit: cover;
+          object-fit: contain;
           display: block;
         }
         .gallery-page__item img {
@@ -82,6 +103,58 @@ const GalleryPage = ({ onBack }) => {
         }
         .gallery-page__item img:hover {
           transform: scale(1.04);
+        }
+        .gallery-page__item--video {
+          cursor: pointer;
+          position: relative;
+        }
+        .gallery-page__play {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: rgba(0, 0, 0, 0.15);
+          color: #fff;
+          pointer-events: none;
+        }
+        .gallery-page__play svg {
+          filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+        }
+        .gallery-page__pagination {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1.5rem;
+          margin-top: 2.5rem;
+        }
+        .gallery-page__page-btn {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 44px;
+          height: 44px;
+          border-radius: 50%;
+          border: 2px solid var(--teal);
+          background: var(--white);
+          color: var(--teal);
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+        .gallery-page__page-btn:hover:not(:disabled) {
+          background: var(--teal);
+          color: var(--white);
+        }
+        .gallery-page__page-btn:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
+        }
+        .gallery-page__page-label {
+          font-weight: 700;
+          color: var(--teal);
+          font-size: 0.95rem;
+          min-width: 90px;
+          text-align: center;
         }
         @media (max-width: 640px) {
           .gallery-page { padding: 2rem 1rem 3rem; }
@@ -102,10 +175,19 @@ const GalleryPage = ({ onBack }) => {
           </div>
 
           <div className="gallery-page__grid">
-            {galleryItems.map((item) => (
-              <div key={item.num} className="gallery-page__item">
+            {pageItems.map((item) => (
+              <div
+                key={item.num}
+                className={`gallery-page__item${item.isVideo ? ' gallery-page__item--video' : ''}`}
+                onClick={item.isVideo ? () => setActiveItem(item) : undefined}
+              >
                 {item.isVideo ? (
-                  <video src={item.src} controls preload="metadata" />
+                  <>
+                    <video src={item.src} preload="metadata" muted />
+                    <div className="gallery-page__play">
+                      <Play size={40} fill="currentColor" />
+                    </div>
+                  </>
                 ) : (
                   <img
                     src={item.src}
@@ -117,6 +199,28 @@ const GalleryPage = ({ onBack }) => {
               </div>
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <div className="gallery-page__pagination">
+              <button
+                className="gallery-page__page-btn"
+                onClick={() => goToPage(page - 1)}
+                disabled={page === 0}
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <span className="gallery-page__page-label">Page {page + 1} of {totalPages}</span>
+              <button
+                className="gallery-page__page-btn"
+                onClick={() => goToPage(page + 1)}
+                disabled={page === totalPages - 1}
+                aria-label="Next page"
+              >
+                <ChevronRight size={20} />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

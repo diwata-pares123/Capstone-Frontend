@@ -1,6 +1,13 @@
+import { useEffect } from 'react'
 import { X } from 'lucide-react'
 
 const Lightbox = ({ item, onClose }) => {
+  useEffect(() => {
+    if (!item) return undefined
+    document.body.classList.add('lightbox-open')
+    return () => document.body.classList.remove('lightbox-open')
+  }, [item])
+
   if (!item) return null
 
   return (
@@ -34,24 +41,25 @@ const Lightbox = ({ item, onClose }) => {
         }
         .lightbox-close {
           position: absolute;
-          top: -2.5rem;
-          right: -0.5rem;
-          background: none;
+          top: 0.75rem;
+          right: 0.75rem;
+          background: rgba(0, 0, 0, 0.55);
           border: none;
+          border-radius: 50%;
           color: #fff;
           cursor: pointer;
-          padding: 0.25rem;
+          padding: 0.4rem;
           display: flex;
+          z-index: 1;
+          transition: background 0.2s ease;
         }
         .lightbox-close:hover {
+          background: rgba(0, 0, 0, 0.75);
           color: var(--gold, #c9a96e);
         }
         @keyframes lightboxFadeIn {
           from { opacity: 0; }
           to { opacity: 1; }
-        }
-        @media (max-width: 640px) {
-          .lightbox-close { top: -2.2rem; right: 0; }
         }
       `}</style>
       <div className="lightbox-overlay" onClick={onClose}>

@@ -370,8 +370,8 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
           <div className="pawlor-hero__blob pawlor-hero__blob--2" />
           <BackButton onClick={onSwitchToServices} />
           <div className="pawlor-hero__content">
-            <h1 className="pawlor-hero__title">Pet Grooming</h1>
-            <p className="pawlor-hero__subtitle">Pawlor</p>
+            <h1 className="pawlor-hero__title">Pawlor</h1>
+            <p className="pawlor-hero__subtitle">Premium Grooming & Spa</p>
           </div>
         </section>
 

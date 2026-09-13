@@ -35,7 +35,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
   const steps = [
     { num: '01', title: 'Book a Visit', desc: 'Schedule online or walk in — we\'re ready when you are.', icon: 'calendar' },
     { num: '02', title: 'Drop Off Your Pet', desc: 'Our team greets your furry friend with warmth and care.', icon: 'heart' },
-    { num: '03', title: 'Enjoy Peace of Mind', desc: 'Receive updates and pick up a happy, healthy companion.', icon: 'check' },
+    { num: '03', title: 'En~joy Peace of Mind', desc: 'Receive updates and pick up a happy, healthy companion.', icon: 'check' },
   ]
 
   const avatarColor = (name) => {
@@ -391,8 +391,8 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         }
 
         .hero-image-ring {
-          width: 420px;
-          height: 420px;
+          width: 480px;
+          height: 480px;
           border-radius: 50%;
           background: linear-gradient(135deg, rgba(201,169,110,0.2), rgba(201,169,110,0.05));
           border: 2px solid rgba(201,169,110,0.15);
@@ -403,8 +403,8 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         }
 
         .hero-image-ring img {
-          width: 340px;
-          height: 340px;
+          width: 400px;
+          height: 400px;
           border-radius: 50%;
           object-fit: cover;
           border: 4px solid rgba(255,255,255,0.1);
@@ -545,7 +545,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           width: 100%;
           flex-shrink: 0;
           display: flex;
-          align-items: center;
+          align-items: stretch;
         }
 
         .landing-promo__dots {
@@ -581,7 +581,6 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         .landing-promo__image-wrap {
           flex: 0 0 42%;
           max-width: 440px;
-          min-height: 340px;
           background: var(--teal);
           display: flex;
           align-items: center;
@@ -1069,8 +1068,8 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         }
 
         .step-card__icon {
-          width: 56px;
-          height: 56px;
+          width: 76px;
+          height: 76px;
           border-radius: 50%;
           background: linear-gradient(135deg, var(--teal), var(--teal-light));
           color: var(--gold);
@@ -1425,13 +1424,13 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           }
 
           .hero-image-ring {
-            width: 320px;
-            height: 320px;
+            width: 370px;
+            height: 370px;
           }
 
           .hero-image-ring img {
-            width: 260px;
-            height: 260px;
+            width: 300px;
+            height: 300px;
           }
 
           .hero-float-card {
@@ -1480,7 +1479,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             flex: none;
             width: 100%;
             max-width: none;
-            min-height: 240px;
+            aspect-ratio: 940 / 788;
           }
 
           .landing-promo__image-wrap::after {
@@ -1503,13 +1502,13 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           }
 
           .hero-image-ring {
-            width: 260px;
-            height: 260px;
+            width: 300px;
+            height: 300px;
           }
 
           .hero-image-ring img {
-            width: 210px;
-            height: 210px;
+            width: 240px;
+            height: 240px;
           }
 
           .trust-bar__container {
@@ -1527,7 +1526,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           .landing-promo__image-wrap {
             width: 100%;
             max-width: none;
-            min-height: 200px;
+            aspect-ratio: 940 / 788;
           }
 
           .landing-promo__image-wrap::after {
@@ -1732,7 +1731,11 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                   <div className="landing-promo__content">
                     <h3 className="landing-promo__heading">{promo.heading}</h3>
                     <p className="landing-promo__text">{promo.text}</p>
-                    <button className="landing-promo__btn" onClick={() => goToPromoTarget(promo)}>
+                    <button
+                      className="landing-promo__btn"
+                      onClick={() => goToPromoTarget(promo)}
+                      {...(promo.requiresAuth ? { 'data-require-auth': 'true' } : {})}
+                    >
                       {promo.btnText}
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12" />
@@ -1948,7 +1951,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                 <div className="step-card__num">{step.num}</div>
                 <div className="step-card__icon">
                   {step.icon === 'calendar' && (
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                       <line x1="16" y1="2" x2="16" y2="6" />
                       <line x1="8" y1="2" x2="8" y2="6" />
@@ -1956,7 +1959,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                     </svg>
                   )}
                   {step.icon === 'heart' && (
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M3 10.5 12 3l9 7.5" />
                       <path d="M5 9.5V21h14V9.5" />
                       <path d="M9 21v-5.5a3 3 0 0 1 6 0V21" />
@@ -1965,7 +1968,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                     </svg>
                   )}
                   {step.icon === 'check' && (
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   )}

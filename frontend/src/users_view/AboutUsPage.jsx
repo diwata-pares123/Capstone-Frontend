@@ -388,7 +388,7 @@ const AboutUsPage = ({ scrollTarget }) => {
         .about-team__header {
           padding: 2.5rem 2.5rem 1.5rem;
           text-align: center;
-          background: linear-gradient(180deg, rgba(201,169,110,0.08) 0%, transparent 100%);
+          background: var(--cream);
         }
 
         .about-team__brand {
@@ -515,7 +515,7 @@ const AboutUsPage = ({ scrollTarget }) => {
         .about-team__visual::before {
           content: '';
           position: absolute;
-          inset: -1rem;
+          inset: -0.35rem;
           background: var(--cream);
           border-radius: var(--radius-lg);
           z-index: 0;
@@ -524,9 +524,9 @@ const AboutUsPage = ({ scrollTarget }) => {
         .about-team__image {
           position: relative;
           z-index: 1;
-          width: min(100%, 720px);
+          width: 100%;
           height: auto;
-          max-height: 420px;
+          max-height: 540px;
           object-fit: cover;
           border-radius: var(--radius-md);
           box-shadow: var(--shadow-md);

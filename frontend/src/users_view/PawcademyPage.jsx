@@ -370,8 +370,8 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
           <div className="pawcademy-hero__blob pawcademy-hero__blob--2" />
           <BackButton onClick={onSwitchToServices} />
           <div className="pawcademy-hero__content">
-            <h1 className="pawcademy-hero__title">Pet Training</h1>
-            <p className="pawcademy-hero__subtitle">Pawcademy</p>
+            <h1 className="pawcademy-hero__title">Pawcademy</h1>
+            <p className="pawcademy-hero__subtitle">Professional Pet Training</p>
           </div>
         </section>
 

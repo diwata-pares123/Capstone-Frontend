@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 const categories = [
   'All',
@@ -7,23 +8,34 @@ const categories = [
   'Pawvide Pet Food Boosters',
 ]
 
+export const shopInfo = {
+  title: 'Pawvide — Pet Store',
+  description: 'Pawsitive specializes in crafting nutritious pet food, bringing goodness to every bowl. You may also find other pet essentials in-store.',
+}
+
+export const categoryInfo = {
+  'Pawvide Fresh Pet Meals': 'Human-grade, slow-cooked pet meals made with all-natural ingredients. These provide balanced & functional nutrition for pets with different dietary needs.',
+  'Pawvide Freeze-Dried Treats': "All-natural, freeze-dried pet treats made with no additives—preserving flavor, texture, and nutrients in every bite.\n\nFrom protein-rich options to functional treats, each variant is designed for healthier snacking, training, and everyday rewards.",
+  'Pawvide Pet Food Boosters': "Sprinkle a bit of our special powdered boosters to enhance your pawbaby's nutrition.",
+}
+
 export const products = [
-  { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 360.00, originalPrice: 390.00, rating: 5, image: '/products/pawvide-rabbit.png', badge: 'Sale', category: 'Pawvide Fresh Pet Meals' },
-  { id: 2, name: "Pawvide Buffalo Pet Food 500g", price: 390.00, rating: 5, image: '/products/pawvide-buffalo.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
-  { id: 3, name: "Pawvide Salmon Pet Food 500g", price: 390.00, rating: 5, image: '/products/pawvide-salmon.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
-  { id: 4, name: "Pawvide Chicken Pet Food 500g", price: 280.00, rating: 5, image: '/products/pawvide-chicken.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
-  { id: 5, name: "Pawvide Beef and Pork Pet Food 500g", price: 280.00, rating: 5, image: '/products/pawvide-beef-pork.png', badge: 'New', category: 'Pawvide Fresh Pet Meals' },
-  { id: 6, name: "Pawvide Freeze-Dried Cat Grass Cubes 50g", price: 110.00, rating: 5, image: '/products/pawvide-cat-grass.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 7, name: "Pawvide Freeze-Dried Salmon Fillet 50g", price: 280.00, rating: 5, image: '/products/pawvide-salmon-fillet.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 8, name: "Pawvide Freeze-Dried Goat Milk Sticks 50g", price: 220.00, rating: 5, image: '/products/pawvide-goat-milk-sticks.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 9, name: "Pawvide Freeze-Dried Duck Liver 50g", price: 220.00, rating: 5, image: '/products/pawvide-duck-liver.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 10, name: "Pawvide Freeze-Dried Chicken Cubes 50g", price: 220.00, rating: 5, image: '/products/pawvide-chicken-cubes.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 11, name: "Pawvide Freeze-Dried Beef Liver 50g", price: 220.00, rating: 5, image: '/products/pawvide-beef-liver.png', badge: 'New', category: 'Pawvide Freeze-Dried Treats' },
-  { id: 12, name: "Pawvide Wheat Bran Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-wheat-bran.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
-  { id: 13, name: "Pawvide Turmeric Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-turmeric.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
-  { id: 14, name: "Pawvide Moringa Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-moringa.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
-  { id: 15, name: "Pawvide Eggshell Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-eggshell.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
-  { id: 16, name: "Pawvide Chia Seeds Booster 35g", price: 170.00, rating: 5, image: '/products/pawvide-chia-seeds.png', badge: 'New', category: 'Pawvide Pet Food Boosters' },
+  { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 360.00, originalPrice: 390.00, rating: 5, images: ['/pawvide-rabbit-500g-tub.jpg', '/pawvide-rabbit-500g-bowl.jpg', '/pawvide-rabbit-500g-tub-angled.jpg', '/pawvide-rabbit-benefits.jpg'], badge: 'Sale', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for reducing allergy symptoms and upset stomachs.\n\nRecommended for pawbabies with gastrointestinal issues, high allergen sensitivity, or weight management needs." },
+  { id: 2, name: "Pawvide Buffalo Pet Food 500g", price: 390.00, rating: 5, images: ['/pawvide-buffalo-500g-tub.jpg', '/pawvide-buffalo-500g-bowl.jpg', '/pawvide-buffalo-500g-tub-angled.jpg', '/pawvide-buffalo-benefits.jpg'], badge: 'New', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for healthier weight-loss.\n\nRecommended for pets that may be sensitive to beef and chicken." },
+  { id: 3, name: "Pawvide Salmon Pet Food 500g", price: 390.00, rating: 5, images: ['/pawvide-salmon-500g-tub.jpg', '/pawvide-salmon-500g-bowl.jpg', '/pawvide-salmon-500g-tub-angled.jpg', '/pawvide-salmon-benefits.jpg'], badge: 'New', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for reducing inflammations, improving mobility, and supporting overall heart function.\n\nRecommended for pets with heart conditions and joint swelling." },
+  { id: 4, name: "Pawvide Chicken Pet Food 500g", price: 280.00, rating: 5, images: ['/pawvide-chicken-500g-tub.jpg', '/pawvide-chicken-500g-bowl.jpg', '/pawvide-chicken-tub-angled.jpg', '/pawvide-chicken-benefits.jpg'], badge: 'New', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for improved joint health, immune system, and brain function.\n\nRecommended for pets with sensitive stomachs or that require a protein-rich diet." },
+  { id: 5, name: "Pawvide Beef and Pork Pet Food 500g", price: 280.00, rating: 5, images: ['/pawvide-beef-and-pork-500g-tub.jpg', '/pawvide-beef-and-pork-500g-bowl.jpg', '/pawvide-beef-and-pork-500g-tub-angled.jpg', '/pawvide-beef-and-pork-benefits.jpg'], badge: 'New', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for stronger muscles, boost immune system, and promote overall vitality.\n\nRecommended for picky eaters who may be allergic to chicken or fish." },
+  { id: 6, name: "Pawvide Freeze-Dried Cat Grass Cubes 50g", price: 110.00, rating: 5, images: ['/pawvide-freeze-dried-cat-grass-pouch.jpg', '/pawvide-freeze-dried-cat-grass-cubes.jpg'], badge: 'New', category: 'Pawvide Freeze-Dried Treats', description: "A nutritious, single-ingredient, all-natural snack with no additives for your cat. This fibrous treat supports overall gut health and reduces hairball buildup.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 7, name: "Pawvide Freeze-Dried Salmon Fillet 50g", price: 280.00, rating: 5, images: ['/pawvide-freeze-dried-salmon-fillet-pouch.jpg', '/pawvide-freeze-dried-salmon-fillet.jpg'], badge: 'New', category: 'Pawvide Freeze-Dried Treats', description: "A nutritious, single-ingredient, all-natural snack with no additives for your pet. This treat is rich in Omega-3, which helps reduce inflammation and promote brain function in both younger and senior pets.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 8, name: "Pawvide Freeze-Dried Goat Milk Sticks 50g", price: 220.00, rating: 5, images: ['/pawvide-freeze-dried-goat-milk-pouch.jpg', '/pawvide-freeze-dried-goat-milk.jpg'], badge: 'New', category: 'Pawvide Freeze-Dried Treats', description: "A nutritious, single-ingredient, all-natural snack with no additives for your pet. This snack has the benefits of whole milk, without the side effects.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 9, name: "Pawvide Freeze-Dried Duck Liver 50g", price: 220.00, rating: 5, images: ['/pawvide-freeze-dried-duck-liver-pouch.jpg', '/pawvide-freeze-dried-duck-liver.jpg'], badge: 'New', category: 'Pawvide Freeze-Dried Treats', description: "A nutritious, single-ingredient, all-natural snack with no additives for your pet. This snack is packed with essential amino acids, iron, and copper, which boosts their health.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 10, name: "Pawvide Freeze-Dried Chicken Cubes 50g", price: 220.00, rating: 5, images: ['/pawvide-freeze-dried-chicken-cubes-pouch.jpg', '/pawvide-freeze-dried-chicken-cubes.jpg'], badge: 'New', category: 'Pawvide Freeze-Dried Treats', description: "A nutritious, single-ingredient, all-natural snack with no additives for your pet. The crispy-soft texture can also be rehydrated with a bit of water for senior pets.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 11, name: "Pawvide Freeze-Dried Beef Liver 50g", price: 220.00, rating: 5, images: ['/pawvide-freeze-dried-beef-liver-pouch.jpg', '/pawvide-freeze-dried-beef-liver-cubes.jpg'], badge: 'New', category: 'Pawvide Freeze-Dried Treats', description: "A nutritious, single-ingredient, all-natural snack with no additives for your pet. It has a natural appetizing aroma + nutrients for supporting muscle, skin, and immune health.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 12, name: "Pawvide Wheat Bran Booster 35g", price: 170.00, rating: 5, images: ['/pawvide-wheat-bran-pouch.jpg', '/pawvide-wheat-bran.jpg'], badge: 'New', category: 'Pawvide Pet Food Boosters', description: "A nourishing topper for your pet's home-cooked feast. This booster helps with digestion and gut function.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 13, name: "Pawvide Turmeric Booster 35g", price: 170.00, rating: 5, images: ['/pawvide-turmeric-pouch.jpg', '/pawvide-turmeric.jpg'], badge: 'New', category: 'Pawvide Pet Food Boosters', description: "A nourishing topper for your pet's home-cooked feast. This booster is a natural anti-inflammatory that helps maintain joint health and the immune system.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 14, name: "Pawvide Moringa Booster 35g", price: 170.00, rating: 5, images: ['/pawvide-moringa-pouch.jpg', '/pawvide-moringa.jpg'], badge: 'New', category: 'Pawvide Pet Food Boosters', description: "A nourishing topper for your pet's home-cooked feast. This booster helps promote immune function and overall vitality.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 15, name: "Pawvide Eggshell Booster 35g", price: 170.00, rating: 5, images: ['/pawvide-eggshell-pouch.jpg', '/pawvide-eggshell.jpg'], badge: 'New', category: 'Pawvide Pet Food Boosters', description: "A nourishing topper for your pet's home-cooked feast. This booster helps promote bone density and joint function.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
+  { id: 16, name: "Pawvide Chia Seeds Booster 35g", price: 170.00, rating: 5, images: ['/pawvide-chia-seeds-pouch.jpg', '/pawvide-chia-seeds.jpg'], badge: 'New', category: 'Pawvide Pet Food Boosters', description: "A nourishing topper for your pet's home-cooked feast. This booster helps promote mobility and gut health.\n\nPlease note that this treat is not a meal substitute and should be fed in moderation." },
 ]
 
 const StarRating = ({ rating }) => (
@@ -57,12 +69,25 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
   const [showNotification, setShowNotification] = useState(false)
   const [notificationMessage, setNotificationMessage] = useState('')
   const [quantities, setQuantities] = useState({})
+  const [photoIndexes, setPhotoIndexes] = useState({})
+  const [detailProduct, setDetailProduct] = useState(null)
 
   const getQuantity = (productId) => quantities[productId] || 1
 
   const adjustQuantity = (productId, delta) => {
     setQuantities((prev) => {
       const next = Math.max(1, (prev[productId] || 1) + delta)
+      return { ...prev, [productId]: next }
+    })
+  }
+
+  const getPhotoIndex = (productId) => photoIndexes[productId] || 0
+
+  const changePhoto = (e, productId, photoCount, delta) => {
+    e.stopPropagation()
+    setPhotoIndexes((prev) => {
+      const current = prev[productId] || 0
+      const next = (current + delta + photoCount) % photoCount
       return { ...prev, [productId]: next }
     })
   }
@@ -506,6 +531,29 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           min-width: 0;
         }
 
+        .category-info {
+          background: var(--white);
+          border: 1px solid rgba(0,0,0,0.04);
+          border-radius: var(--radius-lg);
+          padding: 1.5rem 1.75rem;
+          margin-bottom: 1.5rem;
+          box-shadow: var(--shadow-sm);
+        }
+
+        .category-info__title {
+          font-size: 1.15rem;
+          font-weight: 800;
+          color: var(--teal);
+          margin-bottom: 0.5rem;
+        }
+
+        .category-info__text {
+          font-size: 0.92rem;
+          color: var(--text-light);
+          line-height: 1.6;
+          white-space: pre-line;
+        }
+
         .products-meta {
           display: flex;
           align-items: center;
@@ -618,6 +666,58 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
 
         .product-card:hover .product-card__image-wrap img {
           transform: scale(1.08);
+        }
+
+        .product-card__photo-nav {
+          position: absolute;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          border: none;
+          background: rgba(255,255,255,0.85);
+          color: var(--teal);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          box-shadow: var(--shadow-sm);
+          opacity: 0;
+          transition: all 0.25s ease;
+          z-index: 2;
+        }
+
+        .product-card__image-wrap:hover .product-card__photo-nav {
+          opacity: 1;
+        }
+
+        .product-card__photo-nav:hover {
+          background: var(--white);
+          transform: translateY(-50%) scale(1.1);
+        }
+
+        .product-card__photo-nav--prev {
+          left: 0.5rem;
+        }
+
+        .product-card__photo-nav--next {
+          right: 0.5rem;
+        }
+
+        .product-card__photo-count {
+          position: absolute;
+          bottom: 0.6rem;
+          left: 50%;
+          transform: translateX(-50%);
+          background: rgba(0,0,0,0.55);
+          color: var(--white);
+          font-size: 0.7rem;
+          font-weight: 700;
+          padding: 0.2rem 0.6rem;
+          border-radius: 999px;
+          z-index: 2;
+          letter-spacing: 0.3px;
         }
 
         .product-card__placeholder {
@@ -809,6 +909,113 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           margin-bottom: 0.5rem;
         }
 
+        .product-modal-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(6, 29, 30, 0.6);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 2000;
+          padding: 1.5rem;
+        }
+
+        .product-modal {
+          background: var(--white);
+          border-radius: var(--radius-lg);
+          max-width: 860px;
+          width: 100%;
+          max-height: 90vh;
+          overflow-y: auto;
+          display: flex;
+          position: relative;
+          box-shadow: var(--shadow-lg);
+        }
+
+        .product-modal__close {
+          position: absolute;
+          top: 1rem;
+          right: 1rem;
+          width: 36px;
+          height: 36px;
+          border-radius: 50%;
+          border: none;
+          background: var(--cream);
+          color: var(--teal);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          z-index: 2;
+          transition: all 0.2s;
+        }
+
+        .product-modal__close:hover {
+          background: rgba(11,60,63,0.1);
+        }
+
+        .product-modal__gallery {
+          flex: 0 0 45%;
+          position: relative;
+          background: linear-gradient(135deg, #f8f8f8, #f0f0f0);
+          aspect-ratio: 1 / 1;
+        }
+
+        .product-modal__gallery img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+
+        .product-modal__body {
+          flex: 1;
+          padding: 2rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+          min-width: 0;
+        }
+
+        .product-modal__category {
+          font-size: 0.75rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          color: var(--gold);
+        }
+
+        .product-modal__name {
+          font-size: 1.4rem;
+          font-weight: 800;
+          color: var(--teal);
+          line-height: 1.3;
+        }
+
+        .product-modal__desc {
+          font-size: 0.95rem;
+          color: var(--text-light);
+          line-height: 1.7;
+          white-space: pre-line;
+          margin: 0.25rem 0 0.5rem;
+        }
+
+        @media (max-width: 640px) {
+          .product-modal {
+            flex-direction: column;
+            max-height: 95vh;
+          }
+
+          .product-modal__gallery {
+            flex: none;
+            width: 100%;
+          }
+
+          .product-modal__body {
+            padding: 1.5rem;
+          }
+        }
+
         @media (max-width: 1100px) {
           .shop-layout {
             flex-direction: column;
@@ -836,6 +1043,10 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
         }
 
         @media (max-width: 768px) {
+          .product-card__photo-nav {
+            opacity: 1;
+          }
+
           .shop-content {
             padding: 2rem 1.5rem 3rem;
           }
@@ -1000,6 +1211,16 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           </aside>
 
             <div className="products-area">
+              {!showWishlist && (
+                <div className="category-info">
+                  <h2 className="category-info__title">
+                    {activeCategory === 'All' ? shopInfo.title : activeCategory}
+                  </h2>
+                  <p className="category-info__text">
+                    {activeCategory === 'All' ? shopInfo.description : categoryInfo[activeCategory]}
+                  </p>
+                </div>
+              )}
               <div className="products-meta">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                   <p className="products-count">
@@ -1050,7 +1271,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                       </button>
                     ))}
                     <button className="filter-chip filter-chip--clear" onClick={clearAll}>
-                      Clear all
+                      Clear All
                     </button>
                   </div>
                 )}
@@ -1063,11 +1284,20 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                 </div>
               ) : (
                 <div className="products-grid">
-                  {productsToDisplay.map((product, idx) => (
-                    <div key={product.id} className={`product-card reveal reveal-delay-${(idx % 3) + 1}`} ref={addToRefs}>
+                  {productsToDisplay.map((product, idx) => {
+                    const photos = product.images && product.images.length ? product.images : [product.image]
+                    const photoIndex = getPhotoIndex(product.id) % photos.length
+                    return (
+                    <div
+                      key={product.id}
+                      className={`product-card reveal reveal-delay-${(idx % 3) + 1}`}
+                      ref={addToRefs}
+                      onClick={() => setDetailProduct(product)}
+                      style={{ cursor: 'pointer' }}
+                    >
                       <div className="product-card__image-wrap">
                         <img
-                          src={product.image}
+                          src={photos[photoIndex]}
                           alt={product.name}
                           onError={(e) => {
                             e.target.style.display = 'none'
@@ -1081,6 +1311,27 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                             <circle cx="12" cy="7" r="4" />
                           </svg>
                         </div>
+                        {photos.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              className="product-card__photo-nav product-card__photo-nav--prev"
+                              onClick={(e) => changePhoto(e, product.id, photos.length, -1)}
+                              aria-label="Previous photo"
+                            >
+                              <ChevronLeft size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              className="product-card__photo-nav product-card__photo-nav--next"
+                              onClick={(e) => changePhoto(e, product.id, photos.length, 1)}
+                              aria-label="Next photo"
+                            >
+                              <ChevronRight size={16} />
+                            </button>
+                            <span className="product-card__photo-count">{photoIndex + 1} / {photos.length}</span>
+                          </>
+                        )}
                         {product.badge && (
                           <span className={`product-card__badge product-card__badge--${product.badge.toLowerCase()}`}>
                             {product.badge}
@@ -1101,7 +1352,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                           <button
                             type="button"
                             className="product-card__qty-btn"
-                            onClick={() => adjustQuantity(product.id, -1)}
+                            onClick={(e) => { e.stopPropagation(); adjustQuantity(product.id, -1) }}
                             disabled={getQuantity(product.id) <= 1}
                             aria-label="Decrease quantity"
                           >
@@ -1111,7 +1362,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                           <button
                             type="button"
                             className="product-card__qty-btn"
-                            onClick={() => adjustQuantity(product.id, 1)}
+                            onClick={(e) => { e.stopPropagation(); adjustQuantity(product.id, 1) }}
                             aria-label="Increase quantity"
                           >
                             +
@@ -1120,14 +1371,16 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                         <div className="product-card__actions">
                           <button
                             className="product-card__btn"
-                            onClick={() => handleAddToCart(product)}
+                            onClick={(e) => { e.stopPropagation(); handleAddToCart(product) }}
+                            data-require-auth="true"
                           >
                             Add to Cart
                           </button>
                           <button
                             className={`product-card__wishlist ${wishlist.has(product.id) ? 'product-card__wishlist--active' : ''}`}
-                            onClick={() => onToggleWishlist(product.id)}
+                            onClick={(e) => { e.stopPropagation(); onToggleWishlist(product.id) }}
                             aria-label="Add to wishlist"
+                            data-require-auth="true"
                           >
                             <svg width="18" height="18" viewBox="0 0 24 24" fill={wishlist.has(product.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                               <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
@@ -1136,7 +1389,8 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                         </div>
                       </div>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>
@@ -1168,6 +1422,102 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
             {notificationMessage}
           </div>
         )}
+
+        {detailProduct && (() => {
+          const photos = detailProduct.images && detailProduct.images.length ? detailProduct.images : [detailProduct.image]
+          const photoIndex = getPhotoIndex(detailProduct.id) % photos.length
+          return (
+            <div className="product-modal-overlay" onClick={() => setDetailProduct(null)}>
+              <div className="product-modal" onClick={(e) => e.stopPropagation()}>
+                <button className="product-modal__close" onClick={() => setDetailProduct(null)} aria-label="Close">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+                <div className="product-modal__gallery">
+                  <img src={photos[photoIndex]} alt={detailProduct.name} />
+                  {photos.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="product-card__photo-nav product-card__photo-nav--prev"
+                        style={{ opacity: 1 }}
+                        onClick={(e) => changePhoto(e, detailProduct.id, photos.length, -1)}
+                        aria-label="Previous photo"
+                      >
+                        <ChevronLeft size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="product-card__photo-nav product-card__photo-nav--next"
+                        style={{ opacity: 1 }}
+                        onClick={(e) => changePhoto(e, detailProduct.id, photos.length, 1)}
+                        aria-label="Next photo"
+                      >
+                        <ChevronRight size={16} />
+                      </button>
+                      <span className="product-card__photo-count">{photoIndex + 1} / {photos.length}</span>
+                    </>
+                  )}
+                </div>
+                <div className="product-modal__body">
+                  <span className="product-modal__category">{detailProduct.category}</span>
+                  <h2 className="product-modal__name">{detailProduct.name}</h2>
+                  <StarRating rating={detailProduct.rating} />
+                  <span className="product-card__price">
+                    {detailProduct.originalPrice && detailProduct.originalPrice > detailProduct.price && (
+                      <span className="product-card__price--original">₱{detailProduct.originalPrice.toFixed(2)}</span>
+                    )}
+                    ₱{detailProduct.price.toFixed(2)}
+                  </span>
+                  {detailProduct.description && (
+                    <p className="product-modal__desc">{detailProduct.description}</p>
+                  )}
+                  <div className="product-card__qty">
+                    <button
+                      type="button"
+                      className="product-card__qty-btn"
+                      onClick={() => adjustQuantity(detailProduct.id, -1)}
+                      disabled={getQuantity(detailProduct.id) <= 1}
+                      aria-label="Decrease quantity"
+                    >
+                      −
+                    </button>
+                    <span className="product-card__qty-value">{getQuantity(detailProduct.id)}</span>
+                    <button
+                      type="button"
+                      className="product-card__qty-btn"
+                      onClick={() => adjustQuantity(detailProduct.id, 1)}
+                      aria-label="Increase quantity"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <div className="product-card__actions">
+                    <button
+                      className="product-card__btn"
+                      onClick={() => handleAddToCart(detailProduct)}
+                      data-require-auth="true"
+                    >
+                      Add to Cart
+                    </button>
+                    <button
+                      className={`product-card__wishlist ${wishlist.has(detailProduct.id) ? 'product-card__wishlist--active' : ''}`}
+                      onClick={() => onToggleWishlist(detailProduct.id)}
+                      aria-label="Add to wishlist"
+                      data-require-auth="true"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill={wishlist.has(detailProduct.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )
+        })()}
       </div>
     </>
   )

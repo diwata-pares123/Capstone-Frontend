@@ -1,55 +1,45 @@
 import { useState, useEffect } from 'react'
 
-const STORAGE_KEY = 'pawsitive-promotions'
+const STORAGE_KEY = 'pawsitive-promotions-v6'
 
 export const defaultPromotions = [
   {
-    image: '/promo.png',
-    alt: 'Grand Opening',
-    heading: 'HEADS UP, PAWRENTS!',
-    text: "Paw's Up! The Wait is Over! Celebrate our Grand Opening with exclusive deals, paw casting, and new learnings — an unforgettable day your furry family can't miss!",
-    btnText: 'Learn More',
-    services: ['pawlor', 'pawtel'],
+    image: '/opening.jpg',
+    alt: 'Grand Opening Celebration',
+    heading: "PAW'S UP! IT'S OUR GRAND OPENING!",
+    text: "Celebrate with us! Exclusive deals, paw casting, new learnings, and a grand opening you can't miss — 09.28.2025, 9:00 AM to 12:00 NN.",
+    btnText: 'See Services',
+    services: [],
+    requiresAuth: false,
   },
   {
-    image: '/promo2.png',
-    alt: 'Summer Grooming Sale',
-    heading: 'Summer Glow-Up!',
-    text: 'Beat the heat with our Summer Grooming Package — 20% off full spa treatments for dogs and cats all season long!',
+    image: '/2days.jpg',
+    alt: "Let's Pawty Countdown",
+    heading: "LET'S PAWTY!",
+    text: "The countdown is on! Don't just hear about it, be part of it — mark your calendars for 09.28.2025, 9:00 AM to 12:00 NN.",
+    btnText: 'See Services',
+    services: [],
+    requiresAuth: false,
+  },
+  {
+    image: '/training.jpg',
+    alt: 'Pawsitive Pet Training by Paw Print Academy',
+    heading: 'PAWSITIVE PET TRAINING',
+    text: 'Building better behavior with love, patience, and positive vibes! Let our Paw Print Academy trainers turn your furbaby into their best-behaved self, one paw-sitive step at a time.',
     btnText: 'Book Now',
-    services: ['pawlor'],
+    services: ['pawcademy'],
+    requiresAuth: false,
   },
   {
-    image: '/promo3.png',
-    alt: 'Referral Rewards',
-    heading: 'REFER & REWARD!',
-    text: 'Invite a fellow pawrent and you both get ₱500 off your next visit. The more friends, the more savings!',
-    btnText: 'Invite Friends',
-    services: ['shop', 'pawtel'],
-  },
-  {
-    image: '/promo4.png',
-    alt: 'Pawtel Weekend Stay',
-    heading: 'WEEKEND PAW-CATION!',
-    text: 'Leave your worries behind! Enjoy a free wellness check with every 2-night stay at Pawtel this month.',
-    btnText: 'Reserve a Room',
-    services: ['pawtel'],
+    image: '/details.jpg',
+    alt: 'Pawsitive Services Overview',
+    heading: 'THE ULTI-MUTT PLACE FOR YOUR FURRY FRIENDS!',
+    text: 'Vet consultation, grooming & hygiene, pet hotel, pet training, and pet essentials — everything your furbaby needs, all in one pawsitively amazing place.',
+    btnText: 'See Services',
+    services: [],
+    requiresAuth: false,
   },
 ]
-
-// Older saved promotions may still carry headings from before punctuation was added.
-// Reconcile those against the current defaults so every view stays in sync.
-const legacyHeadingFixes = {
-  'heads up, pawrents': 'HEADS UP, PAWRENTS!',
-  'refer & reward': 'REFER & REWARD!',
-  'weekend paw-cation': 'WEEKEND PAW-CATION!',
-}
-
-const reconcileHeading = (heading) => {
-  const normalized = (heading || '').trim().toLowerCase().replace(/['!]/g, '')
-  const fixed = legacyHeadingFixes[normalized]
-  return fixed || heading
-}
 
 const loadPromotions = () => {
   if (typeof window === 'undefined') return defaultPromotions
@@ -58,7 +48,7 @@ const loadPromotions = () => {
     if (!stored) return defaultPromotions
     const parsed = JSON.parse(stored)
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed.map((promo) => ({ ...promo, heading: reconcileHeading(promo.heading) }))
+      return parsed
     }
     return defaultPromotions
   } catch (err) {

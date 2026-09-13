@@ -2,6 +2,22 @@ import { useState } from 'react'
 
 const DELIVERY_FEE = 50
 
+const SERVICE_IMAGES = {
+  'Pet Hotel': '/pethotel.png',
+  'Pet Daycare': '/petdaycare.png',
+  'Pet Grooming': '/petgrooming.png',
+  'Pet Training': '/pettraining.png',
+  'Vet Consultation': '/vetconsultation.png',
+}
+
+const isServiceItem = (item) => item.category === 'Service'
+
+const getItemImage = (item) => {
+  if (item.images && item.images.length > 0) return item.images[0]
+  if (isServiceItem(item)) return SERVICE_IMAGES[item.name.replace(/ Booking$/, '')]
+  return null
+}
+
 const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToCheckout, cartItems = [], onRemoveFromCart, onUpdateQuantity }) => {
   const [deliveryMethod, setDeliveryMethod] = useState('delivery')
 
@@ -173,18 +189,53 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
         .cart-item__icon {
           width: 48px;
           height: 48px;
+          flex-shrink: 0;
           background: linear-gradient(135deg, rgba(201,169,110,0.12), rgba(201,169,110,0.05));
           border-radius: var(--radius-sm);
           display: flex;
           align-items: center;
           justify-content: center;
           color: var(--gold);
+          overflow: hidden;
+        }
+
+        .cart-item__icon img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+
+        .cart-item__name-row {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
         }
 
         .cart-item__name {
           font-size: 1.05rem;
           font-weight: 700;
           color: var(--text);
+        }
+
+        .cart-item__badge {
+          font-size: 0.7rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.4px;
+          padding: 0.15rem 0.55rem;
+          border-radius: 999px;
+          flex-shrink: 0;
+        }
+
+        .cart-item__badge--product {
+          background: rgba(11,60,63,0.08);
+          color: var(--teal);
+        }
+
+        .cart-item__badge--service {
+          background: rgba(201,169,110,0.18);
+          color: #8a6d3b;
         }
 
         .cart-item__qty-control {
@@ -429,14 +480,34 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                 <div key={idx} className="cart-item">
                   <div className="cart-item__info">
                     <div className="cart-item__icon">
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                        <path d="M3 6h18" />
-                        <path d="M16 10a4 4 0 0 1-8 0" />
-                      </svg>
+                      {getItemImage(item) ? (
+                        <img
+                          src={getItemImage(item)}
+                          alt={item.name}
+                          onError={(e) => { e.target.style.display = 'none' }}
+                        />
+                      ) : isServiceItem(item) ? (
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="4" width="18" height="18" rx="2" />
+                          <line x1="16" y1="2" x2="16" y2="6" />
+                          <line x1="8" y1="2" x2="8" y2="6" />
+                          <line x1="3" y1="10" x2="21" y2="10" />
+                        </svg>
+                      ) : (
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                          <path d="M3 6h18" />
+                          <path d="M16 10a4 4 0 0 1-8 0" />
+                        </svg>
+                      )}
                     </div>
                     <div>
-                      <p className="cart-item__name">{item.name}</p>
+                      <div className="cart-item__name-row">
+                        <p className="cart-item__name">{item.name}</p>
+                        <span className={`cart-item__badge ${isServiceItem(item) ? 'cart-item__badge--service' : 'cart-item__badge--product'}`}>
+                          {isServiceItem(item) ? 'Service' : 'Product'}
+                        </span>
+                      </div>
                       <div className="cart-item__qty-control">
                         <button
                           type="button"
