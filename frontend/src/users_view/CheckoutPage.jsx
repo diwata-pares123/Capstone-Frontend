@@ -1,31 +1,31 @@
-import { useState, useMemo, useEffect } from 'react'
-import { Check, ClipboardList, Package, ShoppingCart } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { Check, ClipboardList, Package, ShoppingCart, CreditCard } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import BackButton from '../components/BackButton.jsx'
 
-const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onContinueShopping }) => {
-  const [deliveryMethod, setDeliveryMethod] = useState('delivery')
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const CheckoutPage = ({ cartItems = [], userName = '', userEmail = '', userPhone = '', deliveryMethod = 'pickup', onBack, onPlaceOrder, onContinueShopping, onViewOrders }) => {
+  const [paymentMethod, setPaymentMethod] = useState('cash')
   const [formData, setFormData] = useState({
     fullName: userName || '',
-    phone: '',
-    email: '',
+    phone: (userPhone || '').replace(/\D/g, '').slice(0, 11),
+    email: userEmail || '',
     address: '',
     city: '',
     zip: '',
     notes: '',
+    cardName: userName || '',
+    cardNumber: '',
+    cardExpiry: '',
+    cardCvv: '',
+    gcashNumber: (userPhone || '').replace(/\D/g, '').slice(0, 11),
   })
+  const [fieldErrors, setFieldErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
-  const [orderId, setOrderId] = useState(null)
-
-  const hasProducts = cartItems.some((item) => item.category !== 'Service')
-  const hasServices = cartItems.some((item) => item.category === 'Service')
-
-  useEffect(() => {
-    if (!hasProducts && hasServices && deliveryMethod === 'delivery') {
-      setDeliveryMethod('pickup')
-    }
-  }, [hasProducts, hasServices, deliveryMethod])
+  const [placedOrder, setPlacedOrder] = useState(null)
 
   const subtotal = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
@@ -37,20 +37,60 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
 
   const isServiceItem = (item) => item.category === 'Service'
 
-  const isFormValid = () => {
-    const { fullName, phone, email, address, city, zip } = formData
-    if (!fullName.trim() || !phone.trim() || !email.trim()) return false
+  // Excludes email on purpose: the button stays clickable when only the email is
+  // invalid so handlePlaceOrder can show an inline error instead of a silent disable.
+  const isNonEmailFormValid = () => {
+    const { fullName, phone, address, city, zip, cardName, cardNumber, cardExpiry, cardCvv, gcashNumber } = formData
+    if (!fullName.trim() || !phone.trim()) return false
     if (deliveryMethod === 'delivery' && (!address.trim() || !city.trim() || !zip.trim())) return false
+    if (paymentMethod === 'card') {
+      if (!cardName.trim() || cardNumber.length !== 16 || cardCvv.length < 3) return false
+      if (!/^\d{2}\/\d{2}$/.test(cardExpiry)) return false
+    }
+    if (paymentMethod === 'gcash' && gcashNumber.length !== 11) return false
     return true
   }
 
   const handleChange = (e) => {
     const { name, value } = e.target
+    if (name === 'phone' || name === 'gcashNumber') {
+      setFormData((prev) => ({ ...prev, [name]: value.replace(/\D/g, '').slice(0, 11) }))
+      return
+    }
+    if (name === 'zip') {
+      setFormData((prev) => ({ ...prev, zip: value.replace(/\D/g, '').slice(0, 4) }))
+      return
+    }
+    if (name === 'cardNumber') {
+      setFormData((prev) => ({ ...prev, cardNumber: value.replace(/\D/g, '').slice(0, 16) }))
+      return
+    }
+    if (name === 'cardCvv') {
+      setFormData((prev) => ({ ...prev, cardCvv: value.replace(/\D/g, '').slice(0, 4) }))
+      return
+    }
+    if (name === 'cardExpiry') {
+      const digits = value.replace(/\D/g, '').slice(0, 4)
+      const formatted = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
+      setFormData((prev) => ({ ...prev, cardExpiry: formatted }))
+      return
+    }
     setFormData((prev) => ({ ...prev, [name]: value }))
+    if (name === 'email' && fieldErrors.email) {
+      setFieldErrors((prev) => ({ ...prev, email: '' }))
+    }
   }
 
   const handlePlaceOrder = () => {
-    if (!isFormValid()) return
+    if (!formData.email.trim()) {
+      setFieldErrors((prev) => ({ ...prev, email: 'Email address is required.' }))
+      return
+    }
+    if (!EMAIL_REGEX.test(formData.email.trim())) {
+      setFieldErrors((prev) => ({ ...prev, email: 'Enter a valid email address.' }))
+      return
+    }
+    if (!isNonEmailFormValid()) return
     setShowConfirm(true)
   }
 
@@ -58,18 +98,20 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
     setShowConfirm(false)
     setIsSubmitting(true)
     const id = `ORD-${Date.now()}`
-    setOrderId(id)
+    const order = {
+      id,
+      items: [...cartItems],
+      formData,
+      deliveryMethod,
+      paymentMethod,
+      subtotal,
+      deliveryFee,
+      total,
+    }
 
     setTimeout(() => {
-      onPlaceOrder({
-        id,
-        items: [...cartItems],
-        formData,
-        deliveryMethod,
-        subtotal,
-        deliveryFee,
-        total,
-      })
+      onPlaceOrder(order)
+      setPlacedOrder(order)
       setIsSubmitting(false)
       setShowSuccess(true)
     }, 800)
@@ -196,13 +238,11 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
         }
 
         .checkout-content {
-          max-width: 1100px;
+          max-width: 700px;
           margin: 0 auto;
           padding: 3rem 2rem 4rem;
-          display: grid;
-          grid-template-columns: 1.2fr 0.8fr;
-          gap: 2rem;
-          align-items: start;
+          display: flex;
+          flex-direction: column;
         }
 
         .checkout-card {
@@ -316,6 +356,20 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
           gap: 0.4rem;
         }
 
+        .checkout-form__group--payment {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+          margin-top: 1.25rem;
+          padding-top: 1.25rem;
+          border-top: 1px solid rgba(0,0,0,0.06);
+        }
+
+        .checkout-form__field-hint {
+          font-size: 0.8rem;
+          color: var(--text-light);
+        }
+
         .checkout-form__label {
           font-size: 0.9rem;
           font-weight: 600;
@@ -346,10 +400,30 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
           min-height: 80px;
         }
 
-        .checkout-summary {
-          position: sticky;
-          top: 2rem;
+        .checkout-form__required {
+          color: #e74c3c;
         }
+
+        .checkout-form__input--error {
+          border-color: #e74c3c;
+        }
+
+        .checkout-form__error {
+          display: block;
+          font-size: 0.8rem;
+          color: #e74c3c;
+          margin-top: 0.2rem;
+        }
+
+        .checkout-form__static {
+          padding: 0.85rem 1rem;
+          border: 1.5px solid rgba(0,0,0,0.1);
+          border-radius: var(--radius-sm);
+          background: var(--cream);
+          color: var(--text);
+          font-size: 0.95rem;
+        }
+
 
         .checkout-summary__row {
           display: flex;
@@ -365,6 +439,11 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
           border-top: 2px solid var(--teal);
           margin-top: 0.75rem;
           padding-top: 1rem;
+        }
+
+        .checkout-summary__total-value {
+          font-weight: 900;
+          font-size: 1.4rem;
         }
 
         .checkout-options {
@@ -437,6 +516,24 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
           color: var(--teal);
         }
 
+        .checkout-btn--place-order {
+          display: flex;
+          width: auto;
+          min-width: 240px;
+          margin: 0.5rem auto 0;
+          background: #4caf7f;
+          color: var(--white);
+          box-shadow: 0 8px 24px rgba(76, 175, 127, 0.3);
+        }
+
+        .checkout-btn--place-order:hover { background: #2e7d52; box-shadow: 0 12px 30px rgba(76, 175, 127, 0.35); }
+
+        .checkout-btn--place-order:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+          transform: none;
+        }
+
         .checkout-empty {
           text-align: center;
           padding: 4rem 2rem;
@@ -468,6 +565,7 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
         }
 
         .success-card {
+          position: relative;
           background: var(--white);
           border-radius: var(--radius-lg);
           padding: 2.5rem;
@@ -475,6 +573,29 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
           width: 100%;
           text-align: center;
           box-shadow: var(--shadow-lg);
+        }
+
+        .success-card__close {
+          position: absolute;
+          top: 1rem;
+          right: 1rem;
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          border: none;
+          background: var(--cream);
+          color: var(--text-light);
+          font-size: 0.9rem;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: all 0.2s;
+        }
+
+        .success-card__close:hover {
+          background: rgba(0,0,0,0.08);
+          color: var(--text);
         }
 
         .success-card__icon {
@@ -520,12 +641,22 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
 
         .success-card__order-row:last-child { margin-bottom: 0; }
 
+        .success-card__order-row--total {
+          padding-top: 0.5rem;
+          margin-top: 0.15rem;
+          border-top: 1px solid rgba(0,0,0,0.08);
+          font-size: 1.05rem;
+        }
+
+        .success-card__order-row--total strong {
+          color: var(--teal);
+          font-size: 1.15rem;
+        }
+
         @media (max-width: 768px) {
           .checkout-content {
-            grid-template-columns: 1fr;
             padding: 2rem 1.5rem 3rem;
           }
-          .checkout-summary { position: static; }
           .checkout-hero__title { font-size: 2.4rem; }
           .checkout-card { padding: 1.5rem; }
           .checkout-form__row { grid-template-columns: 1fr; }
@@ -538,6 +669,7 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
             <div className="checkout-hero__blob checkout-hero__blob--1" />
             <div className="checkout-hero__blob checkout-hero__blob--2" />
           </div>
+          <BackButton onClick={onBack} />
           <div className="checkout-hero__content">
             <div className="checkout-hero__label">Secure Checkout</div>
             <h1 className="checkout-hero__title">Complete Your <span>Order</span></h1>
@@ -547,7 +679,7 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
 
         <main className="checkout-content">
           {cartItems.length === 0 ? (
-            <div className="checkout-card" style={{ gridColumn: '1 / -1' }}>
+            <div className="checkout-card">
               <div className="checkout-empty">
                 <div className="checkout-empty__title">Your cart is empty</div>
                 <p>Add items to your cart before checking out.</p>
@@ -558,144 +690,258 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
             </div>
           ) : (
             <>
-              <div>
-                <div className="checkout-card">
-                  <div className="checkout-card__title"><ShoppingCart size={20} /> Order Items</div>
-                  {cartItems.map((item) => (
-                    <div key={item.id} className="checkout-item">
-                      <div className="checkout-item__info">
-                        <div className="checkout-item__icon">
-                          {isServiceItem(item) ? (
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                              <line x1="16" y1="2" x2="16" y2="6" />
-                              <line x1="8" y1="2" x2="8" y2="6" />
-                              <line x1="3" y1="10" x2="21" y2="10" />
-                            </svg>
-                          ) : item.images && item.images.length > 0 ? (
-                            <img
-                              src={item.images[0]}
-                              alt={item.name}
-                              onError={(e) => { e.target.style.display = 'none' }}
-                            />
-                          ) : (
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                              <path d="M3 6h18" />
-                              <path d="M16 10a4 4 0 0 1-8 0" />
-                            </svg>
-                          )}
-                        </div>
-                        <div>
-                          <p className="checkout-item__name">{item.name}</p>
-                          <p className="checkout-item__meta">
-                            <span className="checkout-item__badge">
-                              {isServiceItem(item) ? 'Service' : 'Product'}
-                            </span>
-                            <span>Qty: {item.quantity} × ₱{item.price.toFixed(2)}</span>
-                          </p>
-                        </div>
-                      </div>
-                      <span className="checkout-item__price">₱{(item.price * item.quantity).toFixed(2)}</span>
+              <div className="checkout-card">
+                <div className="checkout-card__title"><Package size={20} /> Customer Details</div>
+                <form className="checkout-form" onSubmit={(e) => e.preventDefault()}>
+                  <div className="checkout-form__row">
+                    <div className="checkout-form__group">
+                      <label className="checkout-form__label">Full Name <span className="checkout-form__required">*</span></label>
+                      <input className="checkout-form__input" type="text" name="fullName" value={formData.fullName} onChange={handleChange} required />
                     </div>
-                  ))}
-                </div>
+                    <div className="checkout-form__group">
+                      <label className="checkout-form__label">Phone Number <span className="checkout-form__required">*</span></label>
+                      <input
+                        className="checkout-form__input"
+                        type="tel"
+                        inputMode="numeric"
+                        name="phone"
+                        value={formData.phone}
+                        onChange={handleChange}
+                        placeholder="09XXXXXXXXX"
+                        maxLength={11}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="checkout-form__group">
+                    <label className="checkout-form__label">Email Address <span className="checkout-form__required">*</span></label>
+                    <input
+                      className={`checkout-form__input${fieldErrors.email ? ' checkout-form__input--error' : ''}`}
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      placeholder="you@example.com"
+                      required
+                    />
+                    {fieldErrors.email && <span className="checkout-form__error">{fieldErrors.email}</span>}
+                  </div>
 
-                <div className="checkout-card">
-                  <div className="checkout-card__title"><Package size={20} /> Customer Details</div>
-                  <form className="checkout-form" onSubmit={(e) => e.preventDefault()}>
-                    <div className="checkout-form__row">
+                  <div className="checkout-form__group">
+                    <label className="checkout-form__label">Delivery Method</label>
+                    <p className="checkout-form__static">{deliveryMethod === 'delivery' ? 'Delivery (₱50)' : 'Pickup (Free)'}</p>
+                  </div>
+
+                  {deliveryMethod === 'delivery' && (
+                    <>
                       <div className="checkout-form__group">
-                        <label className="checkout-form__label">Full Name *</label>
-                        <input className="checkout-form__input" type="text" name="fullName" value={formData.fullName} onChange={handleChange} placeholder="Juan Dela Cruz" required />
+                        <label className="checkout-form__label">Street Address <span className="checkout-form__required">*</span></label>
+                        <input className="checkout-form__input" type="text" name="address" value={formData.address} onChange={handleChange} placeholder="123 Main Street" required />
                       </div>
-                      <div className="checkout-form__group">
-                        <label className="checkout-form__label">Phone Number *</label>
-                        <input className="checkout-form__input" type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="09XXXXXXXXX" required />
-                      </div>
-                    </div>
-                    <div className="checkout-form__group">
-                      <label className="checkout-form__label">Email Address *</label>
-                      <input className="checkout-form__input" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="you@example.com" required />
-                    </div>
-                    {deliveryMethod === 'delivery' && (
-                      <>
+                      <div className="checkout-form__row">
                         <div className="checkout-form__group">
-                          <label className="checkout-form__label">Street Address *</label>
-                          <input className="checkout-form__input" type="text" name="address" value={formData.address} onChange={handleChange} placeholder="123 Main Street" required />
+                          <label className="checkout-form__label">City <span className="checkout-form__required">*</span></label>
+                          <input className="checkout-form__input" type="text" name="city" value={formData.city} onChange={handleChange} placeholder="Manila" required />
                         </div>
-                        <div className="checkout-form__row">
-                          <div className="checkout-form__group">
-                            <label className="checkout-form__label">City *</label>
-                            <input className="checkout-form__input" type="text" name="city" value={formData.city} onChange={handleChange} placeholder="Manila" required />
-                          </div>
-                          <div className="checkout-form__group">
-                            <label className="checkout-form__label">ZIP Code *</label>
-                            <input className="checkout-form__input" type="text" name="zip" value={formData.zip} onChange={handleChange} placeholder="1000" required />
-                          </div>
+                        <div className="checkout-form__group">
+                          <label className="checkout-form__label">ZIP Code <span className="checkout-form__required">*</span></label>
+                          <input
+                            className="checkout-form__input"
+                            type="text"
+                            inputMode="numeric"
+                            name="zip"
+                            value={formData.zip}
+                            onChange={handleChange}
+                            placeholder="1000"
+                            maxLength={4}
+                            required
+                          />
                         </div>
-                      </>
-                    )}
-                    <div className="checkout-form__group">
-                      <label className="checkout-form__label">Order Notes (optional)</label>
-                      <textarea className="checkout-form__textarea" name="notes" value={formData.notes} onChange={handleChange} placeholder="Any special instructions..." />
-                    </div>
-                  </form>
-                </div>
+                      </div>
+                    </>
+                  )}
+                  <div className="checkout-form__group">
+                    <label className="checkout-form__label">Order Notes (optional)</label>
+                    <textarea className="checkout-form__textarea" name="notes" value={formData.notes} onChange={handleChange} placeholder="Any special instructions..." />
+                  </div>
+                </form>
               </div>
 
-              <div className="checkout-summary">
-                <div className="checkout-card">
-                  <div className="checkout-card__title"><ClipboardList size={20} /> Order Summary</div>
+              <div className="checkout-card">
+                <div className="checkout-card__title"><ShoppingCart size={20} /> Order Items</div>
+                {cartItems.map((item) => (
+                  <div key={item.id} className="checkout-item">
+                    <div className="checkout-item__info">
+                      <div className="checkout-item__icon">
+                        {isServiceItem(item) ? (
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                            <line x1="16" y1="2" x2="16" y2="6" />
+                            <line x1="8" y1="2" x2="8" y2="6" />
+                            <line x1="3" y1="10" x2="21" y2="10" />
+                          </svg>
+                        ) : item.images && item.images.length > 0 ? (
+                          <img
+                            src={item.images[0]}
+                            alt={item.name}
+                            onError={(e) => { e.target.style.display = 'none' }}
+                          />
+                        ) : (
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                            <path d="M3 6h18" />
+                            <path d="M16 10a4 4 0 0 1-8 0" />
+                          </svg>
+                        )}
+                      </div>
+                      <div>
+                        <p className="checkout-item__name">{item.name}</p>
+                        <p className="checkout-item__meta">
+                          <span className="checkout-item__badge">
+                            {isServiceItem(item) ? 'Service' : 'Product'}
+                          </span>
+                          <span>Qty: {item.quantity} × ₱{item.price.toFixed(2)}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <span className="checkout-item__price">₱{(item.price * item.quantity).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
 
-                  <div className="checkout-options">
-                    <label className="checkout-option">
-                      <input
-                        type="radio"
-                        name="deliveryMethod"
-                        value="delivery"
-                        checked={deliveryMethod === 'delivery'}
-                        onChange={() => setDeliveryMethod('delivery')}
-                        disabled={!hasProducts && hasServices}
-                      />
-                      Delivery (₱50)
-                    </label>
-                    <label className="checkout-option">
-                      <input
-                        type="radio"
-                        name="deliveryMethod"
-                        value="pickup"
-                        checked={deliveryMethod === 'pickup'}
-                        onChange={() => setDeliveryMethod('pickup')}
-                      />
-                      Pickup (Free)
-                    </label>
-                  </div>
-
-                  <div className="checkout-summary__row">
-                    <span>Subtotal</span>
-                    <span>₱{subtotal.toFixed(2)}</span>
-                  </div>
-                  <div className="checkout-summary__row">
-                    <span>Delivery Fee</span>
-                    <span>{deliveryFee > 0 ? `₱${deliveryFee.toFixed(2)}` : 'Free'}</span>
-                  </div>
-                  <div className="checkout-summary__row checkout-summary__row--total">
-                    <span>Total</span>
-                    <span>₱{total.toFixed(2)}</span>
-                  </div>
-
-                  <button
-                    className="checkout-btn checkout-btn--primary"
-                    onClick={handlePlaceOrder}
-                    disabled={!isFormValid() || isSubmitting}
-                  >
-                    {isSubmitting ? 'Placing Order...' : 'Place Order'}
-                  </button>
-                  <button className="checkout-btn checkout-btn--secondary" onClick={onBack}>
-                    Back to Cart
-                  </button>
+              <div className="checkout-card">
+                <div className="checkout-card__title"><CreditCard size={20} /> Payment Method</div>
+                <div className="checkout-options">
+                  <label className="checkout-option">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="cash"
+                      checked={paymentMethod === 'cash'}
+                      onChange={() => setPaymentMethod('cash')}
+                    />
+                    Cash {deliveryMethod === 'delivery' ? 'on Delivery' : 'on Pickup'}
+                  </label>
+                  <label className="checkout-option">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="gcash"
+                      checked={paymentMethod === 'gcash'}
+                      onChange={() => setPaymentMethod('gcash')}
+                    />
+                    GCash
+                  </label>
+                  <label className="checkout-option">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="card"
+                      checked={paymentMethod === 'card'}
+                      onChange={() => setPaymentMethod('card')}
+                    />
+                    Credit/Debit Card
+                  </label>
                 </div>
+
+                {paymentMethod === 'gcash' && (
+                  <div className="checkout-form__group checkout-form__group--payment">
+                    <label className="checkout-form__label">GCash Mobile Number <span className="checkout-form__required">*</span></label>
+                    <input
+                      className="checkout-form__input"
+                      type="tel"
+                      inputMode="numeric"
+                      name="gcashNumber"
+                      value={formData.gcashNumber}
+                      onChange={handleChange}
+                      placeholder="09XXXXXXXXX"
+                      maxLength={11}
+                    />
+                    <span className="checkout-form__field-hint">The mobile number linked to your GCash account.</span>
+                  </div>
+                )}
+
+                {paymentMethod === 'card' && (
+                  <div className="checkout-form__group--payment">
+                    <div className="checkout-form__group">
+                      <label className="checkout-form__label">Cardholder Name <span className="checkout-form__required">*</span></label>
+                      <input
+                        className="checkout-form__input"
+                        type="text"
+                        name="cardName"
+                        value={formData.cardName}
+                        onChange={handleChange}
+                        placeholder="Name on card"
+                      />
+                    </div>
+                    <div className="checkout-form__group">
+                      <label className="checkout-form__label">Card Number <span className="checkout-form__required">*</span></label>
+                      <input
+                        className="checkout-form__input"
+                        type="text"
+                        inputMode="numeric"
+                        name="cardNumber"
+                        value={formData.cardNumber}
+                        onChange={handleChange}
+                        placeholder="0000000000000000"
+                        maxLength={16}
+                      />
+                    </div>
+                    <div className="checkout-form__row">
+                      <div className="checkout-form__group">
+                        <label className="checkout-form__label">Expiry (MM/YY) <span className="checkout-form__required">*</span></label>
+                        <input
+                          className="checkout-form__input"
+                          type="text"
+                          inputMode="numeric"
+                          name="cardExpiry"
+                          value={formData.cardExpiry}
+                          onChange={handleChange}
+                          placeholder="MM/YY"
+                          maxLength={5}
+                        />
+                      </div>
+                      <div className="checkout-form__group">
+                        <label className="checkout-form__label">CVV <span className="checkout-form__required">*</span></label>
+                        <input
+                          className="checkout-form__input"
+                          type="text"
+                          inputMode="numeric"
+                          name="cardCvv"
+                          value={formData.cardCvv}
+                          onChange={handleChange}
+                          placeholder="123"
+                          maxLength={4}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="checkout-card">
+                <div className="checkout-card__title"><ClipboardList size={20} /> Order Summary</div>
+
+                <div className="checkout-summary__row">
+                  <span>Subtotal</span>
+                  <span>₱{subtotal.toFixed(2)}</span>
+                </div>
+                <div className="checkout-summary__row">
+                  <span>Delivery Fee</span>
+                  <span>{deliveryFee > 0 ? `₱${deliveryFee.toFixed(2)}` : 'Free'}</span>
+                </div>
+                <div className="checkout-summary__row checkout-summary__row--total">
+                  <span>Total</span>
+                  <span className="checkout-summary__total-value">₱{total.toFixed(2)}</span>
+                </div>
+
+                <button
+                  className="checkout-btn checkout-btn--place-order"
+                  onClick={handlePlaceOrder}
+                  disabled={!isNonEmailFormValid() || isSubmitting}
+                >
+                  {isSubmitting ? 'Placing Order...' : 'Place Order'}
+                </button>
               </div>
             </>
           )}
@@ -707,14 +953,18 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
         onClose={() => setShowConfirm(false)}
         onConfirm={confirmOrder}
         title="Place Order"
-        message={`Are you sure you want to place this order for ₱${total.toFixed(2)}?`}
+        message={<>Are you sure you want to place this order for <strong>₱{total.toFixed(2)}</strong>?</>}
         confirmText="Place Order"
         cancelText="Cancel"
+        confirmVariant="success"
       />
 
-      {showSuccess && (
+      {showSuccess && placedOrder && (
         <div className="success-overlay">
           <div className="success-card">
+            <button className="success-card__close" onClick={onContinueShopping} aria-label="Close">
+              ✕
+            </button>
             <div className="success-card__icon"><Check size={40} /></div>
             <h2 className="success-card__title">Order Placed!</h2>
             <p className="success-card__text">
@@ -723,20 +973,29 @@ const CheckoutPage = ({ cartItems = [], userName = '', onBack, onPlaceOrder, onC
             <div className="success-card__order">
               <div className="success-card__order-row">
                 <span>Order ID</span>
-                <strong>{orderId}</strong>
-              </div>
-              <div className="success-card__order-row">
-                <span>Total</span>
-                <strong>₱{total.toFixed(2)}</strong>
+                <strong>{placedOrder.id}</strong>
               </div>
               <div className="success-card__order-row">
                 <span>Method</span>
-                <strong>{deliveryMethod === 'delivery' ? 'Delivery' : 'Pickup'}</strong>
+                <strong>{placedOrder.deliveryMethod === 'delivery' ? 'Delivery' : 'Pickup'}</strong>
+              </div>
+              <div className="success-card__order-row">
+                <span>Payment</span>
+                <strong>{{ cash: `Cash on ${placedOrder.deliveryMethod === 'delivery' ? 'Delivery' : 'Pickup'}`, gcash: 'GCash', card: 'Credit/Debit Card' }[placedOrder.paymentMethod]}</strong>
+              </div>
+              <div className="success-card__order-row success-card__order-row--total">
+                <span>Total</span>
+                <strong>₱{placedOrder.total.toFixed(2)}</strong>
               </div>
             </div>
             <button className="checkout-btn checkout-btn--primary" onClick={onContinueShopping}>
               Continue Shopping
             </button>
+            {onViewOrders && (
+              <button className="checkout-btn checkout-btn--secondary" onClick={onViewOrders}>
+                View My Orders
+              </button>
+            )}
           </div>
         </div>
       )}

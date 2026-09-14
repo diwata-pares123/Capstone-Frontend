@@ -1,4 +1,4 @@
-const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, confirmText = 'Confirm', cancelText = 'Cancel' }) => {
+const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, confirmText = 'Confirm', cancelText = 'Cancel', confirmVariant }) => {
   if (!isOpen) return null
 
   return (
@@ -29,6 +29,7 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
           font-size: 1.15rem;
           font-weight: 700;
           color: var(--teal, #0b3c3f);
+          text-align: center;
         }
         .confirm-modal__message {
           font-size: 0.95rem;
@@ -39,7 +40,7 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
         .confirm-modal__actions {
           display: flex;
           gap: 0.75rem;
-          justify-content: flex-end;
+          justify-content: center;
         }
         .confirm-modal__btn {
           padding: 0.55rem 1.1rem;
@@ -67,6 +68,14 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
           background: #b91c1c;
           opacity: 1;
         }
+        .confirm-modal__btn--success {
+          background: #4caf7f;
+          color: #ffffff;
+        }
+        .confirm-modal__btn--success:hover {
+          background: #2e7d52;
+          opacity: 1;
+        }
         .confirm-modal__btn--secondary {
           background: transparent;
           border: 1.5px solid var(--teal, #0b3c3f);
@@ -90,7 +99,13 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
               {cancelText}
             </button>
             <button
-              className={`confirm-modal__btn ${/delete|cancel/i.test(confirmText) ? 'confirm-modal__btn--danger' : 'confirm-modal__btn--primary'}`}
+              className={`confirm-modal__btn ${
+                /delete|cancel/i.test(confirmText)
+                  ? 'confirm-modal__btn--danger'
+                  : confirmVariant === 'success'
+                    ? 'confirm-modal__btn--success'
+                    : 'confirm-modal__btn--primary'
+              }`}
               onClick={onConfirm}
             >
               {confirmText}

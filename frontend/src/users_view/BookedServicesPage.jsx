@@ -1,24 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import { normalizeStatus, getStatusStyle } from '../utils/bookingStatus.js'
+import { PetIcon } from '../utils/petIcons.jsx'
 
-const statusStyles = {
-  Upcoming: { bg: 'rgba(147,112,219,0.12)', color: '#8462c9', label: 'Upcoming' },
-  Completed: { bg: 'rgba(76,175,127,0.12)', color: '#4caf7f', label: 'Completed' },
-  Cancelled: { bg: 'rgba(140,90,90,0.12)', color: '#8c5a5a', label: 'Cancelled' },
-  'In Progress': { bg: 'rgba(74,144,217,0.12)', color: '#4a90d9', label: 'In Progress' },
-}
-
-const normalizeStatus = (status) => {
-  if (status === 'Checked In') return 'In Progress'
-  if (status === 'Checked Out') return 'Completed'
-  return status
-}
-const getStatusStyle = (status) => {
-  const normalizedStatus = normalizeStatus(status)
-  return statusStyles[normalizedStatus] || { bg: 'rgba(102,102,102,0.1)', color: '#666', label: normalizedStatus }
-}
-
-const BookedServicesPage = ({ bookings = [], isAuthenticated, onRemoveBooking, onViewBooking }) => {
+const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemoveBooking, onViewBooking }) => {
   const [filter, setFilter] = useState('All')
   const [bookingToRemove, setBookingToRemove] = useState(null)
 
@@ -270,8 +255,8 @@ const BookedServicesPage = ({ bookings = [], isAuthenticated, onRemoveBooking, o
           display: flex;
           align-items: center;
           justify-content: center;
-          background: linear-gradient(135deg, #e0e0e0 0%, #f0f0f0 100%);
-          color: #bbb;
+          background: rgba(201,169,110,0.15);
+          color: var(--gold);
         }
 
         .booked-card__body {
@@ -455,13 +440,15 @@ const BookedServicesPage = ({ bookings = [], isAuthenticated, onRemoveBooking, o
             ) : (
               filteredBookings.map((booking) => {
                 const status = getStatusStyle(booking.status)
+                const pet = pets.find((p) => p.name === booking.pet)
+                const petImage = pet?.image || booking.image
                 return (
                   <div key={booking.id} className="booked-card reveal" ref={addToRefs}>
                     <div className="booked-card__image">
-                      {booking.image ? (
+                      {petImage ? (
                         <img
-                          src={booking.image}
-                          alt={booking.service}
+                          src={petImage}
+                          alt={booking.pet || booking.service}
                           onError={(e) => {
                             e.target.style.display = 'none'
                             const placeholder = e.target.parentElement.querySelector('.booked-card__placeholder')
@@ -469,11 +456,11 @@ const BookedServicesPage = ({ bookings = [], isAuthenticated, onRemoveBooking, o
                           }}
                         />
                       ) : null}
-                      <div className="booked-card__placeholder" style={{ display: booking.image ? 'none' : 'flex' }}>
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                          <circle cx="12" cy="7" r="4" />
-                        </svg>
+                      <div
+                        className="booked-card__placeholder"
+                        style={{ display: petImage ? 'none' : 'flex' }}
+                      >
+                        <PetIcon type={pet?.type} breed={pet?.breed} size={40} />
                       </div>
                     </div>
 

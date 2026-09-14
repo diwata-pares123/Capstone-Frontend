@@ -18,6 +18,7 @@ import MyPetPage from './users_view/MyPetPage.jsx'
 import PetProfilePage from './users_view/PetProfilePage.jsx'
 import PetTrackingPage from './users_view/PetTrackingPage.jsx'
 import BookedServicesPage from './users_view/BookedServicesPage.jsx'
+import OrdersPage from './users_view/OrdersPage.jsx'
 import BookingDetailsPage from './users_view/BookingDetailsPage.jsx'
 import ServiceBookingPage from './users_view/ServiceBookingPage.jsx'
 import LoadingScreen from './users_view/LoadingScreen.jsx'
@@ -35,6 +36,30 @@ import { defaultInventory } from './data/inventoryData.js'
 
 import { bookings as initialBookings } from './data/dashboardData.js'
 import { demoAccounts } from './utils/accounts.js'
+import { defaultPets } from './data/defaultPets.js'
+import { normalizeStatus } from './utils/bookingStatus.js'
+
+const legacyDemoPetNames = ['Bella', 'Max', 'Luna', 'Coco', 'Bruno', 'Mochi', 'Nala', 'Choco', 'Scout', 'Tofu', 'Peanut', 'Ginger']
+const normalizeDemoPetName = (id, currentName) => {
+  if (typeof id !== 'number' || !legacyDemoPetNames.includes(currentName)) return currentName
+  return id % 2 === 1 ? 'Bella' : 'Max'
+}
+const withDefaultPets = (savedPets) => {
+  const patched = savedPets.map((p) => {
+    const dp = defaultPets.find((d) => d.name === p.name)
+    if (!dp) return p
+    const needsQrCode = !p.qrCode
+    const needsId = p.id !== dp.id
+    if (!needsQrCode && !needsId) return p
+    return {
+      ...p,
+      ...(needsQrCode ? { qrCode: dp.qrCode } : null),
+      ...(needsId ? { id: dp.id } : null),
+    }
+  })
+  const missing = defaultPets.filter((dp) => !patched.some((p) => p.name === dp.name))
+  return [...patched, ...missing]
+}
 
 function App() {
   const [view, setView] = useState(() => {
@@ -76,16 +101,32 @@ function App() {
     try {
       const user = getStoredAuth().userName || ''
       const saved = user ? localStorage.getItem(`pawsitive_pets_${user}`) : null
-      return saved ? JSON.parse(saved) : []
+      const savedPets = saved ? JSON.parse(saved) : []
+      return user === 'Irene Kim' ? withDefaultPets(savedPets) : savedPets
     } catch {
       return []
     }
   })
   const [selectedPet, setSelectedPet] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
+  const [trackedBookingStatus, setTrackedBookingStatus] = useState(null)
   const [aboutScrollTarget, setAboutScrollTarget] = useState(null)
   const [landingScrollTarget, setLandingScrollTarget] = useState(null)
   const [cartItems, setCartItems] = useState([])
+  const [checkoutItems, setCheckoutItems] = useState([])
+  const [checkoutDeliveryMethod, setCheckoutDeliveryMethod] = useState('pickup')
+  const [orders, setOrders] = useState(() => {
+    try {
+      const saved = localStorage.getItem('pawsitive_orders')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    localStorage.setItem('pawsitive_orders', JSON.stringify(orders))
+  }, [orders])
   const [wishlist, setWishlist] = useState(new Set())
   const LEGACY_CATEGORY_NAMES = {
     'Soaps for dogs and cats': 'Soaps',
@@ -114,7 +155,18 @@ function App() {
   const [bookings, setBookings] = useState(() => {
     try {
       const saved = localStorage.getItem('pawsitive_bookings')
-      return saved ? JSON.parse(saved) : initialBookings
+      const parsed = saved ? JSON.parse(saved) : initialBookings
+      return parsed.map((booking) => {
+        const legacyService = { Boarding: 'Pet Hotel', Daycare: 'Pet Daycare' }[booking.service]
+        const legacyType = booking.type === 'boarding' ? 'hotel' : booking.type
+        return {
+          ...booking,
+          customer: 'Irene Kim',
+          service: legacyService || booking.service,
+          type: legacyType,
+          pet: normalizeDemoPetName(booking.id, booking.pet),
+        }
+      })
     } catch {
       return initialBookings
     }
@@ -135,7 +187,7 @@ function App() {
 
   // Redirect stale or removed views to landing
   useEffect(() => {
-    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'gallery', 'mypet', 'shop', 'bookings', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking', 'booking-details']
+    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'gallery', 'mypet', 'shop', 'bookings', 'orders', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking', 'booking-details']
     if (!validViews.includes(view)) {
       setView('landing')
     }
@@ -209,7 +261,8 @@ function App() {
     }
     try {
       const saved = localStorage.getItem(`pawsitive_pets_${userName}`)
-      setPets(saved ? JSON.parse(saved) : [])
+      const savedPets = saved ? JSON.parse(saved) : []
+      setPets(userName === 'Irene Kim' ? withDefaultPets(savedPets) : savedPets)
     } catch {
       setPets([])
     }
@@ -430,6 +483,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -454,6 +508,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -478,6 +533,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart'), active: view === 'cart' },
+          { label: 'Orders', onClick: () => setView('orders'), active: view === 'orders' },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -502,6 +558,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -526,6 +583,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -550,6 +608,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -574,6 +633,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -584,7 +644,7 @@ function App() {
         pets,
       }
     }
-    if (view === 'bookings' || view === 'booking-details') {
+    if (view === 'bookings' || view === 'booking-details' || view === 'orders') {
       return {
         brandText: 'PAWSITIVE MAKATI CITY',
         onBrandClick: () => setView('landing'),
@@ -593,11 +653,12 @@ function App() {
           { label: 'Services', onClick: () => setView('services'), dropdown: serviceDropdown },
           { label: 'About Us', onClick: () => setView('about'), dropdown: aboutDropdown },
           { label: 'My Pet', onClick: () => setView('mypet') },
-          { label: 'Bookings', onClick: () => {}, active: true },
+          { label: 'Bookings', onClick: () => setView('bookings'), active: view !== 'orders' },
           { label: 'Shop', onClick: () => setView('shop') },
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders'), active: view === 'orders' },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -622,6 +683,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -646,6 +708,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -670,6 +733,7 @@ function App() {
         ],
         rightLinks: [
           { label: 'Cart', onClick: () => setView('cart') },
+          { label: 'Orders', onClick: () => setView('orders') },
         ],
         rightAction: isAuthenticated
           ? { icon: 'user', onClick: () => setView('settings') }
@@ -683,7 +747,7 @@ function App() {
     return null
   }, [view, isAuthenticated, pets])
 
-  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'gallery' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'booking-details' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'pawtect' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
+  const showNavbar = view === 'landing' || view === 'services' || view === 'cart' || view === 'checkout' || view === 'about' || view === 'gallery' || view === 'mypet' || view === 'shop' || view === 'bookings' || view === 'orders' || view === 'booking-details' || view === 'pawlor' || view === 'pawtel' || view === 'pawcademy' || view === 'pawtect' || view === 'vet' || view === 'petprofile' || view === 'pettracking' || view === 'booking' || (view === 'settings' && !['manager', 'frontdesk', 'grommer_attendant', 'bussowner'].includes(role))
   return (
     <>
       <LoadingScreen />
@@ -743,7 +807,11 @@ function App() {
             onSwitchToLanding={() => setView('landing')}
             onSwitchToServices={() => setView('services')}
             onGoToShop={() => setView('shop')}
-            onGoToCheckout={() => setView('checkout')}
+            onGoToCheckout={(selectedItems, selectedDeliveryMethod) => {
+              setCheckoutItems(selectedItems)
+              setCheckoutDeliveryMethod(selectedDeliveryMethod)
+              setView('checkout')
+            }}
             cartItems={cartItems}
             onRemoveFromCart={removeFromCart}
             onUpdateQuantity={updateCartQuantity}
@@ -753,8 +821,11 @@ function App() {
       {view === 'checkout' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <CheckoutPage
-            cartItems={cartItems}
+            cartItems={checkoutItems}
             userName={userName}
+            userEmail={userEmail}
+            userPhone={userPhone}
+            deliveryMethod={checkoutDeliveryMethod}
             onBack={() => setView('cart')}
             onPlaceOrder={(order) => {
               const bookedServices = (order?.items || [])
@@ -763,9 +834,13 @@ function App() {
               if (bookedServices.length > 0) {
                 setBookings((prev) => [...bookedServices, ...prev])
               }
-              setCartItems([])
+              const orderedIds = new Set((order?.items || []).map((item) => item.id))
+              setCartItems((prev) => prev.filter((item) => !orderedIds.has(item.id)))
+              setCheckoutItems([])
+              setOrders((prev) => [{ ...order, placedAt: new Date().toISOString(), status: 'Processing' }, ...prev])
             }}
             onContinueShopping={() => setView('shop')}
+            onViewOrders={() => setView('orders')}
           />
         </AuthGuard>
       )}
@@ -810,6 +885,7 @@ function App() {
           <PetProfilePage
             token={token}
             pet={selectedPet}
+            bookings={bookings}
             onBack={() => {
               setSelectedPet(null)
               setView('mypet')
@@ -822,7 +898,10 @@ function App() {
               setPets(prev => prev.map(p => (p.id === updatedPet.id ? updatedPet : p)))
               setSelectedPet(updatedPet)
             }}
-            onTrackPet={() => setView('pettracking')}
+            onTrackPet={(booking) => {
+              setTrackedBookingStatus(booking ? normalizeStatus(booking.status) : null)
+              setView('pettracking')
+            }}
             isAuthenticated={isAuthenticated}
           />
         </AuthGuard>
@@ -832,6 +911,7 @@ function App() {
           <PetTrackingPage
             token={token}
             pet={selectedPet}
+            bookingStatus={trackedBookingStatus}
             onBack={() => setView('petprofile')}
           />
         </AuthGuard>
@@ -842,6 +922,7 @@ function App() {
             token={token}
             isAuthenticated={isAuthenticated}
             bookings={isAuthenticated ? bookings : []}
+            pets={pets}
             onRemoveBooking={(id) => setBookings((prev) => prev.map((booking) => (
               booking.id === id ? { ...booking, status: 'Cancelled' } : booking
             )))}
@@ -852,6 +933,14 @@ function App() {
           />
         </AuthGuard>
       )}
+      {view === 'orders' && (
+        <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          <OrdersPage
+            orders={isAuthenticated ? orders : []}
+            onBack={() => setView('shop')}
+          />
+        </AuthGuard>
+      )}
       {view === 'booking-details' && selectedBooking && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <BookingDetailsPage
@@ -859,8 +948,9 @@ function App() {
             booking={selectedBooking}
             pets={pets}
             onBack={() => setView('bookings')}
-            onTrackPet={(pet) => {
+            onTrackPet={(pet, bookingStatus) => {
               setSelectedPet(pet)
+              setTrackedBookingStatus(bookingStatus || null)
               setView('pettracking')
             }}
           />

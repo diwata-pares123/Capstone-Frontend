@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
+import { findPetBooking } from '../utils/bookingStatus.js'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 import BackButton from '../components/BackButton.jsx'
 import {
@@ -13,13 +14,29 @@ import {
 
 const EDITABLE_REQUIRED_FIELDS = ['name', 'breed', 'birthdate', 'age', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
 
-const PetProfilePage = ({ pet, onBack, onDelete, onUpdatePet, isAuthenticated, userMenuItems, onTrackPet }) => {
+const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isAuthenticated, userMenuItems, onTrackPet }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editData, setEditData] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
 
   if (!pet) return null
+
+  const matched = findPetBooking(pet.name, bookings)
+  const hasActiveTracking = matched && (matched.status === 'In Progress' || matched.status === 'Completed')
+  const trackingPet = hasActiveTracking
+    ? {
+        ...pet,
+        locationStatus: matched.status === 'In Progress'
+          ? `${matched.booking.service} — in progress`
+          : `${matched.booking.service} — completed`,
+        lastUpdated: matched.status === 'In Progress' ? 'just now' : matched.booking.date,
+      }
+    : pet
+
+  const handleTrackClick = () => {
+    if (onTrackPet) onTrackPet(matched?.booking)
+  }
 
   const handleDeleteClick = () => {
     setShowDeleteConfirm(true)
@@ -1013,7 +1030,7 @@ const PetProfilePage = ({ pet, onBack, onDelete, onUpdatePet, isAuthenticated, u
         <div className="petprofile-container">
           <div className="petprofile-content">
             {/* Live Tracking */}
-            <LiveTrackingSection pet={pet} onTrack={onTrackPet} />
+            <LiveTrackingSection pet={trackingPet} onTrack={handleTrackClick} />
 
             {/* Basic Information */}
             <div className="petprofile-section">

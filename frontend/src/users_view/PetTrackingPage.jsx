@@ -30,7 +30,7 @@ const CloseIcon = () => (
   </svg>
 )
 
-const PetTrackingPage = ({ token, pet, onBack }) => {
+const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
   if (!pet) return null
 
   const [selectedMedia, setSelectedMedia] = useState(null)
@@ -254,7 +254,30 @@ const PetTrackingPage = ({ token, pet, onBack }) => {
   ]
 
   const stayOffsets = [2, 1, 0]
-  const stays = rawStays.map((s, idx) => applyRealDates(s, stayOffsets[idx] ?? 0))
+  const isCompleted = bookingStatus === 'Completed'
+
+  const markStayCompleted = (stayData) => {
+    const totalDays = stayData.days.length
+    const days = stayData.days.map((d) => ({ ...d, state: 'past' }))
+    const dayDetails = {}
+    Object.keys(stayData.dayDetails).forEach((key) => {
+      dayDetails[key] = {
+        ...stayData.dayDetails[key],
+        activities: stayData.dayDetails[key].activities.map((a) => ({ ...a, completed: true })),
+      }
+    })
+    return {
+      ...stayData,
+      days,
+      dayDetails,
+      currentDay: totalDays,
+      currentDayText: `All ${totalDays} day${totalDays > 1 ? 's' : ''} completed`,
+    }
+  }
+
+  const stays = rawStays
+    .map((s, idx) => applyRealDates(s, stayOffsets[idx] ?? 0))
+    .map((s) => (isCompleted ? markStayCompleted(s) : s))
 
   const [selectedStayIndex, setSelectedStayIndex] = useState(0)
   const stay = stays[selectedStayIndex]

@@ -135,7 +135,12 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
         }
 
         .navbar__user-name {
+          display: inline-block;
+          max-width: 160px;
           white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          vertical-align: middle;
         }
 
         @media (max-width: 768px) {
@@ -387,7 +392,7 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
                       <circle cx="12" cy="7" r="4" />
                     </svg>
                   )}
-                  {userName && <span className="navbar__user-name">Hello, {userName}</span>}
+                  {userName && <span className="navbar__user-name" title={userName}>{userName}</span>}
                 </button>
               </li>
             )

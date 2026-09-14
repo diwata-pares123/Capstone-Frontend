@@ -1,33 +1,20 @@
 import BackButton from '../components/BackButton.jsx'
+import { getStatusStyle, normalizeStatus } from '../utils/bookingStatus.js'
 
 const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
   if (!booking) return null
 
   const pet = pets.find((p) => p.name === booking.pet)
+  const normalizedStatus = normalizeStatus(booking.status)
+  const canTrackProgress = normalizedStatus === 'In Progress' || normalizedStatus === 'Completed'
 
   const handleTrackProgress = () => {
-    if (!pet) return
-    onTrackPet(pet)
+    if (!pet || !canTrackProgress) return
+    onTrackPet(pet, normalizedStatus)
   }
 
-  const statusStyle = {
-    background:
-      booking.status === 'Upcoming'
-        ? 'rgba(42,158,143,0.1)'
-        : booking.status === 'Completed'
-        ? 'rgba(102,102,102,0.1)'
-        : booking.status === 'Cancelled'
-        ? 'rgba(231,111,81,0.1)'
-        : 'rgba(201,169,110,0.15)',
-    color:
-      booking.status === 'Upcoming'
-        ? '#2a9d8f'
-        : booking.status === 'Completed'
-        ? '#666'
-        : booking.status === 'Cancelled'
-        ? '#e76f51'
-        : '#b8860b',
-  }
+  const status = getStatusStyle(booking.status)
+  const statusStyle = { background: status.bg, color: status.color }
 
   return (
     <>
@@ -158,14 +145,13 @@ const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
           letter-spacing: 0.5px;
         }
 
-        .booking-details__actions {
+        .booking-details__track-btn {
           display: flex;
-          gap: 1rem;
+          align-items: center;
           justify-content: center;
-          flex-wrap: wrap;
-        }
-
-        .booking-details__btn {
+          gap: 0.6rem;
+          width: 100%;
+          margin-top: 1.25rem;
           padding: 0.85rem 1.75rem;
           border-radius: 999px;
           border: none;
@@ -174,29 +160,15 @@ const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
           font-weight: 600;
           cursor: pointer;
           transition: all 0.2s;
-        }
-
-        .booking-details__btn--primary {
           background: var(--teal);
           color: var(--white);
         }
 
-        .booking-details__btn--primary:hover {
+        .booking-details__track-btn:hover:not(:disabled) {
           background: var(--teal-light);
         }
 
-        .booking-details__btn--secondary {
-          background: var(--white);
-          color: var(--teal);
-          border: 1.5px solid var(--teal);
-        }
-
-        .booking-details__btn--secondary:hover {
-          background: var(--teal);
-          color: var(--white);
-        }
-
-        .booking-details__btn:disabled {
+        .booking-details__track-btn:disabled {
           opacity: 0.5;
           cursor: not-allowed;
         }
@@ -262,7 +234,7 @@ const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
             <div className="booking-details__row">
               <span className="booking-details__label">Status</span>
               <span className="booking-details__status" style={statusStyle}>
-                {booking.status}
+                {status.label}
               </span>
             </div>
 
@@ -289,23 +261,18 @@ const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
                 <span className="booking-details__value">{booking.notes}</span>
               </div>
             )}
-          </div>
 
-          <div className="booking-card">
-            <div className="booking-card__title">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <button
+              className="booking-details__track-btn"
+              onClick={handleTrackProgress}
+              disabled={!pet || !canTrackProgress}
+              title={!canTrackProgress ? 'Available once your booking is in progress or completed' : undefined}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
               </svg>
-              Actions
-            </div>
-            <div className="booking-details__actions">
-              <button className="booking-details__btn booking-details__btn--primary" onClick={handleTrackProgress} disabled={!pet}>
-                Track Progress
-              </button>
-              <button className="booking-details__btn booking-details__btn--secondary" onClick={onBack}>
-                Back to Bookings
-              </button>
-            </div>
+              Track Progress
+            </button>
           </div>
         </main>
       </div>

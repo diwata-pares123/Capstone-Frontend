@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 const DELIVERY_FEE = 50
 
@@ -22,12 +22,43 @@ const getItemImage = (item) => {
 }
 
 const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToCheckout, cartItems = [], onRemoveFromCart, onUpdateQuantity }) => {
-  const [deliveryMethod, setDeliveryMethod] = useState('delivery')
+  const [deliveryMethod, setDeliveryMethod] = useState('pickup')
+  const [selectedIds, setSelectedIds] = useState(() => new Set(cartItems.map((item) => item.id)))
 
   const sampleItems = cartItems
 
-  const subtotal = sampleItems.reduce((sum, item) => sum + (item.price * item.quantity), 0)
-  const deliveryFee = deliveryMethod === 'delivery' ? DELIVERY_FEE : 0
+  // Keep selection in sync as items are added/removed elsewhere (e.g. shop, service booking):
+  // drop stale ids, default newly-added items to selected.
+  const itemIdsKey = sampleItems.map((i) => i.id).join(',')
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const validIds = new Set(sampleItems.map((item) => item.id))
+      const next = new Set([...prev].filter((id) => validIds.has(id)))
+      sampleItems.forEach((item) => {
+        if (!prev.has(item.id)) next.add(item.id)
+      })
+      return next
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemIdsKey])
+
+  const toggleItem = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const allSelected = sampleItems.length > 0 && sampleItems.every((item) => selectedIds.has(item.id))
+  const toggleAll = () => {
+    setSelectedIds(allSelected ? new Set() : new Set(sampleItems.map((item) => item.id)))
+  }
+
+  const selectedItems = sampleItems.filter((item) => selectedIds.has(item.id))
+  const subtotal = selectedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+  const deliveryFee = selectedItems.length > 0 && deliveryMethod === 'delivery' ? DELIVERY_FEE : 0
   const total = subtotal + deliveryFee
 
   return (
@@ -169,6 +200,32 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
 
         .cart-card:hover {
           box-shadow: var(--shadow-md);
+        }
+
+        .cart-select-all {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          font-size: 0.95rem;
+          font-weight: 700;
+          color: var(--text);
+          padding-bottom: 1rem;
+          margin-bottom: 0.25rem;
+          border-bottom: 1px solid rgba(0,0,0,0.06);
+          cursor: pointer;
+        }
+
+        .cart-select-all input[type="checkbox"],
+        .cart-item__checkbox {
+          width: 20px;
+          height: 20px;
+          accent-color: var(--teal);
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        .cart-item__checkbox {
+          margin-top: 0.4rem;
         }
 
         .cart-item {
@@ -493,6 +550,13 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
           box-shadow: var(--shadow-lg);
         }
 
+        .cart-btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+          transform: none;
+          box-shadow: none;
+        }
+
         @media (max-width: 768px) {
           .cart-content { padding: 2rem 1.5rem 3rem; }
           .cart-card, .cart-summary { padding: 1.5rem; }
@@ -525,8 +589,24 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
         <main className="cart-content">
           <div className="cart-card">
             {sampleItems.length > 0 ? (
-              sampleItems.map((item, idx) => (
-                <div key={idx} className="cart-item">
+              <>
+                <label className="cart-select-all">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleAll}
+                  />
+                  Select All ({sampleItems.length})
+                </label>
+                {sampleItems.map((item) => (
+                <div key={item.id} className="cart-item">
+                  <input
+                    type="checkbox"
+                    className="cart-item__checkbox"
+                    checked={selectedIds.has(item.id)}
+                    onChange={() => toggleItem(item.id)}
+                    aria-label={`Select ${item.name}`}
+                  />
                   <div className="cart-item__info">
                     <div className="cart-item__icon">
                       {getItemImage(item) ? (
@@ -591,7 +671,8 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                     </div>
                   </div>
                 </div>
-              ))
+                ))}
+              </>
             ) : (
               <div className="cart-empty">
                 <svg className="cart-empty__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -659,8 +740,13 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                   Book a Service
                 </button>
               </div>
-              <button className="cart-btn cart-btn--primary cart-btn--checkout" onClick={onGoToCheckout} data-require-auth="true">
-                Checkout
+              <button
+                className="cart-btn cart-btn--primary cart-btn--checkout"
+                onClick={() => onGoToCheckout(selectedItems, deliveryMethod)}
+                disabled={selectedItems.length === 0}
+                data-require-auth="true"
+              >
+                Checkout{selectedItems.length > 0 ? ` (${selectedItems.length})` : ''}
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="5" y1="12" x2="19" y2="12" />
                   <polyline points="12 5 19 12 12 19" />

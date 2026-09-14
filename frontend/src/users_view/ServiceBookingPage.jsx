@@ -375,6 +375,8 @@ const getMaxHourlyDuration = (date, time) => {
   return Math.max(1, diffHours)
 }
 
+const CUSTOMER_NAME = 'Irene Kim'
+
 const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existingBookings = [], userName = '', onBack, onAddPet, onAddToCart, onGoToCart }) => {
   const config = serviceConfig[serviceType] || serviceConfig.pawlor
 
@@ -516,7 +518,7 @@ Service: ${config.service}${pricingSummaryLabel ? ` (${pricingSummaryLabel})` : 
 Date: ${months[selectedDate.getMonth()]} ${selectedDate.getDate()}, ${selectedDate.getFullYear()}
 Time: ${selectedTime || '—'}
 Pet: ${selectedPet ? selectedPet.name : '—'}
-Customer: ${userName || '—'}
+Customer: ${CUSTOMER_NAME}
 Add-ons: ${addOnLabels.length > 0 ? addOnLabels.join(', ') : 'None'}
 Total: ₱${total.toLocaleString()}
 ${config.reservationFee ? `Payment: ${paymentOption === 'reservation' ? `Reservation fee now (₱${reservationAmount.toLocaleString()}), balance ₱${balanceDue.toLocaleString()} due at service` : `Full amount now (₱${total.toLocaleString()})`}` : ''}
@@ -572,7 +574,7 @@ Date Signed: _______________________
       service: config.service,
       pricingLabel: pricingSummaryLabel,
       pet: selectedPet.name,
-      customer: userName,
+      customer: CUSTOMER_NAME,
       date: dateKey,
       time: selectedTime,
       status: 'Upcoming',
