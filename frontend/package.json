@@ -10,6 +10,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.116.0",
     "@zxing/library": "^0.21.3",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.24.0",

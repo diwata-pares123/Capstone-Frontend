@@ -38,6 +38,9 @@ import { bookings as initialBookings } from './data/dashboardData.js'
 import { demoAccounts } from './utils/accounts.js'
 import { defaultPets } from './data/defaultPets.js'
 import { normalizeStatus } from './utils/bookingStatus.js'
+import { supabase } from './services/supabaseClient.js'
+import { googleSync } from './services/authService.js'
+import { listMyPets } from './services/qrTrackingService.js'
 
 const legacyDemoPetNames = ['Bella', 'Max', 'Luna', 'Coco', 'Bruno', 'Mochi', 'Nala', 'Choco', 'Scout', 'Tofu', 'Peanut', 'Ginger']
 const normalizeDemoPetName = (id, currentName) => {
@@ -274,6 +277,35 @@ function App() {
     }
   }, [pets, userName])
 
+  // Real login (token present) -> hydrate pets from the actual backend
+  // records instead of trusting whatever was cached locally, so every
+  // pet's id is a real UUID the booking endpoint will accept.
+  useEffect(() => {
+    if (!token || !userName) return
+    let cancelled = false
+    listMyPets({ token }).then((response) => {
+      if (cancelled || !response?.success || !Array.isArray(response.data)) return
+      const realPets = response.data.map((p) => ({
+        id: p.pet_id,
+        name: p.name || '',
+        breed: p.breed || '',
+        type: p.species || '',
+        age: p.age ?? '',
+        weight: p.weight_kg ?? '',
+        sex: p.sex || '',
+        vaccinationRecords: p.vaccination_status || '',
+        allergies: p.allergies || '',
+        medications: p.medications || '',
+        dietaryRestrictions: p.dietary_restrictions || '',
+        temperament: p.temperament || '',
+        socialPreference: p.social_preference || '',
+        color: '#0b3c3f',
+      }))
+      setPets(realPets)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [token, userName])
+
   const addToCart = (productOrItem) => {
     if (typeof productOrItem === 'number' || typeof productOrItem === 'string') {
       const product = allProducts.find(p => p.id === productOrItem)
@@ -403,6 +435,64 @@ function App() {
       setView('landing')
     }
   }
+
+  // Catches the session Supabase leaves behind after a Google OAuth
+  // redirect completes, syncs it with our own Gateway via
+  // POST /api/auth/google-sync, then logs the user in exactly like a
+  // normal email/password login.
+  useEffect(() => {
+    if (!supabase) return undefined
+
+    let handled = false
+
+    const mapGoogleRole = (roleId) => {
+      switch (roleId) {
+        case 1: return 'bussowner'
+        case 2: return 'frontdesk'
+        case 3: return 'grommer_attendant'
+        case 4: return 'pet_owner'
+        default: return 'landing'
+      }
+    }
+
+    const syncGoogleSession = async (session) => {
+      if (handled || !session?.access_token) return
+      handled = true
+      try {
+        const response = await googleSync({ access_token: session.access_token })
+        if (response?.success && response.data?.access_token) {
+          const user = response.data.user || {}
+          handleLoginSuccess(
+            {
+              role: mapGoogleRole(user.role_id),
+              name: user.name || '',
+              email: user.email || '',
+              token: response.data.access_token,
+              userId: user.user_id || '',
+            },
+            true
+          )
+        }
+      } catch (err) {
+        handled = false
+      } finally {
+        supabase.auth.signOut().catch(() => {})
+      }
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session) syncGoogleSession(data.session)
+    })
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) syncGoogleSession(session)
+    })
+
+    return () => {
+      authListener?.subscription?.unsubscribe()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleLogout = () => {
     ;[localStorage, sessionStorage].forEach((s) => {
@@ -860,14 +950,8 @@ function App() {
             userName={userName}
             userPhone={userPhone}
             onAddPet={(newPet) => {
-              const now = new Date()
-              const pad = (n) => String(n).padStart(2, '0')
-              const datePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
-              const timePart = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-              const randPart = Math.random().toString(36).substr(2, 4).toUpperCase()
               const petWithId = {
                 ...newPet,
-                id: `PET-${datePart}-${timePart}-${randPart}`,
                 color: '#0b3c3f'
               }
               setPets([...pets, petWithId])

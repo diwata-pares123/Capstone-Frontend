@@ -115,6 +115,7 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
     const randPart = Math.random().toString(36).substr(2, 4).toUpperCase()
     const petId = `PET-${datePart}-${timePart}-${randPart}`
     let qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`Pet ID: ${petId} | Name: ${formData.name}`)}`
+    let realPetId = null
 
     if (token) {
       try {
@@ -136,7 +137,8 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
         console.log('PET PAYLOAD:', JSON.stringify(petPayload))
         const registerResponse = await registerPet(petPayload)
         if (registerResponse?.success) {
-          const petBackendId = registerResponse.pet_id || petId
+          realPetId = registerResponse.pet_id || null
+          const petBackendId = realPetId || petId
           const qrResponse = await generateQrCode({ token, pet_id: petBackendId })
           if (qrResponse?.success && qrResponse.qr_url) {
             qrCodeUrl = qrResponse.qr_url
@@ -150,7 +152,7 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
     if (onAddPet) {
       onAddPet({
         ...formData,
-        id: petId,
+        id: realPetId || petId,
         qrCode: qrCodeUrl,
         type: selectedPetType
       })

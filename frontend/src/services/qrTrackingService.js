@@ -14,6 +14,14 @@ export async function registerPet({ token, ...petData }) {
   });
 }
 
+// List the logged-in user's own pets (real backend records, real UUIDs)
+export async function listMyPets({ token }) {
+  return apiClient('qr-tracking/core/pets', {
+    method: 'GET',
+    token,
+  });
+}
+
 // Dedicated QR Generation request
 export async function generateQrCode({ token, pet_id }) {
   return apiClient('tracking/generate', {

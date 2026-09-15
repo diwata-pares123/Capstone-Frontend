@@ -56,6 +56,15 @@ const getSizeForPet = (pet) => {
   return ''
 }
 
+// The FE's internal config.type ('hotel', 'vet', ...) is used everywhere
+// locally (tracking, dashboard, booked-time lookups). The backend's
+// /api/booking/submit only accepts a fixed lowercase enum, so translate
+// only at the API call boundary instead of renaming the internal values.
+const BACKEND_SERVICE_TYPE = {
+  hotel: 'boarding',
+  vet: 'vet_consultations',
+}
+
 const serviceConfig = {
   pawlor: {
     title: 'Book a Grooming Session',
@@ -551,24 +560,30 @@ Date Signed: _______________________
     e.preventDefault()
     if (!selectedTime || !selectedPet || !waiverAccepted || !signedWaiverFile || !pricingComplete) return
 
+    let realBookingId = null
+
     if (token && selectedPet.id) {
       try {
         const response = await submitBookingApi({
           token,
           pet_id: selectedPet.id,
-          service_type: config.type,
+          service_type: BACKEND_SERVICE_TYPE[config.type] || config.type,
           booking_date: dateKey,
           time_slot: selectedTime,
         })
-        if (response?.success) {
-          // continue to local cart flow
+        if (response?.success && response.booking_id) {
+          realBookingId = response.booking_id
+        } else {
+          alert(response?.message || 'Could not submit your booking. Please try again.')
+          return
         }
       } catch (err) {
-        // Continue with local demo flow on API failure
+        alert(err?.message || 'Could not submit your booking. Please try again.')
+        return
       }
     }
 
-    const bookingId = `BK-${Date.now()}`
+    const bookingId = realBookingId || `BK-${Date.now()}`
     const booking = {
       id: bookingId,
       service: config.service,

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { authenticate } from '../utils/accounts.js'
 import { login as loginApi } from '../services/authService.js'
+import { supabase } from '../services/supabaseClient.js'
 
 const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
   const [email, setEmail] = useState('')
@@ -83,6 +84,20 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
       } else {
         setFieldErrors({ email: '', password: 'Invalid email or password.' })
       }
+    }
+  }
+
+  const handleGoogleSignIn = async () => {
+    if (!supabase) {
+      alert('Google Sign-In is not configured yet. Please contact support.')
+      return
+    }
+    try {
+      await supabase.auth.signInWithOAuth({ provider: 'google' })
+      // On success this redirects away to Google; App.jsx picks up the
+      // returning session and completes the sync with the Gateway.
+    } catch (err) {
+      alert('Could not start Google Sign-In. Please try again.')
     }
   }
 
@@ -854,7 +869,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
 
             <div className="login-page__or-divider">or</div>
 
-            <button type="button" className="login-page__google-btn">
+            <button type="button" className="login-page__google-btn" onClick={handleGoogleSignIn}>
               <svg className="login-page__google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
