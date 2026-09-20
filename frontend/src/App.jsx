@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import './styles/theme.css'
 import LoginPage from './users_view/LoginPage.jsx'
 import SignUpPage from './users_view/SignUpPage.jsx'
@@ -436,14 +436,23 @@ function App() {
     }
   }
 
+  const googleSyncHandledRef = useRef(false)
+
   // Catches the session Supabase leaves behind after a Google OAuth
   // redirect completes, syncs it with our own Gateway via
   // POST /api/auth/google-sync, then logs the user in exactly like a
   // normal email/password login.
+  //
+  // The "already handled" guard has to live in a ref, not a variable local
+  // to this effect: React.StrictMode (see main.jsx) intentionally mounts
+  // every effect twice in development, and a local `let` gets re-created
+  // fresh on each of those two mounts. That let both mounts' getSession()
+  // callbacks see an unset guard and both fire POST /api/auth/google-sync
+  // with the same token, racing each other (observed as one request
+  // succeeding and the other failing once the first's signOut() below
+  // invalidates the token the second request was still validating).
   useEffect(() => {
     if (!supabase) return undefined
-
-    let handled = false
 
     const mapGoogleRole = (roleId) => {
       switch (roleId) {
@@ -456,8 +465,8 @@ function App() {
     }
 
     const syncGoogleSession = async (session) => {
-      if (handled || !session?.access_token) return
-      handled = true
+      if (googleSyncHandledRef.current || !session?.access_token) return
+      googleSyncHandledRef.current = true
       try {
         const response = await googleSync({ access_token: session.access_token })
         if (response?.success && response.data?.access_token) {
@@ -474,7 +483,7 @@ function App() {
           )
         }
       } catch (err) {
-        handled = false
+        googleSyncHandledRef.current = false
       } finally {
         supabase.auth.signOut().catch(() => {})
       }
