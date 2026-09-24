@@ -7,7 +7,7 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import { bookings } from '../data/dashboardData.js'
-import { getLowStockItems, getOutOfStockItems, getInStockItems } from '../data/inventoryData.js'
+import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
@@ -33,18 +33,52 @@ const TAB_ICONS = {
   ),
 }
 
-// Service type display config
+// Official service names + brand colors, keyed by booking `type`
 const SERVICE_COLORS = {
-  grooming: { color: '#0b3c3f', bg: 'rgba(11,60,63,0.1)', label: 'Grooming' },
-  daycare:  { color: '#1565c0', bg: 'rgba(21,101,192,0.1)', label: 'Daycare' },
-  vet:      { color: '#6a1b9a', bg: 'rgba(106,27,154,0.1)', label: 'Vet' },
-  boarding: { color: '#e6a817', bg: 'rgba(230,168,23,0.1)', label: 'Boarding' },
+  grooming:   { color: '#5FD3C4', label: 'Pet Grooming' },      // Soft Aqua
+  hotel:      { color: '#6A1B9A', label: 'Pet Hotel' },         // Deep Purple
+  daycare:    { color: '#F4C430', label: 'Pet Daycare' },       // Sunny Yellow
+  training:   { color: '#43A047', label: 'Pet Training' },      // Vibrant Green
+  vet:        { color: '#1565C0', label: 'Vet Consultation' },  // Medical Blue
+  essentials: { color: '#FF6F59', label: 'Pet Essentials' },    // Warm Coral
+}
+const OTHERS_COLOR = '#6A1B9A'
+
+const polarToCartesian = (cx, cy, radius, angleInDegrees) => {
+  const angleInRadians = (angleInDegrees - 90) * (Math.PI / 180)
+  return {
+    x: cx + radius * Math.cos(angleInRadians),
+    y: cy + radius * Math.sin(angleInRadians),
+  }
 }
 
-const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
+const PieChart = ({ segments }) => {
+  const totalValue = segments.reduce((sum, s) => sum + s.count, 0)
+  if (totalValue === 0) return null
+  return (
+    <svg viewBox="0 0 200 200" className="fd-pie">
+      {segments.reduce((slices, item, index) => {
+        const previousValue = segments.slice(0, index).reduce((sum, i) => sum + i.count, 0)
+        const startAngle = (previousValue / totalValue) * 360
+        const endAngle = startAngle + (item.count / totalValue) * 360
+        const start = polarToCartesian(100, 100, 80, endAngle)
+        const end = polarToCartesian(100, 100, 80, startAngle)
+        const largeArcFlag = endAngle - startAngle <= 180 ? 0 : 1
+        const pathData = `M 100 100 L ${start.x} ${start.y} A 80 80 0 ${largeArcFlag} 0 ${end.x} ${end.y} Z`
+        slices.push(
+          <path key={item.label} d={pathData} fill={item.color} stroke="var(--white)" strokeWidth="2" />
+        )
+        return slices
+      }, [])}
+    </svg>
+  )
+}
+
+const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout, inventory, onUpdateProfile }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [search, setSearch] = useState('')
   const [appointmentPage, setAppointmentPage] = useState(1)
+  const [activityPage, setActivityPage] = useState(1)
   const [confirmingId, setConfirmingId] = useState(null)
   const [schedule, setSchedule] = useState(() =>
     bookings.map((booking) => (
@@ -86,10 +120,10 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
   const completionRate = total > 0 ? Math.round(((checkIns + checkOuts) / total) * 100) : 0
 
   const statusSegments = [
-    { label: 'Checked Out', count: checkOuts, color: '#6c757d' },
+    { label: 'Completed',   count: checkOuts, color: '#6c757d' },
     { label: 'In Progress', count: checkIns,  color: '#1565c0' },
     { label: 'Upcoming',    count: upcoming,   color: '#e6a817' },
-    { label: 'Other',       count: schedule.filter(b => !['In Progress','Checked Out','Upcoming'].includes(b.status)).length, color: '#1565c0' },
+    { label: 'Others',      count: schedule.filter(b => !['In Progress','Checked Out','Upcoming'].includes(b.status)).length, color: OTHERS_COLOR },
   ].filter(s => s.count > 0)
 
   const serviceBreakdown = Object.entries(
@@ -98,12 +132,19 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
       acc[key] = (acc[key] || 0) + 1
       return acc
     }, {})
-  ).map(([type, count]) => ({ type, count }))
-    .sort((a, b) => b.count - a.count)
+  ).map(([type, count]) => ({
+    type,
+    count,
+    ...(SERVICE_COLORS[type] || { color: OTHERS_COLOR, label: 'Others' }),
+  })).sort((a, b) => b.count - a.count)
 
-  const recentActivity = [...schedule]
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .slice(0, 5)
+  const recentActivitySorted = [...schedule].sort((a, b) => a.time.localeCompare(b.time))
+  const activityPerPage = 6
+  const totalActivityPages = Math.max(1, Math.ceil(recentActivitySorted.length / activityPerPage))
+  const recentActivity = recentActivitySorted.slice(
+    (activityPage - 1) * activityPerPage,
+    activityPage * activityPerPage
+  )
 
   const handleCheckIn = (id) => {
     const booking = schedule.find((b) => b.id === id)
@@ -138,30 +179,28 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
   }
 
   const handleConfirm = async (id) => {
-    if (!token) return
     setConfirmingId(id)
-    try {
-      const response = await confirmBooking({ token, booking_id: id })
-      if (response?.success) {
-        const booking = schedule.find((b) => b.id === id)
-        setSchedule((prev) =>
-          prev.map((b) => (b.id === id ? { ...b, status: 'Confirmed' } : b))
-        )
-        if (booking) {
-          logAuditEvent({
-            role: 'frontdesk',
-            actor: userName,
-            module: 'Appointments',
-            action: 'Confirmed booking',
-            details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
-          })
-        }
-      }
-    } catch (err) {
-      alert(err.message || 'Failed to confirm booking.')
-    } finally {
-      setConfirmingId(null)
+    const booking = schedule.find((b) => b.id === id)
+    setSchedule((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, confirmed: true } : b))
+    )
+    if (booking) {
+      logAuditEvent({
+        role: 'frontdesk',
+        actor: userName,
+        module: 'Appointments',
+        action: 'Confirmed booking',
+        details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+      })
     }
+    if (token) {
+      try {
+        await confirmBooking({ token, booking_id: id })
+      } catch (err) {
+        // Local confirmation already applied; ignore backend sync failure for the demo flow
+      }
+    }
+    setConfirmingId(null)
   }
 
   const filtered = schedule.filter(
@@ -178,7 +217,6 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
 
   const lowStock   = getLowStockItems(inventory)
   const outOfStock = getOutOfStockItems(inventory)
-  const inStock    = getInStockItems(inventory)
   const hasInventoryAlerts = lowStock.length > 0 || outOfStock.length > 0
 
   return (
@@ -200,15 +238,6 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
         .frontdesk-search-wrap { display: flex; align-items: center; gap: .5rem; background: var(--white); border: 1px solid var(--border); border-radius: 999px; padding: .45rem .9rem; margin-bottom: 1rem; }
         .frontdesk-search-wrap svg { color: var(--text-muted); flex-shrink: 0; }
         .frontdesk-search { flex: 1; border: none; outline: none; font-size: .88rem; font-family: inherit; background: transparent; color: var(--text); }
-        .frontdesk-pagination { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
-        .frontdesk-pagination__info { font-size: .78rem; color: var(--text-muted); }
-        .frontdesk-pagination__actions { display: flex; align-items: center; gap: .4rem; }
-        .frontdesk-pagination__input { width: 2.6rem; text-align: center; border: 1px solid var(--border); border-radius: 6px; padding: .3rem .25rem; font-size: .82rem; font-family: inherit; color: var(--text); background: var(--white); -moz-appearance: textfield; }
-        .frontdesk-pagination__input::-webkit-outer-spin-button, .frontdesk-pagination__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .frontdesk-pagination__of { font-size: .82rem; color: var(--text-muted); white-space: nowrap; }
-        .frontdesk-pagination__chevron { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; background: var(--bg, #f4f6f8); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; color: var(--text-light); transition: background .15s, color .15s; }
-        .frontdesk-pagination__chevron:hover:not(:disabled) { background: var(--white); color: var(--teal); }
-        .frontdesk-pagination__chevron:disabled { opacity: .45; cursor: not-allowed; }
         .frontdesk-btn { background: var(--teal); color: var(--white); border: 2px solid transparent; border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: capitalize; letter-spacing: 0.3px; cursor: pointer; margin-right: 0.35rem; transition: opacity 0.15s; }
         .frontdesk-btn--out { background: #fff; color: #1a6b3c; border: 2px solid #1a6b3c; }
         .frontdesk-btn--done { background: #f0f0f0; color: #aaa; border: 2px solid #ddd; cursor: not-allowed; opacity: 0.65; }
@@ -218,35 +247,38 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
         .inv-alert-row { display: flex; align-items: center; gap: 0.85rem; padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border); }
         .inv-alert-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
         .inv-alert-name { flex: 1; font-size: 0.875rem; color: var(--text); font-weight: 500; }
-        .inv-alert-stock { font-size: 0.8rem; color: var(--text-light); margin-left: auto; white-space: nowrap; }
         .inv-alert-badge { font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; letter-spacing: 0.3px; white-space: nowrap; }
-        .inv-alert-section-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin: 0.75rem 0 0.35rem; padding-left: 0.25rem; }
+        .inv-alert-section-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin: 0.75rem 0 0.35rem; padding-left: 0.25rem; grid-column: 1 / -1; }
         .inv-alert-section-label:first-child { margin-top: 0; }
+        .inv-alert-list.inv-alert-list--grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 0.75rem; }
 
         /* Mini stats grid */
-        .fd-stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+        .fd-graph-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; align-items: stretch; }
+        .fd-graph-card { display: flex; flex-direction: column; }
+        .fd-graph-card .dashboard-card__body { flex: 1; min-height: 340px; display: flex; flex-direction: column; justify-content: center; }
+        .fd-activity-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; align-items: start; }
 
         /* Today's overview */
-        .fd-overview-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.85rem; }
-        .fd-overview-title { font-size: 0.8rem; color: var(--text-light); font-weight: 500; }
-        .fd-overview-rate { font-size: 1.4rem; font-weight: 800; color: var(--teal); }
-        .fd-overview-sub { font-size: 0.72rem; color: var(--text-muted); }
-        .fd-progress-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; gap: 2px; margin-bottom: 0.85rem; }
-        .fd-progress-seg { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
-        .fd-legend { display: flex; flex-direction: column; gap: 0.4rem; }
-        .fd-legend-row { display: flex; align-items: center; gap: 0.5rem; }
-        .fd-legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-        .fd-legend-label { font-size: 0.78rem; color: var(--text-light); flex: 1; }
-        .fd-legend-count { font-size: 0.78rem; font-weight: 700; color: var(--text); }
+        .fd-overview-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; }
+        .fd-overview-title { font-size: 0.85rem; color: var(--text-light); font-weight: 500; }
+        .fd-overview-rate { font-size: 1.6rem; font-weight: 800; color: var(--teal); }
+        .fd-overview-sub { font-size: 0.75rem; color: var(--text-muted); }
+        .fd-pie-row { display: flex; align-items: center; gap: 2.25rem; }
+        .fd-pie-wrap { display: flex; justify-content: center; flex-shrink: 0; }
+        .fd-pie { width: 210px; height: 210px; }
+        .fd-legend { flex: 1; display: flex; flex-direction: column; gap: 1.1rem; }
+        .fd-legend-row { display: flex; align-items: center; gap: 0.65rem; }
+        .fd-legend-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+        .fd-legend-label { font-size: 0.95rem; color: var(--text-light); flex: 1; }
+        .fd-legend-count { font-size: 0.95rem; font-weight: 700; color: var(--text); }
 
         /* Services breakdown */
-        .fd-svc-list { display: flex; flex-direction: column; gap: 0.65rem; }
-        .fd-svc-row { display: flex; flex-direction: column; gap: 0.25rem; }
-        .fd-svc-top { display: flex; justify-content: space-between; align-items: center; }
-        .fd-svc-label { font-size: 0.8rem; font-weight: 600; color: var(--text); }
-        .fd-svc-count { font-size: 0.78rem; color: var(--text-light); }
-        .fd-svc-bar-track { height: 6px; background: var(--border); border-radius: 999px; overflow: hidden; }
-        .fd-svc-bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+        .fd-svc-list { display: flex; flex-direction: column; gap: 1.75rem; }
+        .fd-svc-row { display: flex; align-items: center; gap: 0.85rem; }
+        .fd-svc-label { width: 120px; flex-shrink: 0; font-size: 0.92rem; font-weight: 600; color: var(--text); }
+        .fd-svc-bar-track { flex: 1; height: 26px; background: var(--bg, #f4f6f8); border-radius: 7px; overflow: hidden; }
+        .fd-svc-bar-fill { height: 100%; border-radius: 7px; transition: width 0.4s ease; min-width: 4px; }
+        .fd-svc-bar-value { width: 84px; flex-shrink: 0; text-align: right; font-size: 0.88rem; font-weight: 700; color: var(--text); white-space: nowrap; }
 
         /* Recent activity */
         .fd-activity-list { display: flex; flex-direction: column; }
@@ -257,17 +289,24 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
         .fd-activity-name { font-size: 0.82rem; font-weight: 600; color: var(--text); }
         .fd-activity-sub { font-size: 0.75rem; color: var(--text-light); }
         .fd-activity-time { font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
+        .fd-activity-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; padding-top: 1rem; margin-top: 0.5rem; border-top: 1px solid var(--border); }
+        .fd-activity-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid #d0d0d0; background: var(--white); color: #555; cursor: pointer; transition: all 0.2s ease; }
+        .fd-activity-pagination__btn:hover:not(:disabled) { background: #f5f5f5; border-color: #999; color: #333; }
+        .fd-activity-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .fd-activity-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
 
 
-        @media (max-width: 1024px) {
-          .fd-stats-grid { grid-template-columns: 1fr 1fr; }
-        }
         @media (max-width: 900px) {
           .frontdesk-metrics { grid-template-columns: repeat(2, 1fr); }
-          .fd-stats-grid { grid-template-columns: 1fr; }
+          .fd-graph-row { grid-template-columns: 1fr; }
+          .fd-activity-row { grid-template-columns: 1fr; }
         }
         @media (max-width: 768px) {
           .frontdesk-metrics { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 640px) {
+          .fd-pie-row { flex-direction: column; }
+          .inv-alert-list.inv-alert-list--grid { grid-template-columns: 1fr; }
         }
       `}</style>
 
@@ -287,9 +326,9 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
                 </>
               }
             />
-            {/* Checked Out – arrow-right icon, gray */}
+            {/* Completed – arrow-right icon, gray */}
             <MetricCard
-              label="Checked Out"
+              label="Completed"
               value={checkOuts}
               iconColor="gray"
               icon={
@@ -322,10 +361,10 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
           </div>
 
           {/* ── Mini statistics ── */}
-          <div className="fd-stats-grid">
+          <div className="fd-graph-row">
 
             {/* Today's Overview */}
-            <DashboardCard title="Today's Overview">
+            <DashboardCard title="Today's Overview" className="fd-graph-card">
               <div className="fd-overview-header">
                 <div>
                   <div className="fd-overview-title">Completion Rate</div>
@@ -333,66 +372,34 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
                 </div>
                 <div className="fd-overview-rate">{completionRate}%</div>
               </div>
-              <div className="fd-progress-bar">
-                {statusSegments.map((seg) => (
-                  <div
-                    key={seg.label}
-                    className="fd-progress-seg"
-                    style={{ width: `${(seg.count / total) * 100}%`, background: seg.color }}
-                    title={`${seg.label}: ${seg.count}`}
-                  />
-                ))}
-              </div>
-              <div className="fd-legend">
-                {statusSegments.map((seg) => (
-                  <div key={seg.label} className="fd-legend-row">
-                    <span className="fd-legend-dot" style={{ background: seg.color }} />
-                    <span className="fd-legend-label">{seg.label}</span>
-                    <span className="fd-legend-count">{seg.count}</span>
-                  </div>
-                ))}
+              <div className="fd-pie-row">
+                <div className="fd-pie-wrap">
+                  <PieChart segments={statusSegments} />
+                </div>
+                <div className="fd-legend">
+                  {statusSegments.map((seg) => (
+                    <div key={seg.label} className="fd-legend-row">
+                      <span className="fd-legend-dot" style={{ background: seg.color }} />
+                      <span className="fd-legend-label">{seg.label}</span>
+                      <span className="fd-legend-count">{seg.count} · {Math.round((seg.count / total) * 100)}%</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </DashboardCard>
 
             {/* Services Breakdown */}
-            <DashboardCard title="Services Breakdown">
+            <DashboardCard title="Services Breakdown" className="fd-graph-card">
               <div className="fd-svc-list">
-                {serviceBreakdown.map(({ type, count }) => {
-                  const cfg = SERVICE_COLORS[type] || { color: '#888', bg: '#f5f5f5', label: type }
+                {serviceBreakdown.map(({ type, count, label, color }) => {
                   const pct = Math.round((count / total) * 100)
                   return (
                     <div key={type} className="fd-svc-row">
-                      <div className="fd-svc-top">
-                        <span className="fd-svc-label">{cfg.label}</span>
-                        <span className="fd-svc-count">{count} · {pct}%</span>
-                      </div>
+                      <span className="fd-svc-label">{label}</span>
                       <div className="fd-svc-bar-track">
-                        <div className="fd-svc-bar-fill" style={{ width: `${pct}%`, background: cfg.color }} />
+                        <div className="fd-svc-bar-fill" style={{ width: `${pct}%`, background: color }} />
                       </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </DashboardCard>
-
-            {/* Recent Activity */}
-            <DashboardCard title="Recent Activity">
-              <div className="fd-activity-list">
-                {recentActivity.map((b) => {
-                  const statusColors = {
-                    'Checked In':  '#28a745',
-                    'Checked Out': '#6c757d',
-                    'Upcoming':    '#e6a817',
-                  }
-                  const dot = statusColors[b.status] || '#1565c0'
-                  return (
-                    <div key={b.id} className="fd-activity-item">
-                      <span className="fd-activity-dot" style={{ background: dot }} />
-                      <div className="fd-activity-info">
-                        <div className="fd-activity-name">{b.pet} — {b.service}</div>
-                        <div className="fd-activity-sub">{b.customer}</div>
-                      </div>
-                      <span className="fd-activity-time">{b.time}</span>
+                      <span className="fd-svc-bar-value">{count} · {pct}%</span>
                     </div>
                   )
                 })}
@@ -401,11 +408,54 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
 
           </div>
 
-          {/* ── Inventory Alerts ── */}
-          {hasInventoryAlerts && (
-            <div style={{ marginBottom: '1.5rem' }}>
+          <div className="fd-activity-row">
+
+            {/* Recent Activity */}
+            <DashboardCard title="Recent Activity">
+              <div className="fd-activity-list">
+                {recentActivity.map((b) => {
+                  const cfg = SERVICE_COLORS[b.type] || { color: OTHERS_COLOR, label: b.service }
+                  return (
+                    <div key={b.id} className="fd-activity-item">
+                      <span className="fd-activity-dot" style={{ background: cfg.color }} />
+                      <div className="fd-activity-info">
+                        <div className="fd-activity-name">{b.pet} — {cfg.label}</div>
+                        <div className="fd-activity-sub">{b.customer}</div>
+                      </div>
+                      <span className="fd-activity-time">{b.time}</span>
+                    </div>
+                  )
+                })}
+              </div>
+              {totalActivityPages > 1 && (
+                <div className="fd-activity-pagination" aria-label="Recent activity pages">
+                  <button
+                    className="fd-activity-pagination__btn"
+                    type="button"
+                    disabled={activityPage === 1}
+                    onClick={() => setActivityPage((p) => Math.max(1, p - 1))}
+                    aria-label="Previous page"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                  </button>
+                  <span className="fd-activity-pagination__label">{activityPage} of {totalActivityPages}</span>
+                  <button
+                    className="fd-activity-pagination__btn"
+                    type="button"
+                    disabled={activityPage >= totalActivityPages}
+                    onClick={() => setActivityPage((p) => Math.min(totalActivityPages, p + 1))}
+                    aria-label="Next page"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                  </button>
+                </div>
+              )}
+            </DashboardCard>
+
+            {/* Inventory Alerts */}
+            {hasInventoryAlerts && (
               <DashboardCard title="Inventory Alerts">
-                <div className="inv-alert-list">
+                <div className="inv-alert-list inv-alert-list--grid">
                   {outOfStock.length > 0 && (
                     <>
                       <div className="inv-alert-section-label">Out of Stock</div>
@@ -413,7 +463,6 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
                         <div key={item.id} className="inv-alert-row">
                           <span className="inv-alert-dot" style={{ background: '#dc3545' }} />
                           <span className="inv-alert-name">{item.name}</span>
-                          <span className="inv-alert-stock">{item.unit}</span>
                           <span className="inv-alert-badge" style={{ background: 'rgba(220,53,69,0.12)', color: '#dc3545' }}>No Stock</span>
                         </div>
                       ))}
@@ -426,29 +475,16 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
                         <div key={item.id} className="inv-alert-row">
                           <span className="inv-alert-dot" style={{ background: '#fd7e14' }} />
                           <span className="inv-alert-name">{item.name}</span>
-                          <span className="inv-alert-stock">{item.stock} {item.unit} left</span>
-                          <span className="inv-alert-badge" style={{ background: 'rgba(253,126,20,0.12)', color: '#fd7e14' }}>Low Stock</span>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                  {inStock.length > 0 && (
-                    <>
-                      <div className="inv-alert-section-label">In Stock</div>
-                      {inStock.map((item) => (
-                        <div key={item.id} className="inv-alert-row">
-                          <span className="inv-alert-dot" style={{ background: '#28a745' }} />
-                          <span className="inv-alert-name">{item.name}</span>
-                          <span className="inv-alert-stock">{item.stock} {item.unit}</span>
-                          <span className="inv-alert-badge" style={{ background: 'rgba(40,167,69,0.12)', color: '#28a745' }}>In Stock</span>
+                          <span className="inv-alert-badge" style={{ background: 'rgba(253,126,20,0.12)', color: '#fd7e14' }}>{item.stock} left</span>
                         </div>
                       ))}
                     </>
                   )}
                 </div>
               </DashboardCard>
-            </div>
-          )}
+            )}
+
+          </div>
 
           {/* ── Appointments table ── */}
           <DashboardCard title="Appointments">
@@ -473,20 +509,20 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
               renderRow={(item) => (
                 <>
                   <td>{item.time}</td>
-                  <td>{item.service}</td>
+                  <td>{(SERVICE_COLORS[item.type] || {}).label || item.service}</td>
                   <td>{item.pet}</td>
                   <td>{item.customer}</td>
-                  <td><StatusBadge status={item.status} /></td>
+                  <td><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></td>
                   <td>
                     {/* Upcoming → Confirm + Check In */}
                     {item.status === 'Upcoming' && (
                       <>
                         <button
-                          className="frontdesk-btn"
+                          className={`frontdesk-btn ${item.confirmed ? 'frontdesk-btn--done' : ''}`}
                           onClick={() => handleConfirm(item.id)}
-                          disabled={confirmingId === item.id}
+                          disabled={confirmingId === item.id || item.confirmed}
                         >
-                          {confirmingId === item.id ? 'Confirming…' : 'Confirm'}
+                          {confirmingId === item.id ? 'Confirming…' : item.confirmed ? 'Confirmed ✓' : 'Confirm'}
                         </button>
                         <button className="frontdesk-btn" onClick={() => handleCheckIn(item.id)}>Check In</button>
                       </>
@@ -497,60 +533,42 @@ const FrontdeskView = ({ token, userName, role, onLogout, inventory }) => {
                     )}
                     {/* Checked Out → disabled, no action */}
                     {item.status === 'Checked Out' && (
-                      <button className="frontdesk-btn frontdesk-btn--done" disabled>Checked Out</button>
+                      <button className="frontdesk-btn frontdesk-btn--done" disabled>Completed</button>
                     )}
                   </td>
                 </>
               )}
             />
-            <div className="frontdesk-pagination" aria-label="Appointment pages">
-              <div className="frontdesk-pagination__actions">
-                <input
-                  id="appt-page-input"
-                  type="number"
-                  min={1}
-                  max={totalAppointmentPages}
-                  value={appointmentPage}
-                  className="frontdesk-pagination__input"
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value, 10)
-                    if (!isNaN(v)) setAppointmentPage(Math.min(totalAppointmentPages, Math.max(1, v)))
-                  }}
-                  aria-label="Current page"
-                />
-                <span className="frontdesk-pagination__of">of {totalAppointmentPages}</span>
+            {totalAppointmentPages > 1 && (
+              <div className="fd-activity-pagination" aria-label="Appointment pages">
                 <button
-                  className="frontdesk-pagination__chevron"
+                  className="fd-activity-pagination__btn"
                   type="button"
                   disabled={appointmentPage === 1}
                   onClick={() => setAppointmentPage((p) => Math.max(1, p - 1))}
                   aria-label="Previous page"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
                 </button>
+                <span className="fd-activity-pagination__label">{appointmentPage} of {totalAppointmentPages}</span>
                 <button
-                  className="frontdesk-pagination__chevron"
+                  className="fd-activity-pagination__btn"
                   type="button"
                   disabled={appointmentPage >= totalAppointmentPages}
                   onClick={() => setAppointmentPage((p) => Math.min(totalAppointmentPages, p + 1))}
                   aria-label="Next page"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
                 </button>
               </div>
-              <span className="frontdesk-pagination__info">
-                {filtered.length === 0
-                  ? 'No appointments'
-                  : `Showing ${(appointmentPage - 1) * appointmentsPerPage + 1}–${Math.min(appointmentPage * appointmentsPerPage, filtered.length)} of ${filtered.length}`}
-              </span>
-            </div>
+            )}
           </DashboardCard>
         </>
       )}
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 
-      {activeTab === 'Settings' && <InlineSettings />}
+      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
     </SidebarLayout>
   )
 }

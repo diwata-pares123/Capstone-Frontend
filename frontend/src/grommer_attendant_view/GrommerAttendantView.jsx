@@ -9,50 +9,78 @@ import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
-import { bookings, tasks as initialTasks } from '../data/dashboardData.js'
+import { bookings, tasks as initialTasks, attendantTasks } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
+/* ─── Pet Hotel reference info (for Pet Attendant's booking details) ─── */
+const HOTEL_INCLUSIONS = [
+  '24/7 stay-in pet attendant',
+  'Shared CCTV access',
+  'Regular updates (photos/videos upon request)',
+  'Air-conditioned facility',
+  'Daily sanitation + UV & ozone sterilization',
+  'Pet bed and feeding bowls',
+  'Meal and water service',
+  'Routine potty breaks',
+  'Playtime and enrichment',
+  'Outdoor walks (upon approval)',
+]
+
 /* ─── static data for tabs ─── */
 const appointments = [
-  { serviceId: 'PG-350', petName: 'Choco', status: 'In Progress', date: 'April 5, 2026' },
-  { serviceId: 'PG-351', petName: 'Chuu',  status: 'In Progress', date: 'April 12, 2026' },
-  { serviceId: 'PG-352', petName: 'Kirby', status: 'Pending',     date: 'April 18, 2026' },
-  { serviceId: 'PG-353', petName: 'Mochi', status: 'Completed',   date: 'April 22, 2026' },
-  { serviceId: 'PG-354', petName: 'Oreo',  status: 'Pending',     date: 'April 28, 2026' },
-  { serviceId: 'PG-355', petName: 'Lily',  status: 'Pending',     date: 'May 3, 2026' },
-  { serviceId: 'PG-356', petName: 'Snow',  status: 'Pending',     date: 'May 9, 2026' },
-  { serviceId: 'PG-357', petName: 'Max',   status: 'Completed',   date: 'May 15, 2026' },
-  { serviceId: 'PG-358', petName: 'Bella', status: 'In Progress', date: 'May 21, 2026' },
-  { serviceId: 'PG-359', petName: 'Coco',  status: 'Pending',     date: 'May 27, 2026' },
-  { serviceId: 'PG-360', petName: 'Rocky', status: 'Completed',   date: 'June 2, 2026' },
-  { serviceId: 'PG-361', petName: 'Luna',  status: 'In Progress', date: 'June 8, 2026' },
+  { serviceId: 'PAW-350', petName: 'Choco', customer: 'Liza Gomez',     status: 'In Progress', date: 'April 5, 2026' },
+  { serviceId: 'PAW-351', petName: 'Chuu',  customer: 'Divine Ortiz',   status: 'In Progress', date: 'April 12, 2026' },
+  { serviceId: 'PAW-352', petName: 'Kirby', customer: 'Mark Villanueva',status: 'Pending',     date: 'April 18, 2026' },
+  { serviceId: 'PAW-353', petName: 'Mochi', customer: 'Grace Tan',      status: 'Completed',   date: 'April 22, 2026' },
+  { serviceId: 'PAW-354', petName: 'Oreo',  customer: 'Cathy Lim',      status: 'Pending',     date: 'April 28, 2026' },
+  { serviceId: 'PAW-355', petName: 'Lily',  customer: 'Joseph Tan',     status: 'Pending',     date: 'May 3, 2026' },
+  { serviceId: 'PAW-356', petName: 'Snow',  customer: 'Bea Santos',     status: 'Pending',     date: 'May 9, 2026' },
+  { serviceId: 'PAW-357', petName: 'Max',   customer: 'Irene Kim',      status: 'Completed',   date: 'May 15, 2026' },
+  { serviceId: 'PAW-358', petName: 'Bella', customer: 'Irene Kim',      status: 'In Progress', date: 'May 21, 2026' },
+  { serviceId: 'PAW-359', petName: 'Coco',  customer: 'Ana Reyes',      status: 'Pending',     date: 'May 27, 2026' },
+  { serviceId: 'PAW-360', petName: 'Rocky', customer: 'Paolo Mendoza',  status: 'Completed',   date: 'June 2, 2026' },
+  { serviceId: 'PAW-361', petName: 'Luna',  customer: 'Sarah Lee',      status: 'In Progress', date: 'June 8, 2026' },
 ]
 
 const canonicalBella = demoPets.find((p) => p.name === 'Bella')
 
+// Latest booking status per pet (from dashboardData bookings) mapped to a Pet Profiles status
+const BOOKING_STATUS_TO_PROFILE_STATUS = {
+  'Checked In': 'Checked In',
+  'In Progress': 'Checked In',
+  'Upcoming': 'Upcoming Stay',
+  'Checked Out': 'Inactive',
+}
+const profileStatusForPet = (petName) => {
+  const booking = bookings.find((b) => b.pet === petName)
+  return (booking && BOOKING_STATUS_TO_PROFILE_STATUS[booking.status]) || 'Inactive'
+}
+
+const demoPetProfiles = demoPets.map((pet) => ({
+  id: pet.id,
+  name: pet.name,
+  owner: `Pet Owner: ${pet.ownerName}`,
+  breed: pet.breed,
+  age: pet.age,
+  color: getPetColor(pet.name),
+  type: pet.type,
+  status: profileStatusForPet(pet.name),
+  missingQr: false,
+  missingVax: false,
+}))
+
 const petProfiles = [
-  {
-    id: canonicalBella.id,
-    name: canonicalBella.name,
-    owner: `Pet Owner: ${canonicalBella.ownerName}`,
-    breed: canonicalBella.breed,
-    age: canonicalBella.age,
-    color: '#c9a96e',
-    type: canonicalBella.type,
-    status: 'Checked In',
-    missingQr: false,
-    missingVax: false,
-  },
-  { id: 2, name: 'Kimchi', owner: 'Pet Owner: Mhae Regaliza',  breed: 'Poodle',      age: '3 years old', color: '#0b3c3f', type: 'Dog', status: 'Upcoming Stay', missingQr: true, missingVax: false },
-  { id: 3, name: 'Buddy',  owner: 'Pet Owner: Trish Morgan',   breed: 'Husky',       age: '4 years old', color: '#164f52', type: 'Dog', status: 'Inactive', missingQr: false, missingVax: false },
-  { id: 4, name: 'Snow',   owner: 'Pet Owner: Sasha Cruz',     breed: 'Persian Cat', age: '1 year old',  color: '#8a9bb0', type: 'Cat', status: 'Checked In', missingQr: false, missingVax: true },
-  { id: 5, name: 'Mocha',  owner: 'Pet Owner: Jun Hernandez',  breed: 'Corgi',       age: '5 years old', color: '#b87333', type: 'Dog', status: 'Upcoming Stay', missingQr: false, missingVax: false },
-  { id: 6, name: 'Spike',  owner: 'Pet Owner: Levi Dela Cruz', breed: 'Dalmatian',   age: '3 years old', color: '#333333', type: 'Dog', status: 'Checked In', missingQr: true, missingVax: true },
-  { id: 7, name: 'Leon',   owner: 'Pet Owner: Tony Bernardo',  breed: 'Maine Coon',  age: '2 years old', color: '#6b4f3a', type: 'Cat', status: 'Inactive', missingQr: false, missingVax: false },
+  ...demoPetProfiles,
+  { id: 'PET-0013', name: 'Kimchi', owner: 'Pet Owner: Mhae Regaliza',  breed: 'Poodle',      age: '3 years old', color: '#0b3c3f', type: 'Dog', status: 'Upcoming Stay', missingQr: true, missingVax: false },
+  { id: 'PET-0014', name: 'Buddy',  owner: 'Pet Owner: Trish Morgan',   breed: 'Husky',       age: '4 years old', color: '#164f52', type: 'Dog', status: 'Inactive', missingQr: false, missingVax: false },
+  { id: 'PET-0015', name: 'Snow',   owner: 'Pet Owner: Sasha Cruz',     breed: 'Persian Cat', age: '1 year old',  color: '#8a9bb0', type: 'Cat', status: 'Checked In', missingQr: false, missingVax: true },
+  { id: 'PET-0016', name: 'Mocha',  owner: 'Pet Owner: Jun Hernandez',  breed: 'Corgi',       age: '5 years old', color: '#b87333', type: 'Dog', status: 'Upcoming Stay', missingQr: false, missingVax: false },
+  { id: 'PET-0017', name: 'Spike',  owner: 'Pet Owner: Levi Dela Cruz', breed: 'Dalmatian',   age: '3 years old', color: '#333333', type: 'Dog', status: 'Checked In', missingQr: true, missingVax: true },
+  { id: 'PET-0018', name: 'Leon',   owner: 'Pet Owner: Tony Bernardo',  breed: 'Maine Coon',  age: '2 years old', color: '#6b4f3a', type: 'Cat', status: 'Inactive', missingQr: false, missingVax: false },
 ]
 
 /* ─── Tab nav icons ─── */
@@ -63,15 +91,7 @@ const TAB_ICONS = {
       <rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
     </svg>
   ),
-  Scanner: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M 8 4 H 6 C 4.895 4 4 4.895 4 6 V 8" />
-      <path d="M 16 4 H 18 C 19.105 4 20 4.895 20 6 V 8" />
-      <path d="M 8 20 H 6 C 4.895 20 4 19.105 4 18 V 16" />
-      <path d="M 16 20 H 18 C 19.105 20 20 19.105 20 18 V 16" />
-      <path d="M 4 12 H 20" />
-    </svg>
-  ),
+  Scanner: <QrCode size={20} strokeWidth={2} />,
   Records: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -80,15 +100,21 @@ const TAB_ICONS = {
     </svg>
   ),
   'Pet Profiles': (
-    <img
-      src="/pet-logo.png"
-      alt=""
+    <span
+      aria-hidden="true"
       style={{
+        display: 'block',
         width: '22px',
         height: '22px',
-        objectFit: 'contain',
-        display: 'block',
-        filter: 'brightness(0) invert(1)',
+        backgroundColor: 'currentColor',
+        WebkitMaskImage: 'url(/pet-logo.png)',
+        maskImage: 'url(/pet-logo.png)',
+        WebkitMaskSize: 'contain',
+        maskSize: 'contain',
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskPosition: 'center',
+        maskPosition: 'center',
       }}
     />
   ),
@@ -101,7 +127,7 @@ const TAB_ICONS = {
 }
 
 /* ─── Real camera QR Scanner component ─── */
-const QRScannerView = ({ onScanSuccess, onScanError }) => {
+const QRScannerView = ({ onScanSuccess, subject = 'pet', autoStart = false }) => {
   const videoRef   = useRef(null)
   const canvasRef  = useRef(null)
   const rafRef     = useRef(null)
@@ -185,12 +211,8 @@ const QRScannerView = ({ onScanSuccess, onScanError }) => {
 
   useEffect(() => stopCamera, [stopCamera])
 
-  const reset = () => {
-    setStatus('idle')
-    setErrorMsg('')
-    setTorchOn(false)
-    if (onScanError) onScanError(null) // clear any error in parent
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (autoStart) startCamera() }, [])
 
   const isActive = status === 'active'
 
@@ -247,8 +269,8 @@ const QRScannerView = ({ onScanSuccess, onScanError }) => {
 
       {status === 'idle' && (
         <>
-          <p className="scanner-hint">Ready to scan</p>
-          <p className="scanner-sub">Point camera at a pet&apos;s QR code</p>
+          <p className="scanner-hint">Ready to scan?</p>
+          <p className="scanner-sub">Point camera at a {subject}&apos;s QR code</p>
         </>
       )}
       {status === 'requesting' && (
@@ -260,7 +282,7 @@ const QRScannerView = ({ onScanSuccess, onScanError }) => {
       {isActive && (
         <>
           <p className="scanner-hint scanner-hint--active">Scanning…</p>
-          <p className="scanner-sub">Hold the pet QR code steady in frame</p>
+          <p className="scanner-sub">Hold the {subject}&apos;s QR code steady in frame</p>
         </>
       )}
       {status === 'found' && (
@@ -289,23 +311,13 @@ const QRScannerView = ({ onScanSuccess, onScanError }) => {
             Waiting for permission…
           </button>
         )}
-
-        {status === 'found' && (
-          <button className="scanner-btn" onClick={() => { reset(); startCamera() }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-            </svg>
-            Scan Again
-          </button>
-        )}
       </div>
     </div>
   )
 }
 
 /* ─── Real camera Barcode Scanner component ─── */
-const BarcodeScannerView = ({ onScanSuccess, onScanError }) => {
+const BarcodeScannerView = ({ onScanSuccess, autoStart = false }) => {
   const videoRef = useRef(null)
   const readerRef = useRef(null)
   const [status, setStatus] = useState('idle')
@@ -367,11 +379,8 @@ const BarcodeScannerView = ({ onScanSuccess, onScanError }) => {
     return () => stopCamera()
   }, [stopCamera])
 
-  const reset = () => {
-    setStatus('idle')
-    setErrorMsg('')
-    if (onScanError) onScanError(null)
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (autoStart) startCamera() }, [])
 
   const isActive = status === 'active'
 
@@ -411,7 +420,7 @@ const BarcodeScannerView = ({ onScanSuccess, onScanError }) => {
 
       {status === 'idle' && (
         <>
-          <p className="scanner-hint">Ready to scan product</p>
+          <p className="scanner-hint">Ready to scan?</p>
           <p className="scanner-sub">Point camera at a product&apos;s barcode</p>
         </>
       )}
@@ -453,16 +462,6 @@ const BarcodeScannerView = ({ onScanSuccess, onScanError }) => {
             Waiting for permission…
           </button>
         )}
-
-        {status === 'found' && (
-          <button className="scanner-btn" onClick={() => { reset(); startCamera() }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-            </svg>
-            Scan Again
-          </button>
-        )}
       </div>
     </div>
   )
@@ -472,10 +471,33 @@ const BarcodeScannerView = ({ onScanSuccess, onScanError }) => {
 const RecordsView = ({ role, userName }) => {
   const [filter, setFilter] = useState('All')
   const [recordsList, setRecordsList] = useState(appointments)
+  const [monthOpen, setMonthOpen] = useState(false)
+  const monthRef = useRef(null)
+  const [openStatusRow, setOpenStatusRow] = useState(null)
+  const statusRef = useRef(null)
   const months = ['All', 'April 2026', 'May 2026', 'June 2026']
+  const statusOptions = ['Pending', 'In Progress', 'Completed']
   const filtered = filter === 'All'
     ? recordsList
     : recordsList.filter(a => a.date && a.date.includes(filter.split(' ')[0]) && a.date.includes(filter.split(' ')[1]))
+
+  const [recordsPage, setRecordsPage] = useState(1)
+  const recordsPerPage = 10
+  const totalRecordsPages = Math.max(1, Math.ceil(filtered.length / recordsPerPage))
+  const paginatedRecords = filtered.slice((recordsPage - 1) * recordsPerPage, recordsPage * recordsPerPage)
+
+  useEffect(() => {
+    setRecordsPage(1)
+  }, [filter])
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (monthRef.current && !monthRef.current.contains(event.target)) setMonthOpen(false)
+      if (statusRef.current && !statusRef.current.contains(event.target)) setOpenStatusRow(null)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
 
   const handleStatusChange = (serviceId, newStatus) => {
     const record = recordsList.find(r => r.serviceId === serviceId)
@@ -495,13 +517,29 @@ const RecordsView = ({ role, userName }) => {
     <div className="records-view">
       <div className="records-header">
         <h2 className="records-section-title">Appointments</h2>
-        <select
-          className="records-filter"
-          value={filter}
-          onChange={e => setFilter(e.target.value)}
-        >
-          {months.map(m => <option key={m} value={m}>{m}</option>)}
-        </select>
+        <div className={`records-filter-container ${monthOpen ? 'open' : ''}`} ref={monthRef}>
+          <button type="button" className="records-filter-trigger" onClick={() => setMonthOpen(o => !o)}>
+            {filter}
+            <svg className="dropdown-arrow-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          {monthOpen && (
+            <ul className="records-filter-menu">
+              {months.map(m => (
+                <li key={m}>
+                  <button
+                    type="button"
+                    className={`records-filter-option ${filter === m ? 'selected' : ''}`}
+                    onClick={() => { setFilter(m); setMonthOpen(false) }}
+                  >
+                    {m}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
       <div className="records-table-wrap">
         <table className="records-table">
@@ -509,30 +547,51 @@ const RecordsView = ({ role, userName }) => {
             <tr>
               <th>Service ID</th>
               <th>Pet Name</th>
+              <th>Customer</th>
               <th>Date</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((row, i) => (
+            {paginatedRecords.map((row, i) => (
               <tr key={i}>
                 <td className="records-id">{row.serviceId}</td>
                 <td>{row.petName}</td>
+                <td>{row.customer}</td>
                 <td className="records-date">{row.date}</td>
                 <td>
-                  <div className={`status-select-wrapper status-${row.status.replace(/\s+/g, '-').toLowerCase()}`}>
-                    <select
-                      value={row.status}
-                      onChange={e => handleStatusChange(row.serviceId, e.target.value)}
-                      className="status-select"
+                  <div
+                    className={`status-select-wrapper status-${row.status.replace(/\s+/g, '-').toLowerCase()} ${openStatusRow === row.serviceId ? 'open' : ''}`}
+                    ref={openStatusRow === row.serviceId ? statusRef : null}
+                  >
+                    <button
+                      type="button"
+                      className="status-select-trigger"
+                      disabled={row.status === 'Completed'}
+                      onClick={() => setOpenStatusRow(openStatusRow === row.serviceId ? null : row.serviceId)}
                     >
-                      <option value="Pending">Pending</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Completed">Completed</option>
-                    </select>
-                    <svg className="status-select-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg>
+                      {row.status}
+                      {row.status !== 'Completed' && (
+                        <svg className="status-select-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                      )}
+                    </button>
+                    {openStatusRow === row.serviceId && row.status !== 'Completed' && (
+                      <ul className="status-select-menu">
+                        {statusOptions.map(opt => (
+                          <li key={opt}>
+                            <button
+                              type="button"
+                              className={`status-select-option status-option-${opt.replace(/\s+/g, '-').toLowerCase()} ${row.status === opt ? 'selected' : ''}`}
+                              onClick={() => { handleStatusChange(row.serviceId, opt); setOpenStatusRow(null) }}
+                            >
+                              {opt}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -540,6 +599,29 @@ const RecordsView = ({ role, userName }) => {
           </tbody>
         </table>
       </div>
+      {totalRecordsPages > 1 && (
+        <div className="records-pagination" aria-label="Records pages">
+          <button
+            className="records-pagination__btn"
+            type="button"
+            disabled={recordsPage === 1}
+            onClick={() => setRecordsPage((p) => Math.max(1, p - 1))}
+            aria-label="Previous page"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+          </button>
+          <span className="records-pagination__label">{recordsPage} of {totalRecordsPages}</span>
+          <button
+            className="records-pagination__btn"
+            type="button"
+            disabled={recordsPage >= totalRecordsPages}
+            onClick={() => setRecordsPage((p) => Math.min(totalRecordsPages, p + 1))}
+            aria-label="Next page"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -652,6 +734,15 @@ const PetProfilesView = () => {
       }
       return 0
     })
+
+  const [profilesPage, setProfilesPage] = useState(1)
+  const profilesPerPage = 10
+  const totalProfilesPages = Math.max(1, Math.ceil(filtered.length / profilesPerPage))
+  const paginatedProfiles = filtered.slice((profilesPage - 1) * profilesPerPage, profilesPage * profilesPerPage)
+
+  useEffect(() => {
+    setProfilesPage(1)
+  }, [search, activeSort, activeStatusFilters, activeAttentionFilters])
 
   return (
     <div className="petprofiles-view">
@@ -790,7 +881,7 @@ const PetProfilesView = () => {
       </div>
 
       <div className="petprofiles-list">
-        {filtered.map(pet => (
+        {paginatedProfiles.map(pet => (
           <div key={pet.id} className="petprofile-card">
             <div className="petprofile-avatar" style={pet.image ? { border: '1px solid #eaeaea' } : { ...getPetTypeStyle(pet.type), border: '1px solid #eaeaea' }}>
               {pet.image ? <img src={pet.image} alt="Pet Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <PetIcon type={pet.type} breed={pet.breed} size={28} />}
@@ -807,6 +898,30 @@ const PetProfilesView = () => {
           <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>No pets found.</p>
         )}
       </div>
+
+      {totalProfilesPages > 1 && (
+        <div className="records-pagination" aria-label="Pet profile pages">
+          <button
+            className="records-pagination__btn"
+            type="button"
+            disabled={profilesPage === 1}
+            onClick={() => setProfilesPage((p) => Math.max(1, p - 1))}
+            aria-label="Previous page"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+          </button>
+          <span className="records-pagination__label">{profilesPage} of {totalProfilesPages}</span>
+          <button
+            className="records-pagination__btn"
+            type="button"
+            disabled={profilesPage >= totalProfilesPages}
+            onClick={() => setProfilesPage((p) => Math.min(totalProfilesPages, p + 1))}
+            aria-label="Next page"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+          </button>
+        </div>
+      )}
 
       {selectedPet && (
         <div className="pet-modal-overlay" onClick={() => setSelectedPet(null)}>
@@ -927,35 +1042,65 @@ const PetProfilesView = () => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAdjustInventoryStock }) => {
+const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, onLogout, inventory, onAdjustInventoryStock, onUpdateProfile }) => {
+  const isGroomer = role === 'pet_groomer'
+
   const [activeTab, setActiveTab]     = useState('Dashboard')
   const [scanMode, setScanMode]       = useState('pet') // 'pet', 'product', or 'kennel'
-  const [taskList, setTaskList]       = useState(initialTasks)
+  const [taskList, setTaskList]       = useState(isGroomer ? initialTasks : attendantTasks)
   const [scannedPet, setScannedPet]   = useState(null)   // pet data after successful scan
-  const [scanError, setScanError]     = useState('')      // error message for bad QR
-  const [showPopup, setShowPopup]     = useState(false)   // success popup visibility
-  const [successMsg, setSuccessMsg]   = useState('')      // success popup message
+  const [scanError, setScanError]     = useState('')      // failure message for the result panel
+  const [successMessage, setSuccessMessage] = useState('') // success message for non-pet scans (product/kennel)
+  const [showFullProfile, setShowFullProfile] = useState(false)
+  const [scannerKey, setScannerKey]   = useState(0)       // bumped to force a fresh camera on "Scan Again"
   const [activeKennel, setActiveKennel] = useState(null)
   const [activityType, setActivityType] = useState('')
   const [activityNotes, setActivityNotes] = useState('')
   const [activityLoading, setActivityLoading] = useState(false)
+  const [detailsBooking, setDetailsBooking] = useState(null)
 
-  const groomingInventory = inventory.filter(i =>
-    i.category === 'Shampoos' || i.category === 'Soaps'
+  // Groomer's schedule pulls grooming supplies (Shampoos/Soaps); the Pet
+  // Attendant's job is boarding/daycare care, so they see feeding &
+  // sanitation supplies (Pet foods/Essentials) instead.
+  const suppliesInventory = inventory.filter(i =>
+    isGroomer ? (i.category === 'Shampoos' || i.category === 'Soaps') : (i.category === 'Pet foods' || i.category === 'Essentials')
   )
 
-  const myBookings = bookings.filter(b => b.staff === 'Anna' || b.staff === 'Carlo')
+  const parseTimeToMinutes = (time) => {
+    const match = String(time).match(/(\d+):(\d+)\s*(AM|PM)/i)
+    if (!match) return 0
+    let [, h, m, period] = match
+    h = parseInt(h, 10) % 12
+    if (period.toUpperCase() === 'PM') h += 12
+    return h * 60 + parseInt(m, 10)
+  }
+
+  const myBookings = bookings
+    .filter(b => b.staff === (isGroomer ? 'Anna' : 'Carlo'))
+    .slice()
+    .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
   const inProgress = myBookings.filter(b => b.status === 'In Progress').length
   const pending    = myBookings.filter(b => b.status === 'Upcoming').length
   const completed  = myBookings.filter(b => b.status === 'Completed' || b.status === 'Checked Out').length
 
+  // Looks up a pet's tracking status from the demo Pet Profiles list, since
+  // pets registered via MyPetPage don't carry a status field of their own.
+  const getPetStatus = (pet) => {
+    if (!pet) return 'Active'
+    const match = petProfiles.find(p => p.id === pet.id || p.name === pet.name)
+    return match?.status || 'Active'
+  }
+
+  const INVALID_PET_QR_MESSAGE = 'Invalid QR code. Please scan a valid pet tag.'
+
   /* ── QR scan handler ── */
   const handleScanSuccess = (rawData) => {
     setScanError('')
+    setSuccessMessage('')
     // Validate format: "Pet ID: PET-XXXXXXX | Name: PetName"
     const petIdMatch = rawData.match(/Pet ID:\s*(PET-[A-Z0-9]+)/)
     if (!petIdMatch) {
-      setScanError('Invalid QR code — this is not a recognised pet QR. Please scan a valid pet QR code.')
+      setScanError(INVALID_PET_QR_MESSAGE)
       return
     }
     const petId = petIdMatch[1]
@@ -972,16 +1117,10 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
       }
     }
     if (!foundPet) {
-      setScanError(`Pet ID "${petId}" was not found in the system. Make sure the pet profile has been registered.`)
+      setScanError(INVALID_PET_QR_MESSAGE)
       return
     }
-    // Valid pet found — show success popup then display profile
-    setSuccessMsg('Loading pet profile…')
-    setShowPopup(true)
-    setTimeout(() => {
-      setShowPopup(false)
-      setScannedPet(foundPet)
-    }, 1800)
+    setScannedPet(foundPet)
     logAuditEvent({
       role,
       actor: userName,
@@ -993,6 +1132,7 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
 
   const handleProductScanSuccess = async (rawData) => {
     setScanError('')
+    setSuccessMessage('')
 
     if (token) {
       try {
@@ -1004,9 +1144,7 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
         })
         if (response?.success) {
           setScannedPet(null)
-          setSuccessMsg(`Deducted 1 of ${response.item_name} (remaining: ${response.remaining_stock})`)
-          setShowPopup(true)
-          setTimeout(() => setShowPopup(false), 2000)
+          setSuccessMessage(`Deducted 1 of ${response.item_name} (remaining: ${response.remaining_stock})`)
           logAuditEvent({
             role,
             actor: userName,
@@ -1032,11 +1170,7 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
       onAdjustInventoryStock(foundProduct.id, -1)
     }
     setScannedPet(null)
-    setSuccessMsg(`Deducted 1 ${foundProduct.unit} of ${foundProduct.name}`)
-    setShowPopup(true)
-    setTimeout(() => {
-      setShowPopup(false)
-    }, 2000)
+    setSuccessMessage(`Deducted 1 ${foundProduct.unit} of ${foundProduct.name}`)
     logAuditEvent({
       role,
       actor: userName,
@@ -1048,6 +1182,7 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
 
   const handleKennelScanSuccess = async (rawData) => {
     setScanError('')
+    setSuccessMessage('')
     if (!token) {
       setScanError('Kennel scan requires a logged-in staff session.')
       return
@@ -1057,9 +1192,7 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
       if (response?.success) {
         setActiveKennel(response)
         setScannedPet(null)
-        setSuccessMsg(`Kennel ${rawData} scanned successfully.`)
-        setShowPopup(true)
-        setTimeout(() => setShowPopup(false), 2000)
+        setSuccessMessage(`Kennel ${rawData} scanned successfully.`)
         logAuditEvent({
           role,
           actor: userName,
@@ -1078,8 +1211,10 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
   const handleScanReset = () => {
     setScannedPet(null)
     setScanError('')
-    setShowPopup(false)
+    setSuccessMessage('')
+    setShowFullProfile(false)
     setActiveKennel(null)
+    setScannerKey(k => k + 1)
   }
 
   const handleLogActivity = async (e) => {
@@ -1155,27 +1290,56 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
         .ga-section { animation: ga-fade .25s ease; }
         @keyframes ga-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
-        .sidebar-logout {
-          background: linear-gradient(135deg, #a10f0f 0%, #7a0909 100%);
-          border: 1.5px solid #7a0909;
-          color: var(--white);
-          box-shadow: 0 3px 10px rgba(122, 9, 9, 0.24);
-        }
-        .sidebar-logout:hover,
-        .sidebar-logout:active {
-          background: #fff2f2;
-          border-color: #a10f0f;
-          color: #a10f0f;
-          box-shadow: 0 4px 12px rgba(122, 9, 9, 0.18);
-        }
-        .sidebar-logout:hover svg,
-        .sidebar-logout:active svg {
-          stroke: #a10f0f;
-        }
-
         /* ── Dashboard layout ── */
         .grommer-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
-        .grommer-grid    { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
+        .grommer-grid    { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+
+        .ga-schedule-table .dashboard-table { table-layout: fixed; }
+        .ga-schedule-table .dashboard-table th,
+        .ga-schedule-table .dashboard-table td {
+          padding: 1.1rem 1rem;
+          vertical-align: middle;
+        }
+        .ga-schedule-table .dashboard-table th { color: var(--teal); }
+        .ga-schedule-table .dashboard-table td { white-space: normal; word-break: break-word; line-height: 1.4; }
+        .ga-schedule-table .dashboard-table th:nth-child(1), .ga-schedule-table .dashboard-table td:nth-child(1) { width: 11%; white-space: nowrap; }
+        .ga-schedule-table .dashboard-table th:nth-child(2), .ga-schedule-table .dashboard-table td:nth-child(2) { width: 27%; }
+        .ga-schedule-table .dashboard-table th:nth-child(3), .ga-schedule-table .dashboard-table td:nth-child(3) { width: 13%; white-space: nowrap; }
+        .ga-schedule-table .dashboard-table th:nth-child(4), .ga-schedule-table .dashboard-table td:nth-child(4) { width: 17%; }
+        .ga-schedule-table .dashboard-table th:nth-child(5), .ga-schedule-table .dashboard-table td:nth-child(5) { width: 15%; white-space: nowrap; }
+        .ga-schedule-table .dashboard-table th:nth-child(6), .ga-schedule-table .dashboard-table td:nth-child(6) { width: 17%; white-space: nowrap; text-align: right; }
+
+        .ga-view-details-btn {
+          background: transparent;
+          border: 1.5px solid var(--gold, #c9a96e);
+          color: var(--teal, #0b3c3f);
+          font-size: .78rem;
+          font-weight: 700;
+          padding: .4rem .75rem;
+          border-radius: 999px;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: all .2s ease;
+          font-family: inherit;
+        }
+        .ga-view-details-btn:hover {
+          background: var(--gold, #c9a96e);
+          color: var(--white, #ffffff);
+        }
+
+        /* ── Booking Details Modal ── */
+        .ga-booking-modal-body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+        .ga-booking-modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .ga-booking-modal-field { display: flex; flex-direction: column; gap: .3rem; }
+        .ga-booking-modal-field label { font-size: .75rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: .4px; }
+        .ga-booking-modal-field span { font-size: .9rem; color: var(--text); }
+        .ga-booking-modal-addons { display: flex; flex-direction: column; gap: .5rem; }
+        .ga-booking-modal-addons ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .35rem; }
+        .ga-booking-modal-addons li { font-size: .85rem; color: var(--text); }
+        .ga-booking-modal-empty { font-size: .85rem; color: var(--text-muted); font-style: italic; }
+        .ga-booking-modal-inclusions { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .75rem; }
+        .ga-booking-modal-inclusions li { font-size: .8rem; color: var(--text); padding-left: 1.2rem; position: relative; }
+        .ga-booking-modal-inclusions li::before { content: '✔'; position: absolute; left: 0; color: #2e7d32; font-weight: 700; font-size: .75rem; }
         .grommer-task { display: flex; align-items: center; gap: .75rem; padding: .75rem; border-bottom: 1px solid var(--border); }
         .grommer-task:last-child { border-bottom: none; }
         .grommer-task input { width: 18px; height: 18px; accent-color: var(--teal); cursor: pointer; }
@@ -1189,12 +1353,16 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
         .ga-inventory-icon.in-stock  { background: #e6f6e8; color: #2e7d32; }
         .ga-inventory-icon.low-stock { background: #fff3e0; color: #ef6c00; }
         .ga-inventory-icon.out-of-stock { background: #ffebee; color: #c62828; }
-        .ga-inventory-label { font-size: .875rem; color: var(--text); line-height: 1.4; }
-        .ga-inventory-label strong { color: var(--text); font-weight: 600; }
-        .ga-inventory-label .ga-inv-status { font-weight: 700; }
-        .ga-inventory-label .ga-inv-status.low-stock { color: #ef6c00; }
-        .ga-inventory-label .ga-inv-status.out-of-stock { color: #c62828; }
-        .ga-inventory-label .ga-inv-status.in-stock { color: #2e7d32; }
+        .ga-inventory-name { display: flex; align-items: baseline; gap: .5rem; font-size: .875rem; color: var(--text); font-weight: 600; white-space: nowrap; }
+        .ga-inv-alert-tag { font-size: .7rem; font-weight: 700; white-space: nowrap; }
+        .ga-inv-alert-tag.low-stock { color: #ef6c00; }
+        .ga-inv-alert-tag.out-of-stock { color: #c62828; }
+        .ga-inv-leader { flex: 1; min-width: 1.5rem; overflow: hidden; white-space: nowrap; color: var(--text-muted); letter-spacing: 2px; }
+        .ga-inv-leader::after { content: ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."; }
+        .ga-inv-qty { font-size: .875rem; color: var(--text); white-space: nowrap; }
+        .ga-inv-qty.in-stock { color: #2e7d32; font-weight: 700; }
+        .ga-inv-qty.low-stock { color: #ef6c00; font-weight: 700; }
+        .ga-inv-qty.out-of-stock { color: #c62828; font-weight: 700; }
 
         /* ── Scanner View ── */
         .scanner-view { display: flex; flex-direction: column; align-items: center; padding: 1.25rem 1rem 2rem; gap: 1rem; width: 100%; box-sizing: border-box; }
@@ -1230,77 +1398,113 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
         .scanner-btn-spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; flex-shrink: 0; }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        .ga-scanner-toggle { display: inline-flex; background: var(--cream); border-radius: 999px; padding: 4px; margin-bottom: 1rem; }
-        .ga-scanner-toggle-btn { padding: .65rem 1.5rem; font-size: .85rem; font-weight: 700; border-radius: 999px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; transition: all .2s; }
+        .ga-scanner-toggle { display: inline-flex; background: var(--cream); border: 1px solid var(--border); border-radius: 999px; padding: 4px; margin-bottom: 1rem; }
+        .ga-scanner-toggle-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .65rem 1.5rem; font-size: .85rem; font-weight: 700; border-radius: 999px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; transition: all .2s; position: relative; font-family: inherit; }
+        .ga-scanner-toggle-btn:not(:last-child)::after {
+          content: '';
+          position: absolute;
+          right: -1px;
+          top: 20%;
+          bottom: 20%;
+          width: 1px;
+          background: var(--border);
+        }
+        .ga-scanner-toggle-btn.active::after,
+        .ga-scanner-toggle-btn.active + .ga-scanner-toggle-btn::after { display: none; }
         .ga-scanner-toggle-btn.active { background: var(--white); color: var(--teal); box-shadow: var(--shadow-sm); }
         .ga-scanner-toggle-wrap { display: flex; justify-content: center; width: 100%; }
+        .ga-scanner-divider { border: none; border-top: 1px solid var(--border); margin: 0 0 1.5rem; }
 
-        /* ── QR Success Popup ── */
-        .qr-success-popup { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); animation: ga-fade .2s ease; }
-        .qr-success-popup-inner { background: var(--white); border-radius: var(--radius-md); padding: 2.5rem 3rem; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; box-shadow: 0 20px 60px rgba(0,0,0,.25); animation: popup-rise .3s cubic-bezier(.34,1.56,.64,1) both; }
-        @keyframes popup-rise { from { transform: scale(.8) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
-        .qr-success-ring { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #2e7d32, #43a047); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 8px rgba(46,125,50,.15), 0 8px 24px rgba(46,125,50,.3); animation: ring-pulse 1s ease-out .2s both; }
-        @keyframes ring-pulse { 0% { box-shadow: 0 0 0 0 rgba(46,125,50,.4), 0 8px 24px rgba(46,125,50,.3); } 70% { box-shadow: 0 0 0 16px rgba(46,125,50,0), 0 8px 24px rgba(46,125,50,.3); } 100% { box-shadow: 0 0 0 0 rgba(46,125,50,0), 0 8px 24px rgba(46,125,50,.3); } }
-        .qr-success-title { font-size: 1.4rem; font-weight: 800; color: var(--teal); margin: 0; letter-spacing: -.3px; }
-        .qr-success-sub { font-size: .9rem; color: var(--text-muted); margin: 0; }
+        /* ── Unified Scan Result Panel ── */
+        .ga-scan-result { display: flex; flex-direction: column; align-items: center; gap: .85rem; padding: 2rem 1.5rem; text-align: center; animation: ga-fade .25s ease; }
+        .ga-scan-result-icon { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; animation: ring-pulse 1s ease-out .2s both; }
+        .ga-scan-result-icon.success { background: linear-gradient(135deg, #2e7d32, #43a047); box-shadow: 0 0 0 8px rgba(46,125,50,.15); }
+        .ga-scan-result-icon.error { background: linear-gradient(135deg, #c62828, #e53935); box-shadow: 0 0 0 8px rgba(198,40,40,.15); }
+        @keyframes ring-pulse { 0% { box-shadow: 0 0 0 0 rgba(0,0,0,.25); } 70% { box-shadow: 0 0 0 16px rgba(0,0,0,0); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }
+        .ga-scan-result-title { font-size: 1.25rem; font-weight: 800; margin: 0; letter-spacing: -.3px; }
+        .ga-scan-result-title.success { color: #2e7d32; }
+        .ga-scan-result-title.error { color: #c62828; }
+        .ga-scan-result-msg { font-size: .9rem; color: var(--text-muted); margin: 0; max-width: 380px; }
+        .ga-scan-result-pet { display: flex; align-items: center; gap: 1rem; background: var(--cream); border-radius: var(--radius-md); padding: 1rem 1.25rem; width: 100%; max-width: 380px; text-align: left; }
+        .ga-scan-result-pet-avatar { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; background: rgba(11,60,63,.1); }
+        .ga-scan-result-pet-info { min-width: 0; }
+        .ga-scan-result-pet-name { font-size: 1.05rem; font-weight: 800; color: var(--teal); margin: 0 0 .2rem; }
+        .ga-scan-result-pet-line { font-size: .82rem; color: var(--text); margin: 0; line-height: 1.5; }
+        .ga-scan-result-toggle { background: none; border: none; color: var(--teal); font-size: .82rem; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; font-family: inherit; }
 
-        /* ── QR Error Banner ── */
-        .qr-error-banner { display: flex; align-items: flex-start; gap: .75rem; background: #fff5f5; border: 1px solid #ffcdd2; border-radius: var(--radius-sm); padding: .85rem 1rem; width: 100%; max-width: 400px; box-sizing: border-box; animation: ga-fade .2s ease; }
-        .qr-error-icon { width: 28px; height: 28px; border-radius: 50%; background: #ffebee; color: #c62828; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1rem; font-weight: 800; }
-        .qr-error-text { flex: 1; }
-        .qr-error-title { font-size: .85rem; font-weight: 700; color: #c62828; margin: 0 0 .2rem; }
-        .qr-error-msg { font-size: .8rem; color: #b71c1c; margin: 0; line-height: 1.5; }
-
-        /* ── Scanned Pet Profile Card ── */
+        /* ── Expanded Pet Profile (optional, via "View Full Profile") ── */
         .scanned-pet-wrap { width: 100%; max-width: 600px; animation: ga-fade .3s ease; }
-        .scanned-pet-header { display: flex; align-items: center; gap: 1rem; background: linear-gradient(135deg, var(--teal) 0%, #0f5e4d 100%); border-radius: var(--radius-md) var(--radius-md) 0 0; padding: 1.5rem; }
-        .scanned-pet-avatar { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; border: 3px solid rgba(255,255,255,.4); flex-shrink: 0; }
-        .scanned-pet-name { font-size: 1.3rem; font-weight: 800; color: #fff; margin: 0; }
-        .scanned-pet-id { font-size: .8rem; color: rgba(255,255,255,.7); margin: .2rem 0 0; font-family: 'Poppins', sans-serif; letter-spacing: .5px; }
-        .scanned-pet-breed { font-size: .88rem; color: rgba(255,255,255,.85); margin: .15rem 0 0; }
-        .scanned-pet-body { background: var(--white); border: 1px solid var(--border); border-top: none; border-radius: 0 0 var(--radius-md) var(--radius-md); padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+        .scanned-pet-body { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
         .scanned-pet-section-title { font-size: .78rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: .6px; margin: 0 0 .75rem; padding-bottom: .4rem; border-bottom: 2px solid var(--cream); }
         .scanned-pet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
         .scanned-pet-field label { display: block; font-size: .72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: .25rem; }
         .scanned-pet-field input { width: 100%; padding: .55rem .75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .85rem; color: var(--text); background: var(--cream); outline: none; font-family: inherit; box-sizing: border-box; }
-        .scanned-pet-actions { display: flex; gap: .65rem; flex-wrap: wrap; justify-content: center; padding-top: .5rem; }
 
         @media (max-width: 480px) {
           .scanner-viewport-wrap { max-width: 100%; }
           .scanned-pet-grid { grid-template-columns: 1fr; }
-          .qr-success-popup-inner { padding: 2rem 1.5rem; }
         }
 
         /* ── Records View ── */
         .records-view { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border); overflow: hidden; }
         .records-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); gap: .75rem; flex-wrap: wrap; }
         .records-section-title { font-size: 1rem; font-weight: 700; color: var(--teal); margin: 0; }
-        .records-filter {
+        .records-filter-container { position: relative; display: inline-block; flex-shrink: 0; }
+        .records-filter-trigger {
+          display: inline-flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: .6rem;
           font-size: .8rem;
-          padding: .4rem 2rem .4rem .9rem;
+          padding: .4rem .9rem;
           width: max-content;
           min-width: 130px;
           max-width: 220px;
-          flex-shrink: 0;
           border: 1px solid var(--border);
-          border-radius: var(--radius-sm);
+          border-radius: var(--radius-md);
           color: var(--text);
-          background-color: var(--cream);
-          background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%230b3c3f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e");
-          background-repeat: no-repeat;
-          background-position: right .75rem center;
-          background-size: 14px 14px;
+          background-color: var(--white);
           font-family: inherit;
           cursor: pointer;
           outline: none;
-          appearance: none;
-          -webkit-appearance: none;
-          -moz-appearance: none;
           box-sizing: border-box;
           transition: border-color .15s, box-shadow .15s;
         }
-        .records-filter:hover { border-color: var(--teal); }
-        .records-filter:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(11,60,63,.08); }
+        .records-filter-trigger:hover { border-color: var(--teal); }
+        .records-filter-container.open .records-filter-trigger { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(11,60,63,.08); }
+        .records-filter-trigger .dropdown-arrow-icon { flex-shrink: 0; color: var(--teal); transition: transform .2s ease; }
+        .records-filter-container.open .dropdown-arrow-icon { transform: rotate(180deg); }
+        .records-filter-menu {
+          position: absolute;
+          right: 0;
+          top: calc(100% + .5rem);
+          min-width: 180px;
+          margin: 0;
+          padding: .4rem;
+          list-style: none;
+          background: var(--white);
+          border: 1px solid var(--border);
+          border-radius: var(--radius-md);
+          box-shadow: var(--shadow-md);
+          z-index: 100;
+          animation: ga-fade .15s ease-out;
+        }
+        .records-filter-option {
+          display: block;
+          width: 100%;
+          text-align: left;
+          padding: .55rem .7rem;
+          border: none;
+          border-radius: var(--radius-sm);
+          background: transparent;
+          color: var(--text);
+          font-size: .85rem;
+          font-family: inherit;
+          cursor: pointer;
+          transition: background .15s ease, color .15s ease;
+        }
+        .records-filter-option:hover { background: rgba(11,60,63,.06); }
+        .records-filter-option.selected { background: var(--teal); color: var(--white); font-weight: 600; }
         .records-table-wrap { overflow-x: auto; }
         .records-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
         .records-table th { padding: .7rem 1.25rem; text-align: left; font-size: .75rem; font-weight: 800; color: var(--teal); text-transform: uppercase; letter-spacing: .4px; background: var(--white); border-bottom: 1px solid var(--border); }
@@ -1311,6 +1515,11 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
         .records-date { font-size: .8rem; color: var(--text-light); white-space: nowrap; }
         .records-load-more { display: block; width: 100%; padding: .85rem; background: transparent; border: none; border-top: 1px solid var(--border); color: var(--teal); font-size: .88rem; font-weight: 600; cursor: pointer; font-family: inherit; transition: background .15s; }
         .records-load-more:hover { background: var(--cream); }
+        .records-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 1.25rem; border-top: 1px solid var(--border); }
+        .records-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid #d0d0d0; background: var(--white); color: #555; cursor: pointer; transition: all 0.2s ease; }
+        .records-pagination__btn:hover:not(:disabled) { background: #f5f5f5; border-color: #999; color: #333; }
+        .records-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .records-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
 
         /* ── Pet Profiles View ── */
         .petprofiles-view { display: flex; flex-direction: column; gap: 1rem; }
@@ -1348,14 +1557,54 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
 
         /* ── Status Select Options ── */
         .status-select-wrapper { display: inline-flex; align-items: center; position: relative; border-radius: 999px; padding: 0.35rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: capitalize; letter-spacing: 0.3px; }
-        .status-select { appearance: none; background: transparent; border: none; font-weight: inherit; font-size: inherit; color: inherit; font-family: inherit; cursor: pointer; outline: none; padding-right: 1.25rem; }
-        .status-select-icon { position: absolute; right: 0.5rem; pointer-events: none; }
+        .status-select-trigger { display: inline-flex; align-items: center; gap: 0.4rem; appearance: none; background: transparent; border: none; font-weight: inherit; font-size: inherit; color: inherit; font-family: inherit; cursor: pointer; outline: none; padding: 0; }
+        .status-select-icon { flex-shrink: 0; pointer-events: none; transition: transform .2s ease; }
+        .status-select-wrapper.open .status-select-icon { transform: rotate(180deg); }
         .status-pending { background-color: #fff8e1; color: #f57f17; }
         .status-in-progress { background-color: #e3f2fd; color: #1565c0; }
         .status-completed { background-color: #e6f6e8; color: #2e7d32; }
-        .status-select option[value="Pending"]     { color: #f57f17; background: #fff8e1; }
-        .status-select option[value="In Progress"] { color: #1565c0; background: #e3f2fd; }
-        .status-select option[value="Completed"]   { color: #2e7d32; background: #e6f6e8; }
+        .status-select-menu {
+          position: absolute;
+          left: 0;
+          top: calc(100% + .4rem);
+          min-width: 140px;
+          margin: 0;
+          padding: .4rem;
+          list-style: none;
+          background: var(--white);
+          border: 1px solid var(--border);
+          border-radius: var(--radius-md);
+          box-shadow: var(--shadow-md);
+          z-index: 100;
+          animation: ga-fade .15s ease-out;
+        }
+        .status-select-option {
+          display: block;
+          width: 100%;
+          text-align: left;
+          padding: .5rem .7rem;
+          border: none;
+          border-radius: var(--radius-sm);
+          font-size: .75rem;
+          font-weight: 600;
+          text-transform: capitalize;
+          letter-spacing: .3px;
+          font-family: inherit;
+          cursor: pointer;
+          background: transparent;
+          transition: background .15s ease;
+        }
+        .status-select-option:hover { font-weight: 800; }
+        .status-select-trigger:disabled { cursor: default; opacity: 0.85; }
+        .status-select-option.status-option-pending      { color: #f57f17; }
+        .status-select-option.status-option-in-progress  { color: #1565c0; }
+        .status-select-option.status-option-completed    { color: #2e7d32; }
+        .status-select-option.status-option-pending:hover,
+        .status-select-option.status-option-pending.selected      { background: #fff8e1; }
+        .status-select-option.status-option-in-progress:hover,
+        .status-select-option.status-option-in-progress.selected  { background: #e3f2fd; }
+        .status-select-option.status-option-completed:hover,
+        .status-select-option.status-option-completed.selected    { background: #e6f6e8; }
 
         /* ── Pet Profiles Details Modal ── */
         .pet-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: ga-fade .2s ease; }
@@ -1391,8 +1640,63 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
           .grommer-metrics { grid-template-columns: 1fr; }
           .records-table th, .records-table td { padding: .6rem .85rem; }
           .pet-modal-grid { grid-template-columns: 1fr; }
+          .ga-booking-modal-inclusions { grid-template-columns: 1fr; }
         }
       `}</style>
+
+      {/* ── Booking Details Modal ── */}
+      {detailsBooking && (
+        <div className="pet-modal-overlay" onClick={() => setDetailsBooking(null)}>
+          <div className="pet-modal-content" style={{ maxWidth: '460px' }} onClick={e => e.stopPropagation()}>
+            <button className="pet-modal-close" onClick={() => setDetailsBooking(null)}>✕</button>
+            <div className="pet-modal-header">
+              <div>
+                <h3 className="pet-modal-title">{detailsBooking.service}</h3>
+                <p className="pet-modal-subtitle">{detailsBooking.pet} • {detailsBooking.customer}</p>
+              </div>
+            </div>
+            <div className="ga-booking-modal-body">
+              <div className="ga-booking-modal-grid">
+                <div className="ga-booking-modal-field">
+                  <label>Time</label>
+                  <span>{detailsBooking.time}</span>
+                </div>
+                <div className="ga-booking-modal-field">
+                  <label>Status</label>
+                  <span>{detailsBooking.status === 'Checked Out' ? 'Completed' : detailsBooking.status}</span>
+                </div>
+              </div>
+              <div className="ga-booking-modal-addons">
+                <label style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '.4px' }}>
+                  Add-ons & Specifications
+                </label>
+                {detailsBooking.addOns && detailsBooking.addOns.length > 0 ? (
+                  <ul>
+                    {detailsBooking.addOns.map((addOn, idx) => (
+                      <li key={idx}>{addOn}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="ga-booking-modal-empty">No add-ons availed for this booking.</p>
+                )}
+              </div>
+
+              {detailsBooking.type === 'hotel' && (
+                <div className="ga-booking-modal-addons">
+                  <label style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '.4px' }}>
+                    Included in Every Stay
+                  </label>
+                  <ul className="ga-booking-modal-inclusions">
+                    {HOTEL_INCLUSIONS.map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Dashboard Tab ── */}
       {activeTab === 'Dashboard' && (
@@ -1425,10 +1729,10 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
             />
           </div>
 
-          <div className="grommer-grid">
-            <DashboardCard title="My Schedule">
+          <DashboardCard title="My Schedule">
+            <div className="ga-schedule-table">
               <DashboardTable
-                columns={['Time', 'Service', 'Pet', 'Customer', 'Status']}
+                columns={['Time', 'Service', 'Pet', 'Customer', 'Status', '']}
                 data={myBookings}
                 renderRow={(item) => (
                   <>
@@ -1436,12 +1740,19 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
                     <td>{item.service}</td>
                     <td>{item.pet}</td>
                     <td>{item.customer}</td>
-                    <td><StatusBadge status={item.status} /></td>
+                    <td><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></td>
+                    <td>
+                      <button type="button" className="ga-view-details-btn" onClick={() => setDetailsBooking(item)}>
+                        View Details
+                      </button>
+                    </td>
                   </>
                 )}
               />
-            </DashboardCard>
+            </div>
+          </DashboardCard>
 
+          <div className="grommer-grid" style={{ marginTop: '1.5rem' }}>
             <DashboardCard title="My Tasks">
               {taskList.map((task) => (
                 <div key={task.id} className={`grommer-task ${task.completed ? 'completed' : ''}`}>
@@ -1455,36 +1766,36 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
                 </div>
               ))}
             </DashboardCard>
-          </div>
-        </div>
 
-        <div className="ga-inventory" style={{ marginTop: '1.5rem' }}>
-          <DashboardCard title="Grooming Supplies">
-            {groomingInventory.length === 0 ? (
-              <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1rem' }}>No grooming supplies found.</p>
+            <DashboardCard title={isGroomer ? 'Grooming Supplies' : 'Pet Care Supplies'}>
+            {suppliesInventory.length === 0 ? (
+              <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1rem' }}>No supplies found.</p>
             ) : (
               <div className="ga-inventory-list">
-                {groomingInventory.map((item) => {
+                {suppliesInventory.map((item) => {
                   const rawStatus = getInventoryStatus(item)
                   const statusKey = rawStatus.toLowerCase().replace(/ /g, '-')
-                  const icon = statusKey === 'in-stock' ? '✓' : statusKey === 'out-of-stock' ? '✕' : '↓'
-                  const statusLabel = rawStatus
-                  const detail = statusKey === 'in-stock'
-                    ? `${item.name} — ${item.stock} ${item.unit}`
-                    : `${item.name} (${item.stock} ${item.unit} left)`
+                  const icon = statusKey === 'in-stock' ? '✓' : statusKey === 'out-of-stock' ? '✕' : '!'
                   return (
                     <div key={item.id} className="ga-inventory-item">
                       <div className={`ga-inventory-icon ${statusKey}`}>{icon}</div>
-                      <div className="ga-inventory-label">
-                        <span className={`ga-inv-status ${statusKey}`}>{statusLabel}:</span>{' '}
-                        {detail}
-                      </div>
+                      <span className="ga-inventory-name">
+                        {item.name}
+                        {statusKey !== 'in-stock' && (
+                          <span className={`ga-inv-alert-tag ${statusKey}`}>
+                            {statusKey === 'low-stock' ? 'Low stock alert' : 'Out of stock'}
+                          </span>
+                        )}
+                      </span>
+                      <span className="ga-inv-leader" />
+                      <span className={`ga-inv-qty ${statusKey}`}>{item.stock} {item.unit}</span>
                     </div>
                   )
                 })}
               </div>
             )}
-          </DashboardCard>
+            </DashboardCard>
+          </div>
         </div>
         </>
       )}
@@ -1492,39 +1803,13 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
       {/* ── Scanner Tab ── */}
       {activeTab === 'Scanner' && (
         <div className="ga-section">
-          {/* Success popup overlay */}
-          {showPopup && (
-            <div className="qr-success-popup">
-              <div className="qr-success-popup-inner">
-                <div className="qr-success-ring">
-                  <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 6L9 17l-5-5" />
-                  </svg>
-                </div>
-                <p className="qr-success-title">Scan Successful!</p>
-                <p className="qr-success-sub">{successMsg}</p>
-                <button
-                  className="scanner-btn"
-                  style={{ marginTop: '1rem', width: '100%' }}
-                  onClick={() => { setShowPopup(false); setScannedPet(null); setScanError(''); }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                  </svg>
-                  Scan Again
-                </button>
-              </div>
-            </div>
-          )}
-
           <div className="ga-scanner-toggle-wrap">
             <div className="ga-scanner-toggle">
               <button
                 className={`ga-scanner-toggle-btn ${scanMode === 'pet' ? 'active' : ''}`}
                 onClick={() => { setScanMode('pet'); handleScanReset(); }}
               >
+                <QrCode size={16} strokeWidth={2} />
                 QR Scanner - Pet Data
               </button>
               <button
@@ -1537,44 +1822,90 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
                 className={`ga-scanner-toggle-btn ${scanMode === 'kennel' ? 'active' : ''}`}
                 onClick={() => { setScanMode('kennel'); handleScanReset(); }}
               >
+                <QrCode size={16} strokeWidth={2} />
                 Kennel Scanner
               </button>
             </div>
           </div>
 
-          {/* Camera + scan UI — only show when no pet is loaded yet */}
-          {!scannedPet && (
+          <hr className="ga-scanner-divider" />
+
+          {/* Camera + scan UI — hidden once a result (success or failure) is in */}
+          {!scanError && !scannedPet && !successMessage && (
             <DashboardCard title={scanMode === 'pet' ? "Pet QR Scanner" : scanMode === 'kennel' ? "Kennel Scanner" : "Product Barcode Scanner"}>
-              {scanMode === 'pet' ? (
-                <QRScannerView
-                  onScanSuccess={handleScanSuccess}
-                  onScanError={(msg) => setScanError(msg || '')}
+              {scanMode === 'product' ? (
+                <BarcodeScannerView
+                  key={scannerKey}
+                  autoStart={scannerKey > 0}
+                  onScanSuccess={handleProductScanSuccess}
                 />
               ) : (
-                <BarcodeScannerView
-                  onScanSuccess={scanMode === 'kennel' ? handleKennelScanSuccess : handleProductScanSuccess}
-                  onScanError={(msg) => setScanError(msg || '')}
+                <QRScannerView
+                  key={scannerKey}
+                  autoStart={scannerKey > 0}
+                  onScanSuccess={scanMode === 'kennel' ? handleKennelScanSuccess : handleScanSuccess}
+                  subject={scanMode === 'kennel' ? 'kennel' : 'pet'}
                 />
               )}
-              {/* QR error banner */}
-              {scanError && (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', padding: '0 1rem 1rem' }}>
-                  <div className="qr-error-banner">
-                    <div className="qr-error-icon">!</div>
-                    <div className="qr-error-text">
-                      <p className="qr-error-title">Scan Failed</p>
-                      <p className="qr-error-msg">{scanError}</p>
+            </DashboardCard>
+          )}
+
+          {/* Unified scan result — one message, one Scan Again button */}
+          {(scanError || scannedPet || successMessage) && (
+            <DashboardCard>
+              <div className="ga-scan-result">
+                <div className={`ga-scan-result-icon ${scanError ? 'error' : 'success'}`}>
+                  {scanError ? (
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  ) : (
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 6L9 17l-5-5" />
+                    </svg>
+                  )}
+                </div>
+                <p className={`ga-scan-result-title ${scanError ? 'error' : 'success'}`}>
+                  {scanMode === 'product'
+                    ? (scanError ? 'Barcode Detection Failed!' : 'Barcode Detected Successfully!')
+                    : (scanError ? 'QR Detection Failed!' : 'QR Detected Successfully!')}
+                </p>
+
+                {scanError ? (
+                  <p className="ga-scan-result-msg">{scanError}</p>
+                ) : scannedPet ? (
+                  <div className="ga-scan-result-pet">
+                    <div className="ga-scan-result-pet-avatar" style={scannedPet.image ? {} : getPetTypeStyle(scannedPet.type)}>
+                      {scannedPet.image
+                        ? <img src={scannedPet.image} alt="Pet" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
+                        : <PetIcon type={scannedPet.type} breed={scannedPet.breed} size={28} />
+                      }
+                    </div>
+                    <div className="ga-scan-result-pet-info">
+                      <p className="ga-scan-result-pet-name">{scannedPet.name}</p>
+                      <p className="ga-scan-result-pet-line">Pet ID: {scannedPet.id}</p>
+                      <p className="ga-scan-result-pet-line">Owner: {scannedPet.ownerName || '—'}</p>
+                      <p className="ga-scan-result-pet-line">Status: {getPetStatus(scannedPet)}</p>
                     </div>
                   </div>
-                  <button className="scanner-btn" onClick={() => { setScanError('') }} style={{ marginTop: '0.25rem' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                    </svg>
-                    Scan Again
+                ) : (
+                  <p className="ga-scan-result-msg">{successMessage}</p>
+                )}
+
+                {scannedPet && (
+                  <button type="button" className="ga-scan-result-toggle" onClick={() => setShowFullProfile(v => !v)}>
+                    {showFullProfile ? 'Hide Full Profile' : 'View Full Profile'}
                   </button>
-                </div>
-              )}
+                )}
+
+                <button className="scanner-btn" onClick={handleScanReset}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  Scan Again
+                </button>
+              </div>
             </DashboardCard>
           )}
 
@@ -1613,99 +1944,70 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
             </DashboardCard>
           )}
 
-          {/* Pet profile card after successful scan */}
-          {scannedPet && !showPopup && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-              <div className="scanned-pet-wrap">
-                {/* Header */}
-                <div className="scanned-pet-header">
-                  <div className="scanned-pet-avatar" style={scannedPet.image ? {} : getPetTypeStyle(scannedPet.type)}>
-                    {scannedPet.image
-                      ? <img src={scannedPet.image} alt="Pet" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
-                      : <PetIcon type={scannedPet.type} breed={scannedPet.breed} size={32} />
-                    }
-                  </div>
-                  <div>
-                    <p className="scanned-pet-name">{scannedPet.name}</p>
-                    <p className="scanned-pet-id">ID: {scannedPet.id}</p>
-                    <p className="scanned-pet-breed">{scannedPet.breed} · {scannedPet.type}</p>
+          {/* Expanded pet profile — shown via "View Full Profile" */}
+          {scannedPet && showFullProfile && (
+            <div className="scanned-pet-wrap">
+              <div className="scanned-pet-body">
+
+                {/* Physical & Health */}
+                <div>
+                  <p className="scanned-pet-section-title">Physical &amp; Health Records</p>
+                  <div className="scanned-pet-grid">
+                    {[
+                      { label: 'Pet Name',             value: scannedPet.name },
+                      { label: 'Breed',                value: scannedPet.breed },
+                      { label: 'Birthdate',            value: scannedPet.birthdate },
+                      { label: 'Age',                  value: formatPetAge(scannedPet.age) },
+                      { label: 'Sex',                  value: scannedPet.sex },
+                      { label: 'Weight',               value: scannedPet.weight },
+                      { label: 'Vaccination Records',  value: scannedPet.vaccinationRecords },
+                      { label: 'Dietary Restrictions', value: scannedPet.dietaryRestrictions },
+                      { label: 'Allergies',            value: scannedPet.allergies },
+                      { label: 'Disability',           value: scannedPet.disability },
+                      { label: 'Medications',          value: scannedPet.medications },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="scanned-pet-field">
+                        <label>{label}</label>
+                        <input type="text" readOnly value={value || '—'} />
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* Body */}
-                <div className="scanned-pet-body">
-
-                  {/* Physical & Health */}
-                  <div>
-                    <p className="scanned-pet-section-title">Physical &amp; Health Records</p>
-                    <div className="scanned-pet-grid">
-                      {[
-                        { label: 'Pet Name',             value: scannedPet.name },
-                        { label: 'Breed',                value: scannedPet.breed },
-                        { label: 'Birthdate',            value: scannedPet.birthdate },
-                        { label: 'Age',                  value: formatPetAge(scannedPet.age) },
-                        { label: 'Sex',                  value: scannedPet.sex },
-                        { label: 'Weight',               value: scannedPet.weight },
-                        { label: 'Vaccination Records',  value: scannedPet.vaccinationRecords },
-                        { label: 'Dietary Restrictions', value: scannedPet.dietaryRestrictions },
-                        { label: 'Allergies',            value: scannedPet.allergies },
-                        { label: 'Disability',           value: scannedPet.disability },
-                        { label: 'Medications',          value: scannedPet.medications },
-                      ].map(({ label, value }) => (
-                        <div key={label} className="scanned-pet-field">
-                          <label>{label}</label>
-                          <input type="text" readOnly value={value || '—'} />
-                        </div>
-                      ))}
-                    </div>
+                {/* Behavioural */}
+                <div>
+                  <p className="scanned-pet-section-title">Behavioural &amp; Conflict-Aware</p>
+                  <div className="scanned-pet-grid">
+                    {[
+                      { label: 'Temperament',       value: scannedPet.temperament },
+                      { label: 'Triggers',          value: scannedPet.triggers },
+                      { label: 'Social Preference', value: scannedPet.socialPreference },
+                      { label: 'Compatibility',     value: scannedPet.compatibility },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="scanned-pet-field">
+                        <label>{label}</label>
+                        <input type="text" readOnly value={value || '—'} />
+                      </div>
+                    ))}
                   </div>
-
-                  {/* Behavioural */}
-                  <div>
-                    <p className="scanned-pet-section-title">Behavioural &amp; Conflict-Aware</p>
-                    <div className="scanned-pet-grid">
-                      {[
-                        { label: 'Temperament',       value: scannedPet.temperament },
-                        { label: 'Triggers',          value: scannedPet.triggers },
-                        { label: 'Social Preference', value: scannedPet.socialPreference },
-                        { label: 'Compatibility',     value: scannedPet.compatibility },
-                      ].map(({ label, value }) => (
-                        <div key={label} className="scanned-pet-field">
-                          <label>{label}</label>
-                          <input type="text" readOnly value={value || '—'} />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Contact Details */}
-                  <div>
-                    <p className="scanned-pet-section-title">Contact Details</p>
-                    <div className="scanned-pet-grid">
-                      {[
-                        { label: "Owner's Name", value: scannedPet.ownerName },
-                        { label: 'Contact No.',  value: scannedPet.contactNo },
-                      ].map(({ label, value }) => (
-                        <div key={label} className="scanned-pet-field">
-                          <label>{label}</label>
-                          <input type="text" readOnly value={value || '—'} />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="scanned-pet-actions">
-                    <button className="scanner-btn" onClick={handleScanReset}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                      </svg>
-                      Scan Another Pet
-                    </button>
-                  </div>
-
                 </div>
+
+                {/* Contact Details */}
+                <div>
+                  <p className="scanned-pet-section-title">Contact Details</p>
+                  <div className="scanned-pet-grid">
+                    {[
+                      { label: "Owner's Name", value: scannedPet.ownerName },
+                      { label: 'Contact No.',  value: scannedPet.contactNo },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="scanned-pet-field">
+                        <label>{label}</label>
+                        <input type="text" readOnly value={value || '—'} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
               </div>
             </div>
           )}
@@ -1729,7 +2031,7 @@ const GrommerAttendantView = ({ token, userName, role, onLogout, inventory, onAd
       {/* ── Settings Tab ── */}
       {activeTab === 'Settings' && (
         <div className="ga-section">
-          <InlineSettings />
+          <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />
         </div>
       )}
     </SidebarLayout>

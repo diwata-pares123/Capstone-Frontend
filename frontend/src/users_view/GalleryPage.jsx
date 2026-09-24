@@ -158,35 +158,36 @@ const GalleryPage = ({ onBack }) => {
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 1.5rem;
+          gap: 1rem;
           margin-top: 2.5rem;
         }
         .gallery-page__page-btn {
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 44px;
-          height: 44px;
+          width: 32px;
+          height: 32px;
           border-radius: 50%;
-          border: 2px solid var(--teal);
+          border: 1.5px solid #d0d0d0;
           background: var(--white);
-          color: var(--teal);
+          color: #555;
           cursor: pointer;
           transition: all 0.2s ease;
         }
         .gallery-page__page-btn:hover:not(:disabled) {
-          background: var(--teal);
-          color: var(--white);
+          background: #f5f5f5;
+          border-color: #999;
+          color: #333;
         }
         .gallery-page__page-btn:disabled {
           opacity: 0.35;
           cursor: not-allowed;
         }
         .gallery-page__page-label {
-          font-weight: 700;
-          color: var(--teal);
-          font-size: 0.95rem;
-          min-width: 90px;
+          font-weight: 600;
+          color: #333;
+          font-size: 0.9rem;
+          min-width: 60px;
           text-align: center;
         }
         @media (max-width: 640px) {
@@ -249,16 +250,16 @@ const GalleryPage = ({ onBack }) => {
                 disabled={page === 0}
                 aria-label="Previous page"
               >
-                <ChevronLeft size={20} />
+                <ChevronLeft size={16} />
               </button>
-              <span className="gallery-page__page-label">Page {page + 1} of {totalPages}</span>
+              <span className="gallery-page__page-label">{page + 1} of {totalPages}</span>
               <button
                 className="gallery-page__page-btn"
                 onClick={() => goToPage(page + 1)}
                 disabled={page === totalPages - 1}
                 aria-label="Next page"
               >
-                <ChevronRight size={20} />
+                <ChevronRight size={16} />
               </button>
             </div>
           )}

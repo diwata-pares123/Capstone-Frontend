@@ -35,7 +35,7 @@ const DashboardTable = ({ columns, data, renderRow, centered = false }) => {
         .dashboard-table__row:last-child td {
           border-bottom: none;
         }
-        .dashboard-table__empty {
+        .dashboard-table__body td.dashboard-table__empty {
           padding: 2rem;
           text-align: center;
           color: var(--text-muted);

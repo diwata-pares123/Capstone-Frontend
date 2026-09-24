@@ -100,6 +100,75 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
 
   return (
     <div className="custom-select" ref={wrapRef}>
+      <style>{`
+        .custom-select { position: relative; }
+        .custom-select__trigger {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+          padding: 0.65rem 1.1rem;
+          border: 1px solid #d0d0d0;
+          border-radius: 16px;
+          font-family: inherit;
+          font-size: 0.95rem;
+          color: var(--text, #333333);
+          background-color: #fff;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          text-align: left;
+          box-sizing: border-box;
+        }
+        .custom-select__trigger:hover { border-color: var(--gold, #c9a96e); }
+        .custom-select__trigger--open { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1); }
+        .custom-select__placeholder { color: #9aa0a6; }
+        .custom-select__chevron { flex-shrink: 0; color: var(--teal, #0b3c3f); transition: transform 0.2s ease; }
+        .custom-select__trigger--open .custom-select__chevron { transform: rotate(180deg); }
+        .custom-select__menu {
+          position: absolute;
+          top: calc(100% + 0.6rem);
+          left: 0;
+          right: 0;
+          z-index: 20;
+          margin: 0;
+          padding: 0.5rem;
+          list-style: none;
+          max-height: 260px;
+          overflow-y: auto;
+          background: #fff;
+          border-radius: 16px;
+          box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);
+          border: 1px solid rgba(11, 60, 63, 0.08);
+          animation: customSelectOpen 0.15s ease-out;
+          scrollbar-width: thin;
+          scrollbar-color: var(--gold, #c9a96e) transparent;
+        }
+        @keyframes customSelectOpen {
+          from { opacity: 0; transform: translateY(-6px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .custom-select__menu::-webkit-scrollbar { width: 7px; }
+        .custom-select__menu::-webkit-scrollbar-track { background: transparent; }
+        .custom-select__menu::-webkit-scrollbar-thumb { background-color: var(--gold, #c9a96e); border-radius: 999px; }
+        .custom-select__option {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          padding: 0.6rem 0.75rem;
+          border-radius: 12px;
+          font-size: 0.9rem;
+          color: var(--text, #333333);
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+        .custom-select__option--placeholder { color: #9aa0a6; font-style: italic; }
+        .custom-select__option:hover { background: rgba(201, 169, 110, 0.14); color: var(--teal-dark, var(--teal, #0b3c3f)); }
+        .custom-select__option--selected { background: var(--teal, #0b3c3f); color: #fff; font-weight: 600; }
+        .custom-select__option--selected:hover { background: var(--teal-light, #164f52); color: #fff; }
+        .custom-select__check { flex-shrink: 0; }
+      `}</style>
       <button
         type="button"
         className={`custom-select__trigger${open ? ' custom-select__trigger--open' : ''}`}

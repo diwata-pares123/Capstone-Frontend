@@ -14,14 +14,14 @@ export const AUDIT_ROLES = {
 }
 
 const demoSeed = [
-  { role: 'frontdesk', actor: 'Jen', module: 'Appointments', action: 'Checked in booking', details: 'Bella (Maria Santos) — Pet Grooming, 09:00 AM', minutesAgo: 340 },
+  { role: 'frontdesk', actor: 'Jen', module: 'Appointments', action: 'Checked in booking', details: 'Bella (Irene Kim) — Pet Grooming, 09:00 AM', minutesAgo: 340 },
   { role: 'pet_groomer', actor: 'Anna', module: 'Scanner', action: 'Scanned pet QR code', details: 'Viewed pet profile — Bella', minutesAgo: 335 },
   { role: 'pet_attendant', actor: 'Carlo', module: 'Scanner', action: 'Scanned kennel QR code', details: 'Kennel K-12 — Max', minutesAgo: 300 },
   { role: 'pet_attendant', actor: 'Carlo', module: 'Activity Log', action: 'Logged pet activity: Feeding', details: 'Max — given morning meal, notes: ate well', minutesAgo: 295 },
   { role: 'frontdesk', actor: 'Jen', module: 'Appointments', action: 'Confirmed booking', details: 'Luna (Sarah Lee) — Vet Consultation, 11:00 AM', minutesAgo: 260 },
   { role: 'pet_groomer', actor: 'Anna', module: 'Scanner', action: 'Scanned product barcode', details: 'Deducted 1 pcs of Oatmeal Shampoo (remaining: 14)', minutesAgo: 210 },
-  { role: 'pet_groomer', actor: 'Anna', module: 'Records', action: 'Updated service status to Completed', details: 'PG-350 — Choco', minutesAgo: 150 },
-  { role: 'frontdesk', actor: 'Jen', module: 'Appointments', action: 'Checked out booking', details: 'Bella (Maria Santos) — Pet Grooming, 09:00 AM', minutesAgo: 90 },
+  { role: 'pet_groomer', actor: 'Anna', module: 'Records', action: 'Updated service status to Completed', details: 'PAW-350 — Choco', minutesAgo: 150 },
+  { role: 'frontdesk', actor: 'Jen', module: 'Appointments', action: 'Checked out booking', details: 'Bella (Irene Kim) — Pet Grooming, 09:00 AM', minutesAgo: 90 },
   { role: 'pet_attendant', actor: 'Carlo', module: 'Activity Log', action: 'Logged pet activity: Walk', details: 'Bruno — 20 minute walk, notes: high energy', minutesAgo: 45 },
   { role: 'frontdesk', actor: 'Jen', module: 'Appointments', action: 'Checked in booking', details: 'Coco (Ana Reyes) — Pet Grooming, 11:30 AM', minutesAgo: 20 },
 ]

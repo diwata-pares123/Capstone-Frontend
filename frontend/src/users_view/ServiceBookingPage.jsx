@@ -583,7 +583,7 @@ Date Signed: _______________________
       }
     }
 
-    const bookingId = realBookingId || `BK-${Date.now()}`
+    const bookingId = realBookingId || `PAW-${String(Date.now()).slice(-6)}`
     const booking = {
       id: bookingId,
       service: config.service,

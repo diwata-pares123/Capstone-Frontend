@@ -106,7 +106,7 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
           {renderIcon()}
         </div>
         <div>
-          <div className="metric-card__value" style={iconColor ? { color: getIconColor(iconColor) } : undefined}>{value}</div>
+          <div className="metric-card__value">{value}</div>
           <div className="metric-card__label">{label}</div>
         </div>
       </div>

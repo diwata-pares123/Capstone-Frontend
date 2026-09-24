@@ -39,7 +39,7 @@ export const defaultInventory = [
     category: 'Shampoos',
     stock: 2,
     unit: 'bottles',
-    lowStockThreshold: 3,
+    lowStockThreshold: 5,
     barcode: '840123400042',
   },
   {
@@ -48,7 +48,7 @@ export const defaultInventory = [
     category: 'Shampoos',
     stock: 0,
     unit: 'bottles',
-    lowStockThreshold: 3,
+    lowStockThreshold: 5,
     barcode: '840123400059',
   },
   {
@@ -75,7 +75,7 @@ export const defaultInventory = [
     category: 'Essentials',
     stock: 50,
     unit: 'rolls',
-    lowStockThreshold: 10,
+    lowStockThreshold: 5,
     barcode: '840123400080',
   },
   {
@@ -93,7 +93,7 @@ export const defaultInventory = [
     category: 'Essentials',
     stock: 0,
     unit: 'bottles',
-    lowStockThreshold: 4,
+    lowStockThreshold: 5,
     barcode: '840123400103',
   },
   {
@@ -111,7 +111,7 @@ export const defaultInventory = [
     category: 'Shampoos',
     stock: 14,
     unit: 'bottles',
-    lowStockThreshold: 3,
+    lowStockThreshold: 5,
     barcode: '840123400127',
   },
 ]

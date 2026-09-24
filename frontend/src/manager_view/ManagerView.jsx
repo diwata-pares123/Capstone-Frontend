@@ -85,7 +85,7 @@ const MANAGER_TAB_ICONS = {
   ),
 }
 
-const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock }) => {
+const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateProfile }) => {
   const [activeAlerts] = useState(alerts)
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [accounts, setAccounts] = useState(demoAccounts)
@@ -198,15 +198,11 @@ const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventor
         .manager-alert__text { min-width: 0; }
         .manager-alert__title { font-size: 0.9rem; font-weight: 700; color: var(--text); }
         .manager-alert__detail { font-size: 0.82rem; color: var(--text-light); margin-top: 0.15rem; }
-        .manager-pagination { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
-        .manager-pagination__info { font-size: .78rem; color: var(--text-muted); }
-        .manager-pagination__actions { display: flex; align-items: center; gap: .4rem; }
-        .manager-pagination__input { width: 2.6rem; text-align: center; border: 1px solid var(--border); border-radius: 6px; padding: .3rem .25rem; font-size: .82rem; font-family: inherit; color: var(--text); background: var(--white); -moz-appearance: textfield; }
-        .manager-pagination__input::-webkit-outer-spin-button, .manager-pagination__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .manager-pagination__of { font-size: .82rem; color: var(--text-muted); white-space: nowrap; }
-        .manager-pagination__chevron { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; background: var(--bg, #f4f6f8); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; color: var(--text-light); transition: background .15s, color .15s; }
-        .manager-pagination__chevron:hover:not(:disabled) { background: var(--white); color: var(--teal); }
-        .manager-pagination__chevron:disabled { opacity: .45; cursor: not-allowed; }
+        .manager-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+        .manager-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid #d0d0d0; background: var(--white); color: #555; cursor: pointer; transition: all 0.2s ease; }
+        .manager-pagination__btn:hover:not(:disabled) { background: #f5f5f5; border-color: #999; color: #333; }
+        .manager-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .manager-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
         @media (max-width: 1024px) {
           .manager-metrics { grid-template-columns: repeat(2, 1fr); }
         }
@@ -273,47 +269,29 @@ const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventor
                     </>
                   )}
                 />
-                <div className="manager-pagination" aria-label="Schedule pages">
-                  <div className="manager-pagination__actions">
-                    <input
-                      id="schedule-page-input"
-                      type="number"
-                      min={1}
-                      max={totalSchedulePages}
-                      value={clampedSchedulePage}
-                      className="manager-pagination__input"
-                      onChange={(e) => {
-                        const v = parseInt(e.target.value, 10)
-                        if (!isNaN(v)) setSchedulePage(Math.min(totalSchedulePages, Math.max(1, v)))
-                      }}
-                      aria-label="Current page"
-                    />
-                    <span className="manager-pagination__of">of {totalSchedulePages}</span>
+                {totalSchedulePages > 1 && (
+                  <div className="manager-pagination" aria-label="Schedule pages">
                     <button
-                      className="manager-pagination__chevron"
+                      className="manager-pagination__btn"
                       type="button"
                       disabled={clampedSchedulePage === 1}
                       onClick={() => setSchedulePage((p) => Math.max(1, p - 1))}
                       aria-label="Previous page"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
                     </button>
+                    <span className="manager-pagination__label">{clampedSchedulePage} of {totalSchedulePages}</span>
                     <button
-                      className="manager-pagination__chevron"
+                      className="manager-pagination__btn"
                       type="button"
                       disabled={clampedSchedulePage >= totalSchedulePages}
                       onClick={() => setSchedulePage((p) => Math.min(totalSchedulePages, p + 1))}
                       aria-label="Next page"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
                     </button>
                   </div>
-                  <span className="manager-pagination__info">
-                    {bookings.length === 0
-                      ? 'No bookings'
-                      : `Showing ${(clampedSchedulePage - 1) * bookingsPerPage + 1}–${Math.min(clampedSchedulePage * bookingsPerPage, bookings.length)} of ${bookings.length}`}
-                  </span>
-                </div>
+                )}
               </DashboardCard>
             </div>
 
@@ -453,7 +431,7 @@ const ManagerView = ({ token, userName, role, onLogout, inventory, onAddInventor
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear />}
 
-      {activeTab === 'Settings' && <InlineSettings />}
+      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
     </SidebarLayout>
   )
 }

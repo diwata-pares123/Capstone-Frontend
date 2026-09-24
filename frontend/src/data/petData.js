@@ -1,6 +1,6 @@
 export const demoPets = [
   {
-    id: 'PET-20260101-080000-B3LL',
+    id: 'PET-0001',
     name: 'Bella',
     type: 'Dog',
     breed: 'Golden Retriever',
@@ -17,13 +17,13 @@ export const demoPets = [
     triggers: 'Loud noises',
     socialPreference: 'Enjoys company of other dogs',
     compatibility: 'Good with children and other pets',
-    ownerName: 'Maria Santos',
-    contactNo: '0917 123 4567',
+    ownerName: 'Irene Kim',
+    contactNo: '09171234567',
     image: '',
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080100-M4XX',
+    id: 'PET-0002',
     name: 'Max',
     type: 'Dog',
     breed: 'Beagle',
@@ -40,13 +40,13 @@ export const demoPets = [
     triggers: 'Small animals running',
     socialPreference: 'Prefers one-on-one play',
     compatibility: 'Good with older children',
-    ownerName: 'Juan Cruz',
-    contactNo: '0918 234 5678',
+    ownerName: 'Irene Kim',
+    contactNo: '09171234567',
     image: '',
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080200-LU5N',
+    id: 'PET-0003',
     name: 'Luna',
     type: 'Cat',
     breed: 'Siamese',
@@ -69,7 +69,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080300-CK9R',
+    id: 'PET-0004',
     name: 'Coco',
     type: 'Dog',
     breed: 'Shih Tzu',
@@ -92,7 +92,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080400-BR7N',
+    id: 'PET-0005',
     name: 'Bruno',
     type: 'Dog',
     breed: 'German Shepherd',
@@ -115,7 +115,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080500-MC2H',
+    id: 'PET-0006',
     name: 'Mochi',
     type: 'Cat',
     breed: 'Scottish Fold',
@@ -138,7 +138,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080600-NL4A',
+    id: 'PET-0007',
     name: 'Nala',
     type: 'Dog',
     breed: 'Labrador Retriever',
@@ -161,7 +161,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080700-CH0C',
+    id: 'PET-0008',
     name: 'Choco',
     type: 'Dog',
     breed: 'Chocolate Labrador',
@@ -184,7 +184,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080800-G1NG',
+    id: 'PET-0009',
     name: 'Ginger',
     type: 'Cat',
     breed: 'Orange Tabby',
@@ -207,7 +207,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-080900-SC0T',
+    id: 'PET-0010',
     name: 'Scout',
     type: 'Dog',
     breed: 'Border Collie',
@@ -230,7 +230,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-081000-T0FU',
+    id: 'PET-0011',
     name: 'Tofu',
     type: 'Cat',
     breed: 'Ragdoll',
@@ -253,7 +253,7 @@ export const demoPets = [
     qrCode: '',
   },
   {
-    id: 'PET-20260101-081100-PNUT',
+    id: 'PET-0012',
     name: 'Peanut',
     type: 'Dog',
     breed: 'Chihuahua',
@@ -280,7 +280,7 @@ export const demoPets = [
 export const petTransactions = [
   {
     id: 'TXN-001',
-    petId: 'PET-20260101-080000-B3LL',
+    petId: 'PET-0001',
     service: 'Pet Grooming',
     date: '2025-06-15',
     staff: 'Anna',
@@ -295,7 +295,7 @@ export const petTransactions = [
   },
   {
     id: 'TXN-002',
-    petId: 'PET-20260101-080000-B3LL',
+    petId: 'PET-0001',
     service: 'Daycare',
     date: '2025-06-20',
     staff: 'Carlo',
@@ -309,7 +309,7 @@ export const petTransactions = [
   },
   {
     id: 'TXN-003',
-    petId: 'PET-20260101-080100-M4XX',
+    petId: 'PET-0002',
     service: 'Pet Hotel',
     date: '2025-06-18',
     staff: 'Carlo',
@@ -324,7 +324,7 @@ export const petTransactions = [
   },
   {
     id: 'TXN-004',
-    petId: 'PET-20260101-080200-LU5N',
+    petId: 'PET-0003',
     service: 'Vet Consultation',
     date: '2025-06-22',
     staff: 'Dr. Reyes',

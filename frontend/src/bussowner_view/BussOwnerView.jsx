@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
+import InlineSettings from '../dashboard/InlineSettings.jsx'
 import { getExecutiveStats } from '../services/dashboardService.js'
 import { monthlyRevenue, revenueBreakdown, topProducts, bookings } from '../data/dashboardData.js'
 
@@ -14,21 +15,20 @@ const polarToCartesian = (cx, cy, radius, angleInDegrees) => {
   }
 }
 
-const BussOwnerView = ({ token, userName, role, onLogout }) => {
+const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout, onUpdateProfile }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
-  const [settingsTab, setSettingsTab] = useState('account')
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  })
-  const [notifications, setNotifications] = useState({
-    bookingReminders: true,
-    promotions: false,
-    smsUpdates: true,
-  })
   const [topProductsPeriod, setTopProductsPeriod] = useState('thisMonth')
+  const [periodOpen, setPeriodOpen] = useState(false)
+  const periodRef = useRef(null)
   const [execStats, setExecStats] = useState(null)
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (periodRef.current && !periodRef.current.contains(event.target)) setPeriodOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
 
   useEffect(() => {
     if (!token) return
@@ -47,21 +47,6 @@ const BussOwnerView = ({ token, userName, role, onLogout }) => {
   const newCustomers = execStats?.new_customers ?? 18
   const avgOrder = execStats?.average_order_value ?? Math.round(totalRevenue / (totalBookings || 1))
 
-  const handlePasswordChange = (e) => {
-    const { name, value } = e.target
-    setPasswordData((prev) => ({ ...prev, [name]: value }))
-  }
-
-  const handleSavePassword = (e) => {
-    e.preventDefault()
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      alert('New passwords do not match.')
-      return
-    }
-    alert('Password updated successfully.')
-    setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
-  }
-
   const dashboardIcon = (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -77,12 +62,6 @@ const BussOwnerView = ({ token, userName, role, onLogout }) => {
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.18a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.18a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.82V3a2 2 0 0 1 4 0v.18a1.65 1.65 0 0 0 1 1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.82 1H21a2 2 0 0 1 0 4h-.18a1.65 1.65 0 0 0-1.82 1.82z" />
     </svg>
   )
-
-  const settingsTabs = [
-    { key: 'account', label: 'Account' },
-    { key: 'business', label: 'Business' },
-    { key: 'notifications', label: 'Notifications' },
-  ]
 
   return (
     <SidebarLayout
@@ -129,53 +108,62 @@ const BussOwnerView = ({ token, userName, role, onLogout }) => {
         .owner-breakdown-label { flex: 1; font-size: 0.9rem; color: var(--text); }
         .owner-breakdown-value { font-weight: 700; color: var(--teal); }
         .owner-breakdown-chart { display: flex; justify-content: center; margin-bottom: 1.5rem; }
-        .owner-period-select {
-          padding: 0.35rem 2rem 0.35rem 0.75rem;
+        .owner-period-dropdown { position: relative; display: inline-block; }
+        .owner-period-trigger {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.35rem 0.75rem;
           border: 1px solid var(--border, rgba(0,0,0,0.08));
-          border-radius: var(--radius-sm, 8px);
+          border-radius: var(--radius-md, 16px);
           background: var(--white, #ffffff);
           color: var(--text, #333333);
           font-size: 0.85rem;
           font-family: inherit;
-          appearance: none;
-          -webkit-appearance: none;
-          background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230b3c3f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e");
-          background-repeat: no-repeat;
-          background-position: right 0.5rem center;
-          background-size: 12px;
           cursor: pointer;
           outline: none;
+          transition: border-color 0.15s, box-shadow 0.15s;
         }
-        .owner-period-select:focus { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
+        .owner-period-trigger svg { flex-shrink: 0; color: var(--teal); transition: transform 0.2s ease; }
+        .owner-period-dropdown.open .owner-period-trigger svg { transform: rotate(180deg); }
+        .owner-period-trigger:hover { border-color: var(--teal); }
+        .owner-period-dropdown.open .owner-period-trigger { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
+        .owner-period-menu {
+          position: absolute;
+          right: 0;
+          top: calc(100% + 0.5rem);
+          min-width: 140px;
+          margin: 0;
+          padding: 0.4rem;
+          list-style: none;
+          background: var(--white, #ffffff);
+          border: 1px solid var(--border, rgba(0,0,0,0.08));
+          border-radius: var(--radius-md, 16px);
+          box-shadow: var(--shadow-md);
+          z-index: 100;
+          animation: ownerFade 0.15s ease-out;
+        }
+        @keyframes ownerFade { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+        .owner-period-option {
+          display: block;
+          width: 100%;
+          text-align: left;
+          padding: 0.5rem 0.7rem;
+          border: none;
+          border-radius: var(--radius-sm, 12px);
+          background: transparent;
+          color: var(--text, #333333);
+          font-size: 0.85rem;
+          font-family: inherit;
+          cursor: pointer;
+          transition: background 0.15s ease;
+        }
+        .owner-period-option:hover { background: rgba(11,60,63,0.06); font-weight: 700; }
+        .owner-period-option.selected { background: var(--teal); color: var(--white); font-weight: 700; }
         .owner-pie { width: 160px; height: 160px; }
         .owner-pie__slice { transition: opacity 0.2s; }
         .owner-pie__slice:hover { opacity: 0.85; }
 
-        .owner-settings { display: grid; grid-template-columns: 220px 1fr; gap: 1.5rem; align-items: start; }
-        .owner-settings__sidebar { background: var(--white, #ffffff); border-radius: var(--radius-md, 16px); box-shadow: var(--shadow-sm, 0 2px 8px rgba(11,60,63,0.08)); border: 1px solid var(--border, rgba(0,0,0,0.06)); overflow: hidden; }
-        .owner-settings__tab { width: 100%; text-align: left; padding: 0.85rem 1.25rem; border: none; background: transparent; color: var(--text, #333333); font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.2s; font-family: inherit; border-bottom: 1px solid var(--border, rgba(0,0,0,0.06)); border-left: 4px solid transparent; }
-        .owner-settings__tab:last-child { border-bottom: none; }
-        .owner-settings__tab:hover { background: rgba(11,60,63,0.03); color: var(--teal, #0b3c3f); }
-        .owner-settings__tab--active { background: rgba(201,169,110,0.12); color: var(--teal, #0b3c3f); font-weight: 700; border-left-color: var(--gold, #c9a96e); }
-        .owner-settings__main { background: var(--white, #ffffff); border-radius: var(--radius-md, 16px); box-shadow: var(--shadow-sm, 0 2px 8px rgba(11,60,63,0.08)); border: 1px solid var(--border, rgba(0,0,0,0.06)); padding: 2rem; min-height: 420px; }
-        .owner-settings__title { font-size: 1.25rem; font-weight: 700; color: var(--teal, #0b3c3f); margin: 0 0 1.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border, rgba(0,0,0,0.06)); display: flex; align-items: center; gap: 0.5rem; }
-        .owner-settings__title svg { color: var(--gold, #c9a96e); }
-        .owner-settings__form { display: flex; flex-direction: column; gap: 1.25rem; max-width: 500px; }
-        .owner-settings__field { display: flex; flex-direction: column; gap: 0.4rem; }
-        .owner-settings__label { font-size: 0.85rem; font-weight: 600; color: var(--text-light, #666666); }
-        .owner-settings__input { padding: 0.65rem 0.9rem; border: 1px solid #d0d0d0; border-radius: var(--radius-sm, 12px); font-size: 0.95rem; color: var(--text, #333333); font-family: inherit; width: 100%; outline: none; }
-        .owner-settings__input:focus { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
-        .owner-settings__btn { background: var(--teal, #0b3c3f); color: var(--white, #ffffff); border: none; border-radius: var(--radius-sm, 12px); padding: 0.65rem 1.5rem; font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: all 0.3s; font-family: inherit; width: fit-content; }
-        .owner-settings__btn:hover { background: var(--teal-light, #164f52); }
-        .owner-settings__toggle { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid var(--border, rgba(0,0,0,0.06)); }
-        .owner-settings__toggle:last-child { border-bottom: none; }
-        .owner-settings__toggle-label { font-weight: 600; color: var(--text, #333333); font-size: 0.95rem; }
-        .owner-settings__toggle-desc { font-size: 0.85rem; color: var(--text-light, #666666); }
-        .owner-settings__switch { width: 44px; height: 24px; background: #ddd; border-radius: 999px; position: relative; cursor: pointer; transition: background 0.3s; flex-shrink: 0; }
-        .owner-settings__switch--on { background: var(--teal, #0b3c3f); }
-        .owner-settings__switch-thumb { width: 20px; height: 20px; background: var(--white, #ffffff); border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: transform 0.3s; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        .owner-settings__switch--on .owner-settings__switch-thumb { transform: translateX(20px); }
-        .owner-settings__placeholder { color: var(--text-light, #666666); line-height: 1.6; }
 
         @media (max-width: 1024px) {
           .owner-metrics { grid-template-columns: repeat(2, 1fr); }
@@ -184,10 +172,6 @@ const BussOwnerView = ({ token, userName, role, onLogout }) => {
           .owner-metrics { grid-template-columns: 1fr; }
           .owner-grid { grid-template-columns: 1fr; }
           .owner-chart { height: 160px; }
-          .owner-settings { grid-template-columns: 1fr; }
-          .owner-settings__sidebar { display: flex; overflow-x: auto; }
-          .owner-settings__tab { border-bottom: none; border-right: 1px solid var(--border, rgba(0,0,0,0.06)); white-space: nowrap; }
-          .owner-settings__main { padding: 1.25rem; }
         }
       `}</style>
 
@@ -389,14 +373,29 @@ const BussOwnerView = ({ token, userName, role, onLogout }) => {
                 <DashboardCard
                   title="Top Products"
                   headerRight={
-                    <select
-                      className="owner-period-select"
-                      value={topProductsPeriod}
-                      onChange={(e) => setTopProductsPeriod(e.target.value)}
-                    >
-                      <option value="thisWeek">This Week</option>
-                      <option value="thisMonth">This Month</option>
-                    </select>
+                    <div className={`owner-period-dropdown ${periodOpen ? 'open' : ''}`} ref={periodRef}>
+                      <button type="button" className="owner-period-trigger" onClick={() => setPeriodOpen(o => !o)}>
+                        {topProductsPeriod === 'thisWeek' ? 'This Week' : 'This Month'}
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                      </button>
+                      {periodOpen && (
+                        <ul className="owner-period-menu">
+                          {[{ key: 'thisWeek', label: 'This Week' }, { key: 'thisMonth', label: 'This Month' }].map(({ key, label }) => (
+                            <li key={key}>
+                              <button
+                                type="button"
+                                className={`owner-period-option ${topProductsPeriod === key ? 'selected' : ''}`}
+                                onClick={() => { setTopProductsPeriod(key); setPeriodOpen(false) }}
+                              >
+                                {label}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   }
                 >
                   <DashboardTable
@@ -420,116 +419,7 @@ const BussOwnerView = ({ token, userName, role, onLogout }) => {
       )}
 
       {activeTab === 'Settings' && (
-        <div className="owner-settings">
-          <aside className="owner-settings__sidebar">
-            {settingsTabs.map((tab) => (
-              <button
-                key={tab.key}
-                className={`owner-settings__tab ${settingsTab === tab.key ? 'owner-settings__tab--active' : ''}`}
-                onClick={() => setSettingsTab(tab.key)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </aside>
-
-          <main className="owner-settings__main">
-            {settingsTab === 'account' && (
-              <>
-                <h2 className="owner-settings__title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  </svg>
-                  Change Password
-                </h2>
-                <form className="owner-settings__form" onSubmit={handleSavePassword}>
-                  <div className="owner-settings__field">
-                    <label className="owner-settings__label">Current password</label>
-                    <input
-                      className="owner-settings__input"
-                      type="password"
-                      name="currentPassword"
-                      value={passwordData.currentPassword}
-                      onChange={handlePasswordChange}
-                      placeholder="Enter current password"
-                    />
-                  </div>
-                  <div className="owner-settings__field">
-                    <label className="owner-settings__label">New password</label>
-                    <input
-                      className="owner-settings__input"
-                      type="password"
-                      name="newPassword"
-                      value={passwordData.newPassword}
-                      onChange={handlePasswordChange}
-                      placeholder="Enter new password"
-                    />
-                  </div>
-                  <div className="owner-settings__field">
-                    <label className="owner-settings__label">Confirm new password</label>
-                    <input
-                      className="owner-settings__input"
-                      type="password"
-                      name="confirmPassword"
-                      value={passwordData.confirmPassword}
-                      onChange={handlePasswordChange}
-                      placeholder="Re-enter new password"
-                    />
-                  </div>
-                  <button type="submit" className="owner-settings__btn">Update password</button>
-                </form>
-              </>
-            )}
-
-            {settingsTab === 'business' && (
-              <>
-                <h2 className="owner-settings__title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                  </svg>
-                  Business
-                </h2>
-                <p className="owner-settings__placeholder">
-                  Business-specific settings such as branch details, operating hours, and tax information can be configured here.
-                </p>
-              </>
-            )}
-
-            {settingsTab === 'notifications' && (
-              <>
-                <h2 className="owner-settings__title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                  </svg>
-                  Notifications
-                </h2>
-                {Object.entries({
-                  bookingReminders: { label: 'Booking reminders', desc: 'Get notified before appointments.' },
-                  promotions: { label: 'Promotions & offers', desc: 'Receive deals and pawrent perks.' },
-                  smsUpdates: { label: 'SMS updates', desc: 'Get text updates when your pet is ready.' },
-                }).map(([key, { label, desc }]) => (
-                  <div key={key} className="owner-settings__toggle">
-                    <div>
-                      <div className="owner-settings__toggle-label">{label}</div>
-                      <div className="owner-settings__toggle-desc">{desc}</div>
-                    </div>
-                    <div
-                      className={`owner-settings__switch ${notifications[key] ? 'owner-settings__switch--on' : ''}`}
-                      onClick={() => setNotifications((n) => ({ ...n, [key]: !n[key] }))}
-                      role="switch"
-                      aria-checked={!!notifications[key]}
-                    >
-                      <div className="owner-settings__switch-thumb" />
-                    </div>
-                  </div>
-                ))}
-              </>
-            )}
-          </main>
-        </div>
+        <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} showBusinessTab />
       )}
     </SidebarLayout>
   )

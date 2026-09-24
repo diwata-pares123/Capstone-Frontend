@@ -82,6 +82,7 @@ function App() {
       role: storage.getItem('role'),
       userName: storage.getItem('userName') || '',
       userPhone: storage.getItem('userPhone') || '',
+      userCountry: storage.getItem('userCountry') || 'Philippines',
       userEmail: storage.getItem('currentUserEmail') || '',
       token: storage.getItem('access_token') || '',
       userId: storage.getItem('user_id') || '',
@@ -95,6 +96,7 @@ function App() {
   const [role, setRole] = useState(initialAuth.role)
   const [userName, setUserName] = useState(initialAuth.userName)
   const [userPhone, setUserPhone] = useState(initialAuth.userPhone)
+  const [userCountry, setUserCountry] = useState(initialAuth.userCountry)
   const [returnTo, setReturnTo] = useState('landing')
   const [userEmail, setUserEmail] = useState(initialAuth.userEmail)
   const [token, setToken] = useState(initialAuth.token)
@@ -228,6 +230,15 @@ function App() {
       storage.removeItem('userPhone')
     }
   }, [userPhone, authStorage])
+
+  useEffect(() => {
+    const storage = getAuthStorage()
+    if (userCountry) {
+      storage.setItem('userCountry', userCountry)
+    } else {
+      storage.removeItem('userCountry')
+    }
+  }, [userCountry, authStorage])
 
   useEffect(() => {
     const storage = getAuthStorage()
@@ -397,6 +408,7 @@ function App() {
       s.removeItem('role')
       s.removeItem('userName')
       s.removeItem('userPhone')
+      s.removeItem('userCountry')
       s.removeItem('currentUserEmail')
       s.removeItem('access_token')
       s.removeItem('user_id')
@@ -406,6 +418,7 @@ function App() {
     setIsAuthenticated(true)
     setRole(account.role)
     setUserName(account.name || '')
+    setUserCountry('Philippines')
     setUserPhone(account.phone || '')
     setUserEmail(account.email || '')
     setToken(account.token || '')
@@ -509,6 +522,7 @@ function App() {
       s.removeItem('role')
       s.removeItem('userName')
       s.removeItem('userPhone')
+      s.removeItem('userCountry')
       s.removeItem('currentUserEmail')
       s.removeItem('access_token')
       s.removeItem('user_id')
@@ -524,9 +538,10 @@ function App() {
     setView('landing')
   }
 
-  const handleUpdateProfile = ({ name, phone } = {}) => {
+  const handleUpdateProfile = ({ name, phone, country } = {}) => {
     if (name !== undefined) setUserName(name)
     if (phone !== undefined) setUserPhone(phone)
+    if (country !== undefined) setUserCountry(country)
   }
 
   useEffect(() => {
@@ -1091,7 +1106,7 @@ function App() {
       )}
       {view === 'bussowner' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <BussOwnerView token={token} userName={userName} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} />
+          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} />
         </AuthGuard>
       )}
       {view === 'frontdesk' && (
@@ -1099,10 +1114,13 @@ function App() {
           <FrontdeskView
             token={token}
             userName={userName}
+            userEmail={userEmail}
+            userCountry={userCountry}
             role={role}
             onLogout={handleLogout}
             onSettings={() => setView('settings')}
             inventory={inventory}
+            onUpdateProfile={handleUpdateProfile}
           />
         </AuthGuard>
       )}
@@ -1111,11 +1129,14 @@ function App() {
             <GrommerAttendantView
             token={token}
             userName={userName}
+            userEmail={userEmail}
+            userCountry={userCountry}
             role={role}
             onLogout={handleLogout}
             onSettings={() => setView('grommer_attendant_settings')}
             inventory={inventory}
             onAdjustInventoryStock={handleAdjustInventoryStock}
+            onUpdateProfile={handleUpdateProfile}
           />
         </AuthGuard>
       )}
@@ -1124,12 +1145,15 @@ function App() {
           <ManagerView
             token={token}
             userName={userName}
+            userEmail={userEmail}
+            userCountry={userCountry}
             role={role}
             onLogout={handleLogout}
             onSettings={() => setView('settings')}
             inventory={inventory}
             onAddInventoryItem={handleAddInventoryItem}
             onAdjustInventoryStock={handleAdjustInventoryStock}
+            onUpdateProfile={handleUpdateProfile}
           />
         </AuthGuard>
       )}

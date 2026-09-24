@@ -1,21 +1,21 @@
 export const bookings = [
   {
     id: 1,
-    service: 'Pet Grooming',
+    service: 'Bath & Blow-Dry / Full Shave Only',
     pet: 'Bella',
-    customer: 'Maria Santos',
+    customer: 'Irene Kim',
     date: '2026-08-21',
     time: '09:00 AM',
     status: 'Checked Out',
     staff: 'Anna',
     type: 'grooming',
-    addOns: ['Nail Trimming', 'Ear Cleaning'],
+    addOns: ['Nail Trim & File', 'Ear Cleaning'],
   },
   {
     id: 2,
     service: 'Pet Daycare',
     pet: 'Max',
-    customer: 'Juan Cruz',
+    customer: 'Irene Kim',
     date: '2026-08-21',
     time: '10:30 AM',
     status: 'Checked In',
@@ -26,7 +26,7 @@ export const bookings = [
   {
     id: 3,
     service: 'Vet Consultation',
-    pet: 'Bella',
+    pet: 'Luna',
     customer: 'Sarah Lee',
     date: '2026-08-21',
     time: '11:00 AM',
@@ -37,20 +37,20 @@ export const bookings = [
   },
   {
     id: 4,
-    service: 'Pet Grooming',
-    pet: 'Max',
+    service: 'Bath & Blow-Dry / Full Shave Only',
+    pet: 'Coco',
     customer: 'Ana Reyes',
     date: '2026-08-21',
     time: '11:30 AM',
     status: 'Checked In',
     staff: 'Anna',
     type: 'grooming',
-    addOns: ['Bath & Blowdry'],
+    addOns: [],
   },
   {
     id: 5,
-    service: 'Pet Hotel',
-    pet: 'Bella',
+    service: 'Weekday Stay',
+    pet: 'Bruno',
     customer: 'Pedro Lim',
     date: '2026-08-21',
     time: '01:00 PM',
@@ -62,7 +62,7 @@ export const bookings = [
   {
     id: 6,
     service: 'Vet Consultation',
-    pet: 'Max',
+    pet: 'Mochi',
     customer: 'Grace Tan',
     date: '2026-08-21',
     time: '02:00 PM',
@@ -74,7 +74,7 @@ export const bookings = [
   {
     id: 7,
     service: 'Pet Daycare',
-    pet: 'Bella',
+    pet: 'Nala',
     customer: 'Kevin Sy',
     date: '2026-08-21',
     time: '08:00 AM',
@@ -85,32 +85,32 @@ export const bookings = [
   },
   {
     id: 8,
-    service: 'Pet Grooming',
-    pet: 'Max',
+    service: 'Bath & Blow-Dry / Full Shave Only',
+    pet: 'Choco',
     customer: 'Liza Gomez',
     date: '2026-08-21',
     time: '03:00 PM',
     status: 'Upcoming',
     staff: 'Anna',
     type: 'grooming',
-    addOns: ['Teeth Brushing'],
+    addOns: ['Toothbrush Service'],
   },
   {
     id: 9,
-    service: 'Pet Hotel',
-    pet: 'Bella',
+    service: 'Hourly Stay',
+    pet: 'Scout',
     customer: 'Rico Dela Cruz',
     date: '2026-08-21',
     time: '07:30 AM',
     status: 'In Progress',
     staff: 'Carlo',
     type: 'hotel',
-    addOns: ['Extra Bedding', 'Evening Walk'],
+    addOns: ['Wet food refrigeration', 'Food reheating'],
   },
   {
     id: 10,
     service: 'Pet Daycare',
-    pet: 'Max',
+    pet: 'Tofu',
     customer: 'Mei Huang',
     date: '2026-08-21',
     time: '08:30 AM',
@@ -122,7 +122,7 @@ export const bookings = [
   {
     id: 11,
     service: 'Vet Consultation',
-    pet: 'Bella',
+    pet: 'Peanut',
     customer: 'Chris Vera',
     date: '2026-08-21',
     time: '04:00 PM',
@@ -133,15 +133,15 @@ export const bookings = [
   },
   {
     id: 12,
-    service: 'Pet Grooming',
-    pet: 'Max',
+    service: 'Full Grooming',
+    pet: 'Ginger',
     customer: 'Tina Ramos',
     date: '2026-08-21',
     time: '04:30 PM',
     status: 'Upcoming',
     staff: 'Anna',
     type: 'grooming',
-    addOns: ['Full Groom', 'Nail Trimming'],
+    addOns: ['Nail Trim & File'],
   },
 ]
 
@@ -177,7 +177,7 @@ export const topProducts = [
 
 export const alerts = [
   { id: 1, type: 'warning', title: 'Low stock', detail: 'Blue Wilderness Treats (3 left)' },
-  { id: 2, type: 'critical', title: 'Overdue checkout', detail: 'Max (Juan Cruz)' },
+  { id: 2, type: 'critical', title: 'Overdue checkout', detail: 'Max (Irene Kim)' },
   { id: 3, type: 'info', title: 'New booking', detail: 'From Sarah Lee for Luna' },
 ]
 
@@ -186,4 +186,11 @@ export const tasks = [
   { id: 2, label: 'Bath Bella', completed: true },
   { id: 3, label: 'Trim Coco', completed: false },
   { id: 4, label: 'Clean kennels', completed: false },
+]
+
+export const attendantTasks = [
+  { id: 1, label: 'Morning feeding & water rounds', completed: true },
+  { id: 2, label: 'Potty break — Kennel A', completed: true },
+  { id: 3, label: 'Daily sanitation (UV & ozone cycle)', completed: false },
+  { id: 4, label: 'CCTV check-in for boarders', completed: false },
 ]

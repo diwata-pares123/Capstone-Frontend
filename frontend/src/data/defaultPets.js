@@ -1,6 +1,6 @@
 export const defaultPets = [
   {
-    id: 'PET-20260101-080000-B3LL',
+    id: 'PET-0001',
     name: 'Bella',
     type: 'Dog',
     breed: 'Golden Retriever',
@@ -20,10 +20,10 @@ export const defaultPets = [
     ownerName: 'Irene Kim',
     contactNo: '09171234567',
     image: '',
-    qrCode: 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent('Pet ID: PET-20260101-080000-B3LL | Name: Bella'),
+    qrCode: 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent('Pet ID: PET-0001 | Name: Bella'),
   },
   {
-    id: 'PET-20260101-080100-M4XX',
+    id: 'PET-0002',
     name: 'Max',
     type: 'Dog',
     breed: 'Beagle',
@@ -43,6 +43,6 @@ export const defaultPets = [
     ownerName: 'Irene Kim',
     contactNo: '09171234567',
     image: '',
-    qrCode: 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent('Pet ID: PET-20260101-080100-M4XX | Name: Max'),
+    qrCode: 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent('Pet ID: PET-0002 | Name: Max'),
   },
 ]

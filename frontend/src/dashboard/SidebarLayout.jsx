@@ -1,8 +1,19 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 
+// Friendly labels for the profile subtitle, matching the display names
+// used for these roles' demo accounts (see utils/accounts.js).
+export const ROLE_LABELS = {
+  pet_attendant: 'Pet Attendant',
+  pet_groomer: 'Pet Groomer',
+  frontdesk: 'Frontdesk',
+  manager: 'Manager',
+  bussowner: 'Business Owner',
+}
+
 const SidebarLayout = ({
   title,
   userName = 'User',
+  role,
   navItems = [],
   activeNav,
   onLogout,
@@ -81,7 +92,7 @@ const SidebarLayout = ({
           cursor: pointer;
           padding: 0.25rem;
           position: absolute;
-          top: 1rem;
+          top: 0.5rem;
           right: 1rem;
         }
 
@@ -90,6 +101,25 @@ const SidebarLayout = ({
           min-height: 0;
           padding: 1rem 0;
           overflow-y: auto;
+          scrollbar-width: thin;
+          scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+        }
+
+        .sidebar-nav::-webkit-scrollbar {
+          width: 6px;
+        }
+
+        .sidebar-nav::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .sidebar-nav::-webkit-scrollbar-thumb {
+          background: rgba(255, 255, 255, 0.3);
+          border-radius: 999px;
+        }
+
+        .sidebar-nav::-webkit-scrollbar-thumb:hover {
+          background: rgba(255, 255, 255, 0.5);
         }
 
         .sidebar-nav__item {
@@ -111,13 +141,14 @@ const SidebarLayout = ({
         }
 
         .sidebar-nav__item:hover {
-          color: var(--gold, #c9a96e);
-          background: rgba(201, 169, 110, 0.12);
+          color: #ffffff;
+          font-weight: 700;
+          background: rgba(255, 255, 255, 0.12);
         }
 
         .sidebar-nav__item--active {
           background: rgba(255, 255, 255, 0.09);
-          color: rgba(255, 255, 255, 0.96);
+          color: var(--gold, #c9a96e);
           border-left-color: var(--gold, #c9a96e);
           font-weight: 700;
         }
@@ -141,8 +172,6 @@ const SidebarLayout = ({
           align-items: center;
           gap: 1rem;
           border-top: 1px solid rgba(255, 255, 255, 0.12);
-          background: rgba(255, 255, 255, 0.04);
-          backdrop-filter: blur(2px);
         }
 
         .sidebar-logo {
@@ -172,26 +201,24 @@ const SidebarLayout = ({
           justify-content: center;
           gap: 0.5rem;
           width: 100%;
-          padding: 0.85rem 0.75rem;
-          background: linear-gradient(135deg, #a10f0f 0%, #7a0909 100%);
-          border: 1.5px solid #7a0909;
-          border-radius: 999px;
-          color: var(--white, #ffffff);
-          font-size: 0.95rem;
+          padding: 0.75rem;
+          background: var(--white, #ffffff);
+          border: 1.5px solid #c62828;
+          border-radius: var(--radius-sm, 12px);
+          color: #c62828;
+          font-size: 0.9rem;
           font-weight: 700;
           cursor: pointer;
-          transition: all 0.2s;
+          transition: all 0.3s;
           font-family: inherit;
           -webkit-tap-highlight-color: transparent;
-          box-shadow: 0 3px 10px rgba(122, 9, 9, 0.24);
         }
 
         .sidebar-logout:hover,
         .sidebar-logout:active {
-          background: #fff2f2;
-          border-color: #a10f0f;
-          color: #a10f0f;
-          box-shadow: 0 4px 12px rgba(122, 9, 9, 0.18);
+          background: #c62828;
+          border-color: #c62828;
+          color: var(--white, #ffffff);
         }
 
         .sidebar-logout svg {
@@ -200,7 +227,7 @@ const SidebarLayout = ({
 
         .sidebar-logout:hover svg,
         .sidebar-logout:active svg {
-          stroke: #a10f0f;
+          stroke: var(--white, #ffffff);
         }
 
         .logout-modal {
@@ -298,6 +325,26 @@ const SidebarLayout = ({
           height: 100dvh;
           overflow-y: auto;
           scroll-behavior: auto;
+          scrollbar-width: thin;
+          scrollbar-color: var(--cream-dark, #ded7cb) var(--cream, #faf8f5);
+        }
+
+        .sidebar-main::-webkit-scrollbar {
+          width: 10px;
+        }
+
+        .sidebar-main::-webkit-scrollbar-track {
+          background: var(--cream, #faf8f5);
+        }
+
+        .sidebar-main::-webkit-scrollbar-thumb {
+          background: var(--cream-dark, #ded7cb);
+          border-radius: 999px;
+          border: 2px solid var(--cream, #faf8f5);
+        }
+
+        .sidebar-main::-webkit-scrollbar-thumb:hover {
+          background: #cfc6b5;
         }
 
         .sidebar-topbar {
@@ -568,6 +615,9 @@ const SidebarLayout = ({
               <div className="sidebar-profile__avatar">{displayName.charAt(0).toUpperCase()}</div>
               <div className="sidebar-profile__info">
                 <span className="sidebar-profile__name">{displayName}</span>
+                {ROLE_LABELS[role] && (
+                  <span className="sidebar-profile__role">{ROLE_LABELS[role]}</span>
+                )}
               </div>
             </div>
           </header>

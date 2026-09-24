@@ -108,12 +108,7 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
       return
     }
 
-    const now = new Date()
-    const pad = (n) => String(n).padStart(2, '0')
-    const datePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
-    const timePart = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-    const randPart = Math.random().toString(36).substr(2, 4).toUpperCase()
-    const petId = `PET-${datePart}-${timePart}-${randPart}`
+    const petId = `PET-${String(Math.floor(1000 + Math.random() * 9000))}`
     let qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`Pet ID: ${petId} | Name: ${formData.name}`)}`
     let realPetId = null
 

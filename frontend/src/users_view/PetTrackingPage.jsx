@@ -110,7 +110,7 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
 
   const rawStays = [
     {
-      serviceId: 'SVC-2026-04081',
+      serviceId: 'PAW-401',
       date: '04-08-2026',
       kennel: '4',
       attendant: 'Maria S.',
@@ -180,7 +180,7 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
       },
     },
     {
-      serviceId: 'SVC-2026-05152',
+      serviceId: 'PAW-402',
       date: '05-15-2026',
       kennel: '2',
       attendant: 'John D.',
@@ -227,7 +227,7 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
       },
     },
     {
-      serviceId: 'SVC-2026-06201',
+      serviceId: 'PAW-403',
       date: '06-20-2026',
       kennel: '7',
       attendant: 'Sarah L.',
