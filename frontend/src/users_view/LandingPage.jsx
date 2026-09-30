@@ -288,13 +288,20 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           width: 100%;
           display: grid;
           grid-template-columns: 1fr 1fr;
+          grid-template-areas: "top visual" "bottom visual";
           gap: 4rem;
           align-items: center;
           position: relative;
           z-index: 1;
         }
 
-        .landing-hero__content {
+        .landing-hero__content-top {
+          grid-area: top;
+          animation: slideInLeft 0.8s ease-out;
+        }
+
+        .landing-hero__content-bottom {
+          grid-area: bottom;
           animation: slideInLeft 0.8s ease-out;
         }
 
@@ -383,6 +390,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         }
 
         .landing-hero__visual {
+          grid-area: visual;
           position: relative;
           display: flex;
           align-items: center;
@@ -1402,16 +1410,9 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         @media (max-width: 1100px) {
           .landing-hero__container {
             grid-template-columns: 1fr;
+            grid-template-areas: "top" "visual" "bottom";
             text-align: center;
-            gap: 3rem;
-          }
-
-          .landing-hero__content {
-            order: 1;
-          }
-
-          .landing-hero__visual {
-            order: 2;
+            gap: 2rem;
           }
 
           .landing-hero__subheading {
@@ -1640,7 +1641,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
           </div>
 
           <div className="landing-hero__container">
-            <div className="landing-hero__content">
+            <div className="landing-hero__content-top">
               <div className="landing-hero__badge">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
@@ -1650,24 +1651,6 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
               <h1 className="landing-hero__title">
                 Where Pets are <span>Treasured</span> Like Family
               </h1>
-              <p className="landing-hero__tagline">
-                All-in-one pet care in Makati City
-              </p>
-              <p className="landing-hero__subheading">
-                Grooming, daycare, hotel stays, training, vet consultations, and premium essentials — everything your furry family deserves under one roof.
-              </p>
-              <div className="landing-hero__btn-group">
-                <button className="landing-hero__btn" onClick={onGoToServices}>
-                  Explore Services
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                    <polyline points="12 5 19 12 12 19" />
-                  </svg>
-                </button>
-                <button className="landing-hero__btn landing-hero__btn--outline" onClick={onBookVisit} data-require-auth="true">
-                  Book a Visit
-                </button>
-              </div>
             </div>
 
             <div className="landing-hero__visual">
@@ -1685,6 +1668,27 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
                 Verified Care
+              </div>
+            </div>
+
+            <div className="landing-hero__content-bottom">
+              <p className="landing-hero__tagline">
+                All-in-one pet care in Makati City
+              </p>
+              <p className="landing-hero__subheading">
+                Grooming, daycare, hotel stays, training, vet consultations, and premium essentials — everything your furry family deserves under one roof.
+              </p>
+              <div className="landing-hero__btn-group">
+                <button className="landing-hero__btn" onClick={onGoToServices}>
+                  Explore Services
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                  </svg>
+                </button>
+                <button className="landing-hero__btn landing-hero__btn--outline" onClick={onBookVisit} data-require-auth="true">
+                  Book a Visit
+                </button>
               </div>
             </div>
           </div>

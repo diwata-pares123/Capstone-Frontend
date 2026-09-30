@@ -1,38 +1,38 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react'
 import './styles/theme.css'
-import LoginPage from './users_view/LoginPage.jsx'
-import SignUpPage from './users_view/SignUpPage.jsx'
-import LandingPage from './users_view/LandingPage.jsx'
-import ServicesPage from './users_view/ServicesPage.jsx'
-import PawlorPage from './users_view/PawlorPage.jsx'
-import PawtelPage from './users_view/PawtelPage.jsx'
-import PawcademyPage from './users_view/PawcademyPage.jsx'
-import VetConsultationsPage from './users_view/VetConsultationsPage.jsx'
-import PawtectPage from './users_view/PawtectPage.jsx'
-import ShopPage, { products as allProducts } from './users_view/ShopPage.jsx'
-import CartPage from './users_view/CartPage.jsx'
-import CheckoutPage from './users_view/CheckoutPage.jsx'
-import AboutUsPage from './users_view/AboutUsPage.jsx'
-import GalleryPage from './users_view/GalleryPage.jsx'
-import MyPetPage from './users_view/MyPetPage.jsx'
-import PetProfilePage from './users_view/PetProfilePage.jsx'
-import PetTrackingPage from './users_view/PetTrackingPage.jsx'
-import BookedServicesPage from './users_view/BookedServicesPage.jsx'
-import OrdersPage from './users_view/OrdersPage.jsx'
-import BookingDetailsPage from './users_view/BookingDetailsPage.jsx'
-import ServiceBookingPage from './users_view/ServiceBookingPage.jsx'
+const LoginPage = lazy(() => import('./users_view/LoginPage.jsx'))
+const SignUpPage = lazy(() => import('./users_view/SignUpPage.jsx'))
+const LandingPage = lazy(() => import('./users_view/LandingPage.jsx'))
+const ServicesPage = lazy(() => import('./users_view/ServicesPage.jsx'))
+const PawlorPage = lazy(() => import('./users_view/PawlorPage.jsx'))
+const PawtelPage = lazy(() => import('./users_view/PawtelPage.jsx'))
+const PawcademyPage = lazy(() => import('./users_view/PawcademyPage.jsx'))
+const VetConsultationsPage = lazy(() => import('./users_view/VetConsultationsPage.jsx'))
+const PawtectPage = lazy(() => import('./users_view/PawtectPage.jsx'))
+const ShopPage = lazy(() => import('./users_view/ShopPage.jsx'))
+const CartPage = lazy(() => import('./users_view/CartPage.jsx'))
+const CheckoutPage = lazy(() => import('./users_view/CheckoutPage.jsx'))
+const AboutUsPage = lazy(() => import('./users_view/AboutUsPage.jsx'))
+const GalleryPage = lazy(() => import('./users_view/GalleryPage.jsx'))
+const MyPetPage = lazy(() => import('./users_view/MyPetPage.jsx'))
+const PetProfilePage = lazy(() => import('./users_view/PetProfilePage.jsx'))
+const PetTrackingPage = lazy(() => import('./users_view/PetTrackingPage.jsx'))
+const BookedServicesPage = lazy(() => import('./users_view/BookedServicesPage.jsx'))
+const OrdersPage = lazy(() => import('./users_view/OrdersPage.jsx'))
+const BookingDetailsPage = lazy(() => import('./users_view/BookingDetailsPage.jsx'))
+const ServiceBookingPage = lazy(() => import('./users_view/ServiceBookingPage.jsx'))
+const SettingsPage = lazy(() => import('./users_view/SettingsPage.jsx'))
+const BussOwnerView = lazy(() => import('./bussowner_view/BussOwnerView.jsx'))
+const FrontdeskView = lazy(() => import('./frontdesk_view/FrontdeskView.jsx'))
+const GrommerAttendantView = lazy(() => import('./grommer_attendant_view/GrommerAttendantView.jsx'))
+const ManagerView = lazy(() => import('./manager_view/ManagerView.jsx'))
+const RoleSettingsPage = lazy(() => import('./dashboard/RoleSettingsPage.jsx'))
 import LoadingScreen from './users_view/LoadingScreen.jsx'
 import Navbar from './users_view/Navbar.jsx'
 import AuthGuard from './users_view/AuthGuard.jsx'
-import SettingsPage from './users_view/SettingsPage.jsx'
-import BussOwnerView from './bussowner_view/BussOwnerView.jsx'
-import PetAttendantSettingsPage from './pet_attendant_view/PetAttendantSettingsPage.jsx'
-import FrontdeskView from './frontdesk_view/FrontdeskView.jsx'
-import GrommerAttendantView from './grommer_attendant_view/GrommerAttendantView.jsx'
-import ManagerView from './manager_view/ManagerView.jsx'
-import RoleSettingsPage from './dashboard/RoleSettingsPage.jsx'
 import PawBotWidget from './components/PawBotWidget.jsx'
 import { defaultInventory } from './data/inventoryData.js'
+import { products as allProducts } from './data/shopData.js'
 
 import { bookings as initialBookings } from './data/dashboardData.js'
 import { demoAccounts } from './utils/accounts.js'
@@ -41,6 +41,29 @@ import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
 import { googleSync } from './services/authService.js'
 import { listMyPets } from './services/qrTrackingService.js'
+
+const PageLoadingFallback = () => (
+  <div
+    style={{
+      minHeight: '60vh',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}
+  >
+    <div
+      style={{
+        width: 36,
+        height: 36,
+        borderRadius: '50%',
+        border: '3px solid rgba(11, 60, 63, 0.15)',
+        borderTopColor: '#0b3c3f',
+        animation: 'pawsitive-spin 0.8s linear infinite',
+      }}
+    />
+    <style>{`@keyframes pawsitive-spin { to { transform: rotate(360deg); } }`}</style>
+  </div>
+)
 
 const legacyDemoPetNames = ['Bella', 'Max', 'Luna', 'Coco', 'Bruno', 'Mochi', 'Nala', 'Choco', 'Scout', 'Tofu', 'Peanut', 'Ginger']
 const normalizeDemoPetName = (id, currentName) => {
@@ -146,13 +169,15 @@ function App() {
       const saved = localStorage.getItem('pawsitive_inventory')
       if (!saved) return defaultInventory
       const parsed = JSON.parse(saved)
-      return parsed.map((item) => {
+      const merged = parsed.map((item) => {
         const defaults = defaultInventory.find((d) => d.id === item.id)
         const barcode = item.barcode || defaults?.barcode
         const category = LEGACY_CATEGORY_NAMES[item.category] || item.category
         const unit = LEGACY_UNIT_NAMES[item.unit] || item.unit
-        return { ...item, barcode, category, unit }
+        return { ...defaults, ...item, barcode, category, unit }
       })
+      const missing = defaultInventory.filter((d) => !parsed.some((item) => item.id === d.id))
+      return [...merged, ...missing]
     } catch {
       return defaultInventory
     }
@@ -371,6 +396,12 @@ function App() {
   const handleAdjustInventoryStock = (id, delta) => {
     setInventory(prev =>
       prev.map(i => (i.id === id ? { ...i, stock: Math.max(0, i.stock + delta) } : i))
+    )
+  }
+
+  const handleUpdateInventoryItem = (id, updates) => {
+    setInventory(prev =>
+      prev.map(i => (i.id === id ? { ...i, ...updates } : i))
     )
   }
 
@@ -876,6 +907,7 @@ function App() {
           }}
         />
       )}
+      <Suspense fallback={<PageLoadingFallback />}>
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
             <LandingPage isAuthenticated={isAuthenticated} scrollTarget={landingScrollTarget} onGoToServices={() => setView('services')} onGoToAbout={() => { setAboutScrollTarget({ section: 'team' }); setView('about') }} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => openBooking('pawlor')} onGoToGallery={() => setView('gallery')} />
@@ -1120,6 +1152,8 @@ function App() {
             onLogout={handleLogout}
             onSettings={() => setView('settings')}
             inventory={inventory}
+            onAddInventoryItem={handleAddInventoryItem}
+            onUpdateInventoryItem={handleUpdateInventoryItem}
             onUpdateProfile={handleUpdateProfile}
           />
         </AuthGuard>
@@ -1178,6 +1212,7 @@ function App() {
           )}
         </AuthGuard>
       )}
+      </Suspense>
       {view !== 'login' && view !== 'signup' && <PawBotWidget userName={userName} />}
     </>
   )

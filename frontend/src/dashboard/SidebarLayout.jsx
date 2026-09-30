@@ -22,7 +22,22 @@ const SidebarLayout = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [isCompact, setIsCompact] = useState(() => {
+    try {
+      return localStorage.getItem('pawsitive_sidebar_compact') === '1'
+    } catch {
+      return false
+    }
+  })
   const mainRef = useRef(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pawsitive_sidebar_compact', isCompact ? '1' : '0')
+    } catch {
+      // Ignore storage failures (e.g. private browsing) — compact mode just won't persist.
+    }
+  }, [isCompact])
 
   const today = useMemo(() => {
     return new Date().toLocaleDateString('en-US', {
@@ -94,6 +109,38 @@ const SidebarLayout = ({
           position: absolute;
           top: 0.5rem;
           right: 1rem;
+        }
+
+        .sidebar-collapse-btn {
+          position: absolute;
+          top: 50%;
+          right: -14px;
+          transform: translateY(-50%);
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          background: var(--gold, #c9a96e);
+          color: var(--teal-dark, #061d1e);
+          border: 2px solid var(--white, #ffffff);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          box-shadow: var(--shadow-sm, 0 2px 8px rgba(11,60,63,0.08));
+          z-index: 101;
+          transition: background 0.2s;
+        }
+
+        .sidebar-collapse-btn:hover {
+          background: var(--gold-light, #d9bd8a);
+        }
+
+        .sidebar-collapse-btn svg {
+          transition: transform 0.3s ease;
+        }
+
+        .sidebar--compact .sidebar-collapse-btn svg {
+          transform: rotate(180deg);
         }
 
         .sidebar-nav {
@@ -452,6 +499,50 @@ const SidebarLayout = ({
           z-index: 99;
         }
 
+        .sidebar--compact {
+          width: 84px;
+        }
+
+        .sidebar--compact .sidebar-welcome {
+          padding: 1.25rem 0.5rem;
+        }
+
+        .sidebar--compact .sidebar-logo span {
+          display: none;
+        }
+
+        .sidebar--compact .sidebar-logo__img {
+          width: 40px;
+          height: 40px;
+        }
+
+        .sidebar--compact .sidebar-nav__item {
+          justify-content: center;
+          padding: 0.85rem 0;
+          gap: 0;
+        }
+
+        .sidebar--compact .sidebar-nav__label {
+          display: none;
+        }
+
+        .sidebar--compact .sidebar-footer {
+          padding: 1rem 0.5rem 1.5rem;
+        }
+
+        .sidebar--compact .sidebar-logout {
+          padding: 0.75rem 0;
+          gap: 0;
+        }
+
+        .sidebar--compact .sidebar-logout__label {
+          display: none;
+        }
+
+        .sidebar-main--compact {
+          margin-left: 84px;
+        }
+
         @media (max-width: 768px) {
           .sidebar {
             transform: translateX(-100%);
@@ -462,7 +553,12 @@ const SidebarLayout = ({
             transform: translateX(0);
           }
 
-          .sidebar-main {
+          .sidebar-collapse-btn {
+            display: none;
+          }
+
+          .sidebar-main,
+          .sidebar-main--compact {
             margin-left: 0;
           }
 
@@ -544,7 +640,20 @@ const SidebarLayout = ({
           </div>
         )}
 
-        <aside className={`sidebar ${isOpen ? 'sidebar--open' : ''}`}>
+        <aside className={`sidebar ${isOpen ? 'sidebar--open' : ''} ${isCompact ? 'sidebar--compact' : ''}`}>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={() => setIsCompact((v) => !v)}
+            aria-label={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="11 17 6 12 11 7" />
+              <polyline points="18 17 13 12 18 7" />
+            </svg>
+          </button>
+
           <div className="sidebar-welcome">
             <button className="sidebar-close" onClick={() => setIsOpen(false)} aria-label="Close menu">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -568,11 +677,12 @@ const SidebarLayout = ({
                   if (mainRef.current) mainRef.current.scrollTop = 0
                   if (item.onClick) item.onClick()
                 }}
+                title={isCompact ? item.label : undefined}
               >
                 {item.icon && (
                   <span className="sidebar-nav__icon">{item.icon}</span>
                 )}
-                <span>{item.label}</span>
+                <span className="sidebar-nav__label">{item.label}</span>
               </button>
             ))}
           </nav>
@@ -585,18 +695,19 @@ const SidebarLayout = ({
                 setIsOpen(false)
                 handleLogoutClick()
               }}
+              title={isCompact ? 'Logout' : undefined}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                 <polyline points="16 17 21 12 16 7" />
                 <line x1="21" y1="12" x2="9" y2="12" />
               </svg>
-              <span>Logout</span>
+              <span className="sidebar-logout__label">Logout</span>
             </button>
           </div>
         </aside>
 
-        <main className="sidebar-main" ref={mainRef}>
+        <main className={`sidebar-main ${isCompact ? 'sidebar-main--compact' : ''}`} ref={mainRef}>
           <header className="sidebar-topbar">
             <div className="sidebar-topbar__brand">
               <button className="sidebar-topbar__menu" onClick={() => setIsOpen(!isOpen)} aria-label="Toggle menu">
