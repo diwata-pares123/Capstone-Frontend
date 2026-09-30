@@ -357,10 +357,13 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
           margin-top: 0.5rem;
         }
         .settings-status-badge {
-          display: inline-block;
-          padding: 0.25rem 0.75rem;
+          display: inline-flex;
+          align-items: center;
+          justify-self: start;
+          width: fit-content;
+          padding: 0.3rem 0.9rem;
           border-radius: 999px;
-          font-size: 0.85rem;
+          font-size: 0.8rem;
           font-weight: 700;
           background: #f0f0f0;
           color: var(--text);

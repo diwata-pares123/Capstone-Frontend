@@ -150,7 +150,7 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
         .inline-settings__btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .inline-settings__btn--gold { background: var(--gold, #c9a96e); color: var(--teal-dark, #061d1e); }
         .inline-settings__btn--gold:hover { background: var(--gold-light, #d4b87e); }
-        .inline-settings__status-badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.85rem; font-weight: 700; background: #e6f6e8; color: #2e7d32; }
+        .inline-settings__status-badge { display: inline-flex; align-items: center; justify-self: start; width: fit-content; padding: 0.3rem 0.9rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: #e6f6e8; color: #2e7d32; }
         .inline-settings__toggle { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid var(--border, rgba(0,0,0,0.06)); }
         .inline-settings__toggle:last-child { border-bottom: none; }
         .inline-settings__toggle-label { font-weight: 600; color: var(--text, #333333); font-size: 0.95rem; }
