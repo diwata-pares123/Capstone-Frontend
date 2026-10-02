@@ -336,6 +336,7 @@ function App() {
         dietaryRestrictions: p.dietary_restrictions || '',
         temperament: p.temperament || '',
         socialPreference: p.social_preference || '',
+        qrCode: p.qr_code_url || '',
         color: '#0b3c3f',
       }))
       setPets(realPets)
@@ -470,6 +471,7 @@ function App() {
       frontdesk: 'frontdesk',
       pet_attendant: 'grommer_attendant',
       pet_groomer: 'grommer_attendant',
+      grommer_attendant: 'grommer_attendant',
       bussowner: 'bussowner',
     }
 
@@ -528,8 +530,12 @@ function App() {
           )
         }
       } catch (err) {
+        // Only sign out of the transient Supabase client session on
+        // failure. googleSync() echoes back this exact access_token as the
+        // app's ongoing bearer token — calling signOut() unconditionally
+        // (e.g. in a finally block) revokes that same token server-side
+        // right after a successful sync, killing every session on arrival.
         googleSyncHandledRef.current = false
-      } finally {
         supabase.auth.signOut().catch(() => {})
       }
     }
@@ -1000,7 +1006,7 @@ function App() {
       {view === 'gallery' && (
         <GalleryPage onBack={() => { setLandingScrollTarget({ section: 'gallery' }); setView('landing') }} />
       )}
-      {view === 'mypet' && ['pet_owner', 'user'].includes(role) && (
+      {view === 'mypet' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <MyPetPage
             token={token}
@@ -1022,7 +1028,7 @@ function App() {
           />
         </AuthGuard>
       )}
-      {view === 'petprofile' && selectedPet && ['pet_owner', 'user'].includes(role) && (
+      {view === 'petprofile' && selectedPet && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <PetProfilePage
             token={token}
@@ -1048,7 +1054,7 @@ function App() {
           />
         </AuthGuard>
       )}
-      {view === 'pettracking' && selectedPet && ['pet_owner', 'user'].includes(role) && (
+      {view === 'pettracking' && selectedPet && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <PetTrackingPage
             token={token}

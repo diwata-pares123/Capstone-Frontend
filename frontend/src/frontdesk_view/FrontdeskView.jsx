@@ -12,6 +12,8 @@ import FrontdeskInventoryPage from './FrontdeskInventoryPage.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
+import { checkIn } from '../services/qrTrackingService.js'
+import { checkOutKennel, getKennelList } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
@@ -136,17 +138,21 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
     listBookings({ token })
       .then((res) => {
         if (cancelled) return
-        if (res?.success && Array.isArray(res.data)) {
-          const mapped = res.data.map((b) => ({
-            id: b.booking_id || b.id,
+        if (res?.success && Array.isArray(res.bookings)) {
+          const mapped = res.bookings.map((b) => ({
+            id: b.booking_id,
+            petId: b.pet_id,
             service: b.service_type,
             pet: b.pet_name || b.pet_id,
-            customer: b.owner_name || b.customer || 'Customer',
+            customer: b.owner_name || 'Customer',
             date: b.booking_date,
-            time: b.time_slot,
+            time: b.appointment_time,
             status: b.status || 'Upcoming',
-            staff: b.staff_name || 'TBD',
+            staff: b.assigned_staff_name || 'Unassigned',
             type: b.service_type,
+            petQrCodeId: b.pet_qr_code_id || null,
+            serviceRequestId: b.service_request_id || null,
+            serviceRequestStatus: b.service_request_status || null,
           }))
           setSchedule(mapped)
         }
@@ -190,36 +196,101 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
     activityPage * activityPerPage
   )
 
-  const handleCheckIn = (id) => {
+  // Real check-in needs no scanning step at all — the booking list already
+  // carries pet_qr_code_id + service_request_id directly (per the backend's
+  // enrichment). Only attempted once the service request is actually
+  // "pending" (i.e. the booking has been confirmed); anything else falls
+  // back to the previous instant local flip, same as demo data.
+  const handleCheckIn = async (id) => {
     const booking = schedule.find((b) => b.id === id)
+    if (!booking) return
+
+    if (token && booking.serviceRequestStatus === 'pending' && booking.petQrCodeId && booking.serviceRequestId) {
+      try {
+        const response = await checkIn({
+          token,
+          qr_string: booking.petQrCodeId,
+          service_request_id: booking.serviceRequestId,
+        })
+        if (!response?.success) {
+          alert(response?.message || 'Could not check in this pet. Please try again.')
+          return
+        }
+        setSchedule((prev) =>
+          prev.map((b) => (b.id === id ? { ...b, status: 'In Progress', serviceRequestStatus: 'checked_in' } : b))
+        )
+        logAuditEvent({
+          role: 'frontdesk',
+          actor: userName,
+          module: 'Appointments',
+          action: 'Checked in booking',
+          details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+        })
+      } catch (err) {
+        alert(err?.message || 'Could not check in this pet. Please try again.')
+      }
+      return
+    }
+
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'In Progress' } : b))
     )
-    if (booking) {
-      logAuditEvent({
-        role: 'frontdesk',
-        actor: userName,
-        module: 'Appointments',
-        action: 'Checked in booking',
-        details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
-      })
-    }
+    logAuditEvent({
+      role: 'frontdesk',
+      actor: userName,
+      module: 'Appointments',
+      action: 'Checked in booking',
+      details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+    })
   }
 
-  const handleCheckOut = (id) => {
+  // No data needs to be persisted from check-in for this step: look up the
+  // pet's currently-occupied kennel fresh, then release it.
+  const handleCheckOut = async (id) => {
     const booking = schedule.find((b) => b.id === id)
+    if (!booking) return
+
+    if (token && booking.petId && booking.serviceRequestStatus === 'checked_in') {
+      try {
+        const kennelsRes = await getKennelList({ token, status: 'occupied' })
+        const match = Array.isArray(kennelsRes?.data)
+          ? kennelsRes.data.find((k) => k.current_pet_id === booking.petId)
+          : null
+        if (!match) {
+          alert("Could not find this pet's occupied kennel. Please try again.")
+          return
+        }
+        const response = await checkOutKennel({ token, kennel_id: match.kennel_id })
+        if (!response?.success) {
+          alert(response?.message || 'Could not check out this pet. Please try again.')
+          return
+        }
+        setSchedule((prev) =>
+          prev.map((b) => (b.id === id ? { ...b, status: 'Checked Out', serviceRequestStatus: 'checked_out' } : b))
+        )
+        logAuditEvent({
+          role: 'frontdesk',
+          actor: userName,
+          module: 'Appointments',
+          action: 'Checked out booking',
+          details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+        })
+      } catch (err) {
+        alert(err?.message || 'Could not check out this pet. Please try again.')
+      }
+      return
+    }
+
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'Checked Out' } : b))
     )
-    if (booking) {
-      logAuditEvent({
-        role: 'frontdesk',
-        actor: userName,
-        module: 'Appointments',
-        action: 'Checked out booking',
-        details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
-      })
-    }
+    logAuditEvent({
+      role: 'frontdesk',
+      actor: userName,
+      module: 'Appointments',
+      action: 'Checked out booking',
+      details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+    })
   }
 
   const handleConfirm = async (id) => {
@@ -239,7 +310,18 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
     }
     if (token) {
       try {
-        await confirmBooking({ token, booking_id: id })
+        const response = await confirmBooking({ token, booking_id: id })
+        if (response?.service_request_id) {
+          // Update immediately so Check-In becomes actionable without
+          // waiting for the next list refresh.
+          setSchedule((prev) =>
+            prev.map((b) => (b.id === id ? {
+              ...b,
+              serviceRequestId: response.service_request_id,
+              serviceRequestStatus: 'pending',
+            } : b))
+          )
+        }
       } catch (err) {
         // Local confirmation already applied; ignore backend sync failure for the demo flow
       }

@@ -108,44 +108,85 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
       return
     }
 
+    const weightValue = parseFloat(formData.weight)
+    if (Number.isNaN(weightValue) || weightValue < 0.1 || weightValue > 200) {
+      setFieldErrors((prev) => ({ ...prev, weight: 'Weight must be between 0.1 and 200 kg.' }))
+      return
+    }
+
+    const ageValue = parseFloat(formData.age)
+    if (!/^\d+(\.\d+)?$/.test(formData.age.trim()) || ageValue < 0 || ageValue > 30) {
+      setFieldErrors((prev) => ({ ...prev, age: 'Age must be a number between 0 and 30 years.' }))
+      return
+    }
+
+    const noDigitsOnlyFields = ['vaccinationRecords', 'dietaryRestrictions', 'allergies', 'disability', 'medications', 'temperament', 'triggers', 'socialPreference', 'compatibility']
+    const digitsOnlyErrors = {}
+    noDigitsOnlyFields.forEach((field) => {
+      if (/^\d+$/.test(formData[field].trim())) {
+        digitsOnlyErrors[field] = 'This field cannot be just numbers — please enter a description.'
+      }
+    })
+    if (Object.keys(digitsOnlyErrors).length > 0) {
+      setFieldErrors((prev) => ({ ...prev, ...digitsOnlyErrors }))
+      return
+    }
+
     const petId = `PET-${String(Math.floor(1000 + Math.random() * 9000))}`
     let qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`Pet ID: ${petId} | Name: ${formData.name}`)}`
     let realPetId = null
 
     if (token) {
+      const petPayload = {
+        token,
+        name: formData.name,
+        breed: formData.breed,
+        species: selectedPetType,
+        age: parseInt(formData.age, 10) || 0,
+        weight: parseFloat(formData.weight) || 0,
+        sex: formData.sex,
+        vaccination_status: formData.vaccinationRecords,
+        allergies: formData.allergies,
+        medications: formData.medications,
+        dietary_restrictions: formData.dietaryRestrictions,
+        temperament: formData.temperament,
+        social_preference: formData.socialPreference,
+      }
+      let registerResponse
       try {
-        const petPayload = {
-          token,
-          name: formData.name,
-          breed: formData.breed,
-          species: selectedPetType,
-          age: parseInt(formData.age, 10) || 0,
-          weight: parseFloat(formData.weight) || 0,
-          sex: formData.sex,
-          vaccination_status: formData.vaccinationRecords,
-          allergies: formData.allergies,
-          medications: formData.medications,
-          dietary_restrictions: formData.dietaryRestrictions,
-          temperament: formData.temperament,
-          social_preference: formData.socialPreference,
-        }
-        const registerResponse = await registerPet(petPayload)
-        if (registerResponse?.success) {
-          realPetId = registerResponse.pet_id || null
-          const petBackendId = realPetId || petId
-          const qrResponse = await generateQrCode({ token, pet_id: petBackendId })
-          if (qrResponse?.success && qrResponse.qr_url) {
-            qrCodeUrl = qrResponse.qr_url
-          }
+        registerResponse = await registerPet(petPayload)
+      } catch (err) {
+        alert(err?.message || 'Could not save your pet. Please try again.')
+        return
+      }
+      if (!registerResponse?.success) {
+        alert(registerResponse?.message || 'Could not save your pet. Please try again.')
+        return
+      }
+
+      realPetId = registerResponse.pet_id || null
+      const petBackendId = realPetId || petId
+      try {
+        const qrResponse = await generateQrCode({ token, pet_id: petBackendId })
+        if (qrResponse?.success && qrResponse.pet?.qr_code_url) {
+          qrCodeUrl = qrResponse.pet.qr_code_url
         }
       } catch (err) {
-        // Fall back to locally generated QR
+        // QR generation is a best-effort nicety (often staff-only on the
+        // backend) — fall back to the locally generated QR, never block
+        // saving the pet over this.
       }
     }
 
     if (onAddPet) {
+      // Normalize the validated 11-digit local number (e.g. "09171234567")
+      // to PH international format for storage/display — strip the leading
+      // "0" first, then prepend "+63", so it becomes "+639171234567"
+      // (10 digits after the country code), not a malformed 14-digit value.
+      const normalizedContactNo = `+63${formData.contactNo.slice(1)}`
       onAddPet({
         ...formData,
+        contactNo: normalizedContactNo,
         id: realPetId || petId,
         qrCode: qrCodeUrl,
         type: selectedPetType
@@ -1508,14 +1549,17 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
                   <FieldError message={fieldErrors.birthdate} />
                 </div>
                 <div className={`form-group${fieldErrors.age ? ' has-error' : ''}`}>
-                  <label className="form-group__label">Age <span style={{ color: 'red' }}>*</span></label>
+                  <label className="form-group__label">Age (years) <span style={{ color: 'red' }}>*</span></label>
                   <input
-                    type="text"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="30"
                     className="form-group__input"
                     name="age"
                     value={formData.age}
                     onChange={handleFormChange}
-                    placeholder="e.g., 4 months"
+                    placeholder="e.g., 2"
                   />
                   <FieldError message={fieldErrors.age} />
                 </div>

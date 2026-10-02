@@ -1161,11 +1161,15 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
     setSuccessMessage('')
 
     if (token) {
+      if (!activeKennel?.service_request_id) {
+        setScanError('Scan a kennel first to link this product to the correct service request.')
+        return
+      }
       try {
         const response = await scanBarcode({
           token,
           barcode: rawData,
-          service_request_id: '',
+          service_request_id: activeKennel.service_request_id,
           quantity_used: 1,
         })
         if (response?.success) {
