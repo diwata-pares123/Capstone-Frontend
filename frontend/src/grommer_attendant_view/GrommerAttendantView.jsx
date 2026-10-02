@@ -14,6 +14,7 @@ import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
+import { getCatalog } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 /* ─── Pet Hotel reference info (for Pet Attendant's booking details) ─── */
@@ -1058,11 +1059,36 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
   const [activityNotes, setActivityNotes] = useState('')
   const [activityLoading, setActivityLoading] = useState(false)
   const [detailsBooking, setDetailsBooking] = useState(null)
+  const [apiInventory, setApiInventory] = useState(null)
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    getCatalog({ token })
+      .then((res) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.data)) {
+          setApiInventory(res.data.map((item) => ({
+            id: item.item_id,
+            name: item.name,
+            category: item.type,
+            stock: item.stock_quantity,
+            unit: 'pcs',
+            lowStockThreshold: item.low_stock_threshold,
+            barcode: item.barcode_id,
+            price: item.price,
+            is_active: item.is_active,
+          })))
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token])
 
   // Groomer's schedule pulls grooming supplies (Shampoos/Soaps); the Pet
   // Attendant's job is boarding/daycare care, so they see feeding &
   // sanitation supplies (Pet foods/Essentials) instead.
-  const suppliesInventory = inventory.filter(i =>
+  const suppliesInventory = (apiInventory || inventory).filter(i =>
     isGroomer ? (i.category === 'Shampoos' || i.category === 'Soaps') : (i.category === 'Pet foods' || i.category === 'Essentials')
   )
 

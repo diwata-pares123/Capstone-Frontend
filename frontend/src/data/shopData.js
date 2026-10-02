@@ -11,6 +11,29 @@ export const categoryInfo = {
   'Pawvide Pet Food Boosters': "Sprinkle a bit of our special powdered boosters to enhance your pawbaby's nutrition.",
 }
 
+// Maps this FE's local demo catalog ids to the real inventory item_id (UUID)
+// rows the backend already has seeded for these same 16 Pawvide products.
+// Used only at checkout time to place a real order — the catalog display
+// itself (ratings, photos, descriptions) stays entirely local/unchanged.
+export const REAL_ITEM_ID_BY_LOCAL_ID = {
+  1: 'df187399-3111-4f42-9f95-0003cfb3bf5e',
+  2: 'dfb33bda-a18a-443e-81fe-89395e37acbc',
+  3: '7aa0fc16-3409-4a6e-ae6a-10073babbf4c',
+  4: 'c32420ec-68ed-49f0-b6bb-5a53bccfea44',
+  5: '17e6c9df-6058-4604-bb93-491e3e4edb85',
+  6: '93f02036-8fa2-4135-9955-d2f2d93131dd',
+  7: '946eb81f-ebcf-430c-b11f-8ae80a50494d',
+  8: '17f593d9-af82-48c3-a9c9-dd9751b4fc48',
+  9: '6244ac53-5ac5-40b2-8884-6d2e4514cfba',
+  10: '993f0d61-3e29-4175-a85f-6c9336457bc3',
+  11: 'f1ee0f71-02ce-4b51-ab00-46c3dbe1d320',
+  12: 'dc76c980-9b10-49f2-a02f-bf1216a9a233',
+  13: 'bc02658f-edd0-4a05-aa30-a434ab21a1f4',
+  14: '77249e19-0745-4d1c-8b29-1becc0364931',
+  15: '5fab5e5d-d603-4844-b1c3-ed614e49afc4',
+  16: '0e309a3a-1818-46fb-aa61-9feb0711c3c4',
+}
+
 export const products = [
   { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 360.00, originalPrice: 390.00, rating: 5, images: ['/pawvide-rabbit-500g-tub.jpg', '/pawvide-rabbit-500g-bowl.jpg', '/pawvide-rabbit-500g-tub-angled.jpg', '/pawvide-rabbit-benefits.jpg'], badge: 'Sale', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for reducing allergy symptoms and upset stomachs.\n\nRecommended for pawbabies with gastrointestinal issues, high allergen sensitivity, or weight management needs." },
   { id: 2, name: "Pawvide Buffalo Pet Food 500g", price: 390.00, rating: 5, images: ['/pawvide-buffalo-500g-tub.jpg', '/pawvide-buffalo-500g-bowl.jpg', '/pawvide-buffalo-500g-tub-angled.jpg', '/pawvide-buffalo-benefits.jpg'], badge: 'New', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for healthier weight-loss.\n\nRecommended for pets that may be sensitive to beef and chicken." },

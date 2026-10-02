@@ -50,10 +50,10 @@ export async function getLowStockAlerts({ token }) {
   });
 }
 
-export async function getDeductionReport({ token, startDate, endDate }) {
+export async function getDeductionReport({ token, month, year }) {
   return apiClient('inventory/report', {
-    method: 'POST',
+    method: 'GET',
     token,
-    body: { startDate, endDate },
+    query: { month, year },
   });
 }

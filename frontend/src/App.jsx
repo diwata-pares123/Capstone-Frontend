@@ -41,6 +41,7 @@ import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
 import { googleSync } from './services/authService.js'
 import { listMyPets } from './services/qrTrackingService.js'
+import { cancelBooking } from './services/bookingService.js'
 
 const PageLoadingFallback = () => (
   <div
@@ -967,6 +968,7 @@ function App() {
       {view === 'checkout' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <CheckoutPage
+            token={token}
             cartItems={checkoutItems}
             userName={userName}
             userEmail={userEmail}
@@ -998,7 +1000,7 @@ function App() {
       {view === 'gallery' && (
         <GalleryPage onBack={() => { setLandingScrollTarget({ section: 'gallery' }); setView('landing') }} />
       )}
-      {view === 'mypet' && (
+      {view === 'mypet' && ['pet_owner', 'user'].includes(role) && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <MyPetPage
             token={token}
@@ -1020,7 +1022,7 @@ function App() {
           />
         </AuthGuard>
       )}
-      {view === 'petprofile' && selectedPet && (
+      {view === 'petprofile' && selectedPet && ['pet_owner', 'user'].includes(role) && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <PetProfilePage
             token={token}
@@ -1046,7 +1048,7 @@ function App() {
           />
         </AuthGuard>
       )}
-      {view === 'pettracking' && selectedPet && (
+      {view === 'pettracking' && selectedPet && ['pet_owner', 'user'].includes(role) && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <PetTrackingPage
             token={token}
@@ -1063,9 +1065,24 @@ function App() {
             isAuthenticated={isAuthenticated}
             bookings={isAuthenticated ? bookings : []}
             pets={pets}
-            onRemoveBooking={(id) => setBookings((prev) => prev.map((booking) => (
-              booking.id === id ? { ...booking, status: 'Cancelled' } : booking
-            )))}
+            onRemoveBooking={async (id) => {
+              const isRealBooking = token && typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+              if (isRealBooking) {
+                try {
+                  const response = await cancelBooking({ token, booking_id: id })
+                  if (!response?.success) {
+                    alert(response?.message || 'Could not cancel this booking. Please try again.')
+                    return
+                  }
+                } catch (err) {
+                  alert(err?.message || 'Could not cancel this booking. Please try again.')
+                  return
+                }
+              }
+              setBookings((prev) => prev.map((booking) => (
+                booking.id === id ? { ...booking, status: 'Cancelled' } : booking
+              )))
+            }}
             onViewBooking={(booking) => {
               setSelectedBooking(booking)
               setView('booking-details')

@@ -12,6 +12,7 @@ import FrontdeskInventoryPage from './FrontdeskInventoryPage.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
+import { getCatalog } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 const TAB_ICONS = {
@@ -103,6 +104,31 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
       booking.status === 'Checked In' ? { ...booking, status: 'In Progress' } : booking
     ))
   )
+  const [apiInventory, setApiInventory] = useState(null)
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    getCatalog({ token })
+      .then((res) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.data)) {
+          setApiInventory(res.data.map((item) => ({
+            id: item.item_id,
+            name: item.name,
+            category: item.type,
+            stock: item.stock_quantity,
+            unit: 'pcs',
+            lowStockThreshold: item.low_stock_threshold,
+            barcode: item.barcode_id,
+            price: item.price,
+            is_active: item.is_active,
+          })))
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token])
 
   useEffect(() => {
     if (!token) return
@@ -233,8 +259,8 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
     appointmentPage * appointmentsPerPage
   )
 
-  const lowStock   = getLowStockItems(inventory)
-  const outOfStock = getOutOfStockItems(inventory)
+  const lowStock   = getLowStockItems(apiInventory || inventory)
+  const outOfStock = getOutOfStockItems(apiInventory || inventory)
   const hasInventoryAlerts = lowStock.length > 0 || outOfStock.length > 0
 
   const activeNav = activeTab === 'Staff Profile' ? 'Staff' : activeTab
@@ -590,7 +616,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
 
       {activeTab === 'Inventory' && (
         <FrontdeskInventoryPage
-          inventory={inventory}
+          inventory={apiInventory || inventory}
           onAddInventoryItem={onAddInventoryItem}
           onUpdateInventoryItem={onUpdateInventoryItem}
           userName={userName}

@@ -129,7 +129,6 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
           temperament: formData.temperament,
           social_preference: formData.socialPreference,
         }
-        console.log('PET PAYLOAD:', JSON.stringify(petPayload))
         const registerResponse = await registerPet(petPayload)
         if (registerResponse?.success) {
           realPetId = registerResponse.pet_id || null
