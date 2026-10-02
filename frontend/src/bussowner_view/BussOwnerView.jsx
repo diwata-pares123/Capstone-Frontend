@@ -21,6 +21,9 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
   const [periodOpen, setPeriodOpen] = useState(false)
   const periodRef = useRef(null)
   const [execStats, setExecStats] = useState(null)
+  const [revenueTrendReal, setRevenueTrendReal] = useState(null)
+  const [revenueBreakdownReal, setRevenueBreakdownReal] = useState(null)
+  const [topProductsReal, setTopProductsReal] = useState(null)
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -33,9 +36,16 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
   useEffect(() => {
     if (!token) return
     const now = new Date()
-    getExecutiveStats({ token, month: now.getMonth() + 1, year: now.getFullYear() })
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const year = String(now.getFullYear())
+    getExecutiveStats({ token, month, year })
       .then((res) => {
-        if (res?.success) setExecStats(res.data || res)
+        if (res?.success) {
+          setExecStats(res.overview)
+          setRevenueTrendReal(res.monthly_revenue_trend)
+          setRevenueBreakdownReal(res.revenue_breakdown)
+          setTopProductsReal(res.top_products)
+        }
       })
       .catch(() => {
         // Keep local demo values as fallback
@@ -44,8 +54,24 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
 
   const totalRevenue = execStats?.total_revenue ?? monthlyRevenue.reduce((sum, m) => sum + m.amount, 0)
   const totalBookings = execStats?.total_bookings ?? (bookings.length + 124)
-  const newCustomers = execStats?.new_customers ?? 18
+  const newCustomers = execStats?.new_clients_this_month ?? 18
   const avgOrder = execStats?.average_order_value ?? Math.round(totalRevenue / (totalBookings || 1))
+
+  const breakdownPalette = ['#0b3c3f', '#164f52', '#c9a96e', '#d4b87e', '#2a6b6e', '#b08d55', '#6e9a9c']
+  const formatCategoryLabel = (category) =>
+    category.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+
+  const chartRevenue = revenueTrendReal ?? monthlyRevenue
+  const chartBreakdown = revenueBreakdownReal
+    ? revenueBreakdownReal.map((item, idx) => ({
+        category: formatCategoryLabel(item.category),
+        value: item.percentage,
+        color: breakdownPalette[idx % breakdownPalette.length],
+      }))
+    : revenueBreakdown
+  const chartTopProducts = topProductsReal
+    ? topProductsReal.map((item) => ({ id: item.item_id, name: item.name, sold: item.quantity_sold, revenue: item.revenue }))
+    : topProducts
 
   const dashboardIcon = (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -249,10 +275,11 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
                 const chartConfig = { width: 760, height: 340, padding: { top: 40, right: 24, bottom: 40, left: 76 } }
                 const innerWidth = chartConfig.width - chartConfig.padding.left - chartConfig.padding.right
                 const innerHeight = chartConfig.height - chartConfig.padding.top - chartConfig.padding.bottom
-                const maxY = 200000
+                const maxRawY = Math.max(...chartRevenue.map((m) => m.amount), 1)
+                const maxY = Math.max(Math.ceil((maxRawY * 1.25) / 1000) * 1000, 1000)
                 const yTicks = 5
                 const barWidth = 64
-                const barGap = (innerWidth - barWidth * monthlyRevenue.length) / (monthlyRevenue.length + 1)
+                const barGap = (innerWidth - barWidth * chartRevenue.length) / (chartRevenue.length + 1)
 
                 const barX = (idx) => chartConfig.padding.left + barGap + idx * (barWidth + barGap)
                 const pointX = (idx) => barX(idx) + barWidth / 2
@@ -260,7 +287,7 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
 
                 const areaPoints = [
                   `${chartConfig.padding.left},${chartConfig.padding.top + innerHeight}`,
-                  ...monthlyRevenue.map((m, idx) => `${pointX(idx)},${pointY(m.amount)}`),
+                  ...chartRevenue.map((m, idx) => `${pointX(idx)},${pointY(m.amount)}`),
                   `${chartConfig.padding.left + innerWidth},${chartConfig.padding.top + innerHeight}`,
                 ].join(' ')
 
@@ -281,12 +308,12 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
 
                     <polygon className="owner-chart__area" points={areaPoints} />
 
-                    {monthlyRevenue.map((m, idx) => {
+                    {chartRevenue.map((m, idx) => {
                       const x = barX(idx)
                       const y = pointY(m.amount)
                       const barHeight = chartConfig.padding.top + innerHeight - y
                       return (
-                        <g key={m.month}>
+                        <g key={`${m.month}-${m.year ?? idx}`}>
                           <rect className="owner-chart__bar" x={x} y={y} width={barWidth} height={barHeight} rx={6} />
                           <text className="owner-chart__value" x={x + barWidth / 2} y={y - 8} textAnchor="middle">
                             ₱{(m.amount / 1000).toFixed(0)}k
@@ -300,7 +327,7 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
 
                     <polyline
                       className="owner-chart__line"
-                      points={monthlyRevenue.map((m, idx) => `${pointX(idx)},${pointY(m.amount)}`).join(' ')}
+                      points={chartRevenue.map((m, idx) => `${pointX(idx)},${pointY(m.amount)}`).join(' ')}
                     />
                   </svg>
                 )
@@ -310,9 +337,9 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
                 <DashboardTable
                   centered
                   columns={['Month', 'Revenue', 'vs. Prev. Month']}
-                  data={monthlyRevenue}
+                  data={chartRevenue}
                   renderRow={(m, idx) => {
-                    const prev = monthlyRevenue[idx - 1]
+                    const prev = chartRevenue[idx - 1]
                     const change = prev ? Math.round(((m.amount - prev.amount) / prev.amount) * 100) : null
                     return (
                       <>
@@ -338,8 +365,8 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
               <DashboardCard title="Revenue Breakdown">
                 <div className="owner-breakdown-chart">
                   <svg viewBox="0 0 200 200" className="owner-pie">
-                    {revenueBreakdown.reduce((slices, item, index) => {
-                      const previousValue = revenueBreakdown.slice(0, index).reduce((sum, i) => sum + i.value, 0)
+                    {chartBreakdown.reduce((slices, item, index) => {
+                      const previousValue = chartBreakdown.slice(0, index).reduce((sum, i) => sum + i.value, 0)
                       const startAngle = (previousValue / 100) * 360
                       const endAngle = startAngle + (item.value / 100) * 360
                       const start = polarToCartesian(100, 100, 80, endAngle)
@@ -360,7 +387,7 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
                     }, [])}
                   </svg>
                 </div>
-                {revenueBreakdown.map((item) => (
+                {chartBreakdown.map((item) => (
                   <div key={item.category} className="owner-breakdown-item">
                     <div className="owner-breakdown-color" style={{ background: item.color }} />
                     <span className="owner-breakdown-label">{item.category}</span>
@@ -401,7 +428,7 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
                   <DashboardTable
                     centered
                     columns={['Rank', 'Product', 'Sold', 'Revenue']}
-                    data={topProducts}
+                    data={chartTopProducts}
                     renderRow={(item, idx) => (
                       <>
                         <td>#{idx + 1}</td>

@@ -1,4 +1,6 @@
-import { useFeedbacks } from '../hooks/useFeedbacks.js'
+import { useState, useEffect } from 'react'
+import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
+import { getFeedback } from '../services/feedbackService.js'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 
 const avatarColor = (name) => {
@@ -29,8 +31,25 @@ const StarRating = ({ stars }) => {
   )
 }
 
-const ManagerFeedbackPage = () => {
-  const [feedbacks] = useFeedbacks()
+const ManagerFeedbackPage = ({ token }) => {
+  const [feedbacks, setFeedbacks] = useState(defaultFeedbacks)
+
+  useEffect(() => {
+    if (!token) return
+    getFeedback({ token })
+      .then((res) => {
+        if (res?.success) {
+          setFeedbacks(res.data.map((fb) => ({
+            name: fb.owner_name,
+            stars: fb.rating,
+            text: fb.comments || '',
+          })))
+        }
+      })
+      .catch(() => {
+        // Keep local demo values as fallback
+      })
+  }, [token])
 
   const totalFeedbacks = feedbacks.length
   const averageRating = totalFeedbacks > 0
