@@ -562,7 +562,13 @@ Date Signed: _______________________
 
     let realBookingId = null
 
-    if (token && selectedPet.id) {
+    const isRealPetId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedPet.id)
+    if (token && !isRealPetId) {
+      alert('Please select one of your registered pets to book.')
+      return
+    }
+
+    if (token) {
       try {
         const response = await submitBookingApi({
           token,
