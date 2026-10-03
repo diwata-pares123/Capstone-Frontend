@@ -2,13 +2,14 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
 import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
-import { QrCode } from 'lucide-react'
+import { QrCode, CalendarClock } from 'lucide-react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
+import ScheduleView from './ScheduleView.jsx'
 import { bookings, tasks as initialTasks, attendantTasks } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
@@ -92,6 +93,7 @@ const TAB_ICONS = {
       <rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
     </svg>
   ),
+  Schedule: <CalendarClock size={20} strokeWidth={2} />,
   Scanner: <QrCode size={20} strokeWidth={2} />,
   Records: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1291,7 +1293,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
   const toggleTask = (id) =>
     setTaskList(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t))
 
-  const navItems = ['Dashboard', 'Scanner', 'Records', 'Pet Profiles', 'Settings'].map(tab => ({
+  const navItems = ['Dashboard', 'Schedule', 'Scanner', 'Records', 'Pet Profiles', 'Settings'].map(tab => ({
     label: tab,
     icon: TAB_ICONS[tab],
     onClick: () => setActiveTab(tab),
@@ -1299,6 +1301,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
 
   const titleMap = {
     Dashboard:      'Dashboard',
+    Schedule:       'Schedule',
     Scanner:        'Scanner',
     Records:        'Records',
     'Pet Profiles': 'Pet Profiles',
@@ -1828,6 +1831,13 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
           </div>
         </div>
         </>
+      )}
+
+      {/* ── Schedule Tab ── */}
+      {activeTab === 'Schedule' && (
+        <div className="ga-section">
+          <ScheduleView isGroomer={isGroomer} />
+        </div>
       )}
 
       {/* ── Scanner Tab ── */}
