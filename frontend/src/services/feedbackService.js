@@ -17,3 +17,11 @@ export async function submitReview({
     body: { service_request_id, rating, comments },
   });
 }
+
+export async function getFeedback({ token, limit }) {
+  return apiClient('feedback', {
+    method: 'GET',
+    token,
+    query: limit ? { limit } : undefined,
+  });
+}

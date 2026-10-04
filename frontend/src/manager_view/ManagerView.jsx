@@ -427,7 +427,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
 
       {activeTab === 'Promotions' && <ManagerPromotionsPage />}
 
-      {activeTab === 'Feedback' && <ManagerFeedbackPage />}
+      {activeTab === 'Feedback' && <ManagerFeedbackPage token={token} />}
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear />}
 

@@ -2,18 +2,20 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
 import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
-import { QrCode } from 'lucide-react'
+import { QrCode, CalendarClock } from 'lucide-react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
+import ScheduleView from './ScheduleView.jsx'
 import { bookings, tasks as initialTasks, attendantTasks } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
+import { getCatalog } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 /* ─── Pet Hotel reference info (for Pet Attendant's booking details) ─── */
@@ -91,6 +93,7 @@ const TAB_ICONS = {
       <rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
     </svg>
   ),
+  Schedule: <CalendarClock size={20} strokeWidth={2} />,
   Scanner: <QrCode size={20} strokeWidth={2} />,
   Records: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1058,11 +1061,36 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
   const [activityNotes, setActivityNotes] = useState('')
   const [activityLoading, setActivityLoading] = useState(false)
   const [detailsBooking, setDetailsBooking] = useState(null)
+  const [apiInventory, setApiInventory] = useState(null)
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    getCatalog({ token })
+      .then((res) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.data)) {
+          setApiInventory(res.data.map((item) => ({
+            id: item.item_id,
+            name: item.name,
+            category: item.type,
+            stock: item.stock_quantity,
+            unit: 'pcs',
+            lowStockThreshold: item.low_stock_threshold,
+            barcode: item.barcode_id,
+            price: item.price,
+            is_active: item.is_active,
+          })))
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token])
 
   // Groomer's schedule pulls grooming supplies (Shampoos/Soaps); the Pet
   // Attendant's job is boarding/daycare care, so they see feeding &
   // sanitation supplies (Pet foods/Essentials) instead.
-  const suppliesInventory = inventory.filter(i =>
+  const suppliesInventory = (apiInventory || inventory).filter(i =>
     isGroomer ? (i.category === 'Shampoos' || i.category === 'Soaps') : (i.category === 'Pet foods' || i.category === 'Essentials')
   )
 
@@ -1135,11 +1163,15 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
     setSuccessMessage('')
 
     if (token) {
+      if (!activeKennel?.service_request_id) {
+        setScanError('Scan a kennel first to link this product to the correct service request.')
+        return
+      }
       try {
         const response = await scanBarcode({
           token,
           barcode: rawData,
-          service_request_id: '',
+          service_request_id: activeKennel.service_request_id,
           quantity_used: 1,
         })
         if (response?.success) {
@@ -1261,7 +1293,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
   const toggleTask = (id) =>
     setTaskList(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t))
 
-  const navItems = ['Dashboard', 'Scanner', 'Records', 'Pet Profiles', 'Settings'].map(tab => ({
+  const navItems = ['Dashboard', 'Schedule', 'Scanner', 'Records', 'Pet Profiles', 'Settings'].map(tab => ({
     label: tab,
     icon: TAB_ICONS[tab],
     onClick: () => setActiveTab(tab),
@@ -1269,6 +1301,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
 
   const titleMap = {
     Dashboard:      'Dashboard',
+    Schedule:       'Schedule',
     Scanner:        'Scanner',
     Records:        'Records',
     'Pet Profiles': 'Pet Profiles',
@@ -1798,6 +1831,13 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
           </div>
         </div>
         </>
+      )}
+
+      {/* ── Schedule Tab ── */}
+      {activeTab === 'Schedule' && (
+        <div className="ga-section">
+          <ScheduleView isGroomer={isGroomer} />
+        </div>
       )}
 
       {/* ── Scanner Tab ── */}

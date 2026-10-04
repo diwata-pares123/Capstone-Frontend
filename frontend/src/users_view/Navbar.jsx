@@ -282,8 +282,48 @@ const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets 
             display: block;
           }
 
-          .navbar__dropdown {
-            display: none !important;
+          .navbar__item {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+          }
+
+          .navbar__dropdown,
+          .navbar__dropdown--wide {
+            position: static;
+            display: flex !important;
+            flex-direction: column;
+            grid-template-columns: 1fr;
+            opacity: 1;
+            visibility: visible;
+            transform: none;
+            box-shadow: none;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 6px;
+            margin: 0.25rem 0 0.5rem;
+            padding: 0.5rem 0;
+            min-width: 0;
+            max-width: 100%;
+          }
+
+          .navbar__dropdown-title {
+            color: rgba(255, 255, 255, 0.6);
+          }
+
+          .navbar__dropdown-item {
+            color: #fff;
+            padding: 0.5rem 1.5rem;
+          }
+
+          .navbar__dropdown-item:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #c9a96e;
+          }
+
+          .navbar__dropdown-item--muted,
+          .navbar__dropdown-item--muted:hover {
+            color: rgba(255, 255, 255, 0.5);
+            background: transparent;
           }
         }
       `}</style>

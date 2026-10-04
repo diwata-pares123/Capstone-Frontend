@@ -20,6 +20,11 @@ const statusStyles = {
   late:          { bg: '#fff3e0',                    color: '#ef6c00',  border: 'none' },
   absent:        { bg: '#ffebee',                    color: '#c62828',  border: 'none' },
   'on leave':    { bg: '#e3f2fd',                    color: '#1565c0',  border: 'none' },
+  approved:      { bg: '#e3f2fd',                    color: '#1565c0',  border: 'none' },
+  received:      { bg: '#e6f6e8',                    color: '#2e7d32',  border: 'none' },
+  rejected:      { bg: '#ffebee',                    color: '#c62828',  border: 'none' },
+  partial:       { bg: '#fff3e0',                    color: '#ef6c00',  border: 'none' },
+  'no request':  { bg: 'rgba(200, 200, 200, 0.2)',   color: '#888888',  border: '1px solid rgba(180,180,180,0.4)' },
 }
 
 const StatusBadge = ({ status }) => {

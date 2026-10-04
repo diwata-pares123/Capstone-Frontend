@@ -2,10 +2,12 @@ import { useState, useMemo } from 'react'
 import { Check, ClipboardList, Package, ShoppingCart, CreditCard } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import BackButton from '../components/BackButton.jsx'
+import { REAL_ITEM_ID_BY_LOCAL_ID } from '../data/shopData.js'
+import { addToCart, checkout } from '../services/shopService.js'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-const CheckoutPage = ({ cartItems = [], userName = '', userEmail = '', userPhone = '', deliveryMethod = 'pickup', onBack, onPlaceOrder, onContinueShopping, onViewOrders }) => {
+const CheckoutPage = ({ token, cartItems = [], userName = '', userEmail = '', userPhone = '', deliveryMethod = 'pickup', onBack, onPlaceOrder, onContinueShopping, onViewOrders }) => {
   const [paymentMethod, setPaymentMethod] = useState('cash')
   const [formData, setFormData] = useState({
     fullName: userName || '',
@@ -94,9 +96,35 @@ const CheckoutPage = ({ cartItems = [], userName = '', userEmail = '', userPhone
     setShowConfirm(true)
   }
 
-  const confirmOrder = () => {
+  const confirmOrder = async () => {
     setShowConfirm(false)
     setIsSubmitting(true)
+
+    const shopLines = cartItems.filter((item) => !isServiceItem(item) && REAL_ITEM_ID_BY_LOCAL_ID[item.id])
+
+    if (token && shopLines.length > 0) {
+      try {
+        for (const line of shopLines) {
+          const response = await addToCart({
+            token,
+            item_id: REAL_ITEM_ID_BY_LOCAL_ID[line.id],
+            quantity: line.quantity,
+          })
+          if (!response?.success) {
+            throw new Error(response?.message || `Could not add ${line.name} to your order.`)
+          }
+        }
+        const checkoutResponse = await checkout({ token, delivery_method: deliveryMethod })
+        if (!checkoutResponse?.success) {
+          throw new Error(checkoutResponse?.message || 'Could not place your order. Please try again.')
+        }
+      } catch (err) {
+        setIsSubmitting(false)
+        alert(err?.message || 'Could not place your order. Please try again.')
+        return
+      }
+    }
+
     const id = `ORD-${Date.now()}`
     const order = {
       id,

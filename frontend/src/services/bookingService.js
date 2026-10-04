@@ -40,3 +40,14 @@ export async function confirmBooking({ token, booking_id }) {
     token,
   });
 }
+
+// The confirmation step happens FE-side via the ConfirmModal before this is
+// ever called, so we send confirmed: true on this one real call rather than
+// doing a separate unconfirmed probe request first.
+export async function cancelBooking({ token, booking_id }) {
+  return apiClient(`booking/manage/${booking_id}/cancel`, {
+    method: 'PATCH',
+    token,
+    body: { confirmed: true },
+  });
+}

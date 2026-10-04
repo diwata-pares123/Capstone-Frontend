@@ -34,3 +34,19 @@ export async function getCustomerPetFeed({ token, pet_id }) {
     token,
   });
 }
+
+export async function checkOutKennel({ token, kennel_id }) {
+  return apiClient('tracking/check-out', {
+    method: 'POST',
+    token,
+    body: { kennel_id },
+  });
+}
+
+export async function getKennelList({ token, status }) {
+  return apiClient('tracking/kennels', {
+    method: 'GET',
+    token,
+    query: status ? { status } : undefined,
+  });
+}
