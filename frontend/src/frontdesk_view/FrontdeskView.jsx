@@ -208,7 +208,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
       b.customer.toLowerCase().includes(search.toLowerCase()) ||
       b.pet.toLowerCase().includes(search.toLowerCase())
   )
-  const appointmentsPerPage = 5
+  const appointmentsPerPage = 8
   const totalAppointmentPages = Math.max(1, Math.ceil(filtered.length / appointmentsPerPage))
   const paginatedAppointments = filtered.slice(
     (appointmentPage - 1) * appointmentsPerPage,
@@ -252,33 +252,33 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         .inv-alert-section-label:first-child { margin-top: 0; }
         .inv-alert-list.inv-alert-list--grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 0.75rem; }
 
-        /* Mini stats grid */
+        /* Mini stats grid — bigger graphs, now the only cards in this row */
         .fd-graph-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; align-items: stretch; }
         .fd-graph-card { display: flex; flex-direction: column; }
-        .fd-graph-card .dashboard-card__body { flex: 1; min-height: 340px; display: flex; flex-direction: column; justify-content: center; }
+        .fd-graph-card .dashboard-card__body { flex: 1; min-height: 400px; display: flex; flex-direction: column; justify-content: center; }
         .fd-activity-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; align-items: start; }
 
         /* Today's overview */
         .fd-overview-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; }
         .fd-overview-title { font-size: 0.85rem; color: var(--text-light); font-weight: 500; }
-        .fd-overview-rate { font-size: 1.6rem; font-weight: 800; color: var(--teal); }
+        .fd-overview-rate { font-size: 1.8rem; font-weight: 800; color: var(--teal); }
         .fd-overview-sub { font-size: 0.75rem; color: var(--text-muted); }
         .fd-pie-row { display: flex; align-items: center; gap: 2.25rem; }
         .fd-pie-wrap { display: flex; justify-content: center; flex-shrink: 0; }
-        .fd-pie { width: 210px; height: 210px; }
-        .fd-legend { flex: 1; display: flex; flex-direction: column; gap: 1.1rem; }
+        .fd-pie { width: 250px; height: 250px; }
+        .fd-legend { flex: 1; display: flex; flex-direction: column; gap: 1.35rem; }
         .fd-legend-row { display: flex; align-items: center; gap: 0.65rem; }
-        .fd-legend-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
-        .fd-legend-label { font-size: 0.95rem; color: var(--text-light); flex: 1; }
-        .fd-legend-count { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+        .fd-legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+        .fd-legend-label { font-size: 1rem; color: var(--text-light); flex: 1; }
+        .fd-legend-count { font-size: 1rem; font-weight: 700; color: var(--text); }
 
         /* Services breakdown */
-        .fd-svc-list { display: flex; flex-direction: column; gap: 1.75rem; }
+        .fd-svc-list { display: flex; flex-direction: column; gap: 2.25rem; }
         .fd-svc-row { display: flex; align-items: center; gap: 0.85rem; }
-        .fd-svc-label { width: 120px; flex-shrink: 0; font-size: 0.92rem; font-weight: 600; color: var(--text); }
-        .fd-svc-bar-track { flex: 1; height: 26px; background: var(--bg, #f4f6f8); border-radius: 7px; overflow: hidden; }
-        .fd-svc-bar-fill { height: 100%; border-radius: 7px; transition: width 0.4s ease; min-width: 4px; }
-        .fd-svc-bar-value { width: 84px; flex-shrink: 0; text-align: right; font-size: 0.88rem; font-weight: 700; color: var(--text); white-space: nowrap; }
+        .fd-svc-label { width: 120px; flex-shrink: 0; font-size: 0.95rem; font-weight: 600; color: var(--text); }
+        .fd-svc-bar-track { flex: 1; height: 32px; background: var(--bg, #f4f6f8); border-radius: 8px; overflow: hidden; }
+        .fd-svc-bar-fill { height: 100%; border-radius: 8px; transition: width 0.4s ease; min-width: 4px; }
+        .fd-svc-bar-value { width: 84px; flex-shrink: 0; text-align: right; font-size: 0.9rem; font-weight: 700; color: var(--text); white-space: nowrap; }
 
         /* Recent activity */
         .fd-activity-list { display: flex; flex-direction: column; }
@@ -290,8 +290,8 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         .fd-activity-sub { font-size: 0.75rem; color: var(--text-light); }
         .fd-activity-time { font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
         .fd-activity-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; padding-top: 1rem; margin-top: 0.5rem; border-top: 1px solid var(--border); }
-        .fd-activity-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid #d0d0d0; background: var(--white); color: #555; cursor: pointer; transition: all 0.2s ease; }
-        .fd-activity-pagination__btn:hover:not(:disabled) { background: #f5f5f5; border-color: #999; color: #333; }
+        .fd-activity-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; transition: all 0.2s ease; }
+        .fd-activity-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
         .fd-activity-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
         .fd-activity-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
 
@@ -452,7 +452,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
               )}
             </DashboardCard>
 
-            {/* Inventory Alerts */}
+            {/* Inventory Alerts — compact so it sits comfortably beside Recent Activity */}
             {hasInventoryAlerts && (
               <DashboardCard title="Inventory Alerts">
                 <div className="inv-alert-list inv-alert-list--grid">
@@ -512,7 +512,17 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
                   <td>{(SERVICE_COLORS[item.type] || {}).label || item.service}</td>
                   <td>{item.pet}</td>
                   <td>{item.customer}</td>
-                  <td><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></td>
+                  <td>
+                    <StatusBadge
+                      status={
+                        item.status === 'Checked Out'
+                          ? 'Completed'
+                          : item.status === 'Upcoming' && item.confirmed
+                          ? 'Confirmed'
+                          : item.status
+                      }
+                    />
+                  </td>
                   <td>
                     {/* Upcoming → Confirm + Check In */}
                     {item.status === 'Upcoming' && (
