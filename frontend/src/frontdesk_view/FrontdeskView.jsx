@@ -9,6 +9,10 @@ import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import ManagerStaffPage from '../manager_view/ManagerStaffPage.jsx'
 import ManagerStaffProfilePage from '../manager_view/ManagerStaffProfilePage.jsx'
 import FrontdeskInventoryPage from './FrontdeskInventoryPage.jsx'
+import BelongingsModal from './BelongingsModal.jsx'
+import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
+import { SprayCan } from 'lucide-react'
+import { getBelongings, saveBelongings, subscribeBelongings } from '../utils/belongingsStore.js'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
@@ -100,6 +104,9 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
   const [appointmentPage, setAppointmentPage] = useState(1)
   const [activityPage, setActivityPage] = useState(1)
   const [confirmingId, setConfirmingId] = useState(null)
+  const [belongingsFor, setBelongingsFor] = useState(null) // { id, mode: 'checkin' | 'edit' }
+  const [, setBelongingsVersion] = useState(0)
+  useEffect(() => subscribeBelongings(() => setBelongingsVersion((v) => v + 1)), [])
   const [selectedStaff, setSelectedStaff] = useState(null)
   const [schedule, setSchedule] = useState(() =>
     bookings.map((booking) => (
@@ -359,6 +366,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         { label: 'Dashboard', icon: TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
         { label: 'Inventory', icon: TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
         { label: 'Staff', icon: TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
+        { label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
         { label: 'Audit Trail', icon: TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
         { label: 'Settings', icon: TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
       ]}
@@ -370,6 +378,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         .frontdesk-search { flex: 1; border: none; outline: none; font-size: .88rem; font-family: inherit; background: transparent; color: var(--text); }
         .frontdesk-btn { background: var(--teal); color: var(--white); border: 2px solid transparent; border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: capitalize; letter-spacing: 0.3px; cursor: pointer; margin-right: 0.35rem; transition: opacity 0.15s; }
         .frontdesk-btn--out { background: #fff; color: #1a6b3c; border: 2px solid #1a6b3c; }
+        .frontdesk-btn--basket { background: #e1f3f3; color: #0b3c3f; border: 2px solid #b5dcdc; }
         .frontdesk-btn--done { background: #f0f0f0; color: #aaa; border: 2px solid #ddd; cursor: not-allowed; opacity: 0.65; }
 
         /* Inventory alert styles */
@@ -664,12 +673,21 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
                         >
                           {confirmingId === item.id ? 'Confirming…' : item.confirmed ? 'Confirmed ✓' : 'Confirm'}
                         </button>
-                        <button className="frontdesk-btn" onClick={() => handleCheckIn(item.id)}>Check In</button>
+                        <button className="frontdesk-btn" onClick={() => setBelongingsFor({ id: item.id, mode: 'checkin' })}>Check In</button>
                       </>
                     )}
                     {/* Checked In / In Progress → Check Out */}
                     {item.status === 'In Progress' && (
-                      <button className="frontdesk-btn frontdesk-btn--out" onClick={() => handleCheckOut(item.id)}>Check Out</button>
+                      <>
+                        <button
+                          className="frontdesk-btn frontdesk-btn--basket"
+                          onClick={() => setBelongingsFor({ id: item.id, mode: 'edit' })}
+                          title="View or edit belongings"
+                        >
+                          {getBelongings(item.id)?.basket ? `Basket ${getBelongings(item.id).basket}` : '+ Belongings'}
+                        </button>
+                        <button className="frontdesk-btn frontdesk-btn--out" onClick={() => handleCheckOut(item.id)}>Check Out</button>
+                      </>
                     )}
                     {/* Checked Out → disabled, no action */}
                     {item.status === 'Checked Out' && (
@@ -734,9 +752,33 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         />
       )}
 
+      {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} />}
+
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 
       {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
+
+      {belongingsFor && (() => {
+        const booking = schedule.find((b) => b.id === belongingsFor.id)
+        if (!booking) return null
+        const takenBaskets = schedule
+          .filter((b) => b.id !== booking.id && b.status === 'In Progress')
+          .map((b) => getBelongings(b.id)?.basket)
+          .filter(Boolean)
+        return (
+          <BelongingsModal
+            booking={booking}
+            mode={belongingsFor.mode}
+            takenBaskets={takenBaskets}
+            onCancel={() => setBelongingsFor(null)}
+            onSave={(belongings) => {
+              saveBelongings(booking.id, { ...belongings, by: userName || belongings.by })
+              setBelongingsFor(null)
+              if (belongingsFor.mode === 'checkin') handleCheckIn(booking.id)
+            }}
+          />
+        )
+      })()}
     </SidebarLayout>
   )
 }

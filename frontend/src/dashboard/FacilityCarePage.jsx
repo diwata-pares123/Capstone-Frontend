@@ -1,0 +1,497 @@
+import { useEffect, useState } from 'react'
+import {
+  AirVent, Check, ChevronLeft, ChevronRight, Clock, MapPin, Pencil, Plus, ShieldCheck, SprayCan, Trash2, TriangleAlert, UserRound, X,
+} from 'lucide-react'
+import {
+  AREAS, ASSIGNEES, CARE_TYPES, ROLE_ASSIGNEE, WEEKDAYS,
+  careDoneEntry, deleteCareTask, describeFrequency, formatClock, getCareDone, getCareTasks, nextOccurrence,
+  occursOn, saveCareTask, setCareDone, subscribeCare, toISO,
+} from '../utils/facilityCareStore.js'
+import { logAuditEvent } from '../utils/auditLog.js'
+
+const TYPE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent }
+
+const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n)
+const startOfWeek = (date) => addDays(date, -((date.getDay() + 6) % 7)) // Monday
+const minutesOf = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+const EMPTY_TASK = {
+  type: 'sanitation', title: '', area: AREAS[0], assignee: ASSIGNEES[0], time: '08:00',
+  frequency: 'daily', weekdays: [1], dayOfMonth: 1, everyMonths: 1, date: toISO(new Date()), notes: '',
+}
+
+/* ─── Add / edit form ─── */
+const TaskForm = ({ initial, onCancel, onSave }) => {
+  const [task, setTask] = useState(() => ({ ...EMPTY_TASK, ...initial }))
+  const set = (field, value) => setTask((t) => ({ ...t, [field]: value }))
+  const toggleWeekday = (d) =>
+    set('weekdays', task.weekdays?.includes(d) ? task.weekdays.filter((x) => x !== d) : [...(task.weekdays || []), d])
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onCancel() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+
+  const valid = task.title.trim() && task.time
+    && (task.frequency !== 'weekly' || task.weekdays?.length > 0)
+    && (task.frequency !== 'monthly' || (task.dayOfMonth >= 1 && task.dayOfMonth <= 31))
+    && (task.frequency !== 'once' || task.date)
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (!valid) return
+    const clean = {
+      id: task.id, type: task.type, title: task.title.trim(), area: task.area, assignee: task.assignee,
+      time: task.time, frequency: task.frequency, notes: task.notes.trim(),
+    }
+    if (task.frequency === 'weekly') clean.weekdays = task.weekdays.slice().sort()
+    if (task.frequency === 'monthly') {
+      clean.dayOfMonth = Number(task.dayOfMonth)
+      clean.everyMonths = Number(task.everyMonths) || 1
+      // Count the "every N months" cycle from the month the task was set up.
+      clean.startDate = task.startDate || toISO(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+    }
+    if (task.frequency === 'once') clean.date = task.date
+    onSave(clean)
+  }
+
+  return (
+    <div className="fc-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel() }}>
+      <form className="fc-modal" role="dialog" aria-modal="true" aria-labelledby="fc-form-title" onSubmit={submit}>
+        <div className="fc-modal-head">
+          <h2 id="fc-form-title">{task.id ? 'Edit scheduled task' : 'Add scheduled task'}</h2>
+          <button type="button" className="fc-icon-btn" onClick={onCancel} aria-label="Close"><X size={18} /></button>
+        </div>
+
+        <div className="fc-field">
+          <span className="fc-label">Type</span>
+          <div className="fc-types">
+            {Object.entries(CARE_TYPES).map(([key, t]) => {
+              const Icon = TYPE_ICONS[key]
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`fc-type-opt ${task.type === key ? 'active' : ''}`}
+                  style={{ '--c': t.color, '--bg': t.bg }}
+                  onClick={() => set('type', key)}
+                >
+                  <Icon size={16} /> {t.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <label className="fc-field">
+          <span className="fc-label">Task</span>
+          <input className="fc-input" value={task.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Disinfect kennel doors" autoFocus />
+        </label>
+
+        <div className="fc-grid2">
+          <label className="fc-field">
+            <span className="fc-label">Area</span>
+            <select className="fc-input" value={task.area} onChange={(e) => set('area', e.target.value)}>
+              {[...new Set([...AREAS, task.area])].map((a) => <option key={a}>{a}</option>)}
+            </select>
+          </label>
+          <label className="fc-field">
+            <span className="fc-label">Assigned to</span>
+            <select className="fc-input" value={task.assignee} onChange={(e) => set('assignee', e.target.value)}>
+              {[...new Set([...ASSIGNEES, task.assignee])].map((a) => <option key={a}>{a}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <div className="fc-grid2">
+          <label className="fc-field">
+            <span className="fc-label">Repeats</span>
+            <select className="fc-input" value={task.frequency} onChange={(e) => set('frequency', e.target.value)}>
+              <option value="daily">Every day</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="once">One time only</option>
+            </select>
+          </label>
+          <label className="fc-field">
+            <span className="fc-label">Time</span>
+            <input className="fc-input" type="time" value={task.time} onChange={(e) => set('time', e.target.value)} />
+          </label>
+        </div>
+
+        {task.frequency === 'weekly' && (
+          <div className="fc-field">
+            <span className="fc-label">On these days</span>
+            <div className="fc-weekdays">
+              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                <button key={d} type="button" className={`fc-day-opt ${task.weekdays?.includes(d) ? 'active' : ''}`} onClick={() => toggleWeekday(d)}>
+                  {WEEKDAYS[d]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {task.frequency === 'monthly' && (
+          <div className="fc-grid2">
+            <label className="fc-field">
+              <span className="fc-label">Day of the month</span>
+              <input className="fc-input" type="number" min="1" max="31" value={task.dayOfMonth} onChange={(e) => set('dayOfMonth', e.target.value)} />
+            </label>
+            <label className="fc-field">
+              <span className="fc-label">Every</span>
+              <select className="fc-input" value={task.everyMonths} onChange={(e) => set('everyMonths', Number(e.target.value))}>
+                <option value={1}>1 month</option>
+                <option value={2}>2 months</option>
+                <option value={3}>3 months (quarterly)</option>
+                <option value={6}>6 months</option>
+              </select>
+            </label>
+          </div>
+        )}
+
+        {task.frequency === 'once' && (
+          <label className="fc-field">
+            <span className="fc-label">Date</span>
+            <input className="fc-input" type="date" value={task.date} onChange={(e) => set('date', e.target.value)} />
+          </label>
+        )}
+
+        <label className="fc-field">
+          <span className="fc-label">Instructions (optional)</span>
+          <textarea className="fc-input fc-textarea" value={task.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Products to use, safety reminders, etc." />
+        </label>
+
+        <div className="fc-modal-actions">
+          <button type="button" className="fc-btn ghost" onClick={onCancel}>Cancel</button>
+          <button type="submit" className="fc-btn" disabled={!valid}>{task.id ? 'Save changes' : 'Add task'}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+/* ─── Page ─── */
+const FacilityCarePage = ({ canEdit = false, role, userName }) => {
+  const [tasks, setTasks] = useState(getCareTasks)
+  const [doneMap, setDoneMap] = useState(getCareDone)
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
+  const [typeFilter, setTypeFilter] = useState('all')
+  const myAssignee = ROLE_ASSIGNEE[role]
+  const [mineOnly, setMineOnly] = useState(false)
+  const [editing, setEditing] = useState(null) // task object, or {} for new
+  const [confirmDelete, setConfirmDelete] = useState(null)
+
+  useEffect(() => subscribeCare(() => {
+    setTasks(getCareTasks())
+    setDoneMap(getCareDone())
+  }), [])
+
+  const actor = userName || ROLE_ASSIGNEE[role] || 'Manager'
+  const audit = (action, details) => logAuditEvent({ role, actor, module: 'Facility Care', action, details })
+
+  const today = new Date()
+  const todayISO = toISO(today)
+  const nowMin = today.getHours() * 60 + today.getMinutes()
+
+  const isMine = (t) => t.assignee === myAssignee || t.assignee === 'All Staff'
+  const visibleTasks = tasks.filter((t) =>
+    (typeFilter === 'all' || t.type === typeFilter) && (!mineOnly || isMine(t)))
+
+  const occurrencesOn = (date) =>
+    visibleTasks.filter((t) => occursOn(t, date)).sort((a, b) => minutesOf(a.time) - minutesOf(b.time))
+
+  // Summary uses every task, regardless of filters.
+  const todayAll = tasks.filter((t) => occursOn(t, today))
+  const todayDone = todayAll.filter((t) => careDoneEntry(doneMap, t.id, todayISO)).length
+  const overdue = todayAll.filter((t) => !careDoneEntry(doneMap, t.id, todayISO) && minutesOf(t.time) < nowMin).length
+  const nextAircon = tasks
+    .filter((t) => t.type === 'aircon' && t.assignee === 'Aircon Technician')
+    .map((t) => ({ task: t, date: nextOccurrence(t, today) }))
+    .filter((x) => x.date)
+    .sort((a, b) => a.date - b.date)[0]
+
+  const toggleDone = (task, iso) => {
+    const isDone = !!careDoneEntry(doneMap, task.id, iso)
+    setCareDone(task.id, iso, !isDone, actor)
+    audit(isDone ? 'Unmarked facility task' : 'Completed facility task', `${task.title} — ${task.area} (${iso})`)
+  }
+
+  const handleSave = (task) => {
+    saveCareTask(task)
+    audit(task.id ? 'Edited facility task' : 'Added facility task', `${task.title} — ${task.area}, ${describeFrequency(task)} at ${formatClock(task.time)}`)
+    setEditing(null)
+  }
+
+  const handleDelete = (task) => {
+    deleteCareTask(task.id)
+    audit('Deleted facility task', `${task.title} — ${task.area}`)
+    setConfirmDelete(null)
+  }
+
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+  const weekEnd = days[6]
+  const weekLabel = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekEnd.toLocaleDateString('en-US', weekStart.getMonth() === weekEnd.getMonth() ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${weekEnd.getFullYear()}`
+
+  const sortedTasks = tasks.slice().sort((a, b) =>
+    Object.keys(CARE_TYPES).indexOf(a.type) - Object.keys(CARE_TYPES).indexOf(b.type) || minutesOf(a.time) - minutesOf(b.time))
+
+  return (
+    <div className="fc-root">
+      <style>{`
+        .fc-root { display: flex; flex-direction: column; gap: 1.25rem; }
+        .fc-panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 1.25rem; }
+        .fc-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .fc-panel h3 { margin: 0; font-size: 1rem; color: var(--teal); }
+        .fc-muted { margin: .2rem 0 0; font-size: .8rem; color: var(--text-muted); }
+
+        .fc-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+        .fc-stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 1rem; display: flex; gap: .8rem; align-items: center; }
+        .fc-stat-icon { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .fc-stat strong { display: block; font-size: 1.3rem; color: var(--teal); line-height: 1.15; }
+        .fc-stat span { font-size: .78rem; color: var(--text-light); }
+
+        .fc-toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+        .fc-weeknav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+        .fc-weeknav h3 { margin: 0 0 0 .35rem; font-size: 1.05rem; color: var(--teal); }
+        .fc-nav-btn { display: inline-flex; align-items: center; justify-content: center; height: 34px; min-width: 34px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); border-radius: 8px; font: inherit; font-size: .8rem; font-weight: 700; padding: 0 .6rem; cursor: pointer; }
+        .fc-nav-btn:hover { border-color: var(--teal); }
+        .fc-filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+        .fc-chip { display: inline-flex; align-items: center; gap: .4rem; border: 1.5px solid var(--border); background: var(--white); color: var(--text); padding: .35rem .8rem; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+        .fc-chip.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
+        .fc-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+        .fc-btn { display: inline-flex; align-items: center; gap: .35rem; border: 1.5px solid var(--teal); background: var(--teal); color: var(--white); border-radius: 8px; padding: .5rem .9rem; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+        .fc-btn.ghost { background: var(--white); color: var(--teal); }
+        .fc-btn.danger { border-color: #c62828; background: #c62828; }
+        .fc-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .fc-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--text-light); cursor: pointer; }
+        .fc-icon-btn:hover { color: var(--teal); border-color: var(--teal); }
+        .fc-icon-btn.danger:hover { color: #c62828; border-color: #c62828; }
+
+        /* agenda */
+        .fc-day + .fc-day { margin-top: 1rem; }
+        .fc-day-head { display: flex; align-items: baseline; gap: .5rem; padding-bottom: .4rem; border-bottom: 2px solid var(--border); }
+        .fc-day-head strong { font-size: .9rem; color: var(--text); }
+        .fc-day-head span { font-size: .78rem; color: var(--text-muted); }
+        .fc-day-head em { margin-left: auto; font-style: normal; font-size: .72rem; font-weight: 700; color: var(--text-muted); }
+        .fc-day.today .fc-day-head { border-color: var(--teal); }
+        .fc-today-tag { font-size: .62rem; font-weight: 800; letter-spacing: .5px; color: var(--white); background: var(--teal); padding: .12rem .45rem; border-radius: 999px; }
+        .fc-none { font-size: .8rem; color: var(--text-muted); padding: .6rem 0; margin: 0; }
+        .fc-item { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .6rem .25rem; border-bottom: 1px solid #f0f0f0; }
+        .fc-item:last-child { border-bottom: none; }
+        .fc-time { font-size: .8rem; font-weight: 700; color: var(--text); white-space: nowrap; }
+        .fc-time.late { color: #c62828; }
+        .fc-body { display: flex; gap: .65rem; align-items: flex-start; min-width: 0; }
+        .fc-type-icon { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .fc-title { margin: 0; font-size: .88rem; font-weight: 700; color: var(--text); }
+        .fc-item.done .fc-title { text-decoration: line-through; color: var(--text-muted); }
+        .fc-meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .2rem; font-size: .74rem; color: var(--text-light); }
+        .fc-meta span { display: inline-flex; align-items: center; gap: .25rem; }
+        .fc-meta .mine { color: var(--teal); font-weight: 700; }
+        .fc-notes { margin: .25rem 0 0; font-size: .74rem; color: var(--text-muted); }
+        .fc-done-btn { display: inline-flex; align-items: center; gap: .3rem; border: 1.5px solid var(--border); background: var(--white); color: var(--text-light); border-radius: 999px; padding: .32rem .75rem; font: inherit; font-size: .74rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .fc-done-btn:hover { border-color: #2e7d32; color: #2e7d32; }
+        .fc-done-btn.done { background: #e6f6e8; border-color: #c5e3c9; color: #2e7d32; }
+        .fc-done-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .fc-done-by { display: block; font-size: .66rem; color: var(--text-muted); text-align: right; margin-top: .2rem; }
+
+        /* manage */
+        .fc-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+        .fc-table th { text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); padding: .5rem; border-bottom: 2px solid var(--border); white-space: nowrap; }
+        .fc-table td { padding: .65rem .5rem; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+        .fc-table-wrap { overflow-x: auto; }
+        .fc-type-pill { display: inline-flex; align-items: center; gap: .3rem; font-size: .7rem; font-weight: 700; padding: .2rem .55rem; border-radius: 999px; white-space: nowrap; }
+        .fc-row-actions { display: flex; gap: .35rem; justify-content: flex-end; align-items: center; white-space: nowrap; }
+        .fc-confirm { font-size: .74rem; color: #c62828; font-weight: 600; }
+
+        /* modal */
+        .fc-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 1000; }
+        .fc-modal { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-md); width: 100%; max-width: 540px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; box-sizing: border-box; }
+        .fc-modal-head { display: flex; justify-content: space-between; align-items: center; }
+        .fc-modal h2 { margin: 0; font-size: 1.2rem; color: var(--teal); }
+        .fc-field { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+        .fc-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); }
+        .fc-input { width: 100%; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font: inherit; font-size: .85rem; color: var(--text); background: var(--white); }
+        .fc-textarea { min-height: 70px; resize: vertical; }
+        .fc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+        .fc-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+        .fc-type-opt { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 10px; padding: .55rem .4rem; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+        .fc-type-opt.active { border-color: var(--c); background: var(--bg); color: var(--c); }
+        .fc-weekdays { display: flex; flex-wrap: wrap; gap: .35rem; }
+        .fc-day-opt { border: 1.5px solid var(--border); background: var(--white); border-radius: 8px; padding: .4rem .65rem; font: inherit; font-size: .78rem; font-weight: 700; color: var(--text); cursor: pointer; }
+        .fc-day-opt.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
+        .fc-modal-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+
+        @media (max-width: 760px) {
+          .fc-summary { grid-template-columns: 1fr; }
+          .fc-item { grid-template-columns: 1fr auto; }
+          .fc-time { grid-column: 1 / -1; }
+          .fc-grid2, .fc-types { grid-template-columns: 1fr; }
+        }
+      `}</style>
+
+      <div className="fc-summary">
+        <div className="fc-stat">
+          <div className="fc-stat-icon" style={{ background: '#e6f6e8', color: '#2e7d32' }}><Check size={22} /></div>
+          <div><strong>{todayDone}/{todayAll.length}</strong><span>Done today</span></div>
+        </div>
+        <div className="fc-stat">
+          <div className="fc-stat-icon" style={{ background: overdue ? '#ffebee' : '#f3f3f3', color: overdue ? '#c62828' : '#888' }}><TriangleAlert size={22} /></div>
+          <div><strong style={{ color: overdue ? '#c62828' : undefined }}>{overdue}</strong><span>Past due today</span></div>
+        </div>
+        <div className="fc-stat">
+          <div className="fc-stat-icon" style={{ background: CARE_TYPES.aircon.bg, color: CARE_TYPES.aircon.color }}><AirVent size={22} /></div>
+          <div>
+            <strong>{nextAircon ? nextAircon.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</strong>
+            <span>{nextAircon ? `Next aircon general cleaning · ${nextAircon.task.area}` : 'No aircon cleaning scheduled'}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="fc-toolbar">
+        <div className="fc-weeknav">
+          <button type="button" className="fc-nav-btn" onClick={() => setWeekStart((w) => addDays(w, -7))} aria-label="Previous week"><ChevronLeft size={18} /></button>
+          <button type="button" className="fc-nav-btn" onClick={() => setWeekStart(startOfWeek(new Date()))}>This week</button>
+          <button type="button" className="fc-nav-btn" onClick={() => setWeekStart((w) => addDays(w, 7))} aria-label="Next week"><ChevronRight size={18} /></button>
+          <h3>{weekLabel}</h3>
+        </div>
+        <div className="fc-filters">
+          <button type="button" className={`fc-chip ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>All</button>
+          {Object.entries(CARE_TYPES).map(([key, t]) => (
+            <button key={key} type="button" className={`fc-chip ${typeFilter === key ? 'active' : ''}`} onClick={() => setTypeFilter(key)}>
+              <span className="fc-dot" style={{ background: t.color }} />{t.label}
+            </button>
+          ))}
+          {myAssignee && (
+            <button type="button" className={`fc-chip ${mineOnly ? 'active' : ''}`} onClick={() => setMineOnly((v) => !v)}>
+              <UserRound size={14} /> My tasks
+            </button>
+          )}
+          {canEdit && (
+            <button type="button" className="fc-btn" onClick={() => setEditing({})}><Plus size={16} /> Add task</button>
+          )}
+        </div>
+      </div>
+
+      <div className="fc-panel">
+        {days.map((d) => {
+          const iso = toISO(d)
+          const isToday = iso === todayISO
+          const isFuture = iso > todayISO
+          const items = occurrencesOn(d)
+          const doneCount = items.filter((t) => careDoneEntry(doneMap, t.id, iso)).length
+          return (
+            <div key={iso} className={`fc-day ${isToday ? 'today' : ''}`}>
+              <div className="fc-day-head">
+                <strong>{d.toLocaleDateString('en-US', { weekday: 'long' })}</strong>
+                <span>{d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                {isToday && <span className="fc-today-tag">TODAY</span>}
+                {items.length > 0 && <em>{doneCount}/{items.length} done</em>}
+              </div>
+              {items.length === 0 ? (
+                <p className="fc-none">Nothing scheduled.</p>
+              ) : items.map((t) => {
+                const type = CARE_TYPES[t.type]
+                const Icon = TYPE_ICONS[t.type]
+                const done = careDoneEntry(doneMap, t.id, iso)
+                const late = !done && (iso < todayISO || (isToday && minutesOf(t.time) < nowMin))
+                return (
+                  <div key={t.id} className={`fc-item ${done ? 'done' : ''}`}>
+                    <span className={`fc-time ${late ? 'late' : ''}`}>{formatClock(t.time)}</span>
+                    <div className="fc-body">
+                      <div className="fc-type-icon" style={{ background: type.bg, color: type.color }}><Icon size={17} /></div>
+                      <div style={{ minWidth: 0 }}>
+                        <p className="fc-title">{t.title}</p>
+                        <div className="fc-meta">
+                          <span><MapPin size={12} />{t.area}</span>
+                          <span className={myAssignee && isMine(t) ? 'mine' : ''}><UserRound size={12} />{t.assignee}{myAssignee && isMine(t) ? ' (you)' : ''}</span>
+                          <span style={{ color: type.color, fontWeight: 700 }}>{type.label}</span>
+                        </div>
+                        {t.notes && <p className="fc-notes">{t.notes}</p>}
+                      </div>
+                    </div>
+                    <div>
+                      <button
+                        type="button"
+                        className={`fc-done-btn ${done ? 'done' : ''}`}
+                        disabled={isFuture}
+                        title={isFuture ? 'Can be marked on the day' : undefined}
+                        onClick={() => toggleDone(t, iso)}
+                      >
+                        <Check size={13} strokeWidth={3} /> {done ? 'Done' : late ? 'Mark done (late)' : 'Mark done'}
+                      </button>
+                      {done && (
+                        <span className="fc-done-by">
+                          {done.by} · {new Date(done.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+
+      {canEdit && (
+        <div className="fc-panel">
+          <div className="fc-panel-head">
+            <div>
+              <h3>All scheduled tasks</h3>
+              <p className="fc-muted">Changes show up right away for the pet attendant, groomer and front desk.</p>
+            </div>
+            <button type="button" className="fc-btn ghost" onClick={() => setEditing({})}><Plus size={16} /> Add task</button>
+          </div>
+          <div className="fc-table-wrap">
+            <table className="fc-table">
+              <thead>
+                <tr><th>Type</th><th>Task</th><th>Area</th><th>Schedule</th><th>Time</th><th>Assigned to</th><th /></tr>
+              </thead>
+              <tbody>
+                {sortedTasks.map((t) => {
+                  const type = CARE_TYPES[t.type]
+                  const Icon = TYPE_ICONS[t.type]
+                  return (
+                    <tr key={t.id}>
+                      <td><span className="fc-type-pill" style={{ background: type.bg, color: type.color }}><Icon size={12} />{type.label}</span></td>
+                      <td style={{ fontWeight: 600 }}>{t.title}</td>
+                      <td>{t.area}</td>
+                      <td>{describeFrequency(t)}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}><Clock size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />{formatClock(t.time)}</td>
+                      <td>{t.assignee}</td>
+                      <td>
+                        <div className="fc-row-actions">
+                          {confirmDelete === t.id ? (
+                            <>
+                              <span className="fc-confirm">Delete?</span>
+                              <button type="button" className="fc-btn danger" onClick={() => handleDelete(t)}>Delete</button>
+                              <button type="button" className="fc-btn ghost" onClick={() => setConfirmDelete(null)}>Keep</button>
+                            </>
+                          ) : (
+                            <>
+                              <button type="button" className="fc-icon-btn" onClick={() => setEditing(t)} aria-label={`Edit ${t.title}`}><Pencil size={15} /></button>
+                              <button type="button" className="fc-icon-btn danger" onClick={() => setConfirmDelete(t.id)} aria-label={`Delete ${t.title}`}><Trash2 size={15} /></button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {editing && <TaskForm initial={editing} onCancel={() => setEditing(null)} onSave={handleSave} />}
+    </div>
+  )
+}
+
+export default FacilityCarePage

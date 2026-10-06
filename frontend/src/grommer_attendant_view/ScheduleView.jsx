@@ -1,12 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  Bath, Bed, Camera, Check, ChevronLeft, ChevronRight, Clock, Footprints,
-  HeartPulse, LogIn, LogOut, Pill, Scissors, Search, TriangleAlert, Utensils,
+  AirVent, Bath, Bed, Camera, Check, ChevronLeft, ChevronRight, Clock, Footprints,
+  HeartPulse, LogIn, LogOut, MapPin, MessageSquareText, Pill, Scissors, Search, ShieldCheck, ShoppingBasket, SprayCan, UserRound, Utensils, X,
 } from 'lucide-react'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { PetIcon, getPetTypeStyle } from '../utils/petIcons.jsx'
+import { getBelongings, subscribeBelongings } from '../utils/belongingsStore.js'
+import {
+  CARE_TYPES, careDoneEntry, describeFrequency, formatClock, getCareDone, getCareTasks, occursOn, setCareDone, subscribeCare,
+} from '../utils/facilityCareStore.js'
+import { logAuditEvent } from '../utils/auditLog.js'
+
+const CARE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent }
+const CARE_MINUTES = 30
 
 /* ─── Color coding ─── */
 // Activity categories used in a pet's daily routine.
@@ -46,6 +54,47 @@ const formatTime = (minutes) => {
 }
 
 const hasValue = (v) => v && !/^none/i.test(v.trim())
+
+/* ─── Date helpers ─── */
+const parseDate = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+const toISO = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n)
+// Weeks start on Monday.
+const startOfWeek = (date) => addDays(date, -((date.getDay() + 6) % 7))
+const sameDay = (a, b) => toISO(a) === toISO(b)
+const weekLabel = (start) => {
+  const end = addDays(start, 6)
+  const startStr = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const endStr = end.toLocaleDateString('en-US', start.getMonth() === end.getMonth() ? { day: 'numeric' } : { month: 'short', day: 'numeric' })
+  return `${startStr} – ${endStr}, ${end.getFullYear()}`
+}
+
+const HOUR_PX = 64
+
+// A booking's span on the calendar: first activity to the end of the last
+// one (long overnight steps are capped, matching the day strip).
+const entrySpan = (routine) => {
+  const start = routine[0]?.start ?? 0
+  const end = routine.reduce((max, s) => Math.max(max, s.start + Math.min(s.duration, 120)), start + 30)
+  return { start, end }
+}
+
+// Side-by-side lanes for bookings that overlap on the same day.
+const layoutDay = (entries) => {
+  const sorted = entries.slice().sort((a, b) => a.span.start - b.span.start)
+  const laneEnds = []
+  const placed = sorted.map((entry) => {
+    let lane = laneEnds.findIndex((end) => end <= entry.span.start)
+    if (lane === -1) lane = laneEnds.length
+    laneEnds[lane] = entry.span.end
+    return { entry, lane }
+  })
+  return placed.map((p) => ({ ...p, lanes: laneEnds.length }))
+}
 
 /* ─── Routine builders ─── */
 const step = (start, duration, category, title, note = '') => ({ start, duration, category, title, note })
@@ -221,7 +270,18 @@ const DayStrip = ({ routine, done, showTicks = false }) => {
 }
 
 /* ─── Main view ─── */
-const ScheduleView = ({ isGroomer }) => {
+const ScheduleView = ({ isGroomer, userName }) => {
+  const role = isGroomer ? 'pet_groomer' : 'pet_attendant'
+  const myAssignee = isGroomer ? 'Pet Groomer' : 'Pet Attendant'
+  const [careTasks, setCareTasks] = useState(getCareTasks)
+  const [careDone, setCareDoneMap] = useState(getCareDone)
+  const [showCare, setShowCare] = useState(true)
+  const [selectedCare, setSelectedCare] = useState(null) // { taskId, iso }
+  useEffect(() => subscribeCare(() => {
+    setCareTasks(getCareTasks())
+    setCareDoneMap(getCareDone())
+  }), [])
+  const myCareTasks = careTasks.filter((t) => t.assignee === myAssignee || t.assignee === 'All Staff')
   const staffName = isGroomer ? 'Anna' : 'Carlo'
 
   const schedule = useMemo(() => (
@@ -232,9 +292,28 @@ const ScheduleView = ({ isGroomer }) => {
       .map((booking) => {
         const pet = demoPets.find((p) => p.name === booking.pet)
         const routine = buildRoutine(booking, pet)
-        return { booking, pet, routine }
+        return { booking, pet, routine, span: entrySpan(routine) }
       })
   ), [staffName])
+
+  // Open on today, or on the latest booking's date if this week is empty.
+  const [anchorDate, setAnchorDate] = useState(() => {
+    const now = new Date()
+    const thisWeek = startOfWeek(now)
+    const thisWeekEnd = addDays(thisWeek, 7)
+    const hasThisWeek = schedule.some(({ booking }) => {
+      const d = parseDate(booking.date)
+      return d >= thisWeek && d < thisWeekEnd
+    })
+    if (hasThisWeek || schedule.length === 0) return now
+    const latest = schedule.reduce((max, { booking }) => (booking.date > max ? booking.date : max), schedule[0].booking.date)
+    return parseDate(latest)
+  })
+  const [calMode, setCalMode] = useState('week')
+  const openDay = (date) => {
+    setAnchorDate(date)
+    setCalMode('day')
+  }
 
   const [doneMap, setDoneMap] = useState(() =>
     Object.fromEntries(schedule.map(({ booking, routine }) => [booking.id, initialDone(booking, routine)]))
@@ -263,6 +342,48 @@ const ScheduleView = ({ isGroomer }) => {
 
   const selected = schedule.find((s) => s.booking.id === selectedId)
 
+  const isWeek = calMode === 'week'
+  const weekStart = startOfWeek(anchorDate)
+  const days = isWeek ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) : [anchorDate]
+  const stepDays = isWeek ? 7 : 1
+  const weekEntries = visible.filter(({ booking }) => days.some((d) => toISO(d) === booking.date))
+  // Facility care tasks (disinfection, sanitation, aircon) assigned to this role.
+  const careEntries = showCare
+    ? days.flatMap((d) => myCareTasks.filter((t) => occursOn(t, d)).map((task) => {
+      const [h, m] = task.time.split(':').map(Number)
+      const start = h * 60 + m
+      return { kind: 'care', task, iso: toISO(d), span: { start, end: start + CARE_MINUTES } }
+    }))
+    : []
+  const allEntries = [...weekEntries, ...careEntries]
+  const firstHour = Math.min(8, ...allEntries.map((e) => Math.floor(e.span.start / 60)))
+  const lastHour = Math.min(24, Math.max(18, ...allEntries.map((e) => Math.ceil(e.span.end / 60))))
+  const hours = Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i)
+  const today = new Date()
+  // Overlapping bookings sit side by side, so busier days get wider columns.
+  const dayLayouts = days.map((d) => {
+    const iso = toISO(d)
+    return layoutDay([...weekEntries.filter((e) => e.booking.date === iso), ...careEntries.filter((e) => e.iso === iso)])
+  })
+  const todayISO = toISO(new Date())
+  const toggleCareDone = (task, iso) => {
+    const isDone = !!careDoneEntry(careDone, task.id, iso)
+    const actor = userName || myAssignee
+    setCareDone(task.id, iso, !isDone, actor)
+    logAuditEvent({
+      role, actor, module: 'Facility Care',
+      action: isDone ? 'Unmarked facility task' : 'Completed facility task',
+      details: `${task.title} — ${task.area} (${iso})`,
+    })
+  }
+  const colTemplate = `64px ${dayLayouts
+    .map((placed) => {
+      const lanes = Math.max(1, placed[0]?.lanes ?? 1)
+      return isWeek ? `minmax(${lanes * 104}px, ${lanes}fr)` : 'minmax(0, 1fr)'
+    })
+    .join(' ')}`
+  const nowMin = today.getHours() * 60 + today.getMinutes()
+
   return (
     <div className="gs-root">
       <style>{`
@@ -287,36 +408,90 @@ const ScheduleView = ({ isGroomer }) => {
         }
         .gs-search input { border: none; outline: none; font: inherit; font-size: .85rem; width: 100%; background: transparent; }
 
-        /* pet cards */
-        .gs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
-        .gs-card {
-          position: relative; text-align: left; background: var(--white); border: 1px solid var(--border);
-          border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 1rem 1rem 1rem 1.25rem;
-          cursor: pointer; font: inherit; color: inherit; display: flex; flex-direction: column; gap: .8rem;
-          overflow: hidden; transition: transform .15s ease, box-shadow .15s ease;
-        }
-        .gs-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-        .gs-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--svc); }
-        .gs-card-head { display: flex; align-items: center; gap: .75rem; }
-        .gs-card-name { font-weight: 700; color: var(--teal); font-size: 1.05rem; margin: 0; }
-        .gs-card-sub { font-size: .78rem; color: var(--text-muted); margin: 0; }
-        .gs-card-head .gs-chev { margin-left: auto; color: var(--text-muted); }
         .gs-svc-tag {
           display: inline-flex; align-items: center; gap: .35rem; font-size: .72rem; font-weight: 700;
           padding: .25rem .6rem; border-radius: 999px; background: var(--svc-bg); color: var(--svc);
         }
-        .gs-card-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-        .gs-card-time { display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; font-weight: 600; color: var(--text); }
-        .gs-card-service { font-size: .82rem; color: var(--text-light); margin: 0; }
-        .gs-next { font-size: .78rem; color: var(--text-light); display: flex; align-items: center; gap: .4rem; }
-        .gs-next strong { color: var(--text); }
-        .gs-progress-label { display: flex; justify-content: space-between; font-size: .72rem; color: var(--text-muted); margin-bottom: .3rem; }
-        .gs-alerts { display: flex; flex-wrap: wrap; gap: .35rem; }
-        .gs-alert {
-          display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; font-weight: 600;
-          padding: .2rem .5rem; border-radius: 6px; background: #fcebeb; color: #c93a3a;
+
+        /* week navigation */
+        .gs-weeknav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+        .gs-weeknav h3 { margin: 0 0 0 .35rem; font-size: 1.05rem; color: var(--teal); }
+        .gs-nav-btn {
+          display: inline-flex; align-items: center; justify-content: center; height: 34px; min-width: 34px;
+          border: 1.5px solid var(--border); background: var(--white); color: var(--teal); border-radius: 8px;
+          font: inherit; font-size: .8rem; font-weight: 700; padding: 0 .6rem; cursor: pointer;
         }
-        .gs-alert.meds { background: #fff0e2; color: #b45e12; }
+        .gs-nav-btn:hover { border-color: var(--teal); }
+
+        /* calendar */
+        .gs-cal { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); overflow-x: auto; }
+        .gs-cal-row { display: grid; }
+        .gs-mode { display: inline-flex; margin-left: auto; border: 1.5px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .gs-mode button { border: none; background: var(--white); color: var(--text); font: inherit; font-size: .8rem; font-weight: 700; padding: .45rem .9rem; cursor: pointer; }
+        .gs-mode button.active { background: var(--teal); color: var(--white); }
+        button.gs-cal-day { background: none; border-top: none; border-right: none; border-bottom: none; font: inherit; cursor: pointer; }
+        button.gs-cal-day:hover span { background: var(--cream); }
+        button.gs-cal-day.today:hover span { background: var(--teal-light); }
+        .gs-cal-head { border-bottom: 1px solid var(--border); }
+        .gs-cal-day { text-align: center; padding: .6rem .25rem; border-left: 1px solid #eee; }
+        .gs-cal-day small { display: block; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); }
+        .gs-cal-day span {
+          display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-top: .15rem;
+          border-radius: 50%; font-size: 1rem; font-weight: 700; color: var(--text);
+        }
+        .gs-cal-day.today span { background: var(--teal); color: var(--white); }
+        .gs-cal-day em { display: block; font-style: normal; font-size: .66rem; color: var(--text-muted); min-height: .9rem; }
+        .gs-cal-hours { position: relative; }
+        .gs-cal-hour { height: ${HOUR_PX}px; position: relative; }
+        .gs-cal-hour span { position: absolute; top: -.5rem; right: .5rem; font-size: .68rem; color: var(--text-muted); white-space: nowrap; }
+        .gs-cal-hour:first-child span { top: .15rem; }
+        .gs-cal-col {
+          position: relative; border-left: 1px solid #eee;
+          background-image: repeating-linear-gradient(to bottom, #eee 0, #eee 1px, transparent 1px, transparent ${HOUR_PX}px);
+        }
+        .gs-cal-col.today { background-color: #f6fbfb; }
+        .gs-now-line { position: absolute; left: 0; right: 0; height: 2px; background: #c93a3a; z-index: 2; pointer-events: none; }
+        .gs-now-line::before { content: ''; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #c93a3a; }
+        .gs-event {
+          position: absolute; z-index: 1; overflow: hidden; text-align: left; cursor: pointer;
+          background: var(--svc-bg); border: none; border-left: 4px solid var(--svc); border-radius: 8px;
+          padding: .3rem .45rem; font: inherit; color: var(--text); display: flex; flex-direction: column; gap: .1rem;
+          transition: box-shadow .15s ease, transform .15s ease;
+        }
+        .gs-event:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); z-index: 3; }
+        .gs-event.finished > * { opacity: .55; }
+        .gs-event-name { font-weight: 700; font-size: .8rem; color: var(--svc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .gs-event-meta { font-size: .68rem; line-height: 1.3; color: var(--text-light); overflow: hidden; }
+        .gs-nowrap { white-space: nowrap; }
+        .gs-ftask {
+          position: absolute; z-index: 1; overflow: hidden; text-align: left; cursor: pointer; font: inherit;
+          background: repeating-linear-gradient(135deg, var(--care-bg) 0 6px, var(--white) 6px 12px);
+          border: 1.5px dashed var(--care); border-radius: 8px; padding: .2rem .4rem;
+          display: flex; align-items: center; gap: .3rem; color: var(--care);
+        }
+        .gs-ftask:hover { box-shadow: var(--shadow-md); z-index: 3; }
+        .gs-ftask.done { border-style: solid; background: var(--care-bg); opacity: .65; }
+        .gs-ftask.done .gs-ftask-title { text-decoration: line-through; }
+        .gs-ftask-title { font-size: .7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .gs-ftask svg { flex-shrink: 0; }
+        .gs-chip.care.active { background: #5b3fa0; border-color: #5b3fa0; }
+        .gs-care-pop { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .gs-care-card { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-md); width: 100%; max-width: 420px; padding: 1.25rem; display: flex; flex-direction: column; gap: .8rem; border-top: 5px solid var(--care); box-sizing: border-box; }
+        .gs-care-card-head { display: flex; gap: .7rem; align-items: flex-start; }
+        .gs-care-card-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--care-bg); color: var(--care); }
+        .gs-care-card h3 { margin: 0; font-size: 1.05rem; color: var(--text); }
+        .gs-care-card-type { font-size: .72rem; font-weight: 700; color: var(--care); text-transform: uppercase; letter-spacing: .4px; }
+        .gs-care-close { margin-left: auto; border: none; background: none; color: var(--text-muted); cursor: pointer; padding: .2rem; }
+        .gs-care-rows { display: flex; flex-direction: column; gap: .4rem; font-size: .84rem; color: var(--text-light); }
+        .gs-care-rows span { display: flex; align-items: center; gap: .45rem; }
+        .gs-care-notes { margin: 0; font-size: .84rem; color: var(--text); background: var(--cream); border-radius: 8px; padding: .6rem .75rem; }
+        .gs-care-action { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+        .gs-care-action small { font-size: .74rem; color: var(--text-muted); }
+        .gs-care-btn { display: inline-flex; align-items: center; gap: .35rem; border: 1.5px solid #2e7d32; background: #2e7d32; color: var(--white); border-radius: 999px; padding: .45rem 1rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; margin-left: auto; }
+        .gs-care-btn.done { background: #e6f6e8; color: #2e7d32; }
+        .gs-care-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .gs-event-tasks { margin-top: auto; display: inline-flex; align-items: center; gap: .25rem; font-size: .66rem; font-weight: 700; color: var(--svc); }
+        .gs-cal-note { font-size: .78rem; color: var(--text-muted); margin: -.5rem 0 0; }
 
         /* day strip */
         .gs-strip-wrap { position: relative; }
@@ -326,8 +501,6 @@ const ScheduleView = ({ isGroomer }) => {
         .gs-strip-ticks span { position: absolute; transform: translateX(-50%); font-size: .65rem; color: var(--text-muted); white-space: nowrap; }
         .gs-detail .gs-strip { height: 16px; }
 
-        /* empty */
-        .gs-empty { text-align: center; color: var(--text-muted); padding: 2.5rem 1rem; background: var(--white); border-radius: var(--radius-md); border: 1px dashed rgba(0,0,0,.12); }
 
         /* detail */
         .gs-detail { display: flex; flex-direction: column; gap: 1.25rem; }
@@ -349,6 +522,20 @@ const ScheduleView = ({ isGroomer }) => {
         .gs-care-item label { display: block; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); margin-bottom: .2rem; }
         .gs-care-item.warn label { color: #c93a3a; }
         .gs-care-item span { font-size: .85rem; color: var(--text); }
+
+        /* belongings from front desk */
+        .gs-belong { display: grid; grid-template-columns: auto 1fr; gap: 1rem; margin-top: .75rem; border: 1.5px dashed #b5dcdc; background: #f3fafa; border-radius: var(--radius-sm); padding: .9rem 1rem; }
+        .gs-basket { width: 76px; border-radius: 12px; background: var(--teal); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .55rem .4rem; text-align: center; }
+        .gs-basket small { font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; opacity: .8; }
+        .gs-basket strong { font-size: 1.9rem; line-height: 1.1; }
+        .gs-basket.none { background: #e6e6e6; color: var(--text-muted); }
+        .gs-belong-body { min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
+        .gs-belong-title { display: flex; align-items: center; gap: .4rem; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--teal); margin: 0; }
+        .gs-belong-items { display: flex; flex-wrap: wrap; gap: .35rem; }
+        .gs-belong-items span { font-size: .76rem; font-weight: 600; background: var(--white); border: 1px solid #cfe6e6; color: var(--text); border-radius: 999px; padding: .2rem .6rem; }
+        .gs-belong-note { margin: 0; font-size: .85rem; color: var(--text); display: flex; gap: .45rem; align-items: flex-start; }
+        .gs-belong-note svg { flex-shrink: 0; margin-top: .15rem; color: var(--teal); }
+        .gs-belong-meta { font-size: .72rem; color: var(--text-muted); margin: 0; }
 
         .gs-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .9rem; }
         .gs-summary h3 { margin: 0; }
@@ -429,6 +616,14 @@ const ScheduleView = ({ isGroomer }) => {
                   </button>
                 )
               })}
+              <button
+                type="button"
+                className={`gs-chip care ${showCare ? 'active' : ''}`}
+                onClick={() => setShowCare((v) => !v)}
+                title="Disinfection, sanitation and aircon cleaning assigned to you"
+              >
+                <SprayCan size={14} /> Facility tasks
+              </button>
             </div>
             <label className="gs-search">
               <Search size={16} color="var(--text-muted)" />
@@ -436,80 +631,218 @@ const ScheduleView = ({ isGroomer }) => {
             </label>
           </div>
 
-          {visible.length === 0 ? (
-            <div className="gs-empty">No scheduled pets match your filter.</div>
-          ) : (
-            <div className="gs-grid">
-              {visible.map(({ booking, pet, routine }) => {
-                const svc = SERVICE_TYPES[booking.type] || SERVICE_TYPES.hotel
-                const done = doneMap[booking.id]
-                const doneCount = done.filter(Boolean).length
-                const nextIdx = done.findIndex((d) => !d)
-                const next = nextIdx >= 0 ? routine[nextIdx] : null
-                return (
-                  <button
-                    key={booking.id}
-                    type="button"
-                    className="gs-card"
-                    style={{ '--svc': svc.color, '--svc-bg': svc.bg }}
-                    onClick={() => setSelectedId(booking.id)}
-                  >
-                    <div className="gs-card-head">
-                      <PetAvatar pet={pet} size={46} />
-                      <div>
-                        <p className="gs-card-name">{booking.pet}</p>
-                        <p className="gs-card-sub">{pet?.breed || 'Pet'} · {booking.customer}</p>
-                      </div>
-                      <ChevronRight className="gs-chev" size={20} />
-                    </div>
-
-                    <div className="gs-card-row">
-                      <span className="gs-svc-tag"><span className="gs-dot" style={{ background: svc.color }} />{svc.label}</span>
-                      <StatusBadge status={displayStatus(booking.status)} />
-                    </div>
-                    <div className="gs-card-row">
-                      <p className="gs-card-service">{booking.service}</p>
-                      <span className="gs-card-time"><Clock size={14} />{booking.time}</span>
-                    </div>
-
-                    <div>
-                      <div className="gs-progress-label">
-                        <span>Today&apos;s routine</span>
-                        <span>{doneCount}/{routine.length} done</span>
-                      </div>
-                      <DayStrip routine={routine} done={done} />
-                    </div>
-
-                    <div className="gs-next">
-                      {next ? (
-                        <>
-                          <span className="gs-dot" style={{ background: CATEGORIES[next.category].color }} />
-                          Next: <strong>{next.title}</strong> · {formatTime(next.start)}
-                        </>
-                      ) : (
-                        <>
-                          <Check size={14} color="#2e8b4a" /> All activities completed
-                        </>
-                      )}
-                    </div>
-
-                    {(hasValue(pet?.allergies) || hasValue(pet?.medications)) && (
-                      <div className="gs-alerts">
-                        {hasValue(pet?.allergies) && (
-                          <span className="gs-alert"><TriangleAlert size={12} /> Allergy: {pet.allergies}</span>
-                        )}
-                        {hasValue(pet?.medications) && (
-                          <span className="gs-alert meds"><Pill size={12} /> Meds</span>
-                        )}
-                      </div>
-                    )}
-                  </button>
-                )
-              })}
+          <div className="gs-weeknav">
+            <button type="button" className="gs-nav-btn" onClick={() => setAnchorDate((d) => addDays(d, -stepDays))} aria-label={isWeek ? 'Previous week' : 'Previous day'}>
+              <ChevronLeft size={18} />
+            </button>
+            <button type="button" className="gs-nav-btn" onClick={() => setAnchorDate(new Date())}>Today</button>
+            <button type="button" className="gs-nav-btn" onClick={() => setAnchorDate((d) => addDays(d, stepDays))} aria-label={isWeek ? 'Next week' : 'Next day'}>
+              <ChevronRight size={18} />
+            </button>
+            <h3>
+              {isWeek
+                ? weekLabel(weekStart)
+                : anchorDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
+            </h3>
+            <div className="gs-mode">
+              <button type="button" className={!isWeek ? 'active' : ''} onClick={() => setCalMode('day')}>Day</button>
+              <button type="button" className={isWeek ? 'active' : ''} onClick={() => setCalMode('week')}>Week</button>
             </div>
+          </div>
+
+          <div className="gs-cal">
+            <div className="gs-cal-inner">
+              <div className="gs-cal-row gs-cal-head" style={{ gridTemplateColumns: colTemplate }}>
+                <div />
+                {days.map((d) => {
+                  const count = weekEntries.filter((e) => e.booking.date === toISO(d)).length
+                  const careCount = careEntries.filter((e) => e.iso === toISO(d)).length
+                  const label = [
+                    count > 0 && `${count} pet${count > 1 ? 's' : ''}`,
+                    careCount > 0 && `${careCount} task${careCount > 1 ? 's' : ''}`,
+                  ].filter(Boolean).join(' · ')
+                  return (
+                    <button
+                      key={toISO(d)}
+                      type="button"
+                      className={`gs-cal-day ${sameDay(d, today) ? 'today' : ''}`}
+                      onClick={() => (isWeek ? openDay(d) : setCalMode('week'))}
+                      title={isWeek ? 'Open this day' : 'Back to week'}
+                    >
+                      <small>{d.toLocaleDateString('en-US', { weekday: 'short' })}</small>
+                      <span>{d.getDate()}</span>
+                      <em>{label}</em>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="gs-cal-row" style={{ gridTemplateColumns: colTemplate }}>
+                <div className="gs-cal-hours">
+                  {hours.map((h) => (
+                    <div key={h} className="gs-cal-hour"><span>{formatTime(h * 60).replace(':00', '')}</span></div>
+                  ))}
+                </div>
+                {days.map((d, dayIdx) => {
+                  const iso = toISO(d)
+                  const isToday = sameDay(d, today)
+                  const placed = dayLayouts[dayIdx]
+                  return (
+                    <div key={iso} className={`gs-cal-col ${isToday ? 'today' : ''}`} style={{ height: hours.length * HOUR_PX }}>
+                      {isToday && nowMin >= firstHour * 60 && nowMin <= lastHour * 60 && (
+                        <div className="gs-now-line" style={{ top: ((nowMin - firstHour * 60) / 60) * HOUR_PX }} />
+                      )}
+                      {placed.map(({ entry, lane, lanes }) => {
+                        if (entry.kind === 'care') {
+                          const { task, span } = entry
+                          const type = CARE_TYPES[task.type]
+                          const Icon = CARE_ICONS[task.type]
+                          const isDone = !!careDoneEntry(careDone, task.id, iso)
+                          return (
+                            <button
+                              key={`${task.id}@${iso}`}
+                              type="button"
+                              className={`gs-ftask ${isDone ? 'done' : ''}`}
+                              style={{
+                                '--care': type.color, '--care-bg': type.bg,
+                                top: ((span.start - firstHour * 60) / 60) * HOUR_PX,
+                                height: (CARE_MINUTES / 60) * HOUR_PX - 2,
+                                left: `calc(${(lane / lanes) * 100}% + 3px)`,
+                                width: `calc(${100 / lanes}% - 6px)`,
+                              }}
+                              title={`${formatClock(task.time)} · ${task.title} · ${task.area}`}
+                              onClick={() => setSelectedCare({ taskId: task.id, iso })}
+                            >
+                              {isDone ? <Check size={12} strokeWidth={3} /> : <Icon size={12} />}
+                              <span className="gs-ftask-title">{task.title}</span>
+                            </button>
+                          )
+                        }
+                        const { booking, routine, span } = entry
+                        const svc = SERVICE_TYPES[booking.type] || SERVICE_TYPES.hotel
+                        const done = doneMap[booking.id]
+                        const pending = done.filter((v) => !v).length
+                        const top = ((span.start - firstHour * 60) / 60) * HOUR_PX
+                        const height = Math.max(((Math.min(span.end, lastHour * 60) - span.start) / 60) * HOUR_PX - 2, 30)
+                        return (
+                          <button
+                            key={booking.id}
+                            type="button"
+                            className={`gs-event ${pending === 0 ? 'finished' : ''}`}
+                            style={{
+                              '--svc': svc.color, '--svc-bg': svc.bg,
+                              top, height,
+                              left: `calc(${(lane / lanes) * 100}% + 3px)`,
+                              width: `calc(${100 / lanes}% - 6px)`,
+                            }}
+                            title={`${booking.pet} · ${booking.service} · ${formatTime(span.start)} – ${formatTime(span.end)}`}
+                            onClick={() => setSelectedId(booking.id)}
+                          >
+                            <span className="gs-event-name">{booking.pet}</span>
+                            <span className="gs-event-meta"><span className="gs-nowrap">{formatTime(span.start)} –</span> <span className="gs-nowrap">{formatTime(span.end)}</span></span>
+                            <span className="gs-event-meta">{svc.label}</span>
+                            <span className="gs-event-tasks">
+                              {pending === 0 ? <><Check size={11} strokeWidth={3} /> All done</> : `${pending}/${routine.length} tasks left`}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+          {visible.length === 0 ? (
+            <p className="gs-cal-note">No scheduled pets match your filter.</p>
+          ) : weekEntries.length === 0 && (
+            <p className="gs-cal-note">No pets scheduled {isWeek ? 'this week' : 'on this day'}.</p>
           )}
         </>
       )}
+
+      {selectedCare && (() => {
+        const task = careTasks.find((t) => t.id === selectedCare.taskId)
+        if (!task) return null
+        const type = CARE_TYPES[task.type]
+        const Icon = CARE_ICONS[task.type]
+        const done = careDoneEntry(careDone, task.id, selectedCare.iso)
+        const isFuture = selectedCare.iso > todayISO
+        const [y, m, d] = selectedCare.iso.split('-').map(Number)
+        return (
+          <div className="gs-care-pop" onMouseDown={(e) => { if (e.target === e.currentTarget) setSelectedCare(null) }}>
+            <div className="gs-care-card" role="dialog" aria-modal="true" aria-label={task.title} style={{ '--care': type.color, '--care-bg': type.bg }}>
+              <div className="gs-care-card-head">
+                <div className="gs-care-card-icon"><Icon size={20} /></div>
+                <div>
+                  <div className="gs-care-card-type">{type.label}</div>
+                  <h3>{task.title}</h3>
+                </div>
+                <button type="button" className="gs-care-close" onClick={() => setSelectedCare(null)} aria-label="Close"><X size={18} /></button>
+              </div>
+              <div className="gs-care-rows">
+                <span><Clock size={14} />{new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · {formatClock(task.time)}</span>
+                <span><MapPin size={14} />{task.area}</span>
+                <span><UserRound size={14} />{task.assignee} · {describeFrequency(task)}</span>
+              </div>
+              {task.notes && <p className="gs-care-notes">{task.notes}</p>}
+              <div className="gs-care-action">
+                {done && <small>Done by {done.by} · {new Date(done.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</small>}
+                <button
+                  type="button"
+                  className={`gs-care-btn ${done ? 'done' : ''}`}
+                  disabled={isFuture}
+                  title={isFuture ? 'Can be marked on the day' : undefined}
+                  onClick={() => toggleCareDone(task, selectedCare.iso)}
+                >
+                  <Check size={14} strokeWidth={3} /> {done ? 'Done — undo' : 'Mark done'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
+    </div>
+  )
+}
+
+/* ─── Belongings note left by the front desk at check-in ─── */
+const BelongingsNote = ({ belongings, upcoming }) => {
+  if (!belongings) {
+    return (
+      <div className="gs-belong">
+        <div className="gs-basket none"><small>Basket</small><strong>–</strong></div>
+        <div className="gs-belong-body">
+          <p className="gs-belong-title"><ShoppingBasket size={14} /> Belongings</p>
+          <p className="gs-belong-meta">
+            {upcoming ? 'Front desk will note the basket at check-in.' : 'No belongings recorded by the front desk.'}
+          </p>
+        </div>
+      </div>
+    )
+  }
+  const at = belongings.at ? new Date(belongings.at) : null
+  return (
+    <div className="gs-belong">
+      <div className={`gs-basket ${belongings.basket ? '' : 'none'}`}>
+        <small>Basket</small>
+        <strong>{belongings.basket || '–'}</strong>
+      </div>
+      <div className="gs-belong-body">
+        <p className="gs-belong-title"><ShoppingBasket size={14} /> {belongings.basket ? `Belongings in Basket ${belongings.basket}` : 'No belongings left'}</p>
+        {belongings.items?.length > 0 && (
+          <div className="gs-belong-items">
+            {belongings.items.map((item) => <span key={item}>{item}</span>)}
+          </div>
+        )}
+        {belongings.note && (
+          <p className="gs-belong-note"><MessageSquareText size={15} /> {belongings.note}</p>
+        )}
+        <p className="gs-belong-meta">
+          Noted by {belongings.by || 'Front Desk'}
+          {at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}
+        </p>
+      </div>
     </div>
   )
 }
@@ -521,6 +854,8 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
   const doneCount = done.filter(Boolean).length
   const currentIdx = booking.status === 'Upcoming' ? -1 : done.findIndex((d) => !d)
   const categoriesUsed = Object.keys(CATEGORIES).filter((key) => routine.some((s) => s.category === key))
+  const [belongings, setBelongings] = useState(() => getBelongings(booking.id))
+  useEffect(() => subscribeBelongings(() => setBelongings(getBelongings(booking.id))), [booking.id])
 
   const careItems = [
     { label: 'Allergies', value: pet?.allergies, warn: hasValue(pet?.allergies) },
@@ -562,6 +897,7 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
             ))}
           </div>
         )}
+        <BelongingsNote belongings={belongings} upcoming={booking.status === 'Upcoming'} />
       </div>
 
       <div className="gs-panel">
