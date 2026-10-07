@@ -15,6 +15,8 @@ import ManagerPromotionsPage from './ManagerPromotionsPage.jsx'
 import ManagerFeedbackPage from './ManagerFeedbackPage.jsx'
 import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
+import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
+import { SprayCan } from 'lucide-react'
 import { demoAccounts } from '../utils/accounts.js'
 import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
@@ -154,6 +156,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
     { label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts') },
     { label: 'Staff', icon: MANAGER_TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
     { label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
+    { label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
     { label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions') },
     { label: 'Feedback', icon: MANAGER_TAB_ICONS.Feedback, onClick: () => setActiveTab('Feedback') },
     { label: 'Audit Trail', icon: MANAGER_TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
@@ -424,6 +427,8 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
           onBack={() => setActiveTab('Pet Profile')}
         />
       )}
+
+      {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} />}
 
       {activeTab === 'Promotions' && <ManagerPromotionsPage />}
 

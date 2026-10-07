@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
 import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
-import { QrCode, CalendarClock } from 'lucide-react'
+import { QrCode, CalendarClock, Package, SprayCan } from 'lucide-react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
@@ -10,6 +10,8 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import ScheduleView from './ScheduleView.jsx'
+import AttendantInventoryView from './AttendantInventoryView.jsx'
+import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
 import { bookings, tasks as initialTasks, attendantTasks } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
@@ -95,6 +97,8 @@ const TAB_ICONS = {
   ),
   Schedule: <CalendarClock size={20} strokeWidth={2} />,
   Scanner: <QrCode size={20} strokeWidth={2} />,
+  Inventory: <Package size={20} strokeWidth={2} />,
+  'Facility Care': <SprayCan size={20} strokeWidth={2} />,
   Records: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -1293,7 +1297,9 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
   const toggleTask = (id) =>
     setTaskList(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t))
 
-  const navItems = ['Dashboard', 'Schedule', 'Scanner', 'Records', 'Pet Profiles', 'Settings'].map(tab => ({
+  // Inventory is only for the Pet Attendant (Pawtel/Pawtect supplies and guest items).
+  const tabs = ['Dashboard', 'Schedule', 'Scanner', ...(isGroomer ? [] : ['Inventory']), 'Facility Care', 'Records', 'Pet Profiles', 'Settings']
+  const navItems = tabs.map(tab => ({
     label: tab,
     icon: TAB_ICONS[tab],
     onClick: () => setActiveTab(tab),
@@ -1303,6 +1309,8 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
     Dashboard:      'Dashboard',
     Schedule:       'Schedule',
     Scanner:        'Scanner',
+    Inventory:      'Inventory',
+    'Facility Care': 'Facility Care',
     Records:        'Records',
     'Pet Profiles': 'Pet Profiles',
     Settings:       'Settings',
@@ -1836,7 +1844,21 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
       {/* ── Schedule Tab ── */}
       {activeTab === 'Schedule' && (
         <div className="ga-section">
-          <ScheduleView isGroomer={isGroomer} />
+          <ScheduleView isGroomer={isGroomer} userName={userName} />
+        </div>
+      )}
+
+      {/* ── Inventory Tab (Pet Attendant only) ── */}
+      {activeTab === 'Inventory' && !isGroomer && (
+        <div className="ga-section">
+          <AttendantInventoryView />
+        </div>
+      )}
+
+      {/* ── Facility Care Tab (view + mark done; editing is front desk / manager) ── */}
+      {activeTab === 'Facility Care' && (
+        <div className="ga-section">
+          <FacilityCarePage role={role} userName={userName} />
         </div>
       )}
 

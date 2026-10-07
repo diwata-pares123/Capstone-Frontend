@@ -1,0 +1,530 @@
+import { useState } from 'react'
+import {
+  Droplets, Minus, PackageOpen, Plus, RotateCcw, Search, Send, Sparkles, TriangleAlert, Undo2, Hand,
+} from 'lucide-react'
+import StatusBadge from '../dashboard/StatusBadge.jsx'
+
+/* ─── Services ─── */
+const SERVICES = {
+  pawtel:  { label: 'Pawtel',  sub: 'Pet Hotel', color: '#3a63c9', bg: '#e8eefb' },
+  pawtect: { label: 'Pawtect', sub: 'Daycare',   color: '#d9731a', bg: '#fff0e2' },
+}
+
+/* ─── Demo data ─── */
+const initialWater = {
+  stock: 6,
+  capacity: 20,
+  unit: 'gallons',
+  lowStockThreshold: 5,
+  log: [
+    { id: 1, time: '07:45 AM', change: -1, note: 'Pawtel suites — morning bowls' },
+    { id: 2, time: '08:30 AM', change: -1, note: 'Pawtect play area dispenser' },
+  ],
+}
+
+const initialConsumables = [
+  { id: 'c-1',  name: 'Dry Kibble (house blend)',     category: 'Food & Treats',        services: ['pawtel', 'pawtect'], stock: 14, unit: 'kg',      lowStockThreshold: 10 },
+  { id: 'c-2',  name: 'Training Treats',              category: 'Food & Treats',        services: ['pawtect'],           stock: 3,  unit: 'packs',   lowStockThreshold: 5 },
+  { id: 'c-3',  name: 'Wet Food Pouches',             category: 'Food & Treats',        services: ['pawtel'],            stock: 22, unit: 'pouches', lowStockThreshold: 12 },
+  { id: 'c-4',  name: 'Puppy Pee Pads',               category: 'Hygiene',              services: ['pawtel', 'pawtect'], stock: 4,  unit: 'packs',   lowStockThreshold: 6 },
+  { id: 'c-5',  name: 'Poop Bags',                    category: 'Hygiene',              services: ['pawtel', 'pawtect'], stock: 18, unit: 'rolls',   lowStockThreshold: 10 },
+  { id: 'c-6',  name: 'Pet Wet Wipes',                category: 'Hygiene',              services: ['pawtel', 'pawtect'], stock: 0,  unit: 'packs',   lowStockThreshold: 5 },
+  { id: 'c-7',  name: 'Cat Litter',                   category: 'Hygiene',              services: ['pawtel'],            stock: 5,  unit: 'bags',    lowStockThreshold: 3 },
+  { id: 'c-8',  name: 'Pet-safe Disinfectant',        category: 'Cleaning & Sanitation', services: ['pawtel', 'pawtect'], stock: 7,  unit: 'bottles', lowStockThreshold: 4 },
+  { id: 'c-9',  name: 'Enzyme Odor Remover',          category: 'Cleaning & Sanitation', services: ['pawtel'],            stock: 2,  unit: 'bottles', lowStockThreshold: 3 },
+  { id: 'c-10', name: 'Paper Towels',                 category: 'Cleaning & Sanitation', services: ['pawtect'],           stock: 12, unit: 'rolls',   lowStockThreshold: 6 },
+  { id: 'c-11', name: 'Disposable Bed Liners',        category: 'Bedding',              services: ['pawtel'],            stock: 9,  unit: 'pieces',  lowStockThreshold: 8 },
+]
+
+// Guest-use items: lent to pets during their stay, never sold.
+const initialGuestItems = [
+  { id: 'g-1', name: 'Rubber Chew Toys',       category: 'Toys',               services: ['pawtel', 'pawtect'], total: 12, inUse: 5, toClean: 2, damaged: 1 },
+  { id: 'g-2', name: 'Rope Tug Toys',          category: 'Toys',               services: ['pawtect'],           total: 8,  inUse: 3, toClean: 1, damaged: 0 },
+  { id: 'g-3', name: 'Puzzle Feeders',         category: 'Toys',               services: ['pawtect'],           total: 4,  inUse: 2, toClean: 0, damaged: 0 },
+  { id: 'g-4', name: 'Cat Wand Toys',          category: 'Toys',               services: ['pawtel'],            total: 5,  inUse: 1, toClean: 0, damaged: 1 },
+  { id: 'g-5', name: 'Leashes (standard)',     category: 'Walking Gear',       services: ['pawtel', 'pawtect'], total: 10, inUse: 4, toClean: 0, damaged: 0 },
+  { id: 'g-6', name: 'Harnesses (S / M / L)',  category: 'Walking Gear',       services: ['pawtel', 'pawtect'], total: 9,  inUse: 3, toClean: 1, damaged: 0 },
+  { id: 'g-7', name: 'Steel Food & Water Bowls', category: 'Feeding Gear',     services: ['pawtel', 'pawtect'], total: 24, inUse: 12, toClean: 6, damaged: 0 },
+  { id: 'g-8', name: 'Orthopedic Pet Beds',    category: 'Bedding & Comfort',  services: ['pawtel'],            total: 8,  inUse: 6, toClean: 1, damaged: 0 },
+  { id: 'g-9', name: 'Blankets',               category: 'Bedding & Comfort',  services: ['pawtel', 'pawtect'], total: 15, inUse: 6, toClean: 4, damaged: 1 },
+]
+
+/* ─── Helpers ─── */
+const stockStatus = (item) => {
+  if (item.stock <= 0) return 'Out of Stock'
+  if (item.stock <= item.lowStockThreshold) return 'Low Stock'
+  return 'In Stock'
+}
+const STATUS_COLOR = { 'In Stock': '#2e7d32', 'Low Stock': '#ef6c00', 'Out of Stock': '#c62828' }
+const available = (item) => item.total - item.inUse - item.toClean - item.damaged
+const nowLabel = () => new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+
+const ServiceTags = ({ services }) => (
+  <span className="ai-tags">
+    {services.map((key) => (
+      <span key={key} className="ai-tag" style={{ color: SERVICES[key].color, background: SERVICES[key].bg }}>
+        {SERVICES[key].label}
+      </span>
+    ))}
+  </span>
+)
+
+/* ─── Main view ─── */
+const AttendantInventoryView = () => {
+  const [section, setSection] = useState('water')
+  const [serviceFilter, setServiceFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [water, setWater] = useState(initialWater)
+  const [deliveryQty, setDeliveryQty] = useState('')
+  const [waterNote, setWaterNote] = useState('pawtel')
+  const [consumables, setConsumables] = useState(initialConsumables)
+  const [guestItems, setGuestItems] = useState(initialGuestItems)
+  const [requested, setRequested] = useState([])
+
+  const matches = (item) => {
+    if (serviceFilter !== 'all' && !item.services.includes(serviceFilter)) return false
+    const q = search.trim().toLowerCase()
+    return !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
+  }
+
+  const logWater = (change, note) =>
+    setWater((w) => {
+      const stock = Math.max(0, w.stock + change)
+      if (stock === w.stock) return w
+      return { ...w, stock, log: [{ id: Date.now(), time: nowLabel(), change: stock - w.stock, note }, ...w.log] }
+    })
+
+  const adjustConsumable = (id, delta) =>
+    setConsumables((list) => list.map((c) => (c.id === id ? { ...c, stock: Math.max(0, c.stock + delta) } : c)))
+
+  // Moves one unit of a guest item between availability states.
+  const moveGuestItem = (id, from, to) =>
+    setGuestItems((list) => list.map((g) => {
+      if (g.id !== id) return g
+      const fromCount = from === 'available' ? available(g) : g[from]
+      if (fromCount <= 0) return g
+      const next = { ...g }
+      if (from !== 'available') next[from] -= 1
+      if (to !== 'available') next[to] += 1
+      return next
+    }))
+
+  const requestRestock = (id) => setRequested((r) => (r.includes(id) ? r : [...r, id]))
+
+  const lowConsumables = consumables.filter((c) => stockStatus(c) !== 'In Stock')
+  const guestAvailable = guestItems.reduce((sum, g) => sum + available(g), 0)
+  const guestAttention = guestItems.reduce((sum, g) => sum + g.toClean + g.damaged, 0)
+  const waterStatus = stockStatus(water)
+
+  const sections = [
+    { key: 'water',       label: 'Distilled Water', icon: Droplets },
+    { key: 'consumables', label: 'Consumables',     icon: PackageOpen },
+    { key: 'guest',       label: 'Guest Items',     icon: Hand },
+  ]
+
+  const visibleConsumables = consumables.filter(matches)
+  const visibleGuest = guestItems.filter(matches)
+  const groupBy = (items) => items.reduce((acc, item) => {
+    (acc[item.category] ||= []).push(item)
+    return acc
+  }, {})
+
+  return (
+    <div className="ai-root">
+      <style>{`
+        .ai-root { display: flex; flex-direction: column; gap: 1.25rem; }
+        .ai-panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 1.25rem; }
+        .ai-panel h3 { margin: 0; font-size: 1rem; color: var(--teal); }
+        .ai-panel-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .ai-muted { font-size: .8rem; color: var(--text-muted); margin: .2rem 0 0; }
+
+        /* summary */
+        .ai-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+        .ai-stat {
+          text-align: left; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md);
+          box-shadow: var(--shadow-sm); padding: 1rem; display: flex; gap: .8rem; align-items: center; font: inherit; color: inherit; cursor: pointer;
+          transition: border-color .15s ease, transform .15s ease;
+        }
+        .ai-stat:hover { transform: translateY(-1px); border-color: var(--gold); }
+        .ai-stat-icon { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .ai-stat strong { display: block; font-size: 1.35rem; color: var(--teal); line-height: 1.1; }
+        .ai-stat span { font-size: .78rem; color: var(--text-light); }
+
+        /* toolbar */
+        .ai-toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+        .ai-seg { display: inline-flex; background: var(--white); border: 1.5px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; flex-wrap: wrap; }
+        .ai-seg button {
+          display: inline-flex; align-items: center; gap: .4rem; border: none; background: none; border-radius: 7px;
+          padding: .45rem .85rem; font: inherit; font-size: .82rem; font-weight: 700; color: var(--text-light); cursor: pointer;
+        }
+        .ai-seg button.active { background: var(--teal); color: var(--white); }
+        .ai-filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+        .ai-chip {
+          display: inline-flex; align-items: center; gap: .4rem; border: 1.5px solid var(--border); background: var(--white); color: var(--text);
+          padding: .35rem .8rem; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer;
+        }
+        .ai-chip.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
+        .ai-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+        .ai-search { display: flex; align-items: center; gap: .4rem; background: var(--white); border: 1.5px solid var(--border); border-radius: 999px; padding: .35rem .8rem; min-width: 200px; }
+        .ai-search input { border: none; outline: none; font: inherit; font-size: .82rem; width: 100%; background: transparent; }
+
+        /* water */
+        .ai-water { display: grid; grid-template-columns: 200px 1fr; gap: 1.5rem; align-items: center; }
+        .ai-jug { position: relative; height: 220px; border: 3px solid #b9d7ea; border-radius: 26px 26px 18px 18px; overflow: hidden; background: #f4f9fd; }
+        .ai-jug-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #7cc0ea, #3d8fd1); transition: height .4s ease; }
+        .ai-jug-fill.low { background: linear-gradient(180deg, #f6b26b, #ef6c00); }
+        .ai-jug-fill.out { background: #c62828; }
+        .ai-jug-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .ai-jug-label strong { font-size: 2.2rem; color: var(--teal); line-height: 1; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+        .ai-jug-label span { font-size: .78rem; font-weight: 600; color: var(--teal); }
+        .ai-water-info { display: flex; flex-direction: column; gap: 1rem; }
+        .ai-water-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+        .ai-select, .ai-input {
+          border: 1.5px solid var(--border); border-radius: 8px; padding: .5rem .65rem; font: inherit; font-size: .85rem; background: var(--white); color: var(--text);
+        }
+        .ai-input { width: 90px; }
+        .ai-btn {
+          display: inline-flex; align-items: center; gap: .35rem; border: 1.5px solid var(--teal); background: var(--teal); color: var(--white);
+          border-radius: 8px; padding: .5rem .85rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+        }
+        .ai-btn.ghost { background: var(--white); color: var(--teal); }
+        .ai-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .ai-btn.warn { border-color: #ef6c00; background: #fff3e0; color: #b45e12; }
+        .ai-btn.done { border-color: #c5d9c8; background: #e6f6e8; color: #2e7d32; cursor: default; }
+        .ai-alert { display: flex; gap: .5rem; align-items: center; background: #fff3e0; color: #b45e12; border-radius: 10px; padding: .65rem .85rem; font-size: .82rem; font-weight: 600; }
+        .ai-alert.out { background: #ffebee; color: #c62828; }
+        .ai-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+        .ai-log li { display: grid; grid-template-columns: 80px 1fr auto; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .82rem; align-items: center; }
+        .ai-log li:last-child { border-bottom: none; }
+        .ai-log time { color: var(--text-muted); font-weight: 600; }
+        .ai-log b.minus { color: #c62828; }
+        .ai-log b.plus { color: #2e7d32; }
+
+        /* consumables */
+        .ai-group + .ai-group { margin-top: 1.25rem; }
+        .ai-group h4 { margin: 0 0 .5rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); }
+        .ai-row {
+          display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 104px 150px; gap: 1rem; align-items: center;
+          padding: .75rem 0; border-top: 1px solid var(--border);
+        }
+        .ai-name { font-weight: 700; font-size: .9rem; color: var(--text); margin: 0 0 .3rem; }
+        .ai-tags { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
+        .ai-tag { font-size: .66rem; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; }
+        .ai-level { display: flex; flex-direction: column; gap: .35rem; }
+        .ai-level-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .8rem; }
+        .ai-level-top strong { color: var(--text); }
+        .ai-bar { height: 7px; background: #eee; border-radius: 999px; overflow: hidden; }
+        .ai-bar span { display: block; height: 100%; border-radius: 999px; transition: width .3s ease; }
+        .ai-stepper { display: inline-flex; align-items: center; border: 1.5px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .ai-stepper button { border: none; background: var(--white); color: var(--teal); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .ai-stepper button:hover { background: var(--cream); }
+        .ai-stepper button:disabled { opacity: .35; cursor: not-allowed; }
+        .ai-stepper span { min-width: 2.2rem; text-align: center; font-size: .72rem; font-weight: 700; color: var(--text-muted); border-left: 1px solid var(--border); border-right: 1px solid var(--border); line-height: 32px; }
+        .ai-req { justify-content: center; }
+
+        /* guest items */
+        .ai-note { font-size: .8rem; color: var(--text-light); background: var(--cream); border-radius: 10px; padding: .65rem .85rem; margin: 0 0 1rem; }
+        .ai-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+        .ai-card { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: .75rem; background: var(--white); }
+        .ai-card-head { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; }
+        .ai-card-head small { font-size: .72rem; color: var(--text-muted); white-space: nowrap; }
+        .ai-split { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #eee; }
+        .ai-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+        .ai-count { text-align: center; border-radius: 8px; padding: .4rem .2rem; background: var(--cream); }
+        .ai-count strong { display: block; font-size: 1.05rem; line-height: 1.2; }
+        .ai-count span { font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--text-muted); }
+        .ai-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+        .ai-actions .ai-btn { justify-content: center; padding: .45rem .5rem; font-size: .74rem; }
+        .ai-empty { text-align: center; color: var(--text-muted); padding: 2rem 1rem; font-size: .9rem; }
+
+        @media (max-width: 900px) {
+          .ai-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .ai-row { grid-template-columns: 1fr auto; }
+          .ai-row .ai-level { grid-column: 1 / -1; grid-row: 2; }
+          .ai-row .ai-req { grid-column: 1 / -1; }
+        }
+        @media (max-width: 640px) {
+          .ai-water { grid-template-columns: 1fr; }
+          .ai-jug { height: 160px; max-width: 220px; margin: 0 auto; width: 100%; }
+          .ai-search { min-width: 0; width: 100%; }
+          .ai-log li { grid-template-columns: 64px 1fr auto; }
+        }
+      `}</style>
+
+      {/* Summary */}
+      <div className="ai-summary">
+        <button type="button" className="ai-stat" onClick={() => setSection('water')}>
+          <div className="ai-stat-icon" style={{ background: '#e5f1fc', color: '#1e7fd6' }}><Droplets size={22} /></div>
+          <div><strong style={{ color: STATUS_COLOR[waterStatus] }}>{water.stock} gal</strong><span>Distilled water left</span></div>
+        </button>
+        <button type="button" className="ai-stat" onClick={() => setSection('consumables')}>
+          <div className="ai-stat-icon" style={{ background: '#fff3e0', color: '#ef6c00' }}><TriangleAlert size={22} /></div>
+          <div><strong>{lowConsumables.length}</strong><span>Consumables low / out</span></div>
+        </button>
+        <button type="button" className="ai-stat" onClick={() => setSection('guest')}>
+          <div className="ai-stat-icon" style={{ background: '#e6f6e8', color: '#2e7d32' }}><Hand size={22} /></div>
+          <div><strong>{guestAvailable}</strong><span>Guest items available</span></div>
+        </button>
+        <button type="button" className="ai-stat" onClick={() => setSection('guest')}>
+          <div className="ai-stat-icon" style={{ background: '#fce8f0', color: '#cc3f78' }}><Sparkles size={22} /></div>
+          <div><strong>{guestAttention}</strong><span>To clean or damaged</span></div>
+        </button>
+      </div>
+
+      {/* Toolbar */}
+      <div className="ai-toolbar">
+        <div className="ai-seg" role="tablist">
+          {sections.map(({ key, label, icon: Icon }) => (
+            <button key={key} type="button" role="tab" aria-selected={section === key} className={section === key ? 'active' : ''} onClick={() => setSection(key)}>
+              <Icon size={16} /> {label}
+            </button>
+          ))}
+        </div>
+        {section !== 'water' && (
+          <div className="ai-filters">
+            <button type="button" className={`ai-chip ${serviceFilter === 'all' ? 'active' : ''}`} onClick={() => setServiceFilter('all')}>All</button>
+            {Object.entries(SERVICES).map(([key, svc]) => (
+              <button key={key} type="button" className={`ai-chip ${serviceFilter === key ? 'active' : ''}`} onClick={() => setServiceFilter(key)}>
+                <span className="ai-dot" style={{ background: svc.color }} />{svc.label} · {svc.sub}
+              </button>
+            ))}
+            <label className="ai-search">
+              <Search size={15} color="var(--text-muted)" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items" />
+            </label>
+          </div>
+        )}
+      </div>
+
+      {/* Distilled water */}
+      {section === 'water' && (
+        <>
+          <div className="ai-panel">
+            <div className="ai-panel-head">
+              <div>
+                <h3>Distilled Water</h3>
+                <p className="ai-muted">Shared supply for Pawtel suites and the Pawtect play area. Log each gallon you open.</p>
+              </div>
+              <StatusBadge status={waterStatus} />
+            </div>
+            <div className="ai-water">
+              <div className="ai-jug" aria-label={`${water.stock} of ${water.capacity} gallons`}>
+                <div
+                  className={`ai-jug-fill ${waterStatus === 'Low Stock' ? 'low' : waterStatus === 'Out of Stock' ? 'out' : ''}`}
+                  style={{ height: `${Math.min(100, (water.stock / water.capacity) * 100)}%` }}
+                />
+                <div className="ai-jug-label">
+                  <strong>{water.stock}</strong>
+                  <span>of {water.capacity} gallons</span>
+                </div>
+              </div>
+              <div className="ai-water-info">
+                {waterStatus !== 'In Stock' && (
+                  <div className={`ai-alert ${waterStatus === 'Out of Stock' ? 'out' : ''}`}>
+                    <TriangleAlert size={16} />
+                    {waterStatus === 'Out of Stock'
+                      ? 'No distilled water left — request a delivery now.'
+                      : `Running low (reorder at ${water.lowStockThreshold} gallons).`}
+                  </div>
+                )}
+                <div className="ai-water-row">
+                  <select className="ai-select" value={waterNote} onChange={(e) => setWaterNote(e.target.value)} aria-label="Used for">
+                    <option value="pawtel">Pawtel suites</option>
+                    <option value="pawtect">Pawtect play area</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="ai-btn"
+                    disabled={water.stock <= 0}
+                    onClick={() => logWater(-1, waterNote === 'pawtel' ? 'Pawtel suites' : 'Pawtect play area')}
+                  >
+                    <Minus size={15} /> Use 1 gallon
+                  </button>
+                </div>
+                <div className="ai-water-row">
+                  <input
+                    className="ai-input"
+                    type="number"
+                    min="1"
+                    placeholder="Qty"
+                    value={deliveryQty}
+                    onChange={(e) => setDeliveryQty(e.target.value)}
+                    aria-label="Gallons received"
+                  />
+                  <button
+                    type="button"
+                    className="ai-btn ghost"
+                    disabled={!(Number(deliveryQty) > 0)}
+                    onClick={() => {
+                      logWater(Math.min(Number(deliveryQty), water.capacity - water.stock), 'Delivery received')
+                      setDeliveryQty('')
+                    }}
+                  >
+                    <Plus size={15} /> Receive delivery
+                  </button>
+                  <button
+                    type="button"
+                    className={`ai-btn ${requested.includes('water') ? 'done' : 'warn'}`}
+                    onClick={() => requestRestock('water')}
+                  >
+                    <Send size={14} /> {requested.includes('water') ? 'Refill requested' : 'Request refill'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="ai-panel">
+            <div className="ai-panel-head"><h3>Today&apos;s water log</h3></div>
+            {water.log.length === 0 ? (
+              <p className="ai-empty">No water logged yet today.</p>
+            ) : (
+              <ul className="ai-log">
+                {water.log.map((entry) => (
+                  <li key={entry.id}>
+                    <time>{entry.time}</time>
+                    <span>{entry.note}</span>
+                    <b className={entry.change < 0 ? 'minus' : 'plus'}>
+                      {entry.change > 0 ? '+' : ''}{entry.change} gal
+                    </b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Consumables */}
+      {section === 'consumables' && (
+        <div className="ai-panel">
+          <div className="ai-panel-head">
+            <div>
+              <h3>Consumables</h3>
+              <p className="ai-muted">Used up during care. Tap − each time you use one; request a restock when it runs low.</p>
+            </div>
+          </div>
+          {visibleConsumables.length === 0 ? (
+            <p className="ai-empty">No consumables match your filter.</p>
+          ) : (
+            Object.entries(groupBy(visibleConsumables)).map(([category, items]) => (
+              <div key={category} className="ai-group">
+                <h4>{category}</h4>
+                {items.map((item) => {
+                  const status = stockStatus(item)
+                  const pct = Math.min(100, (item.stock / (item.lowStockThreshold * 2.5)) * 100)
+                  const isRequested = requested.includes(item.id)
+                  return (
+                    <div key={item.id} className="ai-row">
+                      <div>
+                        <p className="ai-name">{item.name}</p>
+                        <ServiceTags services={item.services} />
+                      </div>
+                      <div className="ai-level">
+                        <div className="ai-level-top">
+                          <strong>{item.stock} {item.unit}</strong>
+                          <StatusBadge status={status} />
+                        </div>
+                        <div className="ai-bar"><span style={{ width: `${pct}%`, background: STATUS_COLOR[status] }} /></div>
+                      </div>
+                      <div className="ai-stepper">
+                        <button type="button" onClick={() => adjustConsumable(item.id, -1)} disabled={item.stock <= 0} aria-label={`Use one ${item.name}`}><Minus size={15} /></button>
+                        <span>Use</span>
+                        <button type="button" onClick={() => adjustConsumable(item.id, 1)} aria-label={`Undo use of ${item.name}`}><Plus size={15} /></button>
+                      </div>
+                      {status === 'In Stock' ? (
+                        <span className="ai-req" />
+                      ) : (
+                        <button type="button" className={`ai-btn ai-req ${isRequested ? 'done' : 'warn'}`} onClick={() => requestRestock(item.id)}>
+                          <Send size={13} /> {isRequested ? 'Requested' : 'Request restock'}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Guest items (non-consumables) */}
+      {section === 'guest' && (
+        <div className="ai-panel">
+          <div className="ai-panel-head">
+            <div>
+              <h3>Guest Items</h3>
+              <p className="ai-muted">Reusable items lent to pets during their stay.</p>
+            </div>
+          </div>
+          <p className="ai-note">For guest use only — not for sale. Returned items go to <strong>To clean</strong> before they can be lent again.</p>
+          {visibleGuest.length === 0 ? (
+            <p className="ai-empty">No guest items match your filter.</p>
+          ) : (
+            <div className="ai-cards">
+              {visibleGuest.map((item) => {
+                const free = available(item)
+                const parts = [
+                  { key: 'free', value: free, color: '#2e7d32', label: 'Available' },
+                  { key: 'inUse', value: item.inUse, color: '#3a63c9', label: 'In use' },
+                  { key: 'toClean', value: item.toClean, color: '#d9a21a', label: 'To clean' },
+                  { key: 'damaged', value: item.damaged, color: '#c62828', label: 'Damaged' },
+                ]
+                return (
+                  <div key={item.id} className="ai-card">
+                    <div className="ai-card-head">
+                      <div>
+                        <p className="ai-name">{item.name}</p>
+                        <ServiceTags services={item.services} />
+                      </div>
+                      <small>{item.category} · {item.total} total</small>
+                    </div>
+                    <div className="ai-split" aria-hidden="true">
+                      {parts.map((p) => p.value > 0 && (
+                        <span key={p.key} style={{ width: `${(p.value / item.total) * 100}%`, background: p.color }} />
+                      ))}
+                    </div>
+                    <div className="ai-counts">
+                      {parts.map((p) => (
+                        <div key={p.key} className="ai-count">
+                          <strong style={{ color: p.color }}>{p.value}</strong>
+                          <span>{p.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="ai-actions">
+                      <button type="button" className="ai-btn" disabled={free <= 0} onClick={() => moveGuestItem(item.id, 'available', 'inUse')}>
+                        <Hand size={13} /> Lend out
+                      </button>
+                      <button type="button" className="ai-btn ghost" disabled={item.inUse <= 0} onClick={() => moveGuestItem(item.id, 'inUse', 'toClean')}>
+                        <Undo2 size={13} /> Return
+                      </button>
+                      <button type="button" className="ai-btn ghost" disabled={item.toClean <= 0} onClick={() => moveGuestItem(item.id, 'toClean', 'available')}>
+                        <Sparkles size={13} /> Mark cleaned
+                      </button>
+                      <button type="button" className="ai-btn warn" disabled={free <= 0 && item.toClean <= 0} onClick={() => moveGuestItem(item.id, free > 0 ? 'available' : 'toClean', 'damaged')}>
+                        <TriangleAlert size={13} /> Report damage
+                      </button>
+                    </div>
+                    {item.damaged > 0 && (
+                      <button
+                        type="button"
+                        className={`ai-btn ${requested.includes(item.id) ? 'done' : 'ghost'}`}
+                        style={{ justifyContent: 'center' }}
+                        onClick={() => requestRestock(item.id)}
+                      >
+                        {requested.includes(item.id) ? <><Send size={13} /> Replacement requested</> : <><RotateCcw size={13} /> Request {item.damaged} replacement{item.damaged > 1 ? 's' : ''}</>}
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default AttendantInventoryView
