@@ -12,11 +12,15 @@ export async function submitWaiver({ token, booking_id, pet_id, waiver_content, 
   });
 }
 
-export async function listBookings({ token, date }) {
+export async function listBookings({ token, date, page, page_size }) {
+  const query = {};
+  if (date) query.date = date;
+  if (page) query.page = page;
+  if (page_size) query.page_size = page_size;
   return apiClient('booking/manage/list', {
     method: 'GET',
     token,
-    query: date ? { date } : undefined,
+    query: Object.keys(query).length ? query : undefined,
   });
 }
 

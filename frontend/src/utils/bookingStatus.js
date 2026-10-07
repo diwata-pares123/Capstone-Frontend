@@ -9,6 +9,14 @@ export const normalizeStatus = (status) => {
   if (status === 'Checked In') return 'In Progress'
   if (status === 'Checked Out') return 'Completed'
   if (status === 'Pending') return 'Upcoming'
+  // Real backend booking/service-request status strings are lowercase
+  // (booking.status: pending/confirmed/cancelled; service_request_status:
+  // checked_in/under_care/completed/closed) — map those too, not just the
+  // capitalized local-demo vocabulary above.
+  if (status === 'checked_in' || status === 'under_care') return 'In Progress'
+  if (status === 'completed' || status === 'closed') return 'Completed'
+  if (status === 'pending' || status === 'confirmed') return 'Upcoming'
+  if (status === 'cancelled') return 'Cancelled'
   return status
 }
 

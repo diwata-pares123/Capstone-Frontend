@@ -192,7 +192,6 @@ function App() {
         const legacyType = booking.type === 'boarding' ? 'hotel' : booking.type
         return {
           ...booking,
-          customer: 'Irene Kim',
           service: legacyService || booking.service,
           type: legacyType,
           pet: normalizeDemoPetName(booking.id, booking.pet),
@@ -223,6 +222,27 @@ function App() {
       setView('landing')
     }
   }, [])
+
+  // `view` persists to localStorage independently of `role` (see above), so a
+  // page reload restores whatever view the tab last showed — even if that was
+  // a customer-facing page left over from a different, earlier session in the
+  // same browser. A fresh login already routes staff correctly via
+  // handleLoginSuccess's own roleViewMap; this covers the reload/restore path,
+  // which didn't have an equivalent guard.
+  useEffect(() => {
+    const staffViewMap = {
+      manager: 'manager',
+      frontdesk: 'frontdesk',
+      pet_attendant: 'grommer_attendant',
+      pet_groomer: 'grommer_attendant',
+      grommer_attendant: 'grommer_attendant',
+      bussowner: 'bussowner',
+    }
+    const requiredView = staffViewMap[role]
+    if (requiredView && view !== requiredView) {
+      setView(requiredView)
+    }
+  }, [role])
 
   useEffect(() => {
     const storage = getAuthStorage()

@@ -9,6 +9,7 @@ import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import ManagerStaffPage from '../manager_view/ManagerStaffPage.jsx'
 import ManagerStaffProfilePage from '../manager_view/ManagerStaffProfilePage.jsx'
 import FrontdeskInventoryPage from './FrontdeskInventoryPage.jsx'
+import ConfirmModal from '../components/ConfirmModal.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
@@ -16,6 +17,36 @@ import { checkIn } from '../services/qrTrackingService.js'
 import { checkOutKennel, getKennelList } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+
+// Real booking.status is only ever 'pending' | 'confirmed' | 'cancelled'
+// (the booking's own lifecycle) — physical presence lives on the separate
+// service_request_status field ('checked_in', etc.). The FE's badge/button
+// logic expects a single 'Upcoming' | 'In Progress' | 'Checked Out' |
+// 'Cancelled' value, so derive it from both real fields instead of passing
+// booking.status straight through (which never literally equals 'Upcoming'
+// and silently hid every action button).
+const deriveDisplayStatus = (b) => {
+  if (b.status === 'cancelled') return 'Cancelled'
+  if (['checked_in', 'under_care'].includes(b.service_request_status)) return 'In Progress'
+  if (['completed', 'closed'].includes(b.service_request_status)) return 'Checked Out'
+  return 'Upcoming'
+}
+
+// Real inventory has no Perishable/Non-Perishable/Medicine/Vaccine concept —
+// just a flat free-text category ('General Inventory', 'Grooming', 'Merch',
+// 'consumables', confirmed live). FrontdeskInventoryPage's existing tabs stay
+// exactly as designed; this only supplies the itemType they already filter
+// on, inferred from the real category so nothing gets silently excluded.
+// 'consumables' is the only one that maps to "used up over time" — everything
+// else defaults to Non-Perishable. No real category means Medicine/Vaccine,
+// so that table correctly stays empty until real data exists for it.
+const inferItemType = (category) => {
+  const normalized = (category || '').toLowerCase()
+  if (normalized.includes('medicine')) return 'Medicine'
+  if (normalized.includes('vaccine')) return 'Vaccine'
+  if (normalized === 'consumables') return 'Perishable'
+  return 'Non-Perishable'
+}
 
 const TAB_ICONS = {
   Dashboard: (
@@ -100,6 +131,13 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
   const [appointmentPage, setAppointmentPage] = useState(1)
   const [activityPage, setActivityPage] = useState(1)
   const [confirmingId, setConfirmingId] = useState(null)
+  // Confirm/Check-In/Check-Out all fire real, hard-to-reverse backend actions
+  // (confirm sends a real email and creates a real ITIL service request;
+  // check-in/check-out change real kennel occupancy) and none of them are
+  // backend-gated behind a confirmation step the way cancel/checkout/pay are.
+  // This gates the click itself with the same ConfirmModal already used
+  // elsewhere, instead of firing immediately on click.
+  const [pendingAction, setPendingAction] = useState(null)
   const [selectedStaff, setSelectedStaff] = useState(null)
   const [schedule, setSchedule] = useState(() =>
     bookings.map((booking) => (
@@ -119,6 +157,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
             id: item.item_id,
             name: item.name,
             category: item.type,
+            itemType: inferItemType(item.type),
             stock: item.stock_quantity,
             unit: 'pcs',
             lowStockThreshold: item.low_stock_threshold,
@@ -132,33 +171,52 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
     return () => { cancelled = true }
   }, [token])
 
-  useEffect(() => {
+  // Reused on mount and after any action that changes booking/service-request
+  // state (confirm, check-in, check-out) — the optimistic local update already
+  // gives instant feedback, this catches up with server truth afterward so a
+  // page reload (or a change made elsewhere, e.g. by another staff member)
+  // isn't stuck showing stale data until the component remounts.
+  const refetchBookings = () => {
     if (!token) return
-    let cancelled = false
-    listBookings({ token })
+    // The real endpoint only filters by an exact single date and sorts by
+    // appointment_time (not booking_date) with booking_id as tiebreaker — not
+    // "soonest upcoming" in any useful sense, and the default page (20) is a
+    // sliver of a database that currently holds 1,477 bookings (mostly
+    // randomized test data spanning years). Fetching a large page in one call
+    // and sorting/filtering client-side by the real date is the only way to
+    // surface what's actually relevant without adding a date-picker UI.
+    listBookings({ token, page_size: 5000 })
       .then((res) => {
-        if (cancelled) return
         if (res?.success && Array.isArray(res.bookings)) {
-          const mapped = res.bookings.map((b) => ({
-            id: b.booking_id,
-            petId: b.pet_id,
-            service: b.service_type,
-            pet: b.pet_name || b.pet_id,
-            customer: b.owner_name || 'Customer',
-            date: b.booking_date,
-            time: b.appointment_time,
-            status: b.status || 'Upcoming',
-            staff: b.assigned_staff_name || 'Unassigned',
-            type: b.service_type,
-            petQrCodeId: b.pet_qr_code_id || null,
-            serviceRequestId: b.service_request_id || null,
-            serviceRequestStatus: b.service_request_status || null,
-          }))
+          const todayISO = new Date().toISOString().slice(0, 10)
+          const mapped = res.bookings
+            .map((b) => ({
+              id: b.booking_id,
+              petId: b.pet_id,
+              service: b.service_type,
+              pet: b.pet_name || b.pet_id,
+              customer: b.owner_name || 'Customer',
+              date: b.booking_date,
+              time: b.appointment_time,
+              status: deriveDisplayStatus(b),
+              bookingStatus: b.status || null,
+              staff: b.assigned_staff_name || 'Unassigned',
+              type: b.service_type,
+              petQrCodeId: b.pet_qr_code_id || null,
+              serviceRequestId: b.service_request_id || null,
+              serviceRequestStatus: b.service_request_status || null,
+            }))
+            .filter((b) => b.date >= todayISO)
+            .sort((a, b) => (a.date === b.date ? a.time.localeCompare(b.time) : a.date.localeCompare(b.date)))
           setSchedule(mapped)
         }
       })
       .catch(() => {})
-    return () => { cancelled = true }
+  }
+
+  useEffect(() => {
+    refetchBookings()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
   const checkIns  = schedule.filter((b) => b.status === 'In Progress').length
@@ -226,6 +284,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
           action: 'Checked in booking',
           details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
         })
+        refetchBookings()
       } catch (err) {
         alert(err?.message || 'Could not check in this pet. Please try again.')
       }
@@ -275,6 +334,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
           action: 'Checked out booking',
           details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
         })
+        refetchBookings()
       } catch (err) {
         alert(err?.message || 'Could not check out this pet. Please try again.')
       }
@@ -322,6 +382,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
             } : b))
           )
         }
+        refetchBookings()
       } catch (err) {
         // Local confirmation already applied; ignore backend sync failure for the demo flow
       }
@@ -347,7 +408,26 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
 
   const activeNav = activeTab === 'Staff Profile' ? 'Staff' : activeTab
 
+  const actionCopy = {
+    confirm: {
+      title: 'Confirm Booking',
+      message: pendingAction ? `Confirm ${pendingAction.booking.pet} (${pendingAction.booking.customer})'s ${pendingAction.booking.service} appointment? This sends a confirmation email to the customer and cannot be undone from here.` : '',
+      confirmText: 'Confirm',
+    },
+    checkin: {
+      title: 'Check In Pet',
+      message: pendingAction ? `Check in ${pendingAction.booking.pet} (${pendingAction.booking.customer}) now? Only do this once the pet has actually arrived.` : '',
+      confirmText: 'Check In',
+    },
+    checkout: {
+      title: 'Check Out Pet',
+      message: pendingAction ? `Check out ${pendingAction.booking.pet} (${pendingAction.booking.customer}) and release their kennel? Only do this once the pet has actually left.` : '',
+      confirmText: 'Check Out',
+    },
+  }
+
   return (
+    <>
     <SidebarLayout
       title={activeTab}
       userName={userName}
@@ -498,7 +578,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
               <div className="fd-overview-header">
                 <div>
                   <div className="fd-overview-title">Completion Rate</div>
-                  <div className="fd-overview-sub">{total} appointments today</div>
+                  <div className="fd-overview-sub">{total} appointments loaded</div>
                 </div>
                 <div className="fd-overview-rate">{completionRate}%</div>
               </div>
@@ -645,21 +725,27 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
                   <td><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></td>
                   <td>
                     {/* Upcoming → Confirm + Check In */}
-                    {item.status === 'Upcoming' && (
-                      <>
-                        <button
-                          className={`frontdesk-btn ${item.confirmed ? 'frontdesk-btn--done' : ''}`}
-                          onClick={() => handleConfirm(item.id)}
-                          disabled={confirmingId === item.id || item.confirmed}
-                        >
-                          {confirmingId === item.id ? 'Confirming…' : item.confirmed ? 'Confirmed ✓' : 'Confirm'}
-                        </button>
-                        <button className="frontdesk-btn" onClick={() => handleCheckIn(item.id)}>Check In</button>
-                      </>
-                    )}
+                    {item.status === 'Upcoming' && (() => {
+                      // A real booking's own authoritative confirm state (bookingStatus)
+                      // takes priority over the local optimistic flag, so the button
+                      // reflects reality again after a refetch, not just within-session.
+                      const isConfirmed = item.confirmed || item.bookingStatus === 'confirmed'
+                      return (
+                        <>
+                          <button
+                            className={`frontdesk-btn ${isConfirmed ? 'frontdesk-btn--done' : ''}`}
+                            onClick={() => setPendingAction({ type: 'confirm', booking: item })}
+                            disabled={confirmingId === item.id || isConfirmed}
+                          >
+                            {confirmingId === item.id ? 'Confirming…' : isConfirmed ? 'Confirmed ✓' : 'Confirm'}
+                          </button>
+                          <button className="frontdesk-btn" onClick={() => setPendingAction({ type: 'checkin', booking: item })}>Check In</button>
+                        </>
+                      )
+                    })()}
                     {/* Checked In / In Progress → Check Out */}
                     {item.status === 'In Progress' && (
-                      <button className="frontdesk-btn frontdesk-btn--out" onClick={() => handleCheckOut(item.id)}>Check Out</button>
+                      <button className="frontdesk-btn frontdesk-btn--out" onClick={() => setPendingAction({ type: 'checkout', booking: item })}>Check Out</button>
                     )}
                     {/* Checked Out → disabled, no action */}
                     {item.status === 'Checked Out' && (
@@ -728,6 +814,22 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
 
       {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
     </SidebarLayout>
+    <ConfirmModal
+      isOpen={Boolean(pendingAction)}
+      onClose={() => setPendingAction(null)}
+      title={pendingAction ? actionCopy[pendingAction.type].title : ''}
+      message={pendingAction ? actionCopy[pendingAction.type].message : ''}
+      confirmText={pendingAction ? actionCopy[pendingAction.type].confirmText : 'Confirm'}
+      onConfirm={() => {
+        if (!pendingAction) return
+        const { type, booking } = pendingAction
+        setPendingAction(null)
+        if (type === 'confirm') handleConfirm(booking.id)
+        if (type === 'checkin') handleCheckIn(booking.id)
+        if (type === 'checkout') handleCheckOut(booking.id)
+      }}
+    />
+    </>
   )
 }
 

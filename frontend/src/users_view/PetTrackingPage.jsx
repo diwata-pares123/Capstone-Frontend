@@ -41,7 +41,7 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
     getCustomerPetFeed({ token, pet_id: pet.id })
       .then((res) => {
         if (res?.success) {
-          const items = Array.isArray(res.data) ? res.data : Array.isArray(res.feed) ? res.feed : []
+          const items = Array.isArray(res.activity_feed) ? res.activity_feed : []
           setFeed(items)
         }
       })
