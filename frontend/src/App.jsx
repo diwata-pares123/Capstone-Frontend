@@ -1182,7 +1182,7 @@ function App() {
       )}
       {view === 'bussowner' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} />
+          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventory} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} />
         </AuthGuard>
       )}
       {view === 'frontdesk' && (

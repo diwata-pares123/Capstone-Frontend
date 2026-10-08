@@ -1,61 +1,42 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
-const PinModal = ({ isOpen, onClose, onConfirm, title = 'Manager Authorization', description = 'Enter the 6-digit code to confirm this change.', expectedCode = '123456' }) => {
-  const [digits, setDigits] = useState(['', '', '', '', '', ''])
-  const [error, setError] = useState('')
-  const inputRefs = useRef([])
+// Re-enter your account password to confirm a sensitive action (inventory
+// register/restock). Replaces the old hardcoded 6-digit PIN, which was
+// compared locally in the browser and never actually verified anything —
+// this one just collects the password; the real check happens server-side
+// as part of the same register/restock call, and `error` here is whatever
+// real message that call came back with (e.g. "Incorrect password").
+const PinModal = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  title = 'Confirm Your Password',
+  description = 'Re-enter your account password to confirm this change.',
+  error = '',
+  submitting = false,
+}) => {
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const inputRef = useRef(null)
 
   useEffect(() => {
     if (isOpen) {
-      setDigits(['', '', '', '', '', ''])
-      setError('')
-      setTimeout(() => {
-        inputRefs.current[0]?.focus()
-      }, 50)
+      setPassword('')
+      setShowPassword(false)
+      setTimeout(() => inputRef.current?.focus(), 50)
     }
   }, [isOpen])
 
   if (!isOpen) return null
 
-  const handleChange = (index, value) => {
-    if (!/^\d*$/.test(value)) return
-    const next = value.slice(-1)
-    const newDigits = [...digits]
-    newDigits[index] = next
-    setDigits(newDigits)
-    setError('')
-
-    if (next && index < 5) {
-      inputRefs.current[index + 1]?.focus()
-    }
-  }
-
-  const handleKeyDown = (index, e) => {
-    if (e.key === 'Backspace' && !digits[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus()
-    }
-    if (e.key === 'Enter') {
-      handleSubmit()
-    }
-  }
-
-  const handleSubmit = () => {
-    const code = digits.join('')
-    if (code.length !== 6) {
-      setError('Please enter all 6 digits.')
-      return
-    }
-    if (code !== expectedCode) {
-      setError('Invalid code. Please try again.')
-      return
-    }
-    onConfirm(code)
-    setDigits(['', '', '', '', '', ''])
+  const handleSubmit = (e) => {
+    e?.preventDefault()
+    if (!password) return
+    onConfirm(password)
   }
 
   const handleClose = () => {
-    setDigits(['', '', '', '', '', ''])
-    setError('')
+    setPassword('')
     onClose()
   }
 
@@ -101,20 +82,17 @@ const PinModal = ({ isOpen, onClose, onConfirm, title = 'Manager Authorization',
           line-height: 1.5;
           margin: 0 0 1.5rem;
         }
-        .pin-modal__inputs {
-          display: flex;
-          justify-content: center;
-          gap: 0.5rem;
+        .pin-modal__field {
+          position: relative;
           margin-bottom: 1rem;
         }
         .pin-modal__input {
-          width: 44px;
-          height: 56px;
+          width: 100%;
+          box-sizing: border-box;
+          padding: 0.75rem 2.75rem 0.75rem 1rem;
           border: 2px solid var(--border, rgba(0,0,0,0.06));
           border-radius: var(--radius-sm, 12px);
-          text-align: center;
-          font-size: 1.5rem;
-          font-weight: 700;
+          font-size: 1rem;
           color: var(--teal, #0b3c3f);
           outline: none;
           transition: border-color 0.2s, box-shadow 0.2s;
@@ -123,6 +101,18 @@ const PinModal = ({ isOpen, onClose, onConfirm, title = 'Manager Authorization',
         .pin-modal__input:focus {
           border-color: var(--gold, #c9a96e);
           box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.2);
+        }
+        .pin-modal__toggle {
+          position: absolute;
+          right: 0.75rem;
+          top: 50%;
+          transform: translateY(-50%);
+          background: none;
+          border: none;
+          color: var(--text-light, #666666);
+          cursor: pointer;
+          font-size: 0.8rem;
+          font-weight: 700;
         }
         .pin-modal__error {
           color: #c62828;
@@ -145,9 +135,13 @@ const PinModal = ({ isOpen, onClose, onConfirm, title = 'Manager Authorization',
           font-family: inherit;
           transition: opacity 0.2s, transform 0.15s;
         }
-        .pin-modal__btn:hover {
+        .pin-modal__btn:hover:not(:disabled) {
           opacity: 0.92;
           transform: translateY(-1px);
+        }
+        .pin-modal__btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
         }
         .pin-modal__btn--primary {
           background: var(--gold, #c9a96e);
@@ -166,48 +160,40 @@ const PinModal = ({ isOpen, onClose, onConfirm, title = 'Manager Authorization',
           from { opacity: 0; transform: translateY(20px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        @media (max-width: 480px) {
-          .pin-modal__input {
-            width: 38px;
-            height: 48px;
-            font-size: 1.25rem;
-          }
-        }
       `}</style>
       <div className="pin-modal-overlay" onClick={handleClose}>
-        <div className="pin-modal" onClick={(e) => e.stopPropagation()}>
+        <form className="pin-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
           <svg className="pin-modal__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
           <h3 className="pin-modal__title">{title}</h3>
           <p className="pin-modal__text">{description}</p>
-          <div className="pin-modal__inputs">
-            {digits.map((digit, idx) => (
-              <input
-                key={idx}
-                ref={(el) => (inputRefs.current[idx] = el)}
-                className="pin-modal__input"
-                type="text"
-                inputMode="numeric"
-                maxLength={1}
-                value={digit}
-                onChange={(e) => handleChange(idx, e.target.value)}
-                onKeyDown={(e) => handleKeyDown(idx, e)}
-                aria-label={`PIN digit ${idx + 1}`}
-              />
-            ))}
+          <div className="pin-modal__field">
+            <input
+              ref={inputRef}
+              className="pin-modal__input"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Your account password"
+              aria-label="Account password"
+              autoComplete="current-password"
+            />
+            <button type="button" className="pin-modal__toggle" onClick={() => setShowPassword((v) => !v)}>
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
           </div>
           <div className="pin-modal__error">{error || ''}</div>
           <div className="pin-modal__actions">
-            <button className="pin-modal__btn pin-modal__btn--primary" onClick={handleSubmit}>
-              Confirm
+            <button type="submit" className="pin-modal__btn pin-modal__btn--primary" disabled={!password || submitting}>
+              {submitting ? 'Confirming…' : 'Confirm'}
             </button>
-            <button className="pin-modal__btn pin-modal__btn--secondary" onClick={handleClose}>
+            <button type="button" className="pin-modal__btn pin-modal__btn--secondary" onClick={handleClose} disabled={submitting}>
               Cancel
             </button>
           </div>
-        </div>
+        </form>
       </div>
     </>
   )

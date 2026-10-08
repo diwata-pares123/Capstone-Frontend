@@ -73,13 +73,14 @@ const SignUpPage = ({ onSwitchToLogin, onSwitchToLanding }) => {
     if (!validate()) return
 
     try {
+      // role_id removed — public signup is now locked to Pet Owner server-side
+      // regardless of what's sent, so sending it here would just be misleading.
       const response = await signupApi({
         email,
         password,
         name,
         contact_number: '',
         address: '',
-        role_id: 4,
       })
 
       if (response?.success) {

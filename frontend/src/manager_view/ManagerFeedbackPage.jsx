@@ -33,12 +33,17 @@ const StarRating = ({ stars }) => {
 
 const ManagerFeedbackPage = ({ token }) => {
   const [feedbacks, setFeedbacks] = useState(defaultFeedbacks)
+  // Distinguishes "the Manager role genuinely doesn't have access yet" from
+  // an ordinary network hiccup — a 403 was silently falling back to fake
+  // demo data before, making it look like real feedback when it wasn't.
+  const [accessDenied, setAccessDenied] = useState(false)
 
   useEffect(() => {
     if (!token) return
     getFeedback({ token })
       .then((res) => {
         if (res?.success) {
+          setAccessDenied(false)
           setFeedbacks(res.data.map((fb) => ({
             name: fb.owner_name,
             stars: fb.rating,
@@ -46,8 +51,11 @@ const ManagerFeedbackPage = ({ token }) => {
           })))
         }
       })
-      .catch(() => {
-        // Keep local demo values as fallback
+      .catch((err) => {
+        if (err?.status === 403) {
+          setAccessDenied(true)
+        }
+        // Any other error (network hiccup, etc.): keep local demo values as fallback
       })
   }, [token])
 
@@ -189,6 +197,14 @@ const ManagerFeedbackPage = ({ token }) => {
           <h2 className="feedback-page__title">Customer Feedback</h2>
           <p className="feedback-page__subtitle">Read what pawrents are saying about Pawsitive.</p>
         </div>
+
+        {accessDenied && (
+          <DashboardCard>
+            <div className="feedback-page__stat-label" style={{ fontSize: '0.95rem', color: 'var(--text)' }}>
+              The Manager role doesn't have access to real feedback data yet. The numbers and reviews below are placeholder demo content, not real customer feedback.
+            </div>
+          </DashboardCard>
+        )}
 
         <div className="feedback-page__stats">
           <DashboardCard>

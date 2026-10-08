@@ -15,7 +15,9 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isPinOpen, setIsPinOpen] = useState(false)
-  const [pendingAction, setPendingAction] = useState(null)
+  const [pendingAction, setPendingAction] = useState(null) // { type: 'add' | 'edit', payload }
+  const [authError, setAuthError] = useState('')
+  const [authSubmitting, setAuthSubmitting] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
   const [editStock, setEditStock] = useState('')
   const [editError, setEditError] = useState('')
@@ -60,16 +62,47 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
   const lowStockCount = inventory.filter((i) => getInventoryStatus(i) === 'Low Stock').length
   const outOfStockCount = inventory.filter((i) => getInventoryStatus(i) === 'Out of Stock').length
 
-  const requestPin = (action) => {
-    setPendingAction(() => action)
-    setIsPinOpen(true)
+  const handleAuthClose = () => {
+    setIsPinOpen(false)
+    setPendingAction(null)
+    setAuthError('')
   }
 
-  const handlePinConfirm = (code) => {
-    if (code === '123456') {
-      if (pendingAction) pendingAction()
-      setPendingAction(null)
-      setIsPinOpen(false)
+  // The password now travels WITH the real register/restock call (verified
+  // server-side), rather than being a separate local check before opening
+  // the form — this way the real action can never be called without it,
+  // not just when going through this UI.
+  const handlePasswordConfirm = async (password) => {
+    if (!pendingAction) return
+    setAuthSubmitting(true)
+    setAuthError('')
+    try {
+      if (pendingAction.type === 'add') {
+        const response = await registerProduct({ token, confirm_password: password, ...pendingAction.payload })
+        if (response?.success) {
+          if (onRefresh) onRefresh()
+          handleAuthClose()
+          setIsAddOpen(false)
+        } else {
+          setAuthError(response?.message || 'Could not confirm. Please try again.')
+        }
+      } else if (pendingAction.type === 'edit') {
+        const response = await restockItem({ token, confirm_password: password, ...pendingAction.payload })
+        if (response?.success) {
+          if (onRefresh) onRefresh()
+          handleAuthClose()
+          setIsEditOpen(false)
+          setEditingItem(null)
+          setEditStock('')
+          setEditError('')
+        } else {
+          setAuthError(response?.message || 'Could not confirm. Please try again.')
+        }
+      }
+    } catch (err) {
+      setAuthError(err?.message || 'Incorrect password. Please try again.')
+    } finally {
+      setAuthSubmitting(false)
     }
   }
 
@@ -87,7 +120,7 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
 
   const handleOpenAdd = () => {
     resetForm()
-    requestPin(() => setIsAddOpen(true))
+    setIsAddOpen(true)
   }
 
   const handleCloseAdd = () => {
@@ -122,46 +155,39 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
     }
 
     if (token) {
-      try {
-        const response = await registerProduct({
-          token,
+      // Real mutation needs the account password confirmed server-side —
+      // queue it and open the password modal instead of calling the API here.
+      setPendingAction({
+        type: 'add',
+        payload: {
           barcode: form.barcode.trim(),
           item_name: form.name.trim(),
           category: form.category,
           stock_quantity: Math.max(0, stockNum),
           reorder_level: Math.max(0, thresholdNum),
           unit_price: 0,
-        })
-        if (response?.success) {
-          if (onRefresh) onRefresh()
-        } else {
-          setFormError('Failed to register product.')
-          return
-        }
-      } catch (err) {
-        setFormError(err.message || 'Failed to register product.')
-        return
-      }
-    } else {
-      onAddItem({
-        name: form.name.trim(),
-        category: form.category,
-        stock: Math.max(0, stockNum),
-        unit: form.unit.trim(),
-        lowStockThreshold: Math.max(0, thresholdNum),
-        barcode: form.barcode.trim(),
+        },
       })
+      setAuthError('')
+      setIsPinOpen(true)
+      return
     }
+    onAddItem({
+      name: form.name.trim(),
+      category: form.category,
+      stock: Math.max(0, stockNum),
+      unit: form.unit.trim(),
+      lowStockThreshold: Math.max(0, thresholdNum),
+      barcode: form.barcode.trim(),
+    })
     setIsAddOpen(false)
   }
 
   const handleOpenEdit = (item) => {
-    requestPin(() => {
-      setEditingItem(item)
-      setEditStock(item.stock)
-      setEditError('')
-      setIsEditOpen(true)
-    })
+    setEditingItem(item)
+    setEditStock(item.stock)
+    setEditError('')
+    setIsEditOpen(true)
   }
 
   const handleCloseEdit = () => {
@@ -184,23 +210,13 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
     const delta = newStock - editingItem.stock
 
     if (token && delta > 0) {
-      try {
-        const response = await restockItem({
-          token,
-          item_id: editingItem.id,
-          quantity_added: delta,
-        })
-        if (response?.success) {
-          if (onRefresh) onRefresh()
-        } else {
-          setEditError('Failed to restock item.')
-          return
-        }
-      } catch (err) {
-        setEditError(err.message || 'Failed to restock item.')
-        return
-      }
-    } else if (delta !== 0) {
+      setPendingAction({ type: 'edit', payload: { item_id: editingItem.id, quantity_added: delta } })
+      setAuthError('')
+      setIsPinOpen(true)
+      return
+    }
+
+    if (delta !== 0) {
       onAdjustStock(editingItem.id, delta)
     }
 
@@ -547,11 +563,12 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
 
       <PinModal
         isOpen={isPinOpen}
-        onClose={() => setIsPinOpen(false)}
-        onConfirm={handlePinConfirm}
-        title="Manager Authorization"
-        description="Enter the 6-digit code to confirm this inventory change."
-        expectedCode="123456"
+        onClose={handleAuthClose}
+        onConfirm={handlePasswordConfirm}
+        title="Confirm Your Password"
+        description="Re-enter your account password to confirm this inventory change."
+        error={authError}
+        submitting={authSubmitting}
       />
     </>
   )

@@ -20,6 +20,7 @@ export async function registerProduct({
   stock_quantity,
   reorder_level,
   unit_price,
+  confirm_password,
 }) {
   return apiClient('inventory', {
     method: 'POST',
@@ -31,15 +32,16 @@ export async function registerProduct({
       stock_quantity,
       reorder_level,
       unit_price,
+      confirm_password,
     },
   });
 }
 
-export async function restockItem({ token, item_id, quantity_added }) {
+export async function restockItem({ token, item_id, quantity_added, confirm_password }) {
   return apiClient('inventory/restock', {
     method: 'POST',
     token,
-    body: { item_id, quantity_added },
+    body: { item_id, quantity_added, confirm_password },
   });
 }
 

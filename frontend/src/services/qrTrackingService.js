@@ -22,6 +22,19 @@ export async function listMyPets({ token }) {
   });
 }
 
+// Staff-only: list pets across every owner, with owner name/contact.
+export async function listAllPets({ token, search, page, page_size }) {
+  const query = {};
+  if (search) query.search = search;
+  if (page) query.page = page;
+  if (page_size) query.page_size = page_size;
+  return apiClient('qr-tracking/core/pets/all', {
+    method: 'GET',
+    token,
+    query: Object.keys(query).length ? query : undefined,
+  });
+}
+
 // Dedicated QR Generation request
 export async function generateQrCode({ token, pet_id }) {
   return apiClient('tracking/generate', {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { PawPrint } from 'lucide-react'
-import { usePromotions } from '../hooks/usePromotions.js'
+import { defaultPromotions } from '../hooks/usePromotions.js'
+import { listPromotions } from '../services/promotionsService.js'
 import { useFeedbacks } from '../hooks/useFeedbacks.js'
 import Lightbox from '../components/Lightbox'
 
@@ -44,7 +45,17 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
 
   const avatarInitials = (name) => name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
 
-  const [promotions] = usePromotions()
+  // Public, no auth needed — real promotions list. Falls back to the old
+  // local defaults only while loading or if the fetch fails, so the carousel
+  // never renders against an empty array.
+  const [promotions, setPromotions] = useState(defaultPromotions)
+  useEffect(() => {
+    listPromotions()
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data) && res.data.length > 0) setPromotions(res.data)
+      })
+      .catch(() => {})
+  }, [])
 
   const promoServiceViewMap = { daycare: 'pawtect' }
   const goToPromoTarget = (promo) => {

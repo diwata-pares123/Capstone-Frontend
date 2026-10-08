@@ -17,10 +17,13 @@ import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
 import { SprayCan } from 'lucide-react'
-import { demoAccounts } from '../utils/accounts.js'
 import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
 import { getCatalog } from '../services/inventoryService.js'
+import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
+import { listBookings } from '../services/bookingService.js'
+import { getExecutiveStats } from '../services/dashboardService.js'
+import { listAllPets } from '../services/qrTrackingService.js'
 
 const MANAGER_TAB_ICONS = {
   Dashboard: (
@@ -90,12 +93,13 @@ const MANAGER_TAB_ICONS = {
 const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateProfile }) => {
   const [activeAlerts] = useState(alerts)
   const [activeTab, setActiveTab] = useState('Dashboard')
-  const [accounts, setAccounts] = useState(demoAccounts)
-  const [pets] = useState(demoPets)
+  const [pets, setPets] = useState(demoPets)
   const [selectedPet, setSelectedPet] = useState(null)
   const [selectedStaff, setSelectedStaff] = useState(null)
   const [schedulePage, setSchedulePage] = useState(1)
   const [apiInventory, setApiInventory] = useState(null)
+  const [apiSchedule, setApiSchedule] = useState(null)
+  const [apiActivePets, setApiActivePets] = useState(null)
 
   const refreshInventory = () => {
     if (!token) return
@@ -117,6 +121,73 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
       })
       .catch(() => {})
   }
+
+  // Dashboard's Alerts card needs real inventory too, not just the Inventory
+  // tab — fetch once on mount regardless of which tab is active.
+  useEffect(() => {
+    refreshInventory()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
+  useEffect(() => {
+    if (!token) return
+    listBookings({ token, date: new Date().toISOString().slice(0, 10) })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.bookings)) {
+          setApiSchedule(res.bookings.map((b) => ({
+            time: b.appointment_time,
+            service: b.service_type,
+            pet: b.pet_name || b.pet_id,
+            customer: b.owner_name || 'Customer',
+            staff: b.assigned_staff_name || 'Unassigned',
+            status: b.status === 'cancelled' ? 'Cancelled' : 'Upcoming',
+          })))
+        }
+      })
+      .catch(() => {})
+  }, [token])
+
+  useEffect(() => {
+    if (!token) return
+    const now = new Date()
+    getExecutiveStats({ token, month: String(now.getMonth() + 1).padStart(2, '0'), year: String(now.getFullYear()) })
+      .then((res) => {
+        if (res?.success) setApiActivePets(res.overview?.total_active_pets_today ?? null)
+      })
+      .catch(() => {})
+  }, [token])
+
+  useEffect(() => {
+    if (!token) return
+    listAllPets({ token, page_size: 2000 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setPets(res.data.map((p) => ({
+            id: p.pet_id,
+            name: p.name,
+            breed: p.breed || '',
+            type: p.species || '',
+            sex: p.sex || '',
+            age: p.age,
+            weight: p.weight_kg,
+            image: p.photo_url || '',
+            birthdate: p.birthdate || '',
+            vaccinationRecords: p.vaccination_status || '',
+            socialPreference: p.social_preference || '',
+            dietaryRestrictions: p.dietary_restrictions || '',
+            allergies: p.allergies || '',
+            medications: p.medications || '',
+            disability: '', // no real backend field for this
+            temperament: p.temperament || '',
+            triggers: p.triggers || '',
+            compatibility: p.compatibility || '',
+            ownerName: p.owner_name || '',
+            contactNo: p.owner_contact_number || '',
+          })))
+        }
+      })
+      .catch(() => {})
+  }, [token])
 
   useEffect(() => {
     if (!token || activeTab !== 'Inventory') return
@@ -142,14 +213,6 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
     return () => { cancelled = true }
   }, [token, activeTab])
 
-  const handleAddAccount = (account) => {
-    setAccounts((prev) => [...prev, account])
-  }
-
-  const handleDeleteAccount = (email) => {
-    setAccounts((prev) => prev.filter((acc) => acc.email !== email))
-  }
-
   const navItems = [
     { label: 'Dashboard', icon: MANAGER_TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
     { label: 'Inventory', icon: MANAGER_TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
@@ -169,18 +232,31 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
       ? 'Staff'
       : activeTab
 
-  const todayBookings = bookings.length
-  const activePets = bookings.filter((b) => b.status === 'Checked In').length
+  // Staff on Duty and Today's Revenue have no real backend source yet (no
+  // staff-listing endpoint, no daily-granularity revenue field) — flagged
+  // separately, still local until that exists.
+  const scheduleSource = apiSchedule || bookings
+  const todayBookings = apiSchedule ? apiSchedule.length : bookings.length
+  const activePets = apiActivePets ?? bookings.filter((b) => b.status === 'Checked In').length
   const activeStaff = staff.filter((s) => s.status === 'Active').length
   const todayRevenue = bookings.length * 1250
 
   const bookingsPerPage = 10
-  const totalSchedulePages = Math.max(1, Math.ceil(bookings.length / bookingsPerPage))
+  const totalSchedulePages = Math.max(1, Math.ceil(scheduleSource.length / bookingsPerPage))
   const clampedSchedulePage = Math.min(schedulePage, totalSchedulePages)
-  const paginatedBookings = bookings.slice(
+  const paginatedBookings = scheduleSource.slice(
     (clampedSchedulePage - 1) * bookingsPerPage,
     clampedSchedulePage * bookingsPerPage
   )
+
+  const realLowStock = apiInventory ? getLowStockItems(apiInventory) : null
+  const realOutOfStock = apiInventory ? getOutOfStockItems(apiInventory) : null
+  const displayAlerts = apiInventory
+    ? [
+        ...realOutOfStock.map((i) => ({ id: `out-${i.id}`, type: 'critical', title: 'Out of stock', detail: i.name })),
+        ...realLowStock.map((i) => ({ id: `low-${i.id}`, type: 'warning', title: 'Low stock', detail: `${i.name} (${i.stock} left)` })),
+      ]
+    : activeAlerts
 
   return (
     <SidebarLayout
@@ -300,7 +376,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
 
             <div>
               <DashboardCard title="Alerts">
-                {activeAlerts.map((alert) => (
+                {displayAlerts.map((alert) => (
                   <div key={alert.id} className="manager-alert">
                     <div
                       className="manager-alert__icon"
@@ -373,10 +449,8 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
 
       {activeTab === 'Accounts' && (
         <ManagerAccountsPage
-          accounts={accounts}
-          onAddAccount={handleAddAccount}
-          onDeleteAccount={handleDeleteAccount}
-          managerEmail="manager@gmail.com"
+          token={token}
+          currentUserEmail={userEmail}
         />
       )}
 
@@ -430,11 +504,11 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
 
       {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
 
-      {activeTab === 'Promotions' && <ManagerPromotionsPage />}
+      {activeTab === 'Promotions' && <ManagerPromotionsPage token={token} />}
 
       {activeTab === 'Feedback' && <ManagerFeedbackPage token={token} />}
 
-      {activeTab === 'Audit Trail' && <AuditTrailPage canClear />}
+      {activeTab === 'Audit Trail' && <AuditTrailPage canClear token={token} />}
 
       {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
     </SidebarLayout>

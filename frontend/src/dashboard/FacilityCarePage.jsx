@@ -9,6 +9,7 @@ import {
 } from '../utils/facilityCareStore.js'
 import { listCareTasks, createCareTask, updateCareTask, deleteCareTask as deleteCareTaskApi, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import ConfirmModal from '../components/ConfirmModal.jsx'
 
 const TYPE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent }
 
@@ -79,7 +80,18 @@ const TaskForm = ({ initial, onCancel, onSave }) => {
                   type="button"
                   className={`fc-type-opt ${task.type === key ? 'active' : ''}`}
                   style={{ '--c': t.color, '--bg': t.bg }}
-                  onClick={() => set('type', key)}
+                  onClick={() => {
+                    // Preset, not forced — picking Aircon Cleaning suggests
+                    // "Aircon Technician" as a sensible default assignee
+                    // since that's the typical outside-vendor case, but the
+                    // Assigned To dropdown right below stays fully editable.
+                    // Switching back away from Aircon resets it too, since
+                    // "Aircon Technician" isn't a real option for the others.
+                    setTask((prev) => {
+                      if (key === 'aircon') return { ...prev, type: key, assignee: 'Aircon Technician' }
+                      return { ...prev, type: key, assignee: prev.assignee === 'Aircon Technician' ? ASSIGNEES[0] : prev.assignee }
+                    })
+                  }}
                 >
                   <Icon size={16} /> {t.label}
                 </button>
@@ -103,7 +115,11 @@ const TaskForm = ({ initial, onCancel, onSave }) => {
           <label className="fc-field">
             <span className="fc-label">Assigned to</span>
             <select className="fc-input" value={task.assignee} onChange={(e) => set('assignee', e.target.value)}>
-              {[...new Set([...ASSIGNEES, task.assignee])].map((a) => <option key={a}>{a}</option>)}
+              {/* "Aircon Technician" only makes sense for an aircon task — keep it
+                  out of the list for Sanitation/Disinfection. Still included if an
+                  existing task already has it assigned, so editing one never
+                  silently drops its current value from the dropdown. */}
+              {[...new Set([...ASSIGNEES.filter((a) => a !== 'Aircon Technician' || task.type === 'aircon'), task.assignee])].map((a) => <option key={a}>{a}</option>)}
             </select>
           </label>
         </div>
@@ -186,6 +202,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   const [mineOnly, setMineOnly] = useState(false)
   const [editing, setEditing] = useState(null) // task object, or {} for new
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const [pendingDone, setPendingDone] = useState(null) // { task, iso }
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
   const weekEnd = days[6]
@@ -237,6 +254,10 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   const todayAll = tasks.filter((t) => occursOn(t, today))
   const todayDone = todayAll.filter((t) => careDoneEntry(doneMap, t.id, todayISO)).length
   const overdue = todayAll.filter((t) => !careDoneEntry(doneMap, t.id, todayISO) && minutesOf(t.time) < nowMin).length
+  // Specifically the next outside aircon-technician visit, not just any
+  // aircon-type task — in-house staff aircon tasks already show on the
+  // daily schedule below, this card is for the thing that needs advance
+  // coordination with an outside vendor.
   const nextAircon = tasks
     .filter((t) => t.type === 'aircon' && t.assignee === 'Aircon Technician')
     .map((t) => ({ task: t, date: nextOccurrence(t, today) }))
@@ -258,8 +279,16 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
     })
     setCareCompletion({ token, task_id: task.id, date: iso, done: next })
       .then((res) => {
-        if (!res?.success) { refetchCompletions(); return }
-        audit(isDone ? 'Unmarked facility task' : 'Completed facility task', `${task.title} — ${task.area} (${iso})`)
+        // Always refetch, success or not — the backend resolves `by` to a
+        // generic label (confirmed live: "Staff Member"), not the real
+        // staff member's name, so the optimistic update above is only a
+        // placeholder. Without this, a just-clicked row would keep showing
+        // the logged-in user's real name forever while every other row
+        // correctly shows the backend's generic one.
+        refetchCompletions()
+        if (res?.success) {
+          audit(isDone ? 'Unmarked facility task' : 'Completed facility task', `${task.title} — ${task.area} (${iso})`)
+        }
       })
       .catch(() => refetchCompletions())
   }
@@ -355,6 +384,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .2rem; font-size: .74rem; color: var(--text-light); }
         .fc-meta span { display: inline-flex; align-items: center; gap: .25rem; }
         .fc-meta .mine { color: var(--teal); font-weight: 700; }
+        .fc-external-badge { display: inline-flex; align-items: center; font-size: .66rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: #9a6b00; background: rgba(201,169,110,.18); border-radius: 999px; padding: .12rem .5rem; }
         .fc-notes { margin: .25rem 0 0; font-size: .74rem; color: var(--text-muted); }
         .fc-done-btn { display: inline-flex; align-items: center; gap: .3rem; border: 1.5px solid var(--border); background: var(--white); color: var(--text-light); border-radius: 999px; padding: .32rem .75rem; font: inherit; font-size: .74rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
         .fc-done-btn:hover { border-color: #2e7d32; color: #2e7d32; }
@@ -410,7 +440,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
           <div className="fc-stat-icon" style={{ background: CARE_TYPES.aircon.bg, color: CARE_TYPES.aircon.color }}><AirVent size={22} /></div>
           <div>
             <strong>{nextAircon ? nextAircon.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</strong>
-            <span>{nextAircon ? `Next aircon general cleaning · ${nextAircon.task.area}` : 'No aircon cleaning scheduled'}</span>
+            <span>{nextAircon ? `Next technician visit · ${nextAircon.task.area}` : 'No technician visit scheduled'}</span>
           </div>
         </div>
       </div>
@@ -473,6 +503,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
                           <span><MapPin size={12} />{t.area}</span>
                           <span className={myAssignee && isMine(t) ? 'mine' : ''}><UserRound size={12} />{t.assignee}{myAssignee && isMine(t) ? ' (you)' : ''}</span>
                           <span style={{ color: type.color, fontWeight: 700 }}>{type.label}</span>
+                          {t.assignee === 'Aircon Technician' && <span className="fc-external-badge">External</span>}
                         </div>
                         {t.notes && <p className="fc-notes">{t.notes}</p>}
                       </div>
@@ -483,7 +514,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
                         className={`fc-done-btn ${done ? 'done' : ''}`}
                         disabled={isFuture}
                         title={isFuture ? 'Can be marked on the day' : undefined}
-                        onClick={() => toggleDone(t, iso)}
+                        onClick={() => setPendingDone({ task: t, iso })}
                       >
                         <Check size={13} strokeWidth={3} /> {done ? 'Done' : late ? 'Mark done (late)' : 'Mark done'}
                       </button>
@@ -526,7 +557,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
                       <td>{t.area}</td>
                       <td>{describeFrequency(t)}</td>
                       <td style={{ whiteSpace: 'nowrap' }}><Clock size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />{formatClock(t.time)}</td>
-                      <td>{t.assignee}</td>
+                      <td>{t.assignee}{t.assignee === 'Aircon Technician' && <span className="fc-external-badge" style={{ marginLeft: 6 }}>External</span>}</td>
                       <td>
                         <div className="fc-row-actions">
                           {confirmDelete === t.id ? (
@@ -553,6 +584,20 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
       )}
 
       {editing && <TaskForm initial={editing} onCancel={() => setEditing(null)} onSave={handleSave} />}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingDone)}
+        onClose={() => setPendingDone(null)}
+        title={pendingDone && careDoneEntry(doneMap, pendingDone.task.id, pendingDone.iso) ? 'Unmark Task' : 'Mark Task Done'}
+        message={pendingDone ? `${careDoneEntry(doneMap, pendingDone.task.id, pendingDone.iso) ? 'Unmark' : 'Mark'} "${pendingDone.task.title}" (${pendingDone.task.area}) as done for ${pendingDone.iso}?` : ''}
+        confirmText={pendingDone && careDoneEntry(doneMap, pendingDone.task.id, pendingDone.iso) ? 'Unmark' : 'Mark Done'}
+        onConfirm={() => {
+          if (!pendingDone) return
+          const { task, iso } = pendingDone
+          setPendingDone(null)
+          toggleDone(task, iso)
+        }}
+      />
     </div>
   )
 }

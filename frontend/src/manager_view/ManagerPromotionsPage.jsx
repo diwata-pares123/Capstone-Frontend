@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react'
-import { usePromotions } from '../hooks/usePromotions.js'
+import { useState, useRef, useEffect } from 'react'
+import { listPromotions, createPromotion, updatePromotion, deletePromotion as deletePromotionApi } from '../services/promotionsService.js'
 
 const serviceOptions = [
   { key: 'pawlor', label: 'Pet Grooming' },
@@ -19,8 +19,18 @@ const emptyPromotion = {
   services: [],
 }
 
-const ManagerPromotionsPage = () => {
-  const [promotions, setPromotions] = usePromotions()
+const ManagerPromotionsPage = ({ token }) => {
+  const [promotions, setPromotions] = useState([])
+  const [pageError, setPageError] = useState('')
+
+  const refetchPromotions = () => {
+    listPromotions()
+      .then((res) => { if (res?.success) setPromotions(res.data) })
+      .catch(() => {})
+  }
+  useEffect(() => {
+    refetchPromotions()
+  }, [])
 
   const [showModal, setShowModal] = useState(false)
   const [modalMode, setModalMode] = useState('add')
@@ -70,7 +80,7 @@ const ManagerPromotionsPage = () => {
   }
 
   const savePromotion = () => {
-    if (formData.heading.trim() === '' || formData.text.trim() === '') return
+    if (!token || formData.heading.trim() === '' || formData.text.trim() === '') return
     setConfirm({
       type: 'save',
       title: modalMode === 'add' ? 'Add promotion?' : 'Save changes?',
@@ -78,22 +88,35 @@ const ManagerPromotionsPage = () => {
         ? 'Are you sure you want to add this promotion?'
         : 'Are you sure you want to save these changes?',
       onConfirm: () => {
-        if (modalMode === 'add') {
-          setPromotions((prev) => [...prev, { ...formData }])
-        } else {
-          setPromotions((prev) =>
-            prev.map((item, idx) => (idx === editIndex ? { ...formData } : item))
-          )
-        }
-        setShowModal(false)
-        setFormData({ ...emptyPromotion })
+        const request = modalMode === 'add'
+          ? createPromotion({ token, ...formData })
+          : updatePromotion({ token, promotion_id: promotions[editIndex]?.promotion_id, ...formData })
+        request
+          .then((res) => {
+            if (!res?.success) {
+              setPageError(res?.message || 'Could not save this promotion. Please try again.')
+              return
+            }
+            refetchPromotions()
+            setShowModal(false)
+            setFormData({ ...emptyPromotion })
+          })
+          .catch((err) => setPageError(err?.message || 'Could not save this promotion. Please try again.'))
         setConfirm(null)
       },
     })
   }
 
   const deletePromotion = (index) => {
-    setPromotions((prev) => prev.filter((_, idx) => idx !== index))
+    if (!token) return
+    const promotion_id = promotions[index]?.promotion_id
+    if (!promotion_id) return
+    deletePromotionApi({ token, promotion_id })
+      .then((res) => {
+        if (res?.success) refetchPromotions()
+        else setPageError(res?.message || 'Could not delete this promotion. Please try again.')
+      })
+      .catch((err) => setPageError(err?.message || 'Could not delete this promotion. Please try again.'))
   }
 
   return (
@@ -397,6 +420,7 @@ const ManagerPromotionsPage = () => {
           <h2 className="promo-page__title">Latest Promotions</h2>
           <button className="promo-page__add" onClick={openAddModal}>+ Add promotion</button>
         </div>
+        {pageError && <p style={{ color: '#c62828', fontSize: '0.9rem', margin: 0 }}>{pageError}</p>}
 
         <div className="promo-grid">
           {promotions.map((promo, idx) => (

@@ -3,11 +3,50 @@ import DashboardCard from './DashboardCard.jsx'
 import DashboardTable from './DashboardTable.jsx'
 import MetricCard from './MetricCard.jsx'
 import { AUDIT_ROLES, getAuditTrail, clearAuditTrail, subscribeAuditTrail } from '../utils/auditLog.js'
+import { listAuditLog } from '../services/auditLogService.js'
+
+const STATUS_BADGE = {
+  success: { bg: 'rgba(40,167,69,0.13)', color: '#28a745', label: 'Success' },
+  failed: { bg: 'rgba(198,40,40,0.1)', color: '#c62828', label: 'Failed' },
+}
 
 const ROLE_BADGE = {
   frontdesk: { bg: 'rgba(21,101,192,0.1)', color: '#1565c0', label: 'Front Desk' },
   pet_attendant: { bg: 'rgba(230,168,23,0.15)', color: '#b8860b', label: 'Pet Attendant' },
   pet_groomer: { bg: 'rgba(40,167,69,0.13)', color: '#28a745', label: 'Pet Groomer' },
+}
+
+// Endpoint path -> human module label, for the real backend log (which only
+// carries raw endpoint/method, not a human description).
+const MODULE_RULES = [
+  [/^\/inventory/, 'Inventory'],
+  [/^\/auth\/accounts/, 'Accounts'],
+  [/^\/auth/, 'Account'],
+  [/^\/promotions/, 'Promotions'],
+  [/^\/facility/, 'Facility Care'],
+  [/^\/feedback/, 'Feedback'],
+  [/^\/booking/, 'Bookings'],
+  [/^\/(qr-)?tracking/, 'Pet Tracking'],
+  [/^\/dashboard/, 'Dashboard'],
+]
+
+const moduleFor = (endpoint) => {
+  const path = (endpoint || '').replace(/^\/api/, '')
+  const match = MODULE_RULES.find(([re]) => re.test(path))
+  if (match) return match[1]
+  const first = path.split('/').filter(Boolean)[0]
+  return first ? first[0].toUpperCase() + first.slice(1) : 'Other'
+}
+
+const METHOD_VERB = { POST: 'Created', PATCH: 'Updated', PUT: 'Updated', DELETE: 'Deleted' }
+
+const actionFor = (entry) => {
+  const path = (entry.endpoint || '').replace(/^\/api/, '')
+  if (/\/deactivate$/.test(path)) return 'Deactivated account'
+  if (/\/reactivate$/.test(path)) return 'Reactivated account'
+  if (/\/restock$/.test(path)) return 'Restocked inventory'
+  const verb = METHOD_VERB[entry.method] || entry.method
+  return `${verb} — ${moduleFor(entry.endpoint)}`
 }
 
 const formatTimestamp = (iso) => {
@@ -23,38 +62,60 @@ const isSameDay = (iso, ref) => {
   return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth() && d.getDate() === ref.getDate()
 }
 
-// Audit trail of every transaction/activity logged by the Front Desk,
-// Pet Attendant, and Pet Groomer views. Shared by the Manager view (full
-// control, including clearing the log) and the Front Desk view (view-only).
-const AuditTrailPage = ({ canClear = true }) => {
+// Real audit trail for Business Owner / Manager (GET /audit-log, every
+// mutating request across every role). Other roles (e.g. Front Desk) aren't
+// granted that endpoint server-side, so they keep the existing local,
+// browser-only log of their own actions — same as before this wiring.
+const AuditTrailPage = ({ canClear = true, token }) => {
   const [entries, setEntries] = useState(() => getAuditTrail())
+  const [isReal, setIsReal] = useState(false)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('all') // all | today | week
   const [page, setPage] = useState(1)
 
   useEffect(() => {
+    if (!token) return
+    listAuditLog({ token, page_size: 500 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setEntries(res.data)
+          setIsReal(true)
+        }
+      })
+      .catch(() => {})
+  }, [token])
+
+  useEffect(() => {
+    if (isReal) return
     const unsubscribe = subscribeAuditTrail(() => setEntries(getAuditTrail()))
     return unsubscribe
-  }, [])
+  }, [isReal])
 
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim()
     const now = new Date()
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
     return entries.filter((e) => {
+      const action = isReal ? actionFor(e) : e.action
+      const module = isReal ? moduleFor(e.endpoint) : e.module
+      const details = isReal ? e.endpoint : e.details
       const matchesTerm = !term
         || e.actor.toLowerCase().includes(term)
-        || e.action.toLowerCase().includes(term)
-        || e.details.toLowerCase().includes(term)
-        || e.module.toLowerCase().includes(term)
-      const matchesRole = !roleFilter || e.role === roleFilter
+        || action.toLowerCase().includes(term)
+        || (details || '').toLowerCase().includes(term)
+        || module.toLowerCase().includes(term)
+      const matchesStatus = !isReal || !statusFilter
+        || (statusFilter === 'success' && e.success)
+        || (statusFilter === 'failed' && !e.success)
+      const matchesRole = isReal || !roleFilter || e.role === roleFilter
       const matchesDate = dateFilter === 'all'
         || (dateFilter === 'today' && isSameDay(e.timestamp, now))
         || (dateFilter === 'week' && new Date(e.timestamp) >= weekAgo)
-      return matchesTerm && matchesRole && matchesDate
+      return matchesTerm && matchesStatus && matchesRole && matchesDate
     })
-  }, [entries, search, roleFilter, dateFilter])
+  }, [entries, search, statusFilter, roleFilter, dateFilter, isReal])
 
   const perPage = 10
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage))
@@ -62,6 +123,8 @@ const AuditTrailPage = ({ canClear = true }) => {
   const paginated = filtered.slice((clampedPage - 1) * perPage, clampedPage * perPage)
 
   const todayCount = entries.filter((e) => isSameDay(e.timestamp, new Date())).length
+  const successCount = entries.filter((e) => e.success).length
+  const failedCount = entries.filter((e) => !e.success).length
   const frontdeskCount = entries.filter((e) => e.role === 'frontdesk').length
   const groomingCount = entries.filter((e) => e.role === 'pet_attendant' || e.role === 'pet_groomer').length
 
@@ -113,16 +176,33 @@ const AuditTrailPage = ({ canClear = true }) => {
           value={todayCount}
           icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}
         />
-        <MetricCard
-          label="Front Desk Activities"
-          value={frontdeskCount}
-          icon={<><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1" /></>}
-        />
-        <MetricCard
-          label="Grooming/Attendant Activities"
-          value={groomingCount}
-          icon={<><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" /></>}
-        />
+        {isReal ? (
+          <>
+            <MetricCard
+              label="Successful"
+              value={successCount}
+              icon={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></>}
+            />
+            <MetricCard
+              label="Failed"
+              value={failedCount}
+              icon={<><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></>}
+            />
+          </>
+        ) : (
+          <>
+            <MetricCard
+              label="Front Desk Activities"
+              value={frontdeskCount}
+              icon={<><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1" /></>}
+            />
+            <MetricCard
+              label="Grooming/Attendant Activities"
+              value={groomingCount}
+              icon={<><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" /></>}
+            />
+          </>
+        )}
       </div>
 
       <DashboardCard title="Audit Trail">
@@ -134,16 +214,28 @@ const AuditTrailPage = ({ canClear = true }) => {
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
-          <select
-            className="audit-select"
-            value={roleFilter}
-            onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }}
-          >
-            <option value="">All views</option>
-            {Object.entries(AUDIT_ROLES).map(([key, label]) => (
-              <option key={key} value={key}>{label}</option>
-            ))}
-          </select>
+          {isReal ? (
+            <select
+              className="audit-select"
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }}
+            >
+              <option value="">All status</option>
+              <option value="success">Success</option>
+              <option value="failed">Failed</option>
+            </select>
+          ) : (
+            <select
+              className="audit-select"
+              value={roleFilter}
+              onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }}
+            >
+              <option value="">All views</option>
+              {Object.entries(AUDIT_ROLES).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+          )}
           <select
             className="audit-select"
             value={dateFilter}
@@ -153,7 +245,7 @@ const AuditTrailPage = ({ canClear = true }) => {
             <option value="today">Today</option>
             <option value="week">Last 7 days</option>
           </select>
-          {canClear && (
+          {canClear && !isReal && (
             <button className="audit-clear-btn" onClick={handleClear}>Clear Log</button>
           )}
         </div>
@@ -162,7 +254,9 @@ const AuditTrailPage = ({ canClear = true }) => {
           columns={['Timestamp', 'Staff', 'View', 'Module', 'Action', 'Details']}
           data={paginated}
           renderRow={(entry) => {
-            const badge = ROLE_BADGE[entry.role] || { bg: '#f5f5f5', color: '#333', label: entry.role }
+            const badge = isReal
+              ? (entry.success ? STATUS_BADGE.success : STATUS_BADGE.failed)
+              : (ROLE_BADGE[entry.role] || { bg: '#f5f5f5', color: '#333', label: entry.role })
             return (
               <>
                 <td className="audit-timestamp">{formatTimestamp(entry.timestamp)}</td>
@@ -172,9 +266,9 @@ const AuditTrailPage = ({ canClear = true }) => {
                     {badge.label}
                   </span>
                 </td>
-                <td className="audit-module">{entry.module}</td>
-                <td className="audit-action">{entry.action}</td>
-                <td className="audit-details">{entry.details}</td>
+                <td className="audit-module">{isReal ? moduleFor(entry.endpoint) : entry.module}</td>
+                <td className="audit-action">{isReal ? actionFor(entry) : entry.action}</td>
+                <td className="audit-details">{isReal ? entry.endpoint : entry.details}</td>
               </>
             )
           }}

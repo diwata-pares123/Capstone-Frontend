@@ -320,13 +320,17 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   // Covers the full week around whatever's on screen, regardless of
   // day-vs-week view mode, so completions are always ready without needing
   // to reorder this fetch around the later calMode/days computation.
-  useEffect(() => {
+  const refetchCareCompletions = () => {
     if (!token) return
     const rangeStart = startOfWeek(anchorDate)
     const rangeEnd = addDays(rangeStart, 6)
     listCareCompletions({ token, from: toISO(rangeStart), to: toISO(rangeEnd) })
       .then((res) => { if (res?.success) setCareDoneMap(completionsToMap(res.data)) })
       .catch(() => {})
+  }
+  useEffect(() => {
+    refetchCareCompletions()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, anchorDate])
   const [calMode, setCalMode] = useState('week')
   const openDay = (date) => {
@@ -401,14 +405,19 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
     })
     setCareCompletion({ token, task_id: task.id, date: iso, done: next })
       .then((res) => {
-        if (!res?.success) return
-        logAuditEvent({
-          role, actor, module: 'Facility Care',
-          action: isDone ? 'Unmarked facility task' : 'Completed facility task',
-          details: `${task.title} — ${task.area} (${iso})`,
-        })
+        // Always refetch — the backend resolves `by` to a generic label
+        // ("Staff Member"), not the real logged-in user's name, so the
+        // optimistic update above is only a placeholder until this corrects it.
+        refetchCareCompletions()
+        if (res?.success) {
+          logAuditEvent({
+            role, actor, module: 'Facility Care',
+            action: isDone ? 'Unmarked facility task' : 'Completed facility task',
+            details: `${task.title} — ${task.area} (${iso})`,
+          })
+        }
       })
-      .catch(() => {})
+      .catch(() => refetchCareCompletions())
   }
   const colTemplate = `64px ${dayLayouts
     .map((placed) => {
