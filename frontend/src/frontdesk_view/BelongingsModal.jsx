@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { BASKETS, COMMON_BELONGINGS, getBelongings } from '../utils/belongingsStore.js'
+import { BASKETS, COMMON_BELONGINGS } from '../utils/belongingsStore.js'
 
 // Front desk records where a pet's things are stored during check-in.
-const BelongingsModal = ({ booking, mode = 'checkin', takenBaskets = [], onCancel, onSave }) => {
-  const existing = getBelongings(booking.id)
+// `existing` (the real, already-fetched belongings record for this booking,
+// or null) is passed in by the parent rather than fetched here, since the
+// real backend call is async and this component stays simple/synchronous.
+const BelongingsModal = ({ booking, mode = 'checkin', existing = null, takenBaskets = [], onCancel, onSave }) => {
   const [basket, setBasket] = useState(existing?.basket || BASKETS.find((b) => !takenBaskets.includes(b)) || 'A')
   const [items, setItems] = useState(existing?.items || [])
   const [other, setOther] = useState('')
@@ -29,9 +31,10 @@ const BelongingsModal = ({ booking, mode = 'checkin', takenBaskets = [], onCance
 
   const submit = (e) => {
     e.preventDefault()
+    // recorded_by is set server-side from the authenticated user — don't send it.
     onSave(noBelongings
-      ? { basket: null, items: [], note: note.trim(), by: 'Front Desk' }
-      : { basket, items, note: note.trim(), by: 'Front Desk' })
+      ? { basket: null, items: [], note: note.trim() }
+      : { basket, items, note: note.trim() })
   }
 
   return (

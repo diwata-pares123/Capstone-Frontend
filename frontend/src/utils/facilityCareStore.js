@@ -1,11 +1,8 @@
 // Facility care schedule: disinfection, sanitation and aircon cleaning.
 // Front desk and manager add / edit / delete tasks; every staff view reads
-// them and can mark an occurrence done. Kept in localStorage until the
-// backend has an endpoint for it.
-
-const TASKS_KEY = 'facilityCareTasks'
-const DONE_KEY = 'facilityCareDone'
-const CHANGE_EVENT = 'facility-care-change'
+// them and can mark an occurrence done. Backed by the real /api/facility
+// endpoints — this file now only holds the shared constants and pure
+// date/recurrence helpers, plus the API<->local field-name mappers.
 
 export const CARE_TYPES = {
   disinfection: { label: 'Disinfection', color: '#7552c0', bg: '#f0ebfa' },
@@ -27,19 +24,6 @@ export const ROLE_ASSIGNEE = {
   pet_groomer: 'Pet Groomer',
   frontdesk: 'Front Desk',
 }
-
-const DEFAULT_TASKS = [
-  { id: 'fc-1',  type: 'disinfection', title: 'UV & ozone sterilization cycle', area: 'Pawtel Suites',            assignee: 'Pet Attendant', time: '15:30', frequency: 'daily', notes: 'Move pets to the play area before starting the cycle.' },
-  { id: 'fc-2',  type: 'disinfection', title: 'Disinfect grooming tables & tools', area: 'Grooming Room',          assignee: 'Pet Groomer',   time: '18:00', frequency: 'daily', notes: 'Clippers, combs, scissors and tub — use pet-safe disinfectant.' },
-  { id: 'fc-3',  type: 'disinfection', title: 'Sterilize feeding bowls',        area: 'Feeding Station',          assignee: 'Pet Attendant', time: '20:00', frequency: 'daily', notes: '' },
-  { id: 'fc-4',  type: 'sanitation',   title: 'Mop & sanitize floors',          area: 'Pawtect Play Area',        assignee: 'Pet Attendant', time: '07:00', frequency: 'daily', notes: 'Before daycare drop-offs start.' },
-  { id: 'fc-5',  type: 'sanitation',   title: 'Wipe down counters & chairs',    area: 'Reception & Waiting Area', assignee: 'Front Desk',    time: '08:00', frequency: 'daily', notes: '' },
-  { id: 'fc-6',  type: 'sanitation',   title: 'Deep clean kennels',             area: 'Kennels',                  assignee: 'Pet Attendant', time: '14:00', frequency: 'weekly', weekdays: [6], notes: 'Wash bedding, scrub walls and floor drains.' },
-  { id: 'fc-7',  type: 'sanitation',   title: 'Drain & scrub bathing tubs',     area: 'Grooming Room',            assignee: 'Pet Groomer',   time: '17:30', frequency: 'weekly', weekdays: [3, 6], notes: '' },
-  { id: 'fc-8',  type: 'aircon',       title: 'Wash aircon filters',            area: 'Pawtel Suites',            assignee: 'Pet Attendant', time: '09:00', frequency: 'weekly', weekdays: [1], notes: 'Let filters dry fully before putting them back.' },
-  { id: 'fc-9',  type: 'aircon',       title: 'General aircon cleaning',        area: 'Whole Facility',           assignee: 'Aircon Technician', time: '10:00', frequency: 'monthly', dayOfMonth: 15, everyMonths: 3, startDate: '2026-07-15', notes: 'Front desk to confirm the technician visit a day before.' },
-  { id: 'fc-10', type: 'aircon',       title: 'General aircon cleaning',        area: 'Grooming Room',            assignee: 'Aircon Technician', time: '10:00', frequency: 'monthly', dayOfMonth: 8, everyMonths: 1, startDate: '2026-01-08', notes: 'Hair build-up — needs monthly service.' },
-]
 
 /* ─── Date helpers ─── */
 export const toISO = (date) =>
@@ -103,54 +87,55 @@ export const nextOccurrence = (task, from = new Date()) => {
   return null
 }
 
-/* ─── Storage ─── */
-const read = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : fallback
-  } catch {
-    return fallback
+/* ─── API <-> local shape mapping ───
+   The real backend uses snake_case field names (day_of_month, every_months,
+   start_date, once_date) that don't match this file's existing camelCase
+   local shape (dayOfMonth, everyMonths, startDate, date for the "once"
+   case). Mapping at this boundary keeps every component/helper above
+   unchanged instead of threading two naming conventions through the UI. */
+export const taskFromApi = (t) => ({
+  id: t.task_id,
+  type: t.type,
+  title: t.title,
+  area: t.area,
+  assignee: t.assignee,
+  time: t.time,
+  frequency: t.frequency,
+  weekdays: t.weekdays || [],
+  dayOfMonth: t.day_of_month ?? undefined,
+  everyMonths: t.every_months ?? undefined,
+  startDate: t.start_date ?? undefined,
+  date: t.once_date ?? undefined,
+  notes: t.notes || '',
+})
+
+export const taskToApi = (t) => {
+  const body = {
+    type: t.type,
+    title: t.title,
+    area: t.area,
+    assignee: t.assignee,
+    time: t.time,
+    frequency: t.frequency,
+    notes: t.notes,
   }
-}
-
-const write = (key, value) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Storage unavailable — changes last until reload.
+  if (t.frequency === 'weekly') body.weekdays = t.weekdays
+  if (t.frequency === 'monthly') {
+    body.day_of_month = t.dayOfMonth
+    body.every_months = t.everyMonths
+    body.start_date = t.startDate
   }
-  window.dispatchEvent(new Event(CHANGE_EVENT))
+  if (t.frequency === 'once') body.once_date = t.date
+  return body
 }
 
-export const getCareTasks = () => read(TASKS_KEY, DEFAULT_TASKS)
-
-export const saveCareTask = (task) => {
-  const tasks = getCareTasks()
-  const exists = tasks.some((t) => t.id === task.id)
-  write(TASKS_KEY, exists ? tasks.map((t) => (t.id === task.id ? task : t)) : [...tasks, { ...task, id: `fc-${Date.now()}` }])
+// Completions come back from the API as a flat array ({task_id, date, by,
+// at}[]); converting to a `${task_id}@${date}` map here keeps the lookup
+// shape (and every call site) the same as when this was localStorage-backed.
+export const completionsToMap = (list) => {
+  const map = {}
+  for (const c of list || []) map[`${c.task_id}@${c.date}`] = { by: c.by, at: c.at }
+  return map
 }
 
-export const deleteCareTask = (id) => write(TASKS_KEY, getCareTasks().filter((t) => t.id !== id))
-
-const doneKey = (taskId, iso) => `${taskId}@${iso}`
-
-export const getCareDone = () => read(DONE_KEY, {})
-
-export const setCareDone = (taskId, iso, done, by) => {
-  const all = getCareDone()
-  if (done) all[doneKey(taskId, iso)] = { by, at: new Date().toISOString() }
-  else delete all[doneKey(taskId, iso)]
-  write(DONE_KEY, all)
-}
-
-export const careDoneEntry = (doneMap, taskId, iso) => doneMap[doneKey(taskId, iso)] || null
-
-export const subscribeCare = (callback) => {
-  const onStorage = (e) => { if (e.key === TASKS_KEY || e.key === DONE_KEY) callback() }
-  window.addEventListener(CHANGE_EVENT, callback)
-  window.addEventListener('storage', onStorage)
-  return () => {
-    window.removeEventListener(CHANGE_EVENT, callback)
-    window.removeEventListener('storage', onStorage)
-  }
-}
+export const careDoneEntry = (doneMap, taskId, iso) => doneMap[`${taskId}@${iso}`] || null

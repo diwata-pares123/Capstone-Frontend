@@ -340,7 +340,11 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
                   data={chartRevenue}
                   renderRow={(m, idx) => {
                     const prev = chartRevenue[idx - 1]
-                    const change = prev ? Math.round(((m.amount - prev.amount) / prev.amount) * 100) : null
+                    // prev.amount === 0 makes the percentage math produce
+                    // Infinity (0 → something) or NaN (0 → 0) — neither is a
+                    // meaningful "% change", so treat a zero-revenue prior
+                    // month the same as having no prior month at all.
+                    const change = prev && prev.amount > 0 ? Math.round(((m.amount - prev.amount) / prev.amount) * 100) : null
                     return (
                       <>
                         <td>{m.month}</td>

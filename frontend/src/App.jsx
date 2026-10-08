@@ -527,6 +527,7 @@ function App() {
         case 2: return 'frontdesk'
         case 3: return 'grommer_attendant'
         case 4: return 'pet_owner'
+        case 5: return 'manager'
         default: return 'landing'
       }
     }

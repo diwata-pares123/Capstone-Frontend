@@ -428,7 +428,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
         />
       )}
 
-      {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} />}
+      {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
 
       {activeTab === 'Promotions' && <ManagerPromotionsPage />}
 

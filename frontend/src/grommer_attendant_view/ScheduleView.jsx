@@ -7,11 +7,14 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { PetIcon, getPetTypeStyle } from '../utils/petIcons.jsx'
-import { getBelongings, subscribeBelongings } from '../utils/belongingsStore.js'
+import { getBelongings } from '../services/facilityService.js'
 import {
-  CARE_TYPES, careDoneEntry, describeFrequency, formatClock, getCareDone, getCareTasks, occursOn, setCareDone, subscribeCare,
+  CARE_TYPES, careDoneEntry, completionsToMap, describeFrequency, formatClock, occursOn, taskFromApi,
 } from '../utils/facilityCareStore.js'
+import { listCareTasks, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+
+const REAL_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const CARE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent }
 const CARE_MINUTES = 30
@@ -270,17 +273,21 @@ const DayStrip = ({ routine, done, showTicks = false }) => {
 }
 
 /* ─── Main view ─── */
-const ScheduleView = ({ isGroomer, userName }) => {
+const ScheduleView = ({ isGroomer, userName, token }) => {
   const role = isGroomer ? 'pet_groomer' : 'pet_attendant'
   const myAssignee = isGroomer ? 'Pet Groomer' : 'Pet Attendant'
-  const [careTasks, setCareTasks] = useState(getCareTasks)
-  const [careDone, setCareDoneMap] = useState(getCareDone)
+  const [careTasks, setCareTasks] = useState([])
+  const [careDone, setCareDoneMap] = useState({})
   const [showCare, setShowCare] = useState(true)
   const [selectedCare, setSelectedCare] = useState(null) // { taskId, iso }
-  useEffect(() => subscribeCare(() => {
-    setCareTasks(getCareTasks())
-    setCareDoneMap(getCareDone())
-  }), [])
+
+  useEffect(() => {
+    if (!token) return
+    listCareTasks({ token })
+      .then((res) => { if (res?.success) setCareTasks(res.data.map(taskFromApi)) })
+      .catch(() => {})
+  }, [token])
+
   const myCareTasks = careTasks.filter((t) => t.assignee === myAssignee || t.assignee === 'All Staff')
   const staffName = isGroomer ? 'Anna' : 'Carlo'
 
@@ -309,6 +316,18 @@ const ScheduleView = ({ isGroomer, userName }) => {
     const latest = schedule.reduce((max, { booking }) => (booking.date > max ? booking.date : max), schedule[0].booking.date)
     return parseDate(latest)
   })
+
+  // Covers the full week around whatever's on screen, regardless of
+  // day-vs-week view mode, so completions are always ready without needing
+  // to reorder this fetch around the later calMode/days computation.
+  useEffect(() => {
+    if (!token) return
+    const rangeStart = startOfWeek(anchorDate)
+    const rangeEnd = addDays(rangeStart, 6)
+    listCareCompletions({ token, from: toISO(rangeStart), to: toISO(rangeEnd) })
+      .then((res) => { if (res?.success) setCareDoneMap(completionsToMap(res.data)) })
+      .catch(() => {})
+  }, [token, anchorDate])
   const [calMode, setCalMode] = useState('week')
   const openDay = (date) => {
     setAnchorDate(date)
@@ -367,14 +386,29 @@ const ScheduleView = ({ isGroomer, userName }) => {
   })
   const todayISO = toISO(new Date())
   const toggleCareDone = (task, iso) => {
+    if (!token) return
     const isDone = !!careDoneEntry(careDone, task.id, iso)
+    const next = !isDone
     const actor = userName || myAssignee
-    setCareDone(task.id, iso, !isDone, actor)
-    logAuditEvent({
-      role, actor, module: 'Facility Care',
-      action: isDone ? 'Unmarked facility task' : 'Completed facility task',
-      details: `${task.title} — ${task.area} (${iso})`,
+    // Optimistic — `by` is resolved server-side from the authenticated user,
+    // the local actor name here is only a placeholder until the next refetch.
+    setCareDoneMap((prev) => {
+      const copy = { ...prev }
+      const key = `${task.id}@${iso}`
+      if (next) copy[key] = { by: actor, at: new Date().toISOString() }
+      else delete copy[key]
+      return copy
     })
+    setCareCompletion({ token, task_id: task.id, date: iso, done: next })
+      .then((res) => {
+        if (!res?.success) return
+        logAuditEvent({
+          role, actor, module: 'Facility Care',
+          action: isDone ? 'Unmarked facility task' : 'Completed facility task',
+          details: `${task.title} — ${task.area} (${iso})`,
+        })
+      })
+      .catch(() => {})
   }
   const colTemplate = `64px ${dayLayouts
     .map((placed) => {
@@ -598,6 +632,7 @@ const ScheduleView = ({ isGroomer, userName }) => {
           onBack={() => setSelectedId(null)}
           hiddenCategories={hiddenCategories}
           onToggleCategory={toggleCategory}
+          token={token}
         />
       ) : (
         <>
@@ -821,7 +856,7 @@ const BelongingsNote = ({ belongings, upcoming }) => {
       </div>
     )
   }
-  const at = belongings.at ? new Date(belongings.at) : null
+  const at = belongings.recorded_at ? new Date(belongings.recorded_at) : null
   return (
     <div className="gs-belong">
       <div className={`gs-basket ${belongings.basket ? '' : 'none'}`}>
@@ -839,7 +874,7 @@ const BelongingsNote = ({ belongings, upcoming }) => {
           <p className="gs-belong-note"><MessageSquareText size={15} /> {belongings.note}</p>
         )}
         <p className="gs-belong-meta">
-          Noted by {belongings.by || 'Front Desk'}
+          Noted by {belongings.recorded_by || 'Front Desk'}
           {at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}
         </p>
       </div>
@@ -848,14 +883,25 @@ const BelongingsNote = ({ belongings, upcoming }) => {
 }
 
 /* ─── Detail: whole-day routine of one pet ─── */
-const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, onToggleCategory }) => {
+const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, onToggleCategory, token }) => {
   const { booking, pet, routine } = entry
   const svc = SERVICE_TYPES[booking.type] || SERVICE_TYPES.hotel
   const doneCount = done.filter(Boolean).length
   const currentIdx = booking.status === 'Upcoming' ? -1 : done.findIndex((d) => !d)
   const categoriesUsed = Object.keys(CATEGORIES).filter((key) => routine.some((s) => s.category === key))
-  const [belongings, setBelongings] = useState(() => getBelongings(booking.id))
-  useEffect(() => subscribeBelongings(() => setBelongings(getBelongings(booking.id))), [booking.id])
+  const [belongings, setBelongings] = useState(null)
+  useEffect(() => {
+    // This view's bookings still come from local demo data (a separate,
+    // already-flagged gap), so booking.id is only a real backend booking_id
+    // once that gets wired — guard on the real UUID shape rather than
+    // calling the real endpoint with a local numeric id that can't match.
+    if (!token || !REAL_ID_RE.test(String(booking.id))) { setBelongings(null); return }
+    let cancelled = false
+    getBelongings({ token, booking_id: booking.id })
+      .then((res) => { if (!cancelled && res?.success) setBelongings(res.data) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token, booking.id])
 
   const careItems = [
     { label: 'Allergies', value: pet?.allergies, warn: hasValue(pet?.allergies) },

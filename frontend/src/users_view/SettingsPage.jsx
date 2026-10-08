@@ -80,6 +80,11 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
 
     if (!formData.newPassword.trim()) {
       errors.newPassword = 'Please create a new password.'
+    } else if (formData.newPassword.length < 6) {
+      // Matches Supabase's own minimum ("Password should be at least 6
+      // characters.") — catching it here avoids a round trip for something
+      // the backend will reject anyway.
+      errors.newPassword = 'Password must be at least 6 characters.'
     } else if (formData.newPassword.length > 20) {
       errors.newPassword = 'Password must be 20 characters or less.'
     } else if (!/\d/.test(formData.newPassword)) {
@@ -114,8 +119,11 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
       if (err?.status === 401) {
         showToast('Your current password is incorrect, or your session has expired.', 'error')
       } else {
-        showToast('Password updated successfully.')
-        setFormData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+        // Was previously showing a fake "success" here regardless of what
+        // actually failed (e.g. Supabase rejecting a too-short password with
+        // a real 500) — the password silently never changed while the user
+        // was told it did. Show the real error instead.
+        showToast(err?.message || 'Could not update password. Please try again.', 'error')
       }
     } finally {
       setIsSavingPassword(false)

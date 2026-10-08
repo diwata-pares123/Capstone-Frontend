@@ -4,9 +4,10 @@ import {
 } from 'lucide-react'
 import {
   AREAS, ASSIGNEES, CARE_TYPES, ROLE_ASSIGNEE, WEEKDAYS,
-  careDoneEntry, deleteCareTask, describeFrequency, formatClock, getCareDone, getCareTasks, nextOccurrence,
-  occursOn, saveCareTask, setCareDone, subscribeCare, toISO,
+  careDoneEntry, completionsToMap, describeFrequency, formatClock, nextOccurrence,
+  occursOn, taskFromApi, taskToApi, toISO,
 } from '../utils/facilityCareStore.js'
+import { listCareTasks, createCareTask, updateCareTask, deleteCareTask as deleteCareTaskApi, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 const TYPE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent }
@@ -176,9 +177,9 @@ const TaskForm = ({ initial, onCancel, onSave }) => {
 }
 
 /* ─── Page ─── */
-const FacilityCarePage = ({ canEdit = false, role, userName }) => {
-  const [tasks, setTasks] = useState(getCareTasks)
-  const [doneMap, setDoneMap] = useState(getCareDone)
+const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
+  const [tasks, setTasks] = useState([])
+  const [doneMap, setDoneMap] = useState({})
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
   const [typeFilter, setTypeFilter] = useState('all')
   const myAssignee = ROLE_ASSIGNEE[role]
@@ -186,15 +187,42 @@ const FacilityCarePage = ({ canEdit = false, role, userName }) => {
   const [editing, setEditing] = useState(null) // task object, or {} for new
   const [confirmDelete, setConfirmDelete] = useState(null)
 
-  useEffect(() => subscribeCare(() => {
-    setTasks(getCareTasks())
-    setDoneMap(getCareDone())
-  }), [])
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+  const weekEnd = days[6]
+
+  const refetchTasks = () => {
+    if (!token) return
+    listCareTasks({ token })
+      .then((res) => { if (res?.success) setTasks(res.data.map(taskFromApi)) })
+      .catch(() => {})
+  }
+
+  useEffect(() => {
+    refetchTasks()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
+  // The week view only needs completions for the days on screen, but the
+  // summary cards (today's done/overdue count) need today's regardless of
+  // which week is being browsed — widen the query range to always cover both.
+  const today = new Date()
+  const refetchCompletions = () => {
+    if (!token) return
+    const rangeStart = weekStart < today ? weekStart : today
+    const rangeEnd = weekEnd > today ? weekEnd : today
+    listCareCompletions({ token, from: toISO(rangeStart), to: toISO(rangeEnd) })
+      .then((res) => { if (res?.success) setDoneMap(completionsToMap(res.data)) })
+      .catch(() => {})
+  }
+
+  useEffect(() => {
+    refetchCompletions()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, weekStart])
 
   const actor = userName || ROLE_ASSIGNEE[role] || 'Manager'
   const audit = (action, details) => logAuditEvent({ role, actor, module: 'Facility Care', action, details })
 
-  const today = new Date()
   const todayISO = toISO(today)
   const nowMin = today.getHours() * 60 + today.getMinutes()
 
@@ -216,25 +244,60 @@ const FacilityCarePage = ({ canEdit = false, role, userName }) => {
     .sort((a, b) => a.date - b.date)[0]
 
   const toggleDone = (task, iso) => {
+    if (!token) return
     const isDone = !!careDoneEntry(doneMap, task.id, iso)
-    setCareDone(task.id, iso, !isDone, actor)
-    audit(isDone ? 'Unmarked facility task' : 'Completed facility task', `${task.title} — ${task.area} (${iso})`)
+    const next = !isDone
+    // Optimistic — the backend resolves `by` from the authenticated user,
+    // so the local display name is only a placeholder until the refetch.
+    setDoneMap((prev) => {
+      const copy = { ...prev }
+      const key = `${task.id}@${iso}`
+      if (next) copy[key] = { by: actor, at: new Date().toISOString() }
+      else delete copy[key]
+      return copy
+    })
+    setCareCompletion({ token, task_id: task.id, date: iso, done: next })
+      .then((res) => {
+        if (!res?.success) { refetchCompletions(); return }
+        audit(isDone ? 'Unmarked facility task' : 'Completed facility task', `${task.title} — ${task.area} (${iso})`)
+      })
+      .catch(() => refetchCompletions())
   }
 
   const handleSave = (task) => {
-    saveCareTask(task)
-    audit(task.id ? 'Edited facility task' : 'Added facility task', `${task.title} — ${task.area}, ${describeFrequency(task)} at ${formatClock(task.time)}`)
-    setEditing(null)
+    if (!token) return
+    const body = taskToApi(task)
+    const request = task.id
+      ? updateCareTask({ token, task_id: task.id, ...body })
+      : createCareTask({ token, ...body })
+    request
+      .then((res) => {
+        if (!res?.success) {
+          alert(res?.message || 'Could not save this task. Please try again.')
+          return
+        }
+        audit(task.id ? 'Edited facility task' : 'Added facility task', `${task.title} — ${task.area}, ${describeFrequency(task)} at ${formatClock(task.time)}`)
+        setEditing(null)
+        refetchTasks()
+      })
+      .catch((err) => alert(err?.message || 'Could not save this task. Please try again.'))
   }
 
   const handleDelete = (task) => {
-    deleteCareTask(task.id)
-    audit('Deleted facility task', `${task.title} — ${task.area}`)
-    setConfirmDelete(null)
+    if (!token) return
+    deleteCareTaskApi({ token, task_id: task.id })
+      .then((res) => {
+        if (!res?.success) {
+          alert(res?.message || 'Could not delete this task. Please try again.')
+          return
+        }
+        audit('Deleted facility task', `${task.title} — ${task.area}`)
+        setConfirmDelete(null)
+        refetchTasks()
+      })
+      .catch((err) => alert(err?.message || 'Could not delete this task. Please try again.'))
   }
 
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
-  const weekEnd = days[6]
   const weekLabel = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekEnd.toLocaleDateString('en-US', weekStart.getMonth() === weekEnd.getMonth() ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${weekEnd.getFullYear()}`
 
   const sortedTasks = tasks.slice().sort((a, b) =>

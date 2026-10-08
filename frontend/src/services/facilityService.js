@@ -1,0 +1,67 @@
+import { apiClient } from './apiClient';
+
+/**
+ * Facility service — care tasks (disinfection/sanitation/aircon schedule),
+ * completions, and pet belongings recorded at check-in.
+ */
+
+export async function listCareTasks({ token }) {
+  return apiClient('facility/care-tasks', {
+    method: 'GET',
+    token,
+  });
+}
+
+export async function createCareTask({ token, ...body }) {
+  return apiClient('facility/care-tasks', {
+    method: 'POST',
+    token,
+    body,
+  });
+}
+
+export async function updateCareTask({ token, task_id, ...body }) {
+  return apiClient(`facility/care-tasks/${task_id}`, {
+    method: 'PATCH',
+    token,
+    body,
+  });
+}
+
+export async function deleteCareTask({ token, task_id }) {
+  return apiClient(`facility/care-tasks/${task_id}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
+export async function listCareCompletions({ token, from, to }) {
+  return apiClient('facility/care-completions', {
+    method: 'GET',
+    token,
+    query: { from, to },
+  });
+}
+
+export async function setCareCompletion({ token, task_id, date, done }) {
+  return apiClient('facility/care-completions', {
+    method: 'POST',
+    token,
+    body: { task_id, date, done },
+  });
+}
+
+export async function getBelongings({ token, booking_id }) {
+  return apiClient(`facility/belongings/${booking_id}`, {
+    method: 'GET',
+    token,
+  });
+}
+
+export async function saveBelongings({ token, booking_id, basket, items, note }) {
+  return apiClient(`facility/belongings/${booking_id}`, {
+    method: 'PUT',
+    token,
+    body: { basket, items, note },
+  });
+}

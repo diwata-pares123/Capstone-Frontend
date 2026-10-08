@@ -1844,7 +1844,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
       {/* ── Schedule Tab ── */}
       {activeTab === 'Schedule' && (
         <div className="ga-section">
-          <ScheduleView isGroomer={isGroomer} userName={userName} />
+          <ScheduleView isGroomer={isGroomer} userName={userName} token={token} />
         </div>
       )}
 
@@ -1858,7 +1858,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
       {/* ── Facility Care Tab (view + mark done; editing is front desk / manager) ── */}
       {activeTab === 'Facility Care' && (
         <div className="ga-section">
-          <FacilityCarePage role={role} userName={userName} />
+          <FacilityCarePage role={role} userName={userName} token={token} />
         </div>
       )}
 

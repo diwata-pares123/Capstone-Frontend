@@ -13,7 +13,7 @@ import ConfirmModal from '../components/ConfirmModal.jsx'
 import BelongingsModal from './BelongingsModal.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
 import { SprayCan } from 'lucide-react'
-import { getBelongings, saveBelongings, subscribeBelongings } from '../utils/belongingsStore.js'
+import { getBelongings, saveBelongings } from '../services/facilityService.js'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
@@ -144,8 +144,10 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
   // Belongings modal below, which already requires an explicit Save.
   const [pendingAction, setPendingAction] = useState(null)
   const [belongingsFor, setBelongingsFor] = useState(null) // { id, mode: 'checkin' | 'edit' }
-  const [, setBelongingsVersion] = useState(0)
-  useEffect(() => subscribeBelongings(() => setBelongingsVersion((v) => v + 1)), [])
+  // Keyed by booking id. Fetched for every currently-checked-in booking (not
+  // per-click) so the "Basket X" button label and the taken-baskets check in
+  // the modal both have real data without a separate request per interaction.
+  const [belongingsMap, setBelongingsMap] = useState({})
   const [selectedStaff, setSelectedStaff] = useState(null)
   const [schedule, setSchedule] = useState(() =>
     bookings.map((booking) => (
@@ -226,6 +228,31 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
     refetchBookings()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
+
+  // Belongings only matter (and only exist) for bookings currently checked
+  // in — fetch them as a batch whenever the set of in-progress bookings
+  // changes, rather than per-click, so both the "Basket X" label and the
+  // modal's taken-baskets check have real data ready.
+  const inProgressIds = schedule.filter((b) => b.status === 'In Progress').map((b) => b.id).join(',')
+  useEffect(() => {
+    if (!token || !inProgressIds) return
+    let cancelled = false
+    Promise.all(
+      inProgressIds.split(',').map((id) =>
+        getBelongings({ token, booking_id: id })
+          .then((res) => [id, res?.success ? res.data : null])
+          .catch(() => [id, null])
+      )
+    ).then((entries) => {
+      if (cancelled) return
+      setBelongingsMap((prev) => {
+        const next = { ...prev }
+        for (const [id, data] of entries) next[id] = data
+        return next
+      })
+    })
+    return () => { cancelled = true }
+  }, [token, inProgressIds])
 
   const checkIns  = schedule.filter((b) => b.status === 'In Progress').length
   const checkOuts = schedule.filter((b) => b.status === 'Checked Out').length
@@ -766,7 +793,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
                           onClick={() => setBelongingsFor({ id: item.id, mode: 'edit' })}
                           title="View or edit belongings"
                         >
-                          {getBelongings(item.id)?.basket ? `Basket ${getBelongings(item.id).basket}` : '+ Belongings'}
+                          {belongingsMap[item.id]?.basket ? `Basket ${belongingsMap[item.id].basket}` : '+ Belongings'}
                         </button>
                         <button className="frontdesk-btn frontdesk-btn--out" onClick={() => setPendingAction({ type: 'checkout', booking: item })}>Check Out</button>
                       </>
@@ -834,7 +861,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         />
       )}
 
-      {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} />}
+      {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 
@@ -845,18 +872,28 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         if (!booking) return null
         const takenBaskets = schedule
           .filter((b) => b.id !== booking.id && b.status === 'In Progress')
-          .map((b) => getBelongings(b.id)?.basket)
+          .map((b) => belongingsMap[b.id]?.basket)
           .filter(Boolean)
         return (
           <BelongingsModal
             booking={booking}
             mode={belongingsFor.mode}
+            existing={belongingsMap[booking.id] || null}
             takenBaskets={takenBaskets}
             onCancel={() => setBelongingsFor(null)}
             onSave={(belongings) => {
-              saveBelongings(booking.id, { ...belongings, by: userName || belongings.by })
-              setBelongingsFor(null)
-              if (belongingsFor.mode === 'checkin') handleCheckIn(booking.id)
+              if (!token) { setBelongingsFor(null); return }
+              saveBelongings({ token, booking_id: booking.id, ...belongings })
+                .then((res) => {
+                  if (!res?.success) {
+                    alert(res?.message || 'Could not save belongings. Please try again.')
+                    return
+                  }
+                  setBelongingsMap((prev) => ({ ...prev, [booking.id]: res.data }))
+                  setBelongingsFor(null)
+                  if (belongingsFor.mode === 'checkin') handleCheckIn(booking.id)
+                })
+                .catch((err) => alert(err?.message || 'Could not save belongings. Please try again.'))
             }}
           />
         )
