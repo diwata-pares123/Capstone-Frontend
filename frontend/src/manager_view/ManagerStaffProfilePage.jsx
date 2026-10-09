@@ -1,8 +1,8 @@
-import { useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { staffSchedule, staffAttendance, staffAssignments } from '../data/staffData.js'
+import { getSchedule, getAttendance, getAssignments } from '../services/staffService.js'
 
 const IconCalendar = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -29,26 +29,52 @@ const IconPaw = () => (
   </svg>
 )
 
-const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const ATTENDANCE_LABEL = { on_time: 'On Time', late: 'Late', absent: 'Absent', on_leave: 'On Leave' }
 
-const ManagerStaffProfilePage = ({ staff, onBack }) => {
-  const schedule = useMemo(() => {
-    return staffSchedule
-      .filter((row) => row.staffId === staff.id)
-      .slice()
-      .sort((a, b) => DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day))
-  }, [staff.id])
+const formatTime = (hhmm) => {
+  if (!hhmm) return ''
+  const [h, m] = hhmm.split(':').map(Number)
+  const period = h >= 12 ? 'PM' : 'AM'
+  const hour12 = h % 12 === 0 ? 12 : h % 12
+  return `${hour12}:${String(m).padStart(2, '0')} ${period}`
+}
 
-  const attendance = useMemo(() => {
-    return staffAttendance
-      .filter((row) => row.staffId === staff.id)
-      .slice()
-      .sort((a, b) => new Date(b.date) - new Date(a.date))
-  }, [staff.id])
+const ManagerStaffProfilePage = ({ staff, token, onBack }) => {
+  const [schedule, setSchedule] = useState([])
+  const [attendance, setAttendance] = useState([])
+  const [assignments, setAssignments] = useState([])
 
-  const assignments = useMemo(() => {
-    return staffAssignments.filter((row) => row.staffId === staff.id)
-  }, [staff.id])
+  useEffect(() => {
+    if (!token || !staff?.id) return
+    getSchedule({ token, staff_id: staff.id })
+      .then((res) => {
+        if (!res?.success) return
+        const byDay = new Map(res.data.map((row) => [row.day_of_week, row]))
+        setSchedule(DAY_NAMES.map((name, idx) => {
+          const row = byDay.get(idx)
+          return {
+            day: name,
+            dayOff: !row || row.is_day_off,
+            shiftStart: row ? formatTime(row.shift_start) : '',
+            shiftEnd: row ? formatTime(row.shift_end) : '',
+          }
+        }))
+      })
+      .catch(() => {})
+
+    getAttendance({ token, staff_id: staff.id })
+      .then((res) => {
+        if (res?.success) setAttendance(res.data)
+      })
+      .catch(() => {})
+
+    getAssignments({ token, staff_id: staff.id })
+      .then((res) => {
+        if (res?.success) setAssignments(res.data)
+      })
+      .catch(() => {})
+  }, [token, staff?.id])
 
   if (!staff) return null
 
@@ -96,8 +122,7 @@ const ManagerStaffProfilePage = ({ staff, onBack }) => {
           <div className="staff-profile-hero__chips">
             <span className="staff-profile-chip">{staff.status}</span>
             <span className="staff-profile-chip">{staff.email}</span>
-            <span className="staff-profile-chip">{staff.contactNo}</span>
-            <span className="staff-profile-chip">Hired {staff.hireDate}</span>
+            {staff.hireDate && <span className="staff-profile-chip">Hired {staff.hireDate}</span>}
           </div>
         </div>
       </div>
@@ -132,9 +157,9 @@ const ManagerStaffProfilePage = ({ staff, onBack }) => {
               renderRow={(row) => (
                 <>
                   <td>{row.date}</td>
-                  <td>{row.clockIn || '—'}</td>
-                  <td>{row.clockOut || '—'}</td>
-                  <td><StatusBadge status={row.status} /></td>
+                  <td>{row.clock_in || '—'}</td>
+                  <td>{row.clock_out || '—'}</td>
+                  <td><StatusBadge status={ATTENDANCE_LABEL[row.status] || row.status} /></td>
                 </>
               )}
             />
@@ -149,9 +174,9 @@ const ManagerStaffProfilePage = ({ staff, onBack }) => {
             data={assignments}
             renderRow={(row) => (
               <>
-                <td>{row.petName}</td>
-                <td>{row.ownerName}</td>
-                <td>{row.contactNo}</td>
+                <td>{row.pet_name}</td>
+                <td>{row.owner_name}</td>
+                <td>{row.owner_contact_number || '—'}</td>
                 <td>{row.service}</td>
               </>
             )}

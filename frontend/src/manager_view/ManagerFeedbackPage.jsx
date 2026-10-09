@@ -6,7 +6,7 @@ import DashboardCard from '../dashboard/DashboardCard.jsx'
 const avatarColor = (name) => {
   const colors = ['#0b3c3f', '#c9a96e', '#164f52', '#d4a843', '#2a6b6e', '#b08d55']
   let hash = 0
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash)
+  for (let i = 0; i < name.length; i++) hash = name.codePointAt(i) + ((hash << 5) - hash)
   return colors[Math.abs(hash) % colors.length]
 }
 
@@ -45,6 +45,7 @@ const ManagerFeedbackPage = ({ token }) => {
         if (res?.success) {
           setAccessDenied(false)
           setFeedbacks(res.data.map((fb) => ({
+            id: fb.feedback_id,
             name: fb.owner_name,
             stars: fb.rating,
             text: fb.comments || '',
@@ -219,7 +220,7 @@ const ManagerFeedbackPage = ({ token }) => {
 
         <div className="feedback-page__grid">
           {feedbacks.map((fb, idx) => (
-            <div key={idx} className="feedback-card">
+            <div key={fb.id || idx} className="feedback-card">
               <span className="feedback-card__quote">"</span>
               <div className="feedback-card__header">
                 <div className="feedback-card__avatar" style={{ backgroundColor: avatarColor(fb.name) }}>

@@ -41,7 +41,19 @@ import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
 import { googleSync } from './services/authService.js'
 import { listMyPets } from './services/qrTrackingService.js'
-import { cancelBooking } from './services/bookingService.js'
+import { cancelBooking, getMyBookings } from './services/bookingService.js'
+
+// Real booking/my-bookings returns the backend's lowercase service_type
+// enum (grooming/boarding/training/vet_consultations/daycare) — maps to
+// the same display labels ServiceBookingPage.jsx already uses when
+// submitting ('service:' field per config in serviceConfig).
+const BOOKING_SERVICE_TYPE_LABEL = {
+  grooming: 'Pet Grooming',
+  boarding: 'Pet Hotel',
+  training: 'Pet Training',
+  vet_consultations: 'Vet Consultation',
+  daycare: 'Pet Daycare',
+}
 
 const PageLoadingFallback = () => (
   <div
@@ -66,9 +78,9 @@ const PageLoadingFallback = () => (
   </div>
 )
 
-const legacyDemoPetNames = ['Bella', 'Max', 'Luna', 'Coco', 'Bruno', 'Mochi', 'Nala', 'Choco', 'Scout', 'Tofu', 'Peanut', 'Ginger']
+const legacyDemoPetNames = new Set(['Bella', 'Max', 'Luna', 'Coco', 'Bruno', 'Mochi', 'Nala', 'Choco', 'Scout', 'Tofu', 'Peanut', 'Ginger'])
 const normalizeDemoPetName = (id, currentName) => {
-  if (typeof id !== 'number' || !legacyDemoPetNames.includes(currentName)) return currentName
+  if (typeof id !== 'number' || !legacyDemoPetNames.has(currentName)) return currentName
   return id % 2 === 1 ? 'Bella' : 'Max'
 }
 const withDefaultPets = (savedPets) => {
@@ -121,7 +133,6 @@ function App() {
   const [userName, setUserName] = useState(initialAuth.userName)
   const [userPhone, setUserPhone] = useState(initialAuth.userPhone)
   const [userCountry, setUserCountry] = useState(initialAuth.userCountry)
-  const [returnTo, setReturnTo] = useState('landing')
   const [userEmail, setUserEmail] = useState(initialAuth.userEmail)
   const [token, setToken] = useState(initialAuth.token)
   const [userId, setUserId] = useState(initialAuth.userId)
@@ -210,6 +221,35 @@ function App() {
   useEffect(() => {
     localStorage.setItem('pawsitive_bookings', JSON.stringify(bookings))
   }, [bookings])
+
+  // Real bookings for the Pet Owner's own "My Bookings" page only — the
+  // broader `bookings` state above stays local/demo since it's threaded
+  // through ServiceBookingPage's existingBookings and other flows not yet
+  // audited for real-data compatibility. Scoping this to just the one page
+  // keeps the change isolated, same apiX || localX fallback pattern used
+  // throughout ManagerView.jsx.
+  const [apiMyBookings, setApiMyBookings] = useState(null)
+  useEffect(() => {
+    if (!token || !isAuthenticated) return
+    getMyBookings({ token, page_size: 100 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setApiMyBookings(res.data.map((b) => ({
+            id: b.booking_id,
+            service: BOOKING_SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
+            location: 'Pawsitive Makati City',
+            date: b.booking_date,
+            time: b.appointment_time,
+            pet: b.pet_name,
+            status: b.status,
+            staff: b.assigned_staff_name || undefined,
+            notes: b.notes || undefined,
+            serviceRequestId: b.service_request_id || null,
+          })))
+        }
+      })
+      .catch(() => {})
+  }, [token, isAuthenticated])
 
   useEffect(() => {
     localStorage.setItem('currentView', view)
@@ -369,7 +409,7 @@ function App() {
       const product = allProducts.find(p => p.id === productOrItem)
       if (!product) return
       setCartItems(prev => {
-        const existing = prev.find(item => item.id === product.id)
+        const existing = prev.some(item => item.id === product.id)
         if (existing) {
           return prev.map(item =>
             item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
@@ -380,7 +420,7 @@ function App() {
     } else {
       const item = productOrItem
       setCartItems(prev => {
-        const existing = prev.find(i => i.id === item.id)
+        const existing = prev.some(i => i.id === item.id)
         if (existing) {
           return prev.map(i =>
             i.id === item.id ? { ...i, quantity: i.quantity + (item.quantity || 1) } : i
@@ -447,7 +487,6 @@ function App() {
   ]
 
   const goToLogin = () => {
-    setReturnTo(view)
     setView('login')
   }
 
@@ -550,23 +589,29 @@ function App() {
             true
           )
         }
-      } catch (err) {
+      } catch {
         // Only sign out of the transient Supabase client session on
         // failure. googleSync() echoes back this exact access_token as the
         // app's ongoing bearer token — calling signOut() unconditionally
         // (e.g. in a finally block) revokes that same token server-side
         // right after a successful sync, killing every session on arrival.
+        // The error detail itself isn't logged: the user already sees the
+        // login simply not complete, which is all the signal needed here.
         googleSyncHandledRef.current = false
         supabase.auth.signOut().catch(() => {})
       }
     }
 
+    // syncGoogleSession fully handles its own errors internally (see its
+    // try/catch above) and never rejects, so it's intentionally not
+    // awaited here — these are fire-and-forget by design, not an
+    // oversight.
     supabase.auth.getSession().then(({ data }) => {
-      if (data?.session) syncGoogleSession(data.session)
-    })
+      if (data?.session) void syncGoogleSession(data.session)
+    }).catch(() => {})
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session) syncGoogleSession(session)
+      if (event === 'SIGNED_IN' && session) void syncGoogleSession(session)
     })
 
     return () => {
@@ -638,7 +683,6 @@ function App() {
 
   const navbarProps = useMemo(() => {
     const goToLoginWithReturn = () => {
-      setReturnTo(view)
       setView('login')
     }
 
@@ -1090,7 +1134,7 @@ function App() {
           <BookedServicesPage
             token={token}
             isAuthenticated={isAuthenticated}
-            bookings={isAuthenticated ? bookings : []}
+            bookings={isAuthenticated ? (apiMyBookings || bookings) : []}
             pets={pets}
             onRemoveBooking={async (id) => {
               const isRealBooking = token && typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
@@ -1109,6 +1153,11 @@ function App() {
               setBookings((prev) => prev.map((booking) => (
                 booking.id === id ? { ...booking, status: 'Cancelled' } : booking
               )))
+              if (apiMyBookings) {
+                setApiMyBookings((prev) => prev.map((booking) => (
+                  booking.id === id ? { ...booking, status: 'cancelled' } : booking
+                )))
+              }
             }}
             onViewBooking={(booking) => {
               setSelectedBooking(booking)
@@ -1241,7 +1290,7 @@ function App() {
             <RoleSettingsPage
               role={role}
               onLogout={handleLogout}
-              onBack={() => setView(role === 'manager' ? 'manager' : role === 'frontdesk' ? 'frontdesk' : role === 'grommer_attendant' ? 'grommer_attendant' : 'bussowner')}
+              onBack={() => setView(role)}
             />
           ) : (
             <SettingsPage

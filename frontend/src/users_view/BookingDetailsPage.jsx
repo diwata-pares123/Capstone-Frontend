@@ -1,16 +1,52 @@
+import { useState } from 'react'
 import BackButton from '../components/BackButton.jsx'
 import { getStatusStyle, normalizeStatus } from '../utils/bookingStatus.js'
+import { submitReview } from '../services/feedbackService.js'
 
-const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
+const BookingDetailsPage = ({ booking, pets, token, onBack, onTrackPet }) => {
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [rating, setRating] = useState(0)
+  const [comments, setComments] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [feedbackError, setFeedbackError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+
   if (!booking) return null
 
   const pet = pets.find((p) => p.name === booking.pet)
   const normalizedStatus = normalizeStatus(booking.status)
   const canTrackProgress = normalizedStatus === 'In Progress' || normalizedStatus === 'Completed'
+  // Only real, backend-confirmed bookings carry a serviceRequestId — local
+  // demo bookings never will, so this naturally stays hidden for those.
+  const canLeaveFeedback = normalizedStatus === 'Completed' && Boolean(booking.serviceRequestId)
 
   const handleTrackProgress = () => {
     if (!pet || !canTrackProgress) return
     onTrackPet(pet, normalizedStatus)
+  }
+
+  const handleSubmitFeedback = async () => {
+    if (!token || !booking.serviceRequestId || rating === 0) return
+    setSubmitting(true)
+    setFeedbackError('')
+    try {
+      const res = await submitReview({
+        token,
+        service_request_id: booking.serviceRequestId,
+        rating,
+        comments: comments.trim() || undefined,
+      })
+      if (!res?.success) {
+        setFeedbackError(res?.message || 'Could not submit your feedback. Please try again.')
+        return
+      }
+      setSubmitted(true)
+      setFeedbackOpen(false)
+    } catch (err) {
+      setFeedbackError(err?.message || 'Could not submit your feedback. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const status = getStatusStyle(booking.status)
@@ -173,6 +209,86 @@ const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
           cursor: not-allowed;
         }
 
+        .booking-feedback-btn {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.6rem;
+          width: 100%;
+          margin-top: 0.75rem;
+          padding: 0.85rem 1.75rem;
+          border-radius: 999px;
+          border: 1.5px solid var(--gold);
+          font-family: inherit;
+          font-size: 0.95rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.2s;
+          background: transparent;
+          color: var(--gold);
+        }
+
+        .booking-feedback-btn:hover {
+          background: var(--gold);
+          color: var(--white);
+        }
+
+        .booking-feedback-form {
+          margin-top: 0.75rem;
+          padding-top: 1.25rem;
+          border-top: 1px solid rgba(0,0,0,0.06);
+        }
+
+        .booking-feedback-form__label {
+          font-size: 0.9rem;
+          font-weight: 600;
+          color: var(--teal);
+          margin-bottom: 0.5rem;
+          display: block;
+        }
+
+        .booking-feedback-stars {
+          display: flex;
+          gap: 0.35rem;
+          margin-bottom: 1rem;
+        }
+
+        .booking-feedback-star {
+          background: none;
+          border: none;
+          cursor: pointer;
+          padding: 0;
+          color: var(--gold);
+        }
+
+        .booking-feedback-textarea {
+          width: 100%;
+          min-height: 90px;
+          padding: 0.75rem;
+          border: 1px solid rgba(0,0,0,0.1);
+          border-radius: var(--radius-sm);
+          font-family: inherit;
+          font-size: 0.9rem;
+          resize: vertical;
+          margin-bottom: 1rem;
+        }
+
+        .booking-feedback-error {
+          color: #c62828;
+          font-size: 0.85rem;
+          margin-bottom: 0.75rem;
+        }
+
+        .booking-feedback-thanks {
+          margin-top: 0.75rem;
+          padding-top: 1.25rem;
+          border-top: 1px solid rgba(0,0,0,0.06);
+          text-align: center;
+          color: var(--teal);
+          font-weight: 600;
+          font-size: 0.9rem;
+        }
+
         @keyframes float {
           0%, 100% { transform: translateY(0); }
           50% { transform: translateY(-20px); }
@@ -273,6 +389,57 @@ const BookingDetailsPage = ({ booking, pets, onBack, onTrackPet }) => {
               </svg>
               Track Progress
             </button>
+
+            {canLeaveFeedback && !submitted && !feedbackOpen && (
+              <button
+                className="booking-feedback-btn"
+                onClick={() => setFeedbackOpen(true)}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+                Leave Feedback
+              </button>
+            )}
+
+            {canLeaveFeedback && feedbackOpen && (
+              <div className="booking-feedback-form">
+                <span className="booking-feedback-form__label">How was your experience?</span>
+                <div className="booking-feedback-stars">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className="booking-feedback-star"
+                      onClick={() => setRating(n)}
+                      aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                    >
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill={n <= rating ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  className="booking-feedback-textarea"
+                  placeholder="Tell us more (optional)"
+                  value={comments}
+                  onChange={(e) => setComments(e.target.value)}
+                />
+                {feedbackError && <p className="booking-feedback-error">{feedbackError}</p>}
+                <button
+                  className="booking-details__track-btn"
+                  onClick={handleSubmitFeedback}
+                  disabled={rating === 0 || submitting}
+                >
+                  {submitting ? 'Submitting…' : 'Submit Feedback'}
+                </button>
+              </div>
+            )}
+
+            {submitted && (
+              <div className="booking-feedback-thanks">Thanks for your feedback!</div>
+            )}
           </div>
         </main>
       </div>

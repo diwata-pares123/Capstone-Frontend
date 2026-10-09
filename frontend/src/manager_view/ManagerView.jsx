@@ -24,6 +24,10 @@ import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings } from '../services/bookingService.js'
 import { getExecutiveStats } from '../services/dashboardService.js'
 import { listAllPets } from '../services/qrTrackingService.js'
+import { listAccounts } from '../services/accountsService.js'
+import { getAttendance } from '../services/staffService.js'
+
+const STAFF_ROLE_LABEL = { 2: 'Front Desk', 3: 'Attendant/Groomer', 5: 'Manager' }
 
 const MANAGER_TAB_ICONS = {
   Dashboard: (
@@ -100,6 +104,8 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
   const [apiInventory, setApiInventory] = useState(null)
   const [apiSchedule, setApiSchedule] = useState(null)
   const [apiActivePets, setApiActivePets] = useState(null)
+  const [apiMonthlyRevenue, setApiMonthlyRevenue] = useState(null)
+  const [apiStaff, setApiStaff] = useState(null)
 
   const refreshInventory = () => {
     if (!token) return
@@ -152,7 +158,10 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
     const now = new Date()
     getExecutiveStats({ token, month: String(now.getMonth() + 1).padStart(2, '0'), year: String(now.getFullYear()) })
       .then((res) => {
-        if (res?.success) setApiActivePets(res.overview?.total_active_pets_today ?? null)
+        if (res?.success) {
+          setApiActivePets(res.overview?.total_active_pets_today ?? null)
+          setApiMonthlyRevenue(res.overview?.total_revenue ?? null)
+        }
       })
       .catch(() => {})
   }, [token])
@@ -185,6 +194,33 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
             contactNo: p.owner_contact_number || '',
           })))
         }
+      })
+      .catch(() => {})
+  }, [token])
+
+  useEffect(() => {
+    if (!token) return
+    listAccounts({ token })
+      .then((res) => {
+        if (!res?.success || !Array.isArray(res.data)) return
+        const staffAccounts = res.data.filter((acc) => [2, 3, 5].includes(acc.role_id))
+        Promise.all(
+          staffAccounts.map((acc) =>
+            getAttendance({ token, staff_id: acc.user_id })
+              .then((r) => (r?.success ? r.data[0] : null))
+              .catch(() => null)
+          )
+        ).then((latestRecords) => {
+          setApiStaff(staffAccounts.map((acc, idx) => {
+            const latest = latestRecords[idx]
+            const onDuty = !!latest && !!latest.clock_in && !latest.clock_out
+            return {
+              name: acc.name,
+              role: STAFF_ROLE_LABEL[acc.role_id] || `Role ${acc.role_id}`,
+              status: onDuty ? 'Clocked In' : (acc.is_active ? 'Active' : 'Inactive'),
+            }
+          }))
+        })
       })
       .catch(() => {})
   }, [token])
@@ -232,14 +268,14 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
       ? 'Staff'
       : activeTab
 
-  // Staff on Duty and Today's Revenue have no real backend source yet (no
-  // staff-listing endpoint, no daily-granularity revenue field) — flagged
-  // separately, still local until that exists.
   const scheduleSource = apiSchedule || bookings
   const todayBookings = apiSchedule ? apiSchedule.length : bookings.length
   const activePets = apiActivePets ?? bookings.filter((b) => b.status === 'Checked In').length
-  const activeStaff = staff.filter((s) => s.status === 'Active').length
-  const todayRevenue = bookings.length * 1250
+  const staffSource = apiStaff || staff
+  const activeStaff = apiStaff ? apiStaff.filter((s) => s.status === 'Clocked In').length : staff.filter((s) => s.status === 'Active').length
+  // dashboard/executive's total_revenue is month-scoped, not daily — card is
+  // labeled "This Month's Revenue" accordingly, not "Today's Revenue".
+  const monthlyRevenue = apiMonthlyRevenue ?? bookings.length * 1250
 
   const bookingsPerPage = 10
   const totalSchedulePages = Math.max(1, Math.ceil(scheduleSource.length / bookingsPerPage))
@@ -320,8 +356,8 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
               }
             />
             <MetricCard
-              label="Today's Revenue"
-              value={`₱${todayRevenue.toLocaleString()}`}
+              label="This Month's Revenue"
+              value={`₱${monthlyRevenue.toLocaleString()}`}
               icon={
                 <>
                   <line x1="12" y1="2" x2="12" y2="22" />
@@ -421,7 +457,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
                 <DashboardCard title="Staff on Duty">
                   <DashboardTable
                     columns={['Name', 'Role', 'Status']}
-                    data={staff}
+                    data={staffSource}
                     renderRow={(item) => (
                       <>
                         <td>{item.name}</td>
@@ -456,6 +492,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
 
       {activeTab === 'Staff' && (
         <ManagerStaffPage
+          token={token}
           onViewStaff={(member) => {
             setSelectedStaff(member)
             setActiveTab('Staff Profile')
@@ -466,6 +503,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
       {activeTab === 'Staff Profile' && selectedStaff && (
         <ManagerStaffProfilePage
           staff={selectedStaff}
+          token={token}
           onBack={() => {
             setSelectedStaff(null)
             setActiveTab('Staff')

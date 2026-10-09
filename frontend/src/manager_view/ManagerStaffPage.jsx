@@ -1,30 +1,82 @@
-import { useState, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { staffList, staffSchedule, staffAttendance } from '../data/staffData.js'
+import { listAccounts } from '../services/accountsService.js'
+import { getSchedule, getAttendance } from '../services/staffService.js'
 
-const todayDayName = () => new Date().toLocaleDateString('en-US', { weekday: 'long' })
+// Real staff directory is Front Desk, Attendant/Groomer, Manager only —
+// no Veterinarian/Trainer role_id exists in the real system.
+const ROLE_LABEL = { 2: 'Front Desk', 3: 'Attendant/Groomer', 5: 'Manager' }
 
-const getLatestAttendance = (staffId) => {
-  const records = staffAttendance.filter((rec) => rec.staffId === staffId)
-  if (records.length === 0) return null
-  return records.slice().sort((a, b) => new Date(b.date) - new Date(a.date))[0]
+const ATTENDANCE_LABEL = { on_time: 'On Time', late: 'Late', absent: 'Absent', on_leave: 'On Leave' }
+
+const todayDayOfWeek = () => new Date().getDay() // 0=Sun..6=Sat
+
+const formatTime = (hhmm) => {
+  if (!hhmm) return ''
+  const [h, m] = hhmm.split(':').map(Number)
+  const period = h >= 12 ? 'PM' : 'AM'
+  const hour12 = h % 12 === 0 ? 12 : h % 12
+  return `${hour12}:${String(m).padStart(2, '0')} ${period}`
 }
 
-const getTodayShift = (staffId) => {
-  const day = todayDayName()
-  return staffSchedule.find((row) => row.staffId === staffId && row.day === day) || null
-}
-
-const ManagerStaffPage = ({ onViewStaff }) => {
+const ManagerStaffPage = ({ token, onViewStaff }) => {
+  const [staffList, setStaffList] = useState([])
+  const [shiftById, setShiftById] = useState({})
+  const [attendanceById, setAttendanceById] = useState({})
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+
+  useEffect(() => {
+    if (!token) return
+    listAccounts({ token })
+      .then((res) => {
+        if (!res?.success || !Array.isArray(res.data)) return
+        const staff = res.data
+          .filter((acc) => [2, 3, 5].includes(acc.role_id))
+          .map((acc) => ({
+            id: acc.user_id,
+            name: acc.name,
+            role: ROLE_LABEL[acc.role_id] || `Role ${acc.role_id}`,
+            status: acc.is_active ? 'Active' : 'Inactive',
+            email: acc.email,
+            hireDate: (acc.created_at || '').slice(0, 10),
+          }))
+        setStaffList(staff)
+
+        const today = todayDayOfWeek()
+        Promise.all(
+          staff.map((s) =>
+            Promise.all([
+              getSchedule({ token, staff_id: s.id }).catch(() => null),
+              getAttendance({ token, staff_id: s.id }).catch(() => null),
+            ]).then(([scheduleRes, attendanceRes]) => {
+              const todayRow = scheduleRes?.success
+                ? scheduleRes.data.find((row) => row.day_of_week === today)
+                : null
+              const latest = attendanceRes?.success ? attendanceRes.data[0] : null
+              return [s.id, todayRow, latest]
+            })
+          )
+        ).then((results) => {
+          const shifts = {}
+          const attendances = {}
+          results.forEach(([id, todayRow, latest]) => {
+            shifts[id] = todayRow
+            attendances[id] = latest
+          })
+          setShiftById(shifts)
+          setAttendanceById(attendances)
+        })
+      })
+      .catch(() => {})
+  }, [token])
 
   const roleOptions = useMemo(() => {
     const roles = new Set(staffList.map((s) => s.role))
     return Array.from(roles).sort()
-  }, [])
+  }, [staffList])
 
   const filteredStaff = useMemo(() => {
     const term = search.toLowerCase().trim()
@@ -33,7 +85,7 @@ const ManagerStaffPage = ({ onViewStaff }) => {
       const matchesRole = !roleFilter || s.role === roleFilter
       return matchesTerm && matchesRole
     })
-  }, [search, roleFilter])
+  }, [search, roleFilter, staffList])
 
   return (
     <>
@@ -82,8 +134,8 @@ const ManagerStaffPage = ({ onViewStaff }) => {
             columns={['Staff', 'Role', 'Status', "Today's Shift", 'Clock Status', 'Actions']}
             data={filteredStaff}
             renderRow={(member) => {
-              const shift = getTodayShift(member.id)
-              const latestAttendance = getLatestAttendance(member.id)
+              const shift = shiftById[member.id]
+              const latestAttendance = attendanceById[member.id]
               return (
                 <>
                   <td>
@@ -94,14 +146,14 @@ const ManagerStaffPage = ({ onViewStaff }) => {
                   <td>{member.role}</td>
                   <td><StatusBadge status={member.status} /></td>
                   <td>
-                    {shift && !shift.dayOff ? (
-                      <span className="staff-shift-cell">{shift.shiftStart} – {shift.shiftEnd}</span>
+                    {shift && !shift.is_day_off ? (
+                      <span className="staff-shift-cell">{formatTime(shift.shift_start)} – {formatTime(shift.shift_end)}</span>
                     ) : (
                       <span className="staff-shift-cell staff-shift-cell--off">Day Off</span>
                     )}
                   </td>
                   <td>
-                    {latestAttendance ? <StatusBadge status={latestAttendance.status} /> : <span className="staff-shift-cell--off">No record</span>}
+                    {latestAttendance ? <StatusBadge status={ATTENDANCE_LABEL[latestAttendance.status] || latestAttendance.status} /> : <span className="staff-shift-cell--off">No record</span>}
                   </td>
                   <td>
                     <button className="staff-view-btn" onClick={() => onViewStaff(member)}>

@@ -2,11 +2,26 @@ import { useState, useEffect, useRef } from 'react'
 import { PawPrint } from 'lucide-react'
 import { defaultPromotions } from '../hooks/usePromotions.js'
 import { listPromotions } from '../services/promotionsService.js'
-import { useFeedbacks } from '../hooks/useFeedbacks.js'
+import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
+import { getLandingHighlights } from '../services/landingService.js'
 import Lightbox from '../components/Lightbox'
 
 const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToAbout, onGoToService, onBookVisit, onGoToGallery, scrollTarget }) => {
-  const [feedbacks] = useFeedbacks()
+  // Local defaults only while loading or if the fetch fails, same pattern
+  // as promotions below — never render against empty/missing data.
+  const [feedbacks, setFeedbacks] = useState(defaultFeedbacks)
+  const [totalPets, setTotalPets] = useState(500)
+  const [averageRating, setAverageRating] = useState(4.9)
+  useEffect(() => {
+    getLandingHighlights()
+      .then((res) => {
+        if (!res?.success) return
+        if (Array.isArray(res.testimonials) && res.testimonials.length > 0) setFeedbacks(res.testimonials)
+        if (typeof res.total_pets === 'number') setTotalPets(res.total_pets)
+        if (typeof res.average_rating === 'number') setAverageRating(res.average_rating)
+      })
+      .catch(() => {})
+  }, [])
   const gallerySectionRef = useRef(null)
   const [activeImage, setActiveImage] = useState(null)
 
@@ -1710,7 +1725,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         <div className="trust-bar">
           <div className="trust-bar__container">
             <div className="trust-bar__item">
-              <div className="trust-bar__number">500<span>+</span></div>
+              <div className="trust-bar__number">{totalPets}<span>+</span></div>
               <div className="trust-bar__label">Happy Pets</div>
             </div>
             <div className="trust-bar__item">
@@ -1718,7 +1733,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
               <div className="trust-bar__label">Expert Services</div>
             </div>
             <div className="trust-bar__item">
-              <div className="trust-bar__number">4.9<span>%</span></div>
+              <div className="trust-bar__number">{averageRating}<span>%</span></div>
               <div className="trust-bar__label">Average Rating</div>
             </div>
             <div className="trust-bar__item">

@@ -49,6 +49,27 @@ const actionFor = (entry) => {
   return `${verb} — ${moduleFor(entry.endpoint)}`
 }
 
+const FAILURE_REASON = {
+  400: 'Invalid Request',
+  401: 'Not Logged In',
+  403: 'Access Denied',
+  404: 'Not Found',
+  409: 'Conflict',
+}
+
+const SOURCE_LABEL = { 'traditional-ui': 'Manual (App)', 'ai-agent': 'AI Agent' }
+
+// Raw endpoint paths aren't meaningful to a Manager reading this — this
+// slot instead explains *why* a failed action failed, or who/what actually
+// made a successful one (distinguishes a human click from the future AI
+// agent, once it starts sending X-Request-Source: ai-agent).
+const detailFor = (entry) => {
+  if (!entry.success) {
+    return FAILURE_REASON[entry.status_code] || (entry.status_code >= 500 ? 'Server Error' : `Error ${entry.status_code}`)
+  }
+  return SOURCE_LABEL[entry.source] || 'Manual (App)'
+}
+
 const formatTimestamp = (iso) => {
   const date = new Date(iso)
   return date.toLocaleString('en-US', {
@@ -100,7 +121,7 @@ const AuditTrailPage = ({ canClear = true, token }) => {
     return entries.filter((e) => {
       const action = isReal ? actionFor(e) : e.action
       const module = isReal ? moduleFor(e.endpoint) : e.module
-      const details = isReal ? e.endpoint : e.details
+      const details = isReal ? detailFor(e) : e.details
       const matchesTerm = !term
         || e.actor.toLowerCase().includes(term)
         || action.toLowerCase().includes(term)
@@ -268,7 +289,7 @@ const AuditTrailPage = ({ canClear = true, token }) => {
                 </td>
                 <td className="audit-module">{isReal ? moduleFor(entry.endpoint) : entry.module}</td>
                 <td className="audit-action">{isReal ? actionFor(entry) : entry.action}</td>
-                <td className="audit-details">{isReal ? entry.endpoint : entry.details}</td>
+                <td className="audit-details">{isReal ? detailFor(entry) : entry.details}</td>
               </>
             )
           }}

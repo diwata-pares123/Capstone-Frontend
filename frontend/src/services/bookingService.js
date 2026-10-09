@@ -24,6 +24,20 @@ export async function listBookings({ token, date, page, page_size }) {
   });
 }
 
+// The logged-in Pet Owner's own bookings. Unlike booking/manage/list, this
+// never includes service_request_id/assigned_staff_name — those are
+// staff-only fields (confirmed via live Swagger).
+export async function getMyBookings({ token, page, page_size }) {
+  const query = {};
+  if (page) query.page = page;
+  if (page_size) query.page_size = page_size;
+  return apiClient('booking/my-bookings', {
+    method: 'GET',
+    token,
+    query: Object.keys(query).length ? query : undefined,
+  });
+}
+
 export async function submitBooking({
   token,
   pet_id,

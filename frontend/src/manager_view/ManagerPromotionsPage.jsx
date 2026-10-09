@@ -38,13 +38,48 @@ const ManagerPromotionsPage = ({ token }) => {
   const [formData, setFormData] = useState({ ...emptyPromotion })
 
   const [confirm, setConfirm] = useState(null)
+  const [imageError, setImageError] = useState('')
   const fileInputRef = useRef(null)
+
+  // Downscales + re-encodes as JPEG before embedding as base64 — a raw
+  // phone photo can be several MB, which blows past the backend's request
+  // size limit on its own. Capping the longest edge and compression quality
+  // keeps the encoded payload well under that ceiling.
+  const compressImage = (file, maxDimension = 1000, quality = 0.72) =>
+    new Promise((resolve, reject) => {
+      const img = new Image()
+      const objectUrl = URL.createObjectURL(file)
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl)
+        const scale = Math.min(1, maxDimension / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL('image/jpeg', quality))
+      }
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl)
+        reject(new Error('Could not read this image file.'))
+      }
+      img.src = objectUrl
+    })
 
   const handleImageSelect = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    const url = URL.createObjectURL(file)
-    setFormData((prev) => ({ ...prev, image: url, alt: file.name }))
+    setImageError('')
+    // URL.createObjectURL alone (the old approach) made a blob: reference
+    // that only resolves inside this browser tab — saving that string meant
+    // the image "worked" until the tab closed or it was viewed anywhere
+    // else, then silently broke. compressImage embeds the actual image as
+    // a real, persistent base64 string, same pattern already used for pet
+    // photos (MyPetPage.jsx), just resized so it doesn't hit the backend's
+    // request size limit.
+    compressImage(file)
+      .then((dataUrl) => setFormData((prev) => ({ ...prev, image: dataUrl, alt: file.name })))
+      .catch((err) => setImageError(err.message))
   }
 
   const handleRemoveImage = () => {
@@ -55,6 +90,8 @@ const ManagerPromotionsPage = ({ token }) => {
     setModalMode('add')
     setEditIndex(null)
     setFormData({ ...emptyPromotion })
+    setPageError('')
+    setImageError('')
     setShowModal(true)
   }
 
@@ -62,12 +99,16 @@ const ManagerPromotionsPage = ({ token }) => {
     setModalMode('edit')
     setEditIndex(index)
     setFormData({ ...promotions[index] })
+    setPageError('')
+    setImageError('')
     setShowModal(true)
   }
 
   const closeModal = () => {
     setShowModal(false)
     setFormData({ ...emptyPromotion })
+    setPageError('')
+    setImageError('')
   }
 
   const toggleService = (key) => {
@@ -88,21 +129,35 @@ const ManagerPromotionsPage = ({ token }) => {
         ? 'Are you sure you want to add this promotion?'
         : 'Are you sure you want to save these changes?',
       onConfirm: () => {
+        const editedId = promotions[editIndex]?.promotion_id
         const request = modalMode === 'add'
           ? createPromotion({ token, ...formData })
-          : updatePromotion({ token, promotion_id: promotions[editIndex]?.promotion_id, ...formData })
+          : updatePromotion({ token, promotion_id: editedId, ...formData })
+        // Close both popups immediately on Confirm, rather than waiting on
+        // the network. An edit also updates the card on screen right away
+        // (optimistic) instead of waiting on the refetch to land — without
+        // that, there's a visible gap right after the popups close where
+        // the card still shows the old data until the background request
+        // finishes, which looks like the save silently failed.
+        setConfirm(null)
+        setShowModal(false)
+        if (modalMode === 'edit') {
+          setPromotions((prev) => prev.map((p) => (p.promotion_id === editedId ? { ...p, ...formData } : p)))
+        }
+        setFormData({ ...emptyPromotion })
         request
           .then((res) => {
             if (!res?.success) {
               setPageError(res?.message || 'Could not save this promotion. Please try again.')
+              refetchPromotions()
               return
             }
             refetchPromotions()
-            setShowModal(false)
-            setFormData({ ...emptyPromotion })
           })
-          .catch((err) => setPageError(err?.message || 'Could not save this promotion. Please try again.'))
-        setConfirm(null)
+          .catch((err) => {
+            setPageError(err?.message || 'Could not save this promotion. Please try again.')
+            refetchPromotions()
+          })
       },
     })
   }
@@ -424,9 +479,15 @@ const ManagerPromotionsPage = ({ token }) => {
 
         <div className="promo-grid">
           {promotions.map((promo, idx) => (
-            <div key={idx} className="promo-card">
+            <div key={promo.promotion_id || idx} className="promo-card">
               <div className="promo-card__image-wrap">
-                <img className="promo-card__image" src={promo.image} alt={promo.alt} onError={(e) => { e.target.style.display = 'none' }} />
+                <img
+                  key={promo.image}
+                  className="promo-card__image"
+                  src={promo.image}
+                  alt={promo.alt}
+                  onError={(e) => { e.target.style.display = 'none' }}
+                />
               </div>
               <div className="promo-card__body">
                 <h3 className="promo-card__heading">{promo.heading}</h3>
@@ -469,33 +530,37 @@ const ManagerPromotionsPage = ({ token }) => {
             </p>
             <div className="promo-form">
               <div className="promo-form__field">
-                <label className="promo-form__label">Heading</label>
+                <label className="promo-form__label" htmlFor="promo-heading">Heading</label>
                 <input
+                  id="promo-heading"
                   className="promo-form__input"
                   value={formData.heading}
                   onChange={(e) => setFormData((p) => ({ ...p, heading: e.target.value }))}
                 />
               </div>
               <div className="promo-form__field">
-                <label className="promo-form__label">Description</label>
+                <label className="promo-form__label" htmlFor="promo-text">Description</label>
                 <textarea
+                  id="promo-text"
                   className="promo-form__textarea"
                   value={formData.text}
                   onChange={(e) => setFormData((p) => ({ ...p, text: e.target.value }))}
                 />
               </div>
               <div className="promo-form__field">
-                <label className="promo-form__label">Button text</label>
+                <label className="promo-form__label" htmlFor="promo-btn-text">Button text</label>
                 <input
+                  id="promo-btn-text"
                   className="promo-form__input"
                   value={formData.btnText}
                   onChange={(e) => setFormData((p) => ({ ...p, btnText: e.target.value }))}
                 />
               </div>
               <div className="promo-form__field">
-                <label className="promo-form__label">Promotion image</label>
+                <label className="promo-form__label" htmlFor="promo-image">Promotion image</label>
                 <div className="promo-form__file">
                   <input
+                    id="promo-image"
                     type="file"
                     accept="image/*"
                     className="promo-form__file-input"
@@ -520,6 +585,7 @@ const ManagerPromotionsPage = ({ token }) => {
                 {formData.image && (
                   <img className="promo-form__file-preview" src={formData.image} alt="Preview" />
                 )}
+                {imageError && <p style={{ color: '#c62828', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>{imageError}</p>}
               </div>
               <div className="promo-form__field">
                 <label className="promo-form__label">Applies to services</label>
