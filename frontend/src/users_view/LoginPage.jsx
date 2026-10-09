@@ -68,6 +68,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
             email: user.email || '',
             token: response.data.access_token,
             userId: user.user_id || '',
+            specialization: user.specialization || null,
           },
           rememberMe
         )

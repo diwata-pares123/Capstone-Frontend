@@ -8,6 +8,9 @@ export const CARE_TYPES = {
   disinfection: { label: 'Disinfection', color: '#7552c0', bg: '#f0ebfa' },
   sanitation:   { label: 'Sanitation',   color: '#1e7fd6', bg: '#e5f1fc' },
   aircon:       { label: 'Aircon Cleaning', color: '#0b7f84', bg: '#e1f3f3' },
+  feeding:      { label: 'Feeding', color: '#d9731a', bg: '#fff0e2' },
+  potty_break:  { label: 'Potty Break', color: '#1e7fd6', bg: '#e5f1fc' },
+  cctv_checkin: { label: 'CCTV Check-in', color: '#0b7f84', bg: '#e1f3f3' },
 }
 
 export const ASSIGNEES = ['Pet Attendant', 'Pet Groomer', 'Front Desk', 'All Staff', 'Aircon Technician']

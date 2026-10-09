@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Droplets, Minus, PackageOpen, Plus, RotateCcw, Search, Send, Sparkles, TriangleAlert, Undo2, Hand,
 } from 'lucide-react'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import { getWaterSupply, logWaterChange, listGuestItems, moveGuestItemUnit } from '../services/suppliesService.js'
 
 /* ─── Services ─── */
 const SERVICES = {
@@ -10,44 +11,13 @@ const SERVICES = {
   pawtect: { label: 'Pawtect', sub: 'Daycare',   color: '#d9731a', bg: '#fff0e2' },
 }
 
-/* ─── Demo data ─── */
-const initialWater = {
-  stock: 6,
-  capacity: 20,
-  unit: 'gallons',
-  lowStockThreshold: 5,
-  log: [
-    { id: 1, time: '07:45 AM', change: -1, note: 'Pawtel suites — morning bowls' },
-    { id: 2, time: '08:30 AM', change: -1, note: 'Pawtect play area dispenser' },
-  ],
+const EMPTY_WATER = { stock: 0, capacity: 0, unit: 'gallons', lowStockThreshold: 0, log: [] }
+
+const formatLogTime = (iso) => {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
 }
-
-const initialConsumables = [
-  { id: 'c-1',  name: 'Dry Kibble (house blend)',     category: 'Food & Treats',        services: ['pawtel', 'pawtect'], stock: 14, unit: 'kg',      lowStockThreshold: 10 },
-  { id: 'c-2',  name: 'Training Treats',              category: 'Food & Treats',        services: ['pawtect'],           stock: 3,  unit: 'packs',   lowStockThreshold: 5 },
-  { id: 'c-3',  name: 'Wet Food Pouches',             category: 'Food & Treats',        services: ['pawtel'],            stock: 22, unit: 'pouches', lowStockThreshold: 12 },
-  { id: 'c-4',  name: 'Puppy Pee Pads',               category: 'Hygiene',              services: ['pawtel', 'pawtect'], stock: 4,  unit: 'packs',   lowStockThreshold: 6 },
-  { id: 'c-5',  name: 'Poop Bags',                    category: 'Hygiene',              services: ['pawtel', 'pawtect'], stock: 18, unit: 'rolls',   lowStockThreshold: 10 },
-  { id: 'c-6',  name: 'Pet Wet Wipes',                category: 'Hygiene',              services: ['pawtel', 'pawtect'], stock: 0,  unit: 'packs',   lowStockThreshold: 5 },
-  { id: 'c-7',  name: 'Cat Litter',                   category: 'Hygiene',              services: ['pawtel'],            stock: 5,  unit: 'bags',    lowStockThreshold: 3 },
-  { id: 'c-8',  name: 'Pet-safe Disinfectant',        category: 'Cleaning & Sanitation', services: ['pawtel', 'pawtect'], stock: 7,  unit: 'bottles', lowStockThreshold: 4 },
-  { id: 'c-9',  name: 'Enzyme Odor Remover',          category: 'Cleaning & Sanitation', services: ['pawtel'],            stock: 2,  unit: 'bottles', lowStockThreshold: 3 },
-  { id: 'c-10', name: 'Paper Towels',                 category: 'Cleaning & Sanitation', services: ['pawtect'],           stock: 12, unit: 'rolls',   lowStockThreshold: 6 },
-  { id: 'c-11', name: 'Disposable Bed Liners',        category: 'Bedding',              services: ['pawtel'],            stock: 9,  unit: 'pieces',  lowStockThreshold: 8 },
-]
-
-// Guest-use items: lent to pets during their stay, never sold.
-const initialGuestItems = [
-  { id: 'g-1', name: 'Rubber Chew Toys',       category: 'Toys',               services: ['pawtel', 'pawtect'], total: 12, inUse: 5, toClean: 2, damaged: 1 },
-  { id: 'g-2', name: 'Rope Tug Toys',          category: 'Toys',               services: ['pawtect'],           total: 8,  inUse: 3, toClean: 1, damaged: 0 },
-  { id: 'g-3', name: 'Puzzle Feeders',         category: 'Toys',               services: ['pawtect'],           total: 4,  inUse: 2, toClean: 0, damaged: 0 },
-  { id: 'g-4', name: 'Cat Wand Toys',          category: 'Toys',               services: ['pawtel'],            total: 5,  inUse: 1, toClean: 0, damaged: 1 },
-  { id: 'g-5', name: 'Leashes (standard)',     category: 'Walking Gear',       services: ['pawtel', 'pawtect'], total: 10, inUse: 4, toClean: 0, damaged: 0 },
-  { id: 'g-6', name: 'Harnesses (S / M / L)',  category: 'Walking Gear',       services: ['pawtel', 'pawtect'], total: 9,  inUse: 3, toClean: 1, damaged: 0 },
-  { id: 'g-7', name: 'Steel Food & Water Bowls', category: 'Feeding Gear',     services: ['pawtel', 'pawtect'], total: 24, inUse: 12, toClean: 6, damaged: 0 },
-  { id: 'g-8', name: 'Orthopedic Pet Beds',    category: 'Bedding & Comfort',  services: ['pawtel'],            total: 8,  inUse: 6, toClean: 1, damaged: 0 },
-  { id: 'g-9', name: 'Blankets',               category: 'Bedding & Comfort',  services: ['pawtel', 'pawtect'], total: 15, inUse: 6, toClean: 4, damaged: 1 },
-]
 
 /* ─── Helpers ─── */
 const stockStatus = (item) => {
@@ -56,6 +26,7 @@ const stockStatus = (item) => {
   return 'In Stock'
 }
 const STATUS_COLOR = { 'In Stock': '#2e7d32', 'Low Stock': '#ef6c00', 'Out of Stock': '#c62828' }
+const WATER_FILL_CLASS = { 'Low Stock': 'low', 'Out of Stock': 'out' }
 const available = (item) => item.total - item.inUse - item.toClean - item.damaged
 const nowLabel = () => new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
 
@@ -70,16 +41,67 @@ const ServiceTags = ({ services }) => (
 )
 
 /* ─── Main view ─── */
-const AttendantInventoryView = () => {
+const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
   const [section, setSection] = useState('water')
   const [serviceFilter, setServiceFilter] = useState('all')
   const [search, setSearch] = useState('')
-  const [water, setWater] = useState(initialWater)
+  const [water, setWater] = useState(EMPTY_WATER)
+  const [waterLogging, setWaterLogging] = useState(false)
   const [deliveryQty, setDeliveryQty] = useState('')
   const [waterNote, setWaterNote] = useState('pawtel')
-  const [consumables, setConsumables] = useState(initialConsumables)
-  const [guestItems, setGuestItems] = useState(initialGuestItems)
+  const [guestItems, setGuestItems] = useState([])
   const [requested, setRequested] = useState([])
+  // Real moves now take a network round-trip — without this, nothing
+  // stopped a fast double-click (or tapping the same button twice while
+  // waiting) from firing two real moves instead of one.
+  const [movingId, setMovingId] = useState(null)
+  const [moveError, setMoveError] = useState(null) // { id, message }
+
+  const mapWater = (data) => ({
+    stock: data.current_gallons,
+    capacity: data.capacity_gallons,
+    unit: 'gallons',
+    lowStockThreshold: data.low_stock_threshold,
+    log: data.log.map((e) => ({ id: e.log_id, time: formatLogTime(e.logged_at), change: e.change, note: `${e.note || ''}${e.note ? ' — ' : ''}${e.logged_by}`.trim() })),
+  })
+
+  const refetchWater = () => {
+    if (!token) return
+    getWaterSupply({ token })
+      .then((res) => { if (res?.success) setWater(mapWater(res.data)) })
+      .catch(() => {})
+  }
+  useEffect(refetchWater, [token])
+
+  const mapGuestItem = (g) => ({
+    id: g.item_id,
+    name: g.name,
+    category: g.category || 'Guest Items',
+    // Real guest items carry no per-service tag — show under every filter
+    // rather than incorrectly hiding items the filter has no data for.
+    services: ['pawtel', 'pawtect'],
+    total: g.total,
+    inUse: g.in_use,
+    toClean: g.to_clean,
+    damaged: g.damaged,
+  })
+
+  const refetchGuestItems = () => {
+    if (!token) return
+    listGuestItems({ token })
+      .then((res) => { if (res?.success) setGuestItems(res.data.map(mapGuestItem)) })
+      .catch(() => {})
+  }
+  useEffect(refetchGuestItems, [token])
+
+  // Real consumables equivalent: the shared inventory catalog, filtered to
+  // this role's categories (same split the Dashboard's supplies card
+  // already uses). No real endpoint lets this role deduct catalog stock
+  // (POST /inventory/restock is Business Owner/Manager + password-gated),
+  // so this section is view-only — no stepper, just real levels.
+  const consumables = inventory
+    .filter((i) => isGroomer ? (i.category === 'Shampoos' || i.category === 'Soaps') : (i.category === 'Pet foods' || i.category === 'Essentials'))
+    .map((i) => ({ id: i.id, name: i.name, category: i.category, services: ['pawtel', 'pawtect'], stock: i.stock, unit: i.unit, lowStockThreshold: i.lowStockThreshold }))
 
   const matches = (item) => {
     if (serviceFilter !== 'all' && !item.services.includes(serviceFilter)) return false
@@ -87,18 +109,21 @@ const AttendantInventoryView = () => {
     return !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
   }
 
-  const logWater = (change, note) =>
-    setWater((w) => {
-      const stock = Math.max(0, w.stock + change)
-      if (stock === w.stock) return w
-      return { ...w, stock, log: [{ id: Date.now(), time: nowLabel(), change: stock - w.stock, note }, ...w.log] }
-    })
+  const logWater = (change, note) => {
+    if (!token || waterLogging) return
+    setWaterLogging(true)
+    // Optimistic, reconciled with the real resolved log (actor name, real
+    // clamped total) once the refetch below lands — same pattern used
+    // everywhere else real data gets mutated in this app.
+    setWater((w) => ({ ...w, stock: Math.max(0, Math.min(w.capacity, w.stock + change)) }))
+    const settle = () => { refetchWater(); setWaterLogging(false) }
+    logWaterChange({ token, change, note }).then(settle).catch(settle)
+  }
 
-  const adjustConsumable = (id, delta) =>
-    setConsumables((list) => list.map((c) => (c.id === id ? { ...c, stock: Math.max(0, c.stock + delta) } : c)))
-
-  // Moves one unit of a guest item between availability states.
-  const moveGuestItem = (id, from, to) =>
+  const moveGuestItem = (id, from, to) => {
+    if (!token || movingId === id) return
+    setMovingId(id)
+    setMoveError(null)
     setGuestItems((list) => list.map((g) => {
       if (g.id !== id) return g
       const fromCount = from === 'available' ? available(g) : g[from]
@@ -108,6 +133,22 @@ const AttendantInventoryView = () => {
       if (to !== 'available') next[to] += 1
       return next
     }))
+    // Local state uses camelCase (inUse/toClean); the real API validates
+    // against snake_case (in_use/to_clean) — sending the local spelling was
+    // getting rejected by the backend's 400 check, which the optimistic
+    // update then silently masked until the refetch reverted it.
+    const apiState = { available: 'available', inUse: 'in_use', toClean: 'to_clean', damaged: 'damaged' }
+    moveGuestItemUnit({ token, item_id: id, from: apiState[from], to: apiState[to], quantity: 1 })
+      .then(() => { refetchGuestItems(); setMovingId(null) })
+      .catch((err) => {
+        // Surface the real reason instead of silently reverting — a failed
+        // move used to look identical to a succeeded one that got
+        // immediately undone, with no way to tell why.
+        refetchGuestItems()
+        setMovingId(null)
+        setMoveError({ id, message: err?.message || 'Could not complete that action. Please try again.' })
+      })
+  }
 
   const requestRestock = (id) => setRequested((r) => (r.includes(id) ? r : [...r, id]))
 
@@ -125,7 +166,8 @@ const AttendantInventoryView = () => {
   const visibleConsumables = consumables.filter(matches)
   const visibleGuest = guestItems.filter(matches)
   const groupBy = (items) => items.reduce((acc, item) => {
-    (acc[item.category] ||= []).push(item)
+    const list = acc[item.category] ||= []
+    list.push(item)
     return acc
   }, {})
 
@@ -310,8 +352,8 @@ const AttendantInventoryView = () => {
             <div className="ai-water">
               <div className="ai-jug" aria-label={`${water.stock} of ${water.capacity} gallons`}>
                 <div
-                  className={`ai-jug-fill ${waterStatus === 'Low Stock' ? 'low' : waterStatus === 'Out of Stock' ? 'out' : ''}`}
-                  style={{ height: `${Math.min(100, (water.stock / water.capacity) * 100)}%` }}
+                  className={`ai-jug-fill ${WATER_FILL_CLASS[waterStatus] || ''}`}
+                  style={{ height: `${water.capacity > 0 ? Math.min(100, (water.stock / water.capacity) * 100) : 0}%` }}
                 />
                 <div className="ai-jug-label">
                   <strong>{water.stock}</strong>
@@ -335,7 +377,7 @@ const AttendantInventoryView = () => {
                   <button
                     type="button"
                     className="ai-btn"
-                    disabled={water.stock <= 0}
+                    disabled={water.stock <= 0 || waterLogging}
                     onClick={() => logWater(-1, waterNote === 'pawtel' ? 'Pawtel suites' : 'Pawtect play area')}
                   >
                     <Minus size={15} /> Use 1 gallon
@@ -354,7 +396,7 @@ const AttendantInventoryView = () => {
                   <button
                     type="button"
                     className="ai-btn ghost"
-                    disabled={!(Number(deliveryQty) > 0)}
+                    disabled={!(Number(deliveryQty) > 0) || waterLogging}
                     onClick={() => {
                       logWater(Math.min(Number(deliveryQty), water.capacity - water.stock), 'Delivery received')
                       setDeliveryQty('')
@@ -401,7 +443,7 @@ const AttendantInventoryView = () => {
           <div className="ai-panel-head">
             <div>
               <h3>Consumables</h3>
-              <p className="ai-muted">Used up during care. Tap − each time you use one; request a restock when it runs low.</p>
+              <p className="ai-muted">Real stock levels from the shared inventory catalog — view-only here; restocking is done from the Inventory tab by Business Owner/Manager.</p>
             </div>
           </div>
           {visibleConsumables.length === 0 ? (
@@ -413,7 +455,6 @@ const AttendantInventoryView = () => {
                 {items.map((item) => {
                   const status = stockStatus(item)
                   const pct = Math.min(100, (item.stock / (item.lowStockThreshold * 2.5)) * 100)
-                  const isRequested = requested.includes(item.id)
                   return (
                     <div key={item.id} className="ai-row">
                       <div>
@@ -427,16 +468,12 @@ const AttendantInventoryView = () => {
                         </div>
                         <div className="ai-bar"><span style={{ width: `${pct}%`, background: STATUS_COLOR[status] }} /></div>
                       </div>
-                      <div className="ai-stepper">
-                        <button type="button" onClick={() => adjustConsumable(item.id, -1)} disabled={item.stock <= 0} aria-label={`Use one ${item.name}`}><Minus size={15} /></button>
-                        <span>Use</span>
-                        <button type="button" onClick={() => adjustConsumable(item.id, 1)} aria-label={`Undo use of ${item.name}`}><Plus size={15} /></button>
-                      </div>
+                      <span />
                       {status === 'In Stock' ? (
                         <span className="ai-req" />
                       ) : (
-                        <button type="button" className={`ai-btn ai-req ${isRequested ? 'done' : 'warn'}`} onClick={() => requestRestock(item.id)}>
-                          <Send size={13} /> {isRequested ? 'Requested' : 'Request restock'}
+                        <button type="button" className={`ai-btn ai-req ${requested.includes(item.id) ? 'done' : 'warn'}`} onClick={() => requestRestock(item.id)}>
+                          <Send size={13} /> {requested.includes(item.id) ? 'Requested' : 'Request restock'}
                         </button>
                       )}
                     </div>
@@ -492,17 +529,20 @@ const AttendantInventoryView = () => {
                         </div>
                       ))}
                     </div>
+                    {moveError?.id === item.id && (
+                      <p style={{ color: '#c62828', fontSize: '0.78rem', margin: 0 }}>{moveError.message}</p>
+                    )}
                     <div className="ai-actions">
-                      <button type="button" className="ai-btn" disabled={free <= 0} onClick={() => moveGuestItem(item.id, 'available', 'inUse')}>
+                      <button type="button" className="ai-btn" disabled={free <= 0 || movingId === item.id} onClick={() => moveGuestItem(item.id, 'available', 'inUse')}>
                         <Hand size={13} /> Lend out
                       </button>
-                      <button type="button" className="ai-btn ghost" disabled={item.inUse <= 0} onClick={() => moveGuestItem(item.id, 'inUse', 'toClean')}>
+                      <button type="button" className="ai-btn ghost" disabled={item.inUse <= 0 || movingId === item.id} onClick={() => moveGuestItem(item.id, 'inUse', 'toClean')}>
                         <Undo2 size={13} /> Return
                       </button>
-                      <button type="button" className="ai-btn ghost" disabled={item.toClean <= 0} onClick={() => moveGuestItem(item.id, 'toClean', 'available')}>
+                      <button type="button" className="ai-btn ghost" disabled={item.toClean <= 0 || movingId === item.id} onClick={() => moveGuestItem(item.id, 'toClean', 'available')}>
                         <Sparkles size={13} /> Mark cleaned
                       </button>
-                      <button type="button" className="ai-btn warn" disabled={free <= 0 && item.toClean <= 0} onClick={() => moveGuestItem(item.id, free > 0 ? 'available' : 'toClean', 'damaged')}>
+                      <button type="button" className="ai-btn warn" disabled={(free <= 0 && item.toClean <= 0) || movingId === item.id} onClick={() => moveGuestItem(item.id, free > 0 ? 'available' : 'toClean', 'damaged')}>
                         <TriangleAlert size={13} /> Report damage
                       </button>
                     </div>

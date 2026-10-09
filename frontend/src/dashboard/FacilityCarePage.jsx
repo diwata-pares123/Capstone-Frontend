@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  AirVent, Check, ChevronLeft, ChevronRight, Clock, MapPin, Pencil, Plus, ShieldCheck, SprayCan, Trash2, TriangleAlert, UserRound, X,
+  AirVent, Camera, Check, ChevronLeft, ChevronRight, Clock, Footprints, MapPin, Pencil, Plus, ShieldCheck, SprayCan, Trash2, TriangleAlert, UserRound, Utensils, X,
 } from 'lucide-react'
 import {
   AREAS, ASSIGNEES, CARE_TYPES, ROLE_ASSIGNEE, WEEKDAYS,
@@ -11,7 +11,12 @@ import { listCareTasks, createCareTask, updateCareTask, deleteCareTask as delete
 import { logAuditEvent } from '../utils/auditLog.js'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 
-const TYPE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent }
+// Every key in CARE_TYPES needs an entry here — this map is this file's
+// own, separate from GrommerAttendantView.jsx's, and nothing guards
+// against the two drifting apart (confirmed the hard way: extending
+// CARE_TYPES without updating this one crashes every render that looks up
+// an icon for the new types).
+const TYPE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent, feeding: Utensils, potty_break: Footprints, cctv_checkin: Camera }
 
 const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n)
 const startOfWeek = (date) => addDays(date, -((date.getDay() + 6) % 7)) // Monday

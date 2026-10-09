@@ -172,8 +172,8 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
           qrCodeUrl = qrResponse.pet.qr_code_url
         }
       } catch (err) {
-        // QR generation is a best-effort nicety (often staff-only on the
-        // backend) — fall back to the locally generated QR, never block
+        // QR generation is a best-effort nicety — fall back to the locally
+        // generated QR on any failure (e.g. network issue), never block
         // saving the pet over this.
       }
     }

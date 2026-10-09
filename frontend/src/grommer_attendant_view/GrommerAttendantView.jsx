@@ -18,7 +18,30 @@ import { getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
+import { listBookings } from '../services/bookingService.js'
+import { listAllPets } from '../services/qrTrackingService.js'
+import { listCareTasks, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
+import { occursOn, taskFromApi, completionsToMap, careDoneEntry, toISO } from '../utils/facilityCareStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+
+// Real booking/manage/list returns the backend's lowercase service_type
+// enum — maps to the same display labels ServiceBookingPage.jsx uses, and
+// to the short internal type keys (hotel/grooming/etc.) the booking-details
+// modal below already branches on (e.g. HOTEL_INCLUSIONS for 'hotel').
+const SERVICE_TYPE_LABEL = { grooming: 'Pet Grooming', boarding: 'Pet Hotel', training: 'Pet Training', vet_consultations: 'Vet Consultation', daycare: 'Pet Daycare' }
+const SERVICE_TYPE_KEY = { grooming: 'grooming', boarding: 'hotel', training: 'training', vet_consultations: 'vet', daycare: 'daycare' }
+const SERVICE_REQUEST_STATUS_LABEL = { pending: 'Upcoming', checked_in: 'In Progress', 'Under Care': 'In Progress', 'Closed': 'Completed', completed: 'Completed' }
+
+// Real appointment_time comes back as raw 24-hour "HH:MM:SS" (Postgres time
+// type) — reformat to the same "H:MM AM/PM" style the rest of the UI uses.
+const formatApptTime = (time) => {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(time || ''))
+  if (!match) return time || ''
+  const h24 = Number.parseInt(match[1], 10)
+  const period = h24 >= 12 ? 'PM' : 'AM'
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12
+  return `${h12}:${match[2]} ${period}`
+}
 
 /* ─── Pet Hotel reference info (for Pet Attendant's booking details) ─── */
 const HOTEL_INCLUSIONS = [
@@ -133,6 +156,8 @@ const TAB_ICONS = {
   ),
 }
 
+const SCANNER_TITLE = { pet: 'Pet QR Scanner', kennel: 'Kennel Scanner', product: 'Product Barcode Scanner' }
+
 /* ─── Real camera QR Scanner component ─── */
 const QRScannerView = ({ onScanSuccess, subject = 'pet', autoStart = false }) => {
   const videoRef   = useRef(null)
@@ -218,8 +243,10 @@ const QRScannerView = ({ onScanSuccess, subject = 'pet', autoStart = false }) =>
 
   useEffect(() => stopCamera, [stopCamera])
 
+  // startCamera fully handles its own errors internally (sets errorMsg via
+  // its own try/catch), so it's intentionally not awaited here.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (autoStart) startCamera() }, [])
+  useEffect(() => { if (autoStart) void startCamera() }, [])
 
   const isActive = status === 'active'
 
@@ -314,8 +341,7 @@ const QRScannerView = ({ onScanSuccess, subject = 'pet', autoStart = false }) =>
         )}
         {status === 'requesting' && (
           <button className="scanner-btn" disabled>
-            <span className="scanner-btn-spinner" />
-            Waiting for permission…
+            <span className="scanner-btn-spinner" />Waiting for permission…
           </button>
         )}
       </div>
@@ -360,7 +386,7 @@ const BarcodeScannerView = ({ onScanSuccess, autoStart = false }) => {
       }
       // Pick back camera if possible
       const deviceId = devices.length > 1 
-        ? devices.find(d => d.label.toLowerCase().includes('back'))?.deviceId || devices[devices.length - 1].deviceId 
+        ? devices.find(d => d.label.toLowerCase().includes('back'))?.deviceId || devices.at(-1).deviceId
         : devices[0].deviceId
       
       setStatus('active')
@@ -386,8 +412,10 @@ const BarcodeScannerView = ({ onScanSuccess, autoStart = false }) => {
     return () => stopCamera()
   }, [stopCamera])
 
+  // startCamera fully handles its own errors internally (sets errorMsg via
+  // its own try/catch), so it's intentionally not awaited here.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (autoStart) startCamera() }, [])
+  useEffect(() => { if (autoStart) void startCamera() }, [])
 
   const isActive = status === 'active'
 
@@ -465,8 +493,7 @@ const BarcodeScannerView = ({ onScanSuccess, autoStart = false }) => {
         )}
         {status === 'requesting' && (
           <button className="scanner-btn" disabled>
-            <span className="scanner-btn-spinner" />
-            Waiting for permission…
+            <span className="scanner-btn-spinner" />Waiting for permission…
           </button>
         )}
       </div>
@@ -475,18 +502,35 @@ const BarcodeScannerView = ({ onScanSuccess, autoStart = false }) => {
 }
 
 /* ─── Records tab ─── */
-const RecordsView = ({ role, userName }) => {
+const RecordsView = ({ token }) => {
   const [filter, setFilter] = useState('All')
-  const [recordsList, setRecordsList] = useState(appointments)
+  const [apiRecords, setApiRecords] = useState(null)
   const [monthOpen, setMonthOpen] = useState(false)
   const monthRef = useRef(null)
-  const [openStatusRow, setOpenStatusRow] = useState(null)
-  const statusRef = useRef(null)
-  const months = ['All', 'April 2026', 'May 2026', 'June 2026']
-  const statusOptions = ['Pending', 'In Progress', 'Completed']
-  const filtered = filter === 'All'
-    ? recordsList
-    : recordsList.filter(a => a.date && a.date.includes(filter.split(' ')[0]) && a.date.includes(filter.split(' ')[1]))
+
+  // Real booking/manage/list, same RLS-scoped endpoint as Dashboard/Schedule
+  // — no date filter, so this covers the full history, not just today.
+  useEffect(() => {
+    if (!token) return
+    listBookings({ token, page_size: 200 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.bookings)) {
+          setApiRecords(res.bookings.map((b) => ({
+            serviceId: b.booking_id,
+            petName: b.pet_name,
+            customer: b.owner_name || 'Customer',
+            date: b.booking_date,
+            month: b.booking_date ? new Date(`${b.booking_date}T00:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '',
+            status: SERVICE_REQUEST_STATUS_LABEL[b.service_request_status] || (b.status === 'cancelled' ? 'Cancelled' : 'Upcoming'),
+          })))
+        }
+      })
+      .catch(() => {})
+  }, [token])
+
+  const recordsList = apiRecords || appointments.map((a) => ({ ...a, month: a.date }))
+  const months = ['All', ...new Set(recordsList.map((r) => r.month).filter(Boolean))]
+  const filtered = filter === 'All' ? recordsList : recordsList.filter((a) => a.month === filter)
 
   const [recordsPage, setRecordsPage] = useState(1)
   const recordsPerPage = 10
@@ -500,25 +544,10 @@ const RecordsView = ({ role, userName }) => {
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (monthRef.current && !monthRef.current.contains(event.target)) setMonthOpen(false)
-      if (statusRef.current && !statusRef.current.contains(event.target)) setOpenStatusRow(null)
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
-
-  const handleStatusChange = (serviceId, newStatus) => {
-    const record = recordsList.find(r => r.serviceId === serviceId)
-    setRecordsList(prev => prev.map(r => r.serviceId === serviceId ? { ...r, status: newStatus } : r))
-    if (record) {
-      logAuditEvent({
-        role,
-        actor: userName,
-        module: 'Records',
-        action: `Updated service status to ${newStatus}`,
-        details: `${record.serviceId} — ${record.petName}`,
-      })
-    }
-  }
 
   return (
     <div className="records-view">
@@ -560,46 +589,14 @@ const RecordsView = ({ role, userName }) => {
             </tr>
           </thead>
           <tbody>
-            {paginatedRecords.map((row, i) => (
-              <tr key={i}>
-                <td className="records-id">{row.serviceId}</td>
+            {paginatedRecords.map((row) => (
+              <tr key={row.serviceId}>
+                <td className="records-id">{apiRecords ? row.serviceId.slice(0, 8) : row.serviceId}</td>
                 <td>{row.petName}</td>
                 <td>{row.customer}</td>
                 <td className="records-date">{row.date}</td>
                 <td>
-                  <div
-                    className={`status-select-wrapper status-${row.status.replace(/\s+/g, '-').toLowerCase()} ${openStatusRow === row.serviceId ? 'open' : ''}`}
-                    ref={openStatusRow === row.serviceId ? statusRef : null}
-                  >
-                    <button
-                      type="button"
-                      className="status-select-trigger"
-                      disabled={row.status === 'Completed'}
-                      onClick={() => setOpenStatusRow(openStatusRow === row.serviceId ? null : row.serviceId)}
-                    >
-                      {row.status}
-                      {row.status !== 'Completed' && (
-                        <svg className="status-select-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                      )}
-                    </button>
-                    {openStatusRow === row.serviceId && row.status !== 'Completed' && (
-                      <ul className="status-select-menu">
-                        {statusOptions.map(opt => (
-                          <li key={opt}>
-                            <button
-                              type="button"
-                              className={`status-select-option status-option-${opt.replace(/\s+/g, '-').toLowerCase()} ${row.status === opt ? 'selected' : ''}`}
-                              onClick={() => { handleStatusChange(row.serviceId, opt); setOpenStatusRow(null) }}
-                            >
-                              {opt}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                  <StatusBadge status={row.status} />
                 </td>
               </tr>
             ))}
@@ -634,7 +631,7 @@ const RecordsView = ({ role, userName }) => {
 }
 
 /* ─── Pet Profiles tab ─── */
-const PetProfilesView = () => {
+const PetProfilesView = ({ pets }) => {
   const [search, setSearch] = useState('')
   const [selectedPet, setSelectedPet] = useState(null)
 
@@ -701,7 +698,7 @@ const PetProfilesView = () => {
   }
 
   // Filtering and sorting logic
-  const filtered = petProfiles
+  const filtered = pets
     .filter(p => {
       // Search text filter
       const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -786,8 +783,7 @@ const PetProfilesView = () => {
                     value="Pet Name (A-Z)"
                     checked={tempSort === 'Pet Name (A-Z)'}
                     onChange={() => setTempSort('Pet Name (A-Z)')}
-                  />
-                  Pet Name (A-Z)
+                  />Pet Name (A-Z)
                 </label>
                 <label className="filter-option-radio">
                   <input
@@ -796,8 +792,7 @@ const PetProfilesView = () => {
                     value="Pet Name (Z-A)"
                     checked={tempSort === 'Pet Name (Z-A)'}
                     onChange={() => setTempSort('Pet Name (Z-A)')}
-                  />
-                  Pet Name (Z-A)
+                  />Pet Name (Z-A)
                 </label>
                 <label className="filter-option-radio">
                   <input
@@ -806,8 +801,7 @@ const PetProfilesView = () => {
                     value="Owner Name (A-Z)"
                     checked={tempSort === 'Owner Name (A-Z)'}
                     onChange={() => setTempSort('Owner Name (A-Z)')}
-                  />
-                  Owner Name (A-Z)
+                  />Owner Name (A-Z)
                 </label>
                 <label className="filter-option-radio">
                   <input
@@ -816,8 +810,7 @@ const PetProfilesView = () => {
                     value="Newest Added"
                     checked={tempSort === 'Newest Added'}
                     onChange={() => setTempSort('Newest Added')}
-                  />
-                  Newest Added
+                  />Newest Added
                 </label>
               </div>
 
@@ -831,24 +824,21 @@ const PetProfilesView = () => {
                     type="checkbox"
                     checked={tempStatusFilters.checkedIn}
                     onChange={(e) => setTempStatusFilters({ ...tempStatusFilters, checkedIn: e.target.checked })}
-                  />
-                  Currently Checked-In
+                  />Currently Checked-In
                 </label>
                 <label className="filter-option-checkbox">
                   <input
                     type="checkbox"
                     checked={tempStatusFilters.upcomingStay}
                     onChange={(e) => setTempStatusFilters({ ...tempStatusFilters, upcomingStay: e.target.checked })}
-                  />
-                  Upcoming Stay
+                  />Upcoming Stay
                 </label>
                 <label className="filter-option-checkbox">
                   <input
                     type="checkbox"
                     checked={tempStatusFilters.inactive}
                     onChange={(e) => setTempStatusFilters({ ...tempStatusFilters, inactive: e.target.checked })}
-                  />
-                  Inactive / Past Guest
+                  />Inactive / Past Guest
                 </label>
               </div>
 
@@ -862,16 +852,14 @@ const PetProfilesView = () => {
                     type="checkbox"
                     checked={tempAttentionFilters.missingQr}
                     onChange={(e) => setTempAttentionFilters({ ...tempAttentionFilters, missingQr: e.target.checked })}
-                  />
-                  Missing QR Code
+                  />Missing QR Code
                 </label>
                 <label className="filter-option-checkbox">
                   <input
                     type="checkbox"
                     checked={tempAttentionFilters.missingVax}
                     onChange={(e) => setTempAttentionFilters({ ...tempAttentionFilters, missingVax: e.target.checked })}
-                  />
-                  Missing Vax Records
+                  />Missing Vax Records
                 </label>
               </div>
 
@@ -960,84 +948,84 @@ const PetProfilesView = () => {
               <h4 className="pet-modal-section-title">PHYSICAL &amp; HEALTH RECORDS</h4>
               <div className="pet-modal-grid">
                 <div className="pet-modal-field">
-                  <label>Pet ID</label>
-                  <input type="text" readOnly value={selectedPet.id} />
+                  <label htmlFor="pm-pet-id">Pet ID</label>
+                  <input id="pm-pet-id" type="text" readOnly value={selectedPet.id} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Pet Name</label>
-                  <input type="text" readOnly value={selectedPet.name} />
+                  <label htmlFor="pm-pet-name">Pet Name</label>
+                  <input id="pm-pet-name" type="text" readOnly value={selectedPet.name} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Breed</label>
-                  <input type="text" readOnly value={selectedPet.breed} />
+                  <label htmlFor="pm-breed">Breed</label>
+                  <input id="pm-breed" type="text" readOnly value={selectedPet.breed} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Birthdate</label>
-                  <input type="text" readOnly value={selectedPet.birthdate || '10/12/2023'} />
+                  <label htmlFor="pm-birthdate">Birthdate</label>
+                  <input id="pm-birthdate" type="text" readOnly value={selectedPet.birthdate || '10/12/2023'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Age</label>
-                  <input type="text" readOnly value={formatPetAge(selectedPet.age)} />
+                  <label htmlFor="pm-age">Age</label>
+                  <input id="pm-age" type="text" readOnly value={formatPetAge(selectedPet.age)} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Sex</label>
-                  <input type="text" readOnly value={selectedPet.sex || 'Male'} />
+                  <label htmlFor="pm-sex">Sex</label>
+                  <input id="pm-sex" type="text" readOnly value={selectedPet.sex || 'Male'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Weight</label>
-                  <input type="text" readOnly value={selectedPet.weight || '12 lbs'} />
+                  <label htmlFor="pm-weight">Weight</label>
+                  <input id="pm-weight" type="text" readOnly value={selectedPet.weight || '12 lbs'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Vaccination Records</label>
-                  <input type="text" readOnly value={selectedPet.vaccinationRecords || 'Up to date'} />
+                  <label htmlFor="pm-vax">Vaccination Records</label>
+                  <input id="pm-vax" type="text" readOnly value={selectedPet.vaccinationRecords || 'Up to date'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Dietary Restrictions</label>
-                  <input type="text" readOnly value={selectedPet.dietaryRestrictions || 'None'} />
+                  <label htmlFor="pm-diet">Dietary Restrictions</label>
+                  <input id="pm-diet" type="text" readOnly value={selectedPet.dietaryRestrictions || 'None'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Allergies</label>
-                  <input type="text" readOnly value={selectedPet.allergies || 'None'} />
+                  <label htmlFor="pm-allergies">Allergies</label>
+                  <input id="pm-allergies" type="text" readOnly value={selectedPet.allergies || 'None'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Disability</label>
-                  <input type="text" readOnly value={selectedPet.disability || 'None'} />
+                  <label htmlFor="pm-disability">Disability</label>
+                  <input id="pm-disability" type="text" readOnly value={selectedPet.disability || 'None'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Medications</label>
-                  <input type="text" readOnly value={selectedPet.medications || 'Vitamins'} />
+                  <label htmlFor="pm-meds">Medications</label>
+                  <input id="pm-meds" type="text" readOnly value={selectedPet.medications || 'Vitamins'} />
                 </div>
               </div>
 
               <h4 className="pet-modal-section-title">BEHAVIORAL &amp; CONFLICT-AWARE</h4>
               <div className="pet-modal-grid">
                 <div className="pet-modal-field">
-                  <label>Temperament</label>
-                  <input type="text" readOnly value={selectedPet.temperament || 'Friendly'} />
+                  <label htmlFor="pm-temperament">Temperament</label>
+                  <input id="pm-temperament" type="text" readOnly value={selectedPet.temperament || 'Friendly'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Triggers</label>
-                  <input type="text" readOnly value={selectedPet.triggers || 'Loud Noises'} />
+                  <label htmlFor="pm-triggers">Triggers</label>
+                  <input id="pm-triggers" type="text" readOnly value={selectedPet.triggers || 'Loud Noises'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Social Preference</label>
-                  <input type="text" readOnly value={selectedPet.socialPreference || 'Social'} />
+                  <label htmlFor="pm-social">Social Preference</label>
+                  <input id="pm-social" type="text" readOnly value={selectedPet.socialPreference || 'Social'} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Compatibility</label>
-                  <input type="text" readOnly value={selectedPet.compatibility || 'Dogs, Cats'} />
+                  <label htmlFor="pm-compat">Compatibility</label>
+                  <input id="pm-compat" type="text" readOnly value={selectedPet.compatibility || 'Dogs, Cats'} />
                 </div>
               </div>
 
               <h4 className="pet-modal-section-title">CONTACT DETAILS</h4>
               <div className="pet-modal-grid">
                 <div className="pet-modal-field">
-                  <label>Owner's Name</label>
-                  <input type="text" readOnly value={selectedPet.owner ? selectedPet.owner.replace('Pet Owner: ', '') : (selectedPet.ownerName || '')} />
+                  <label htmlFor="pm-owner-name">Owner's Name</label>
+                  <input id="pm-owner-name" type="text" readOnly value={selectedPet.owner ? selectedPet.owner.replace('Pet Owner: ', '') : (selectedPet.ownerName || '')} />
                 </div>
                 <div className="pet-modal-field">
-                  <label>Contact No.</label>
-                  <input type="text" readOnly value={selectedPet.contactNo || '09123456789'} />
+                  <label htmlFor="pm-contact">Contact No.</label>
+                  <input id="pm-contact" type="text" readOnly value={selectedPet.contactNo || '09123456789'} />
                 </div>
               </div>
             </div>
@@ -1049,12 +1037,20 @@ const PetProfilesView = () => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, onLogout, inventory, onAdjustInventoryStock, onUpdateProfile }) => {
-  const isGroomer = role === 'pet_groomer'
+const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateProfile }) => {
+  // Real accounts only ever carry the combined 'grommer_attendant' role
+  // string — specialization (from the real login response) is what
+  // actually distinguishes them. role === 'pet_groomer' is kept as a
+  // fallback for local/demo-only accounts that never go through the real
+  // backend and so never get a specialization value at all.
+  const isGroomer = specialization === 'groomer' || role === 'pet_groomer'
 
   const [activeTab, setActiveTab]     = useState('Dashboard')
   const [scanMode, setScanMode]       = useState('pet') // 'pet', 'product', or 'kennel'
   const [taskList, setTaskList]       = useState(isGroomer ? initialTasks : attendantTasks)
+  const [apiCareTasks, setApiCareTasks] = useState(null)
+  const [apiPetProfiles, setApiPetProfiles] = useState(null)
+  const [apiCareDone, setApiCareDone]   = useState({})
   const [scannedPet, setScannedPet]   = useState(null)   // pet data after successful scan
   const [scanError, setScanError]     = useState('')      // failure message for the result panel
   const [successMessage, setSuccessMessage] = useState('') // success message for non-pet scans (product/kennel)
@@ -1064,8 +1060,93 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
   const [activityType, setActivityType] = useState('')
   const [activityNotes, setActivityNotes] = useState('')
   const [activityLoading, setActivityLoading] = useState(false)
+  const [activityLogSuccess, setActivityLogSuccess] = useState('')
   const [detailsBooking, setDetailsBooking] = useState(null)
   const [apiInventory, setApiInventory] = useState(null)
+  const [apiMyBookings, setApiMyBookings] = useState(null)
+
+  // Real booking/manage/list, now open to role 3 — for Attendant/Groomer it
+  // comes back pre-scoped server-side (RLS) to only their own assigned
+  // bookings, no client-side staff-name filtering needed.
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    const todayISO = new Date().toISOString().slice(0, 10)
+    listBookings({ token, date: todayISO, page_size: 100 })
+      .then((res) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.bookings)) {
+          setApiMyBookings(res.bookings.map((b) => ({
+            id: b.booking_id,
+            time: formatApptTime(b.appointment_time),
+            service: SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
+            type: SERVICE_TYPE_KEY[b.service_type] || b.service_type,
+            pet: b.pet_name,
+            customer: b.owner_name || 'Customer',
+            status: SERVICE_REQUEST_STATUS_LABEL[b.service_request_status] || (b.status === 'cancelled' ? 'Cancelled' : 'Upcoming'),
+          })))
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token])
+
+  // Real "My Tasks" — reuses Facility Care's task system (now also
+  // accepting feeding/potty_break/cctv_checkin, not just the original
+  // facility-maintenance 3 types), filtered to this role's own duties.
+  useEffect(() => {
+    if (!token) return
+    listCareTasks({ token })
+      .then((res) => { if (res?.success) setApiCareTasks(res.data.map(taskFromApi)) })
+      .catch(() => {})
+  }, [token])
+
+  // Real Pet Profiles — same staff-wide endpoint Manager's Pet Profiles tab
+  // already uses (role 3 already included server-side).
+  useEffect(() => {
+    if (!token) return
+    listAllPets({ token, page_size: 2000 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setApiPetProfiles(res.data.map((p) => ({
+            id: p.pet_id,
+            name: p.name,
+            owner: `Pet Owner: ${p.owner_name}`,
+            breed: p.breed || '',
+            age: p.age != null ? `${p.age} years old` : '',
+            color: getPetColor(p.name),
+            type: p.species || '',
+            status: 'Active',
+            qrCode: p.qr_code_url || '',
+            missingQr: !p.qr_code_id,
+            missingVax: !p.vaccination_status,
+            sex: p.sex || '',
+            weight: p.weight_kg != null ? `${p.weight_kg} kg` : '',
+            image: p.photo_url || '',
+            birthdate: p.birthdate || '',
+            vaccinationRecords: p.vaccination_status || '',
+            dietaryRestrictions: p.dietary_restrictions || '',
+            allergies: p.allergies || '',
+            medications: p.medications || '',
+            disability: '', // no real backend field for this
+            temperament: p.temperament || '',
+            triggers: p.triggers || '',
+            socialPreference: p.social_preference || '',
+            compatibility: p.compatibility || '',
+            contactNo: p.owner_contact_number || '',
+          })))
+        }
+      })
+      .catch(() => {})
+  }, [token])
+
+  useEffect(() => {
+    if (!token) return
+    const todayISO = toISO(new Date())
+    listCareCompletions({ token, from: todayISO, to: todayISO })
+      .then((res) => { if (res?.success) setApiCareDone(completionsToMap(res.data)) })
+      .catch(() => {})
+  }, [token])
 
   useEffect(() => {
     if (!token) return
@@ -1099,18 +1180,22 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
   )
 
   const parseTimeToMinutes = (time) => {
-    const match = String(time).match(/(\d+):(\d+)\s*(AM|PM)/i)
+    // \d{1,2} (hours/minutes are always 1-2 digits) instead of unbounded
+    // \d+ avoids the backtracking risk flagged on the open-ended version.
+    const match = /(\d{1,2}):(\d{1,2})\s*(AM|PM)/i.exec(String(time))
     if (!match) return 0
     let [, h, m, period] = match
-    h = parseInt(h, 10) % 12
+    h = Number.parseInt(h, 10) % 12
     if (period.toUpperCase() === 'PM') h += 12
-    return h * 60 + parseInt(m, 10)
+    return h * 60 + Number.parseInt(m, 10)
   }
 
-  const myBookings = bookings
-    .filter(b => b.staff === (isGroomer ? 'Anna' : 'Carlo'))
-    .slice()
-    .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
+  const myBookings = apiMyBookings
+    ? apiMyBookings.slice().sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
+    : bookings
+      .filter(b => b.staff === (isGroomer ? 'Anna' : 'Carlo'))
+      .slice()
+      .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
   const inProgress = myBookings.filter(b => b.status === 'In Progress').length
   const pending    = myBookings.filter(b => b.status === 'Upcoming').length
   const completed  = myBookings.filter(b => b.status === 'Completed' || b.status === 'Checked Out').length
@@ -1119,7 +1204,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
   // pets registered via MyPetPage don't carry a status field of their own.
   const getPetStatus = (pet) => {
     if (!pet) return 'Active'
-    const match = petProfiles.find(p => p.id === pet.id || p.name === pet.name)
+    const match = (apiPetProfiles || petProfiles).find(p => p.id === pet.id || p.name === pet.name)
     return match?.status || 'Active'
   }
 
@@ -1140,12 +1225,15 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
     let foundPet = null
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
-      if (key && key.startsWith('pawsitive_pets_')) {
+      if (key?.startsWith('pawsitive_pets_')) {
         try {
           const stored = JSON.parse(localStorage.getItem(key) || '[]')
           foundPet = stored.find(p => p.id === petId)
           if (foundPet) break
-        } catch (_) {}
+        } catch {
+          // One pet-storage key being malformed JSON shouldn't stop the
+          // scan from checking the rest — just skip it and keep looking.
+        }
       }
     }
     if (!foundPet) {
@@ -1234,7 +1322,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
           actor: userName,
           module: 'Scanner',
           action: 'Scanned kennel QR code',
-          details: `Kennel ${rawData}${response.pet_id ? ` — ${response.pet_id}` : ''}`,
+          details: `Kennel ${rawData}` + (response.pet_id ? ` — ${response.pet_id}` : ''),
         })
       } else {
         setScanError(response?.message || 'Failed to scan kennel.')
@@ -1260,6 +1348,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
       setScanError('Please enter an activity type.')
       return
     }
+    setActivityLogSuccess('')
     setActivityLoading(true)
     try {
       const payload = {
@@ -1272,9 +1361,8 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
       }
       const response = await logActivity(payload)
       if (response?.success) {
-        setSuccessMsg(`Logged activity: ${activityType.trim()}`)
-        setShowPopup(true)
-        setTimeout(() => setShowPopup(false), 2000)
+        setActivityLogSuccess(`Logged activity: ${activityType.trim()}`)
+        setTimeout(() => setActivityLogSuccess(''), 2000)
         logAuditEvent({
           role,
           actor: userName,
@@ -1294,8 +1382,38 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
     }
   }
 
-  const toggleTask = (id) =>
+  const myAssignee = isGroomer ? 'Pet Groomer' : 'Pet Attendant'
+  const todayISO = toISO(new Date())
+  const myTasksToday = apiCareTasks
+    ? apiCareTasks
+        .filter((t) => (t.assignee === myAssignee || t.assignee === 'All Staff') && occursOn(t, new Date()))
+        .map((t) => ({ id: t.id, label: t.title, completed: Boolean(careDoneEntry(apiCareDone, t.id, todayISO)) }))
+    : taskList
+
+  const refetchCareDone = () => {
+    if (!token) return
+    listCareCompletions({ token, from: todayISO, to: todayISO })
+      .then((res) => { if (res?.success) setApiCareDone(completionsToMap(res.data)) })
+      .catch(() => {})
+  }
+
+  const toggleTask = (id) => {
+    if (apiCareTasks) {
+      if (!token) return
+      const task = myTasksToday.find((t) => t.id === id)
+      if (!task) return
+      const next = !task.completed
+      // Optimistic flip, reconciled with the real resolved value (actor
+      // name, etc.) once the refetch below lands — same pattern used for
+      // Facility Care everywhere else, regardless of success or failure.
+      setApiCareDone((prev) => ({ ...prev, [`${id}@${todayISO}`]: next ? { by: userName, at: new Date().toISOString() } : null }))
+      setCareCompletion({ token, task_id: id, date: todayISO, done: next })
+        .then(refetchCareDone)
+        .catch(refetchCareDone)
+      return
+    }
     setTaskList(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t))
+  }
 
   // Inventory is only for the Pet Attendant (Pawtel/Pawtect supplies and guest items).
   const tabs = ['Dashboard', 'Schedule', 'Scanner', ...(isGroomer ? [] : ['Inventory']), 'Facility Care', 'Records', 'Pet Profiles', 'Settings']
@@ -1372,7 +1490,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
         .ga-booking-modal-body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
         .ga-booking-modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
         .ga-booking-modal-field { display: flex; flex-direction: column; gap: .3rem; }
-        .ga-booking-modal-field label { font-size: .75rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: .4px; }
+        .ga-booking-modal-field label, .ga-booking-modal-field span.ga-booking-modal-field-label { font-size: .75rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: .4px; }
         .ga-booking-modal-field span { font-size: .9rem; color: var(--text); }
         .ga-booking-modal-addons { display: flex; flex-direction: column; gap: .5rem; }
         .ga-booking-modal-addons ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .35rem; }
@@ -1699,22 +1817,22 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
             <div className="ga-booking-modal-body">
               <div className="ga-booking-modal-grid">
                 <div className="ga-booking-modal-field">
-                  <label>Time</label>
+                  <span className="ga-booking-modal-field-label">Time</span>
                   <span>{detailsBooking.time}</span>
                 </div>
                 <div className="ga-booking-modal-field">
-                  <label>Status</label>
+                  <span className="ga-booking-modal-field-label">Status</span>
                   <span>{detailsBooking.status === 'Checked Out' ? 'Completed' : detailsBooking.status}</span>
                 </div>
               </div>
               <div className="ga-booking-modal-addons">
-                <label style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '.4px' }}>
+                <span style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '.4px' }}>
                   Add-ons & Specifications
-                </label>
+                </span>
                 {detailsBooking.addOns && detailsBooking.addOns.length > 0 ? (
                   <ul>
-                    {detailsBooking.addOns.map((addOn, idx) => (
-                      <li key={idx}>{addOn}</li>
+                    {detailsBooking.addOns.map((addOn) => (
+                      <li key={addOn}>{addOn}</li>
                     ))}
                   </ul>
                 ) : (
@@ -1724,9 +1842,9 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
 
               {detailsBooking.type === 'hotel' && (
                 <div className="ga-booking-modal-addons">
-                  <label style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '.4px' }}>
+                  <span style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '.4px' }}>
                     Included in Every Stay
-                  </label>
+                  </span>
                   <ul className="ga-booking-modal-inclusions">
                     {HOTEL_INCLUSIONS.map((item, idx) => (
                       <li key={idx}>{item}</li>
@@ -1741,7 +1859,6 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
 
       {/* ── Dashboard Tab ── */}
       {activeTab === 'Dashboard' && (
-        <>
         <div className="ga-section">
           <div className="grommer-metrics">
             <MetricCard
@@ -1795,7 +1912,8 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
 
           <div className="grommer-grid" style={{ marginTop: '1.5rem' }}>
             <DashboardCard title="My Tasks">
-              {taskList.map((task) => (
+              {myTasksToday.length === 0 && <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1rem' }}>No tasks for today.</p>}
+              {myTasksToday.map((task) => (
                 <div key={task.id} className={`grommer-task ${task.completed ? 'completed' : ''}`}>
                   <input
                     id={`task-${task.id}`}
@@ -1815,8 +1933,10 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
               <div className="ga-inventory-list">
                 {suppliesInventory.map((item) => {
                   const rawStatus = getInventoryStatus(item)
-                  const statusKey = rawStatus.toLowerCase().replace(/ /g, '-')
-                  const icon = statusKey === 'in-stock' ? '✓' : statusKey === 'out-of-stock' ? '✕' : '!'
+                  const statusKey = rawStatus.toLowerCase().replaceAll(' ', '-')
+                  let icon = '!'
+                  if (statusKey === 'in-stock') icon = '✓'
+                  else if (statusKey === 'out-of-stock') icon = '✕'
                   return (
                     <div key={item.id} className="ga-inventory-item">
                       <div className={`ga-inventory-icon ${statusKey}`}>{icon}</div>
@@ -1838,7 +1958,6 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
             </DashboardCard>
           </div>
         </div>
-        </>
       )}
 
       {/* ── Schedule Tab ── */}
@@ -1851,7 +1970,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
       {/* ── Inventory Tab (Pet Attendant only) ── */}
       {activeTab === 'Inventory' && !isGroomer && (
         <div className="ga-section">
-          <AttendantInventoryView />
+          <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} />
         </div>
       )}
 
@@ -1894,7 +2013,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
 
           {/* Camera + scan UI — hidden once a result (success or failure) is in */}
           {!scanError && !scannedPet && !successMessage && (
-            <DashboardCard title={scanMode === 'pet' ? "Pet QR Scanner" : scanMode === 'kennel' ? "Kennel Scanner" : "Product Barcode Scanner"}>
+            <DashboardCard title={SCANNER_TITLE[scanMode] || "Product Barcode Scanner"}>
               {scanMode === 'product' ? (
                 <BarcodeScannerView
                   key={scannerKey}
@@ -1928,31 +2047,37 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
                   )}
                 </div>
                 <p className={`ga-scan-result-title ${scanError ? 'error' : 'success'}`}>
-                  {scanMode === 'product'
-                    ? (scanError ? 'Barcode Detection Failed!' : 'Barcode Detected Successfully!')
-                    : (scanError ? 'QR Detection Failed!' : 'QR Detected Successfully!')}
+                  {(() => {
+                    const subject = scanMode === 'product' ? 'Barcode' : 'QR'
+                    const outcome = scanError ? 'Detection Failed!' : 'Detected Successfully!'
+                    return `${subject} ${outcome}`
+                  })()}
                 </p>
 
-                {scanError ? (
-                  <p className="ga-scan-result-msg">{scanError}</p>
-                ) : scannedPet ? (
-                  <div className="ga-scan-result-pet">
-                    <div className="ga-scan-result-pet-avatar" style={scannedPet.image ? {} : getPetTypeStyle(scannedPet.type)}>
-                      {scannedPet.image
-                        ? <img src={scannedPet.image} alt="Pet" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
-                        : <PetIcon type={scannedPet.type} breed={scannedPet.breed} size={28} />
-                      }
-                    </div>
-                    <div className="ga-scan-result-pet-info">
-                      <p className="ga-scan-result-pet-name">{scannedPet.name}</p>
-                      <p className="ga-scan-result-pet-line">Pet ID: {scannedPet.id}</p>
-                      <p className="ga-scan-result-pet-line">Owner: {scannedPet.ownerName || '—'}</p>
-                      <p className="ga-scan-result-pet-line">Status: {getPetStatus(scannedPet)}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="ga-scan-result-msg">{successMessage}</p>
-                )}
+                {(() => {
+                  if (scanError) {
+                    return <p className="ga-scan-result-msg">{scanError}</p>
+                  }
+                  if (scannedPet) {
+                    return (
+                      <div className="ga-scan-result-pet">
+                        <div className="ga-scan-result-pet-avatar" style={scannedPet.image ? {} : getPetTypeStyle(scannedPet.type)}>
+                          {scannedPet.image
+                            ? <img src={scannedPet.image} alt="Pet" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
+                            : <PetIcon type={scannedPet.type} breed={scannedPet.breed} size={28} />
+                          }
+                        </div>
+                        <div className="ga-scan-result-pet-info">
+                          <p className="ga-scan-result-pet-name">{scannedPet.name}</p>
+                          <p className="ga-scan-result-pet-line">Pet ID: {scannedPet.id}</p>
+                          <p className="ga-scan-result-pet-line">Owner: {scannedPet.ownerName || '—'}</p>
+                          <p className="ga-scan-result-pet-line">Status: {getPetStatus(scannedPet)}</p>
+                        </div>
+                      </div>
+                    )
+                  }
+                  return <p className="ga-scan-result-msg">{successMessage}</p>
+                })()}
 
                 {scannedPet && (
                   <button type="button" className="ga-scan-result-toggle" onClick={() => setShowFullProfile(v => !v)}>
@@ -1994,11 +2119,14 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
                   onChange={(e) => setActivityNotes(e.target.value)}
                   style={{ padding: '0.65rem 0.9rem', border: '1px solid #d0d0d0', borderRadius: '8px', fontFamily: 'inherit', fontSize: '0.95rem', resize: 'vertical' }}
                 />
+                {activityLogSuccess && (
+                  <p style={{ margin: 0, color: 'var(--good, #2e7d52)', fontSize: '0.9rem', fontWeight: 600 }}>{activityLogSuccess}</p>
+                )}
                 <div style={{ display: 'flex', gap: '0.75rem' }}>
                   <button type="submit" className="scanner-btn" disabled={activityLoading}>
                     {activityLoading ? 'Logging…' : 'Log Activity'}
                   </button>
-                  <button type="button" className="scanner-btn" onClick={() => setActiveKennel(null)}>
+                  <button type="button" className="scanner-btn" onClick={() => { setActiveKennel(null); setActivityLogSuccess('') }}>
                     Clear Kennel
                   </button>
                 </div>
@@ -2079,14 +2207,14 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, o
       {/* ── Records Tab ── */}
       {activeTab === 'Records' && (
         <div className="ga-section">
-          <RecordsView role={role} userName={userName} />
+          <RecordsView token={token} />
         </div>
       )}
 
       {/* ── Pet Profiles Tab ── */}
       {activeTab === 'Pet Profiles' && (
         <div className="ga-section">
-          <PetProfilesView />
+          <PetProfilesView pets={apiPetProfiles || petProfiles} />
         </div>
       )}
 

@@ -122,6 +122,7 @@ function App() {
       userEmail: storage.getItem('currentUserEmail') || '',
       token: storage.getItem('access_token') || '',
       userId: storage.getItem('user_id') || '',
+      specialization: storage.getItem('specialization') || null,
     }
   }
 
@@ -136,6 +137,10 @@ function App() {
   const [userEmail, setUserEmail] = useState(initialAuth.userEmail)
   const [token, setToken] = useState(initialAuth.token)
   const [userId, setUserId] = useState(initialAuth.userId)
+  // Only meaningful for role_id 3 (Attendant/Groomer) — 'attendant' |
+  // 'groomer' | null. Distinguishes the two, since both share one role
+  // string ('grommer_attendant') and one view.
+  const [specialization, setSpecialization] = useState(initialAuth.specialization)
 
   const [pets, setPets] = useState(() => {
     try {
@@ -504,6 +509,7 @@ function App() {
       s.removeItem('currentUserEmail')
       s.removeItem('access_token')
       s.removeItem('user_id')
+      s.removeItem('specialization')
     })
 
     setAuthStorage(source)
@@ -515,6 +521,7 @@ function App() {
     setUserEmail(account.email || '')
     setToken(account.token || '')
     setUserId(account.userId || '')
+    setSpecialization(account.specialization || null)
 
     storage.setItem('isAuthenticated', 'true')
     storage.setItem('role', account.role)
@@ -523,6 +530,7 @@ function App() {
     storage.setItem('currentUserEmail', account.email || '')
     storage.setItem('access_token', account.token || '')
     storage.setItem('user_id', account.userId || '')
+    if (account.specialization) storage.setItem('specialization', account.specialization)
 
 
     const roleViewMap = {
@@ -585,6 +593,7 @@ function App() {
               email: user.email || '',
               token: response.data.access_token,
               userId: user.user_id || '',
+              specialization: user.specialization || null,
             },
             true
           )
@@ -639,6 +648,7 @@ function App() {
     setUserEmail('')
     setToken('')
     setUserId('')
+    setSpecialization(null)
     setView('landing')
   }
 
@@ -1259,6 +1269,7 @@ function App() {
             userEmail={userEmail}
             userCountry={userCountry}
             role={role}
+            specialization={specialization}
             onLogout={handleLogout}
             onSettings={() => setView('grommer_attendant_settings')}
             inventory={inventory}

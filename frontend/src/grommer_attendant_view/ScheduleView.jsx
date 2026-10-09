@@ -7,16 +7,33 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { PetIcon, getPetTypeStyle } from '../utils/petIcons.jsx'
-import { getBelongings } from '../services/facilityService.js'
 import {
   CARE_TYPES, careDoneEntry, completionsToMap, describeFrequency, formatClock, occursOn, taskFromApi,
 } from '../utils/facilityCareStore.js'
-import { listCareTasks, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
+import { getBelongings, listCareTasks, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
+import { listBookings } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+
+// Same mapping GrommerAttendantView.jsx's Dashboard uses for the real
+// booking/manage/list response — duplicated here rather than shared since
+// this file's local shape differs slightly (type: 'hotel' not 'boarding').
+const API_SERVICE_TYPE_LABEL = { grooming: 'Pet Grooming', boarding: 'Pet Hotel', training: 'Pet Training', vet_consultations: 'Vet Consultation', daycare: 'Pet Daycare' }
+const API_SERVICE_TYPE_KEY = { grooming: 'grooming', boarding: 'hotel', training: 'training', vet_consultations: 'vet', daycare: 'daycare' }
+const API_STATUS_LABEL = { pending: 'Upcoming', checked_in: 'In Progress', 'Under Care': 'In Progress', 'Closed': 'Completed', completed: 'Completed' }
+const formatApiTime = (time) => {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(time || ''))
+  if (!match) return time || ''
+  const h24 = Number.parseInt(match[1], 10)
+  const period = h24 >= 12 ? 'PM' : 'AM'
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12
+  return `${h12}:${match[2]} ${period}`
+}
 
 const REAL_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-const CARE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent }
+// Same gap as FacilityCarePage.jsx's TYPE_ICONS — every CARE_TYPES key
+// needs an entry here too, confirmed the hard way.
+const CARE_ICONS = { disinfection: ShieldCheck, sanitation: SprayCan, aircon: AirVent, feeding: Utensils, potty_break: Footprints, cctv_checkin: Camera }
 const CARE_MINUTES = 30
 
 /* ─── Color coding ─── */
@@ -37,6 +54,8 @@ const SERVICE_TYPES = {
   grooming: { label: 'Grooming',  color: '#cc3f78', bg: '#fce8f0' },
   daycare:  { label: 'Daycare',   color: '#d9731a', bg: '#fff0e2' },
   hotel:    { label: 'Pet Hotel', color: '#3a63c9', bg: '#e8eefb' },
+  training: { label: 'Training',  color: '#2e8b4a', bg: '#e5f5ea' },
+  vet:      { label: 'Vet Consultation', color: '#c93a3a', bg: '#fcebeb' },
 }
 
 /* ─── Time helpers ─── */
@@ -291,9 +310,35 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   const myCareTasks = careTasks.filter((t) => t.assignee === myAssignee || t.assignee === 'All Staff')
   const staffName = isGroomer ? 'Anna' : 'Carlo'
 
+  // Real booking/manage/list, scoped server-side (RLS) to this staff
+  // member's own assigned bookings for role 3 — same endpoint/scoping the
+  // Dashboard tab already uses. No date filter: fetched once, grouped by
+  // date client-side for whichever week/day is on screen, rather than
+  // re-fetching per date as the calendar is navigated.
+  const [apiBookings, setApiBookings] = useState(null)
+  useEffect(() => {
+    if (!token) return
+    listBookings({ token, page_size: 200 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.bookings)) {
+          setApiBookings(res.bookings.map((b) => ({
+            id: b.booking_id,
+            time: formatApiTime(b.appointment_time),
+            date: b.booking_date,
+            type: API_SERVICE_TYPE_KEY[b.service_type] || 'hotel',
+            service: API_SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
+            pet: b.pet_name,
+            customer: b.owner_name || 'Customer',
+            status: API_STATUS_LABEL[b.service_request_status] || (b.status === 'cancelled' ? 'Cancelled' : 'Upcoming'),
+            addOns: [], // no real equivalent — routine builders below expect this array to exist
+          })))
+        }
+      })
+      .catch(() => {})
+  }, [token])
+
   const schedule = useMemo(() => (
-    bookings
-      .filter((b) => b.staff === staffName)
+    (apiBookings || bookings.filter((b) => b.staff === staffName))
       .slice()
       .sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
       .map((booking) => {
@@ -301,7 +346,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
         const routine = buildRoutine(booking, pet)
         return { booking, pet, routine, span: entrySpan(routine) }
       })
-  ), [staffName])
+  ), [staffName, apiBookings])
 
   // Open on today, or on the latest booking's date if this week is empty.
   const [anchorDate, setAnchorDate] = useState(() => {
@@ -341,6 +386,23 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   const [doneMap, setDoneMap] = useState(() =>
     Object.fromEntries(schedule.map(({ booking, routine }) => [booking.id, initialDone(booking, routine)]))
   )
+  // The real booking fetch resolves after this initial state runs, so its
+  // booking IDs are missing from doneMap at first — backfill them here
+  // whenever `schedule` changes, without touching entries that already
+  // exist (so toggled state for existing bookings survives a backfill).
+  useEffect(() => {
+    setDoneMap((prev) => {
+      let changed = false
+      const next = { ...prev }
+      schedule.forEach(({ booking, routine }) => {
+        if (!next[booking.id]) {
+          next[booking.id] = initialDone(booking, routine)
+          changed = true
+        }
+      })
+      return changed ? next : prev
+    })
+  }, [schedule])
   const [selectedId, setSelectedId] = useState(null)
   const [serviceFilter, setServiceFilter] = useState('all')
   const [search, setSearch] = useState('')
@@ -900,10 +962,9 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
   const categoriesUsed = Object.keys(CATEGORIES).filter((key) => routine.some((s) => s.category === key))
   const [belongings, setBelongings] = useState(null)
   useEffect(() => {
-    // This view's bookings still come from local demo data (a separate,
-    // already-flagged gap), so booking.id is only a real backend booking_id
-    // once that gets wired — guard on the real UUID shape rather than
-    // calling the real endpoint with a local numeric id that can't match.
+    // Bookings here are real when the fetch succeeds, local demo data
+    // (numeric ids) as fallback otherwise — guard on the real UUID shape
+    // so this only calls the real endpoint for an id it can actually match.
     if (!token || !REAL_ID_RE.test(String(booking.id))) { setBelongings(null); return }
     let cancelled = false
     getBelongings({ token, booking_id: booking.id })
