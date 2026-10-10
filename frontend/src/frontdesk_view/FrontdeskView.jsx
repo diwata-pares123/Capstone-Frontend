@@ -99,6 +99,16 @@ const SERVICE_COLORS = {
 }
 const OTHERS_COLOR = '#6A1B9A'
 
+// Appointments' Status column reuses the exact colors from the Today's Overview
+// pie chart below (and Service reuses SERVICE_COLORS from Services Breakdown),
+// so a glance at either table column matches its corresponding chart slice.
+const STATUS_TAG_COLORS = {
+  Completed:     { bg: '#6c757d20', color: '#6c757d' },
+  'In Progress': { bg: '#1565c020', color: '#1565c0' },
+  Upcoming:      { bg: '#e6a81720', color: '#b8860b' },
+  Confirmed:     { bg: `${OTHERS_COLOR}20`, color: OTHERS_COLOR },
+}
+
 const polarToCartesian = (cx, cy, radius, angleInDegrees) => {
   const angleInRadians = (angleInDegrees - 90) * (Math.PI / 180)
   return {
@@ -483,6 +493,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         .frontdesk-btn--out { background: #fff; color: #1a6b3c; border: 2px solid #1a6b3c; }
         .frontdesk-btn--basket { background: #e1f3f3; color: #0b3c3f; border: 2px solid #b5dcdc; }
         .frontdesk-btn--done { background: #f0f0f0; color: #aaa; border: 2px solid #ddd; cursor: not-allowed; opacity: 0.65; }
+        .frontdesk-service-tag { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; }
 
         /* Inventory alert styles */
         .inv-alert-list { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -751,19 +762,28 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
               renderRow={(item) => (
                 <>
                   <td>{item.time}</td>
-                  <td>{(SERVICE_COLORS[item.type] || {}).label || item.service}</td>
+                  <td>
+                    {(() => {
+                      const svc = SERVICE_COLORS[item.type] || { color: OTHERS_COLOR, label: item.service }
+                      return (
+                        <span className="frontdesk-service-tag" style={{ background: `${svc.color}20`, color: svc.color }}>
+                          {svc.label}
+                        </span>
+                      )
+                    })()}
+                  </td>
                   <td>{item.pet}</td>
                   <td>{item.customer}</td>
                   <td>
-                    <StatusBadge
-                      status={
+                    {(() => {
+                      const statusLabel =
                         item.status === 'Checked Out'
                           ? 'Completed'
                           : item.status === 'Upcoming' && item.confirmed
                           ? 'Confirmed'
                           : item.status
-                      }
-                    />
+                      return <StatusBadge status={statusLabel} colorOverride={STATUS_TAG_COLORS[statusLabel]} />
+                    })()}
                   </td>
                   <td>
                     {/* Upcoming → Confirm + Check In */}

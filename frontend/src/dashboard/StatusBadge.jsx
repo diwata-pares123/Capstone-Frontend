@@ -27,9 +27,9 @@ const statusStyles = {
   'no request':  { bg: 'rgba(200, 200, 200, 0.2)',   color: '#888888',  border: '1px solid rgba(180,180,180,0.4)' },
 }
 
-const StatusBadge = ({ status }) => {
+const StatusBadge = ({ status, colorOverride }) => {
   const key = String(status).toLowerCase()
-  const style = statusStyles[key] || { bg: '#f5f5f5', color: '#333333' }
+  const style = colorOverride || statusStyles[key] || { bg: '#f5f5f5', color: '#333333' }
 
   return (
     <>
