@@ -111,6 +111,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       } else if (pendingAction.type === 'edit') {
         onAdjustStock(pendingAction.local.id, pendingAction.local.delta)
         handleAuthClose()
+        setIsAddOpen(false)
         setIsEditOpen(false)
         setEditingItem(null)
         setEditStock('')
@@ -135,6 +136,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         if (response?.success) {
           if (onRefresh) onRefresh()
           handleAuthClose()
+          setIsAddOpen(false)
           setIsEditOpen(false)
           setEditingItem(null)
           setEditStock('')
@@ -193,8 +195,23 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     )
 
     if (existing) {
-      onAdjustStock(existing.id, stockNum)
-      setIsAddOpen(false)
+      // Restocking an existing item through the Add form is still a stock
+      // change, so it goes through the same password confirmation as Edit
+      // Supply — reusing the 'edit'/restock payload shape since that's what
+      // this actually is. The Add modal stays open behind the password
+      // modal (same as every other pending action here) and only closes
+      // once handlePasswordConfirm succeeds.
+      if (stockNum === 0) {
+        setIsAddOpen(false)
+        return
+      }
+      setPendingAction({
+        type: 'edit',
+        payload: { item_id: existing.id, quantity_added: stockNum },
+        local: { id: existing.id, delta: stockNum },
+      })
+      setAuthError('')
+      setIsPinOpen(true)
       return
     }
 
