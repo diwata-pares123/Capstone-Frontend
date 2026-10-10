@@ -6,6 +6,7 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import PinModal from '../components/PinModal.jsx'
 import { INVENTORY_CATEGORIES, getInventoryStatus } from '../data/inventoryData.js'
 import { registerProduct, restockItem, getLowStockAlerts } from '../services/inventoryService.js'
+import { demoAccounts } from '../utils/accounts.js'
 
 // Title-cases every word (e.g. "non-perishable" -> "Non-Perishable"), not just
 // the first letter of the whole string — matters for multi-word units/categories.
@@ -18,7 +19,7 @@ const blockNonIntegerKeys = (e) => {
   if (['e', 'E', '+', '-', '.'].includes(e.key)) e.preventDefault()
 }
 
-const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRefresh }) => {
+const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjustStock, onRefresh }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -83,14 +84,42 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
     setAuthError('')
   }
 
-  // The password now travels WITH the real register/restock call (verified
-  // server-side), rather than being a separate local check before opening
-  // the form — this way the real action can never be called without it,
-  // not just when going through this UI.
+  // With a real session (token set), the password travels WITH the register/
+  // restock call and is verified server-side — the real action can never be
+  // called without it. Without a token (offline/demo auth, which never gets
+  // issued one — see LoginPage's local fallback), there's no backend to check
+  // against, so the password is instead verified against the same local
+  // demoAccounts list Change Password already falls back to, and the change
+  // is then applied locally. Either way, this modal always has to be gone
+  // through first — it's never silently skipped just because there's no token.
   const handlePasswordConfirm = async (password) => {
     if (!pendingAction) return
     setAuthSubmitting(true)
     setAuthError('')
+
+    if (!token) {
+      const account = demoAccounts.find((a) => a.email.toLowerCase() === (userEmail || '').toLowerCase())
+      if (!account || password !== account.password) {
+        setAuthError('Incorrect password. Please try again.')
+        setAuthSubmitting(false)
+        return
+      }
+      if (pendingAction.type === 'add') {
+        onAddItem(pendingAction.local)
+        handleAuthClose()
+        setIsAddOpen(false)
+      } else if (pendingAction.type === 'edit') {
+        onAdjustStock(pendingAction.local.id, pendingAction.local.delta)
+        handleAuthClose()
+        setIsEditOpen(false)
+        setEditingItem(null)
+        setEditStock('')
+        setEditError('')
+      }
+      setAuthSubmitting(false)
+      return
+    }
+
     try {
       if (pendingAction.type === 'add') {
         const response = await registerProduct({ token, confirm_password: password, ...pendingAction.payload })
@@ -169,33 +198,30 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
       return
     }
 
-    if (token) {
-      // Real mutation needs the account password confirmed server-side —
-      // queue it and open the password modal instead of calling the API here.
-      setPendingAction({
-        type: 'add',
-        payload: {
-          barcode: form.barcode.trim(),
-          item_name: form.name.trim(),
-          category: form.category,
-          stock_quantity: Math.max(0, stockNum),
-          reorder_level: Math.max(0, thresholdNum),
-          unit_price: 0,
-        },
-      })
-      setAuthError('')
-      setIsPinOpen(true)
-      return
-    }
-    onAddItem({
-      name: form.name.trim(),
-      category: form.category,
-      stock: Math.max(0, stockNum),
-      unit: form.unit.trim(),
-      lowStockThreshold: Math.max(0, thresholdNum),
-      barcode: form.barcode.trim(),
+    // Always confirm with the account password first — handlePasswordConfirm
+    // decides whether that means a real server-verified call (token set) or
+    // a local check against demoAccounts (offline/demo auth).
+    setPendingAction({
+      type: 'add',
+      payload: {
+        barcode: form.barcode.trim(),
+        item_name: form.name.trim(),
+        category: form.category,
+        stock_quantity: Math.max(0, stockNum),
+        reorder_level: Math.max(0, thresholdNum),
+        unit_price: 0,
+      },
+      local: {
+        name: form.name.trim(),
+        category: form.category,
+        stock: Math.max(0, stockNum),
+        unit: form.unit.trim(),
+        lowStockThreshold: Math.max(0, thresholdNum),
+        barcode: form.barcode.trim(),
+      },
     })
-    setIsAddOpen(false)
+    setAuthError('')
+    setIsPinOpen(true)
   }
 
   const handleOpenEdit = (item) => {
@@ -224,21 +250,23 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
 
     const delta = newStock - editingItem.stock
 
-    if (token && delta > 0) {
-      setPendingAction({ type: 'edit', payload: { item_id: editingItem.id, quantity_added: delta } })
-      setAuthError('')
-      setIsPinOpen(true)
+    if (delta === 0) {
+      setIsEditOpen(false)
+      setEditingItem(null)
+      setEditStock('')
+      setEditError('')
       return
     }
 
-    if (delta !== 0) {
-      onAdjustStock(editingItem.id, delta)
-    }
-
-    setIsEditOpen(false)
-    setEditingItem(null)
-    setEditStock('')
-    setEditError('')
+    // Any stock change — up or down — goes through the password modal now;
+    // it previously only gated increases, and only when a token was set.
+    setPendingAction({
+      type: 'edit',
+      payload: { item_id: editingItem.id, quantity_added: delta },
+      local: { id: editingItem.id, delta },
+    })
+    setAuthError('')
+    setIsPinOpen(true)
   }
 
   return (

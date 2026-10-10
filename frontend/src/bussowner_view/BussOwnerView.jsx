@@ -490,6 +490,7 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
       {activeTab === 'Inventory' && (
         <ManagerInventoryPage
           token={token}
+          userEmail={userEmail}
           inventory={apiInventory || inventory}
           onAddItem={onAddInventoryItem}
           onAdjustStock={onAdjustInventoryStock}
