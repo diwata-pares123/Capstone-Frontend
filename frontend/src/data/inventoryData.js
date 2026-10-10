@@ -9,6 +9,13 @@ export const INVENTORY_CATEGORIES = [
 
 export const ITEM_TYPES = ['Perishable', 'Non-Perishable', 'Medicine', 'Vaccine']
 
+// Bump this whenever defaultInventory's catalog changes (items added/removed/
+// renamed, ids reassigned to a different product, etc). App.jsx compares it
+// against what's cached in localStorage and discards the cache on a mismatch —
+// otherwise a browser that cached the old catalog would merge its stale saved
+// items (matched by id) back over the new ones, resurrecting removed products.
+export const INVENTORY_DATA_VERSION = 2
+
 // Pet Food items mirror the official Pawvide product catalog shown to
 // customers on the Shop page (src/data/shopData.js), so what Manager/Frontdesk
 // see in Inventory matches what's actually sold — not placeholder brands.

@@ -31,7 +31,7 @@ import LoadingScreen from './users_view/LoadingScreen.jsx'
 import Navbar from './users_view/Navbar.jsx'
 import AuthGuard from './users_view/AuthGuard.jsx'
 import PawBotWidget from './components/PawBotWidget.jsx'
-import { defaultInventory } from './data/inventoryData.js'
+import { defaultInventory, INVENTORY_DATA_VERSION } from './data/inventoryData.js'
 import { products as allProducts } from './data/shopData.js'
 
 import { bookings as initialBookings } from './data/dashboardData.js'
@@ -188,7 +188,13 @@ function App() {
   const [inventory, setInventory] = useState(() => {
     try {
       const saved = localStorage.getItem('pawsitive_inventory')
-      if (!saved) return defaultInventory
+      const savedVersion = Number(localStorage.getItem('pawsitive_inventory_version') || 0)
+      // A version bump means the bundled catalog itself changed (items
+      // added/removed/renamed). Merging old cached items by id in that case
+      // would paper the new catalog back over with stale saved data — e.g. an
+      // id that used to be "Blue Wilderness Treats" and is now a different
+      // product entirely — so start clean from the new defaults instead.
+      if (!saved || savedVersion !== INVENTORY_DATA_VERSION) return defaultInventory
       const parsed = JSON.parse(saved)
       const merged = parsed.map((item) => {
         const defaults = defaultInventory.find((d) => d.id === item.id)
@@ -225,6 +231,7 @@ function App() {
 
   useEffect(() => {
     localStorage.setItem('pawsitive_inventory', JSON.stringify(inventory))
+    localStorage.setItem('pawsitive_inventory_version', String(INVENTORY_DATA_VERSION))
   }, [inventory])
 
   useEffect(() => {
