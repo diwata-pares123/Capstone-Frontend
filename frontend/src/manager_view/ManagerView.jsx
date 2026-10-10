@@ -26,8 +26,21 @@ import { getExecutiveStats } from '../services/dashboardService.js'
 import { listAllPets } from '../services/qrTrackingService.js'
 import { listAccounts } from '../services/accountsService.js'
 import { getAttendance } from '../services/staffService.js'
+import { getServiceInfo } from '../utils/serviceTypes.js'
 
 const STAFF_ROLE_LABEL = { 2: 'Front Desk', 3: 'Attendant/Groomer', 5: 'Manager' }
+
+// Bookings carry 12-hour times like "09:00 AM" / "01:00 PM" — plain string
+// sorting puts "01:00 PM" before "09:00 AM" (comparing the leading digit),
+// so the schedule needs an actual minutes-since-midnight comparison.
+const timeToMinutes = (value) => {
+  const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
+  if (!match) return Number.MAX_SAFE_INTEGER
+  let [, hour, minute, meridiem] = match
+  hour = parseInt(hour, 10) % 12
+  if (meridiem.toUpperCase() === 'PM') hour += 12
+  return hour * 60 + parseInt(minute, 10)
+}
 
 const MANAGER_TAB_ICONS = {
   Dashboard: (
@@ -143,6 +156,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
           setApiSchedule(res.bookings.map((b) => ({
             time: b.appointment_time,
             service: b.service_type,
+            type: b.service_type,
             pet: b.pet_name || b.pet_id,
             customer: b.owner_name || 'Customer',
             staff: b.assigned_staff_name || 'Unassigned',
@@ -268,7 +282,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
       ? 'Staff'
       : activeTab
 
-  const scheduleSource = apiSchedule || bookings
+  const scheduleSource = [...(apiSchedule || bookings)].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time))
   const todayBookings = apiSchedule ? apiSchedule.length : bookings.length
   const activePets = apiActivePets ?? bookings.filter((b) => b.status === 'Checked In').length
   const staffSource = apiStaff || staff
@@ -289,8 +303,8 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
   const realOutOfStock = apiInventory ? getOutOfStockItems(apiInventory) : null
   const displayAlerts = apiInventory
     ? [
-        ...realOutOfStock.map((i) => ({ id: `out-${i.id}`, type: 'critical', title: 'Out of stock', detail: i.name })),
-        ...realLowStock.map((i) => ({ id: `low-${i.id}`, type: 'warning', title: 'Low stock', detail: `${i.name} (${i.stock} left)` })),
+        ...realOutOfStock.map((i) => ({ id: `out-${i.id}`, type: 'critical', title: 'Out of Stock', detail: `${i.name} — 0 remaining` })),
+        ...realLowStock.map((i) => ({ id: `low-${i.id}`, type: 'warning', title: 'Low Stock', detail: `${i.name} — only ${i.stock} left` })),
       ]
     : activeAlerts
 
@@ -306,6 +320,11 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
     >
       <style>{`
         .manager-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        /* The peso sign isn't in every font's glyph set, so browsers can silently
+           substitute a fallback font just for that character — making it render
+           at a visibly different size/weight than the digits beside it. Pinning
+           the size/weight explicitly keeps it looking like one piece of text. */
+        .metric-card__currency { font-size: 1.75rem; font-weight: 800; }
         .manager-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
         .manager-staff { margin-top: 1.5rem; }
         .manager-alert { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
@@ -314,8 +333,8 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
         .manager-alert__title { font-size: 0.9rem; font-weight: 700; color: var(--text); }
         .manager-alert__detail { font-size: 0.82rem; color: var(--text-light); margin-top: 0.15rem; }
         .manager-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-        .manager-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid #d0d0d0; background: var(--white); color: #555; cursor: pointer; transition: all 0.2s ease; }
-        .manager-pagination__btn:hover:not(:disabled) { background: #f5f5f5; border-color: #999; color: #333; }
+        .manager-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; transition: all 0.2s ease; }
+        .manager-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
         .manager-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
         .manager-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
         @media (max-width: 1024px) {
@@ -330,10 +349,11 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
       {activeTab === 'Dashboard' && (
         <>
           <div className="manager-metrics">
-            <MetricCard label="Today's Bookings" value={todayBookings} icon={<path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />} />
+            <MetricCard label="Today's Bookings" value={todayBookings} iconColor="blue" icon={<path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />} />
             <MetricCard
               label="Active Pets"
               value={activePets}
+              iconColor="green"
               icon={
                 <>
                   <circle cx="11" cy="4" r="2" />
@@ -346,6 +366,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
             <MetricCard
               label="Staff on Duty"
               value={activeStaff}
+              iconColor="indigo"
               icon={
                 <>
                   <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -357,7 +378,8 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
             />
             <MetricCard
               label="This Month's Revenue"
-              value={`₱${monthlyRevenue.toLocaleString()}`}
+              value={<><span className="metric-card__currency">₱</span>{monthlyRevenue.toLocaleString()}</>}
+              iconColor="gold"
               icon={
                 <>
                   <line x1="12" y1="2" x2="12" y2="22" />
@@ -376,11 +398,11 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
                   renderRow={(item) => (
                     <>
                       <td>{item.time}</td>
-                      <td>{item.service}</td>
+                      <td>{getServiceInfo(item.type, item.service).label}</td>
                       <td>{item.pet}</td>
                       <td>{item.customer}</td>
                       <td>{item.staff}</td>
-                      <td><StatusBadge status={item.status} /></td>
+                      <td><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></td>
                     </>
                   )}
                 />

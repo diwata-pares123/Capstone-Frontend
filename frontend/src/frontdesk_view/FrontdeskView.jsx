@@ -21,6 +21,7 @@ import { checkIn } from '../services/qrTrackingService.js'
 import { checkOutKennel, getKennelList } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { SERVICE_COLORS, OTHERS_COLOR } from '../utils/serviceTypes.js'
 
 // Real booking.status is only ever 'pending' | 'confirmed' | 'cancelled'
 // (the booking's own lifecycle) — physical presence lives on the separate
@@ -87,17 +88,6 @@ const TAB_ICONS = {
     </svg>
   ),
 }
-
-// Official service names + brand colors, keyed by booking `type`
-const SERVICE_COLORS = {
-  grooming:   { color: '#5FD3C4', label: 'Pet Grooming' },      // Soft Aqua
-  hotel:      { color: '#6A1B9A', label: 'Pet Hotel' },         // Deep Purple
-  daycare:    { color: '#F4C430', label: 'Pet Daycare' },       // Sunny Yellow
-  training:   { color: '#43A047', label: 'Pet Training' },      // Vibrant Green
-  vet:        { color: '#1565C0', label: 'Vet Consultation' },  // Medical Blue
-  essentials: { color: '#FF6F59', label: 'Pet Essentials' },    // Warm Coral
-}
-const OTHERS_COLOR = '#6A1B9A'
 
 // Appointments' Status column reuses the exact colors from the Today's Overview
 // pie chart below (and Service reuses SERVICE_COLORS from Services Breakdown),

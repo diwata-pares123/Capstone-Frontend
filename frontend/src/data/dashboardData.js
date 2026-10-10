@@ -176,9 +176,9 @@ export const topProducts = [
 ]
 
 export const alerts = [
-  { id: 1, type: 'warning', title: 'Low stock', detail: 'Blue Wilderness Treats (3 left)' },
-  { id: 2, type: 'critical', title: 'Overdue checkout', detail: 'Max (Irene Kim)' },
-  { id: 3, type: 'info', title: 'New booking', detail: 'From Sarah Lee for Luna' },
+  { id: 1, type: 'warning', title: 'Low Stock', detail: 'Blue Wilderness Treats — only 3 left' },
+  { id: 2, type: 'critical', title: 'Overdue Checkout', detail: 'Max (owner: Irene Kim) is past checkout time' },
+  { id: 3, type: 'info', title: 'New Booking', detail: 'Sarah Lee booked a service for Luna' },
 ]
 
 export const tasks = [
