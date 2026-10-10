@@ -170,13 +170,13 @@ export const revenueBreakdown = [
 ]
 
 export const topProducts = [
-  { id: 1, name: 'Blue Wilderness Treats', sold: 42, revenue: 756 },
-  { id: 2, name: 'Whimzees Dental Chews', sold: 38, revenue: 684 },
-  { id: 3, name: 'Premium Wet Food Tub', sold: 29, revenue: 580 },
+  { id: 1, name: 'Pawvide Freeze-Dried Duck Liver 50g', sold: 42, revenue: 756 },
+  { id: 2, name: 'Pawvide Freeze-Dried Chicken Cubes 50g', sold: 38, revenue: 684 },
+  { id: 3, name: 'Pawvide Salmon Pet Food 500g', sold: 29, revenue: 580 },
 ]
 
 export const alerts = [
-  { id: 1, type: 'warning', title: 'Low Stock', detail: 'Blue Wilderness Treats — only 3 left' },
+  { id: 1, type: 'warning', title: 'Low Stock', detail: 'Pawvide Buffalo Pet Food 500g — only 3 left' },
   { id: 2, type: 'critical', title: 'Overdue Checkout', detail: 'Max (owner: Irene Kim) is past checkout time' },
   { id: 3, type: 'info', title: 'New Booking', detail: 'Sarah Lee booked a service for Luna' },
 ]

@@ -425,7 +425,7 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="e.g. Blue Wilderness Treats"
+                  placeholder="e.g. Pawvide Chicken Pet Food 500g"
                   required
                 />
               </div>

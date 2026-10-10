@@ -179,6 +179,7 @@ function App() {
     'Pet foods': 'Pet Food',
     'Shampoos': 'Shampoo',
     'Soaps': 'Soap',
+    'Vaccines': 'Vaccine',
   }
   const LEGACY_UNIT_NAMES = {
     pcs: 'pieces',
