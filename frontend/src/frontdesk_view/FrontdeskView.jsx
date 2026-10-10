@@ -489,7 +489,8 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
         .frontdesk-search-wrap { display: flex; align-items: center; gap: .5rem; background: var(--white); border: 1px solid var(--border); border-radius: 999px; padding: .45rem .9rem; margin-bottom: 1rem; }
         .frontdesk-search-wrap svg { color: var(--text-muted); flex-shrink: 0; }
         .frontdesk-search { flex: 1; border: none; outline: none; font-size: .88rem; font-family: inherit; background: transparent; color: var(--text); }
-        .frontdesk-btn { background: var(--teal); color: var(--white); border: 2px solid transparent; border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: capitalize; letter-spacing: 0.3px; cursor: pointer; margin-right: 0.35rem; transition: opacity 0.15s; }
+        .frontdesk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+        .frontdesk-btn { background: var(--teal); color: var(--white); border: 2px solid transparent; border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: capitalize; letter-spacing: 0.3px; cursor: pointer; white-space: nowrap; transition: opacity 0.15s; }
         .frontdesk-btn--out { background: #fff; color: #1a6b3c; border: 2px solid #1a6b3c; }
         .frontdesk-btn--basket { background: #e1f3f3; color: #0b3c3f; border: 2px solid #b5dcdc; }
         .frontdesk-btn--done { background: #f0f0f0; color: #aaa; border: 2px solid #ddd; cursor: not-allowed; opacity: 0.65; }
@@ -786,42 +787,44 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
                     })()}
                   </td>
                   <td>
-                    {/* Upcoming → Confirm + Check In */}
-                    {item.status === 'Upcoming' && (() => {
-                      // A real booking's own authoritative confirm state (bookingStatus)
-                      // takes priority over the local optimistic flag, so the button
-                      // reflects reality again after a refetch, not just within-session.
-                      const isConfirmed = item.confirmed || item.bookingStatus === 'confirmed'
-                      return (
+                    <div className="frontdesk-actions">
+                      {/* Upcoming → Confirm + Check In */}
+                      {item.status === 'Upcoming' && (() => {
+                        // A real booking's own authoritative confirm state (bookingStatus)
+                        // takes priority over the local optimistic flag, so the button
+                        // reflects reality again after a refetch, not just within-session.
+                        const isConfirmed = item.confirmed || item.bookingStatus === 'confirmed'
+                        return (
+                          <>
+                            <button
+                              className={`frontdesk-btn ${isConfirmed ? 'frontdesk-btn--done' : ''}`}
+                              onClick={() => setPendingAction({ type: 'confirm', booking: item })}
+                              disabled={confirmingId === item.id || isConfirmed}
+                            >
+                              {confirmingId === item.id ? 'Confirming…' : isConfirmed ? 'Confirmed ✓' : 'Confirm'}
+                            </button>
+                            <button className="frontdesk-btn" onClick={() => setBelongingsFor({ id: item.id, mode: 'checkin' })}>Check In</button>
+                          </>
+                        )
+                      })()}
+                      {/* Checked In / In Progress → Belongings + Check Out */}
+                      {item.status === 'In Progress' && (
                         <>
                           <button
-                            className={`frontdesk-btn ${isConfirmed ? 'frontdesk-btn--done' : ''}`}
-                            onClick={() => setPendingAction({ type: 'confirm', booking: item })}
-                            disabled={confirmingId === item.id || isConfirmed}
+                            className="frontdesk-btn frontdesk-btn--basket"
+                            onClick={() => setBelongingsFor({ id: item.id, mode: 'edit' })}
+                            title="View or edit belongings"
                           >
-                            {confirmingId === item.id ? 'Confirming…' : isConfirmed ? 'Confirmed ✓' : 'Confirm'}
+                            {belongingsMap[item.id]?.basket ? `Basket ${belongingsMap[item.id].basket}` : '+ Belongings'}
                           </button>
-                          <button className="frontdesk-btn" onClick={() => setBelongingsFor({ id: item.id, mode: 'checkin' })}>Check In</button>
+                          <button className="frontdesk-btn frontdesk-btn--out" onClick={() => setPendingAction({ type: 'checkout', booking: item })}>Check Out</button>
                         </>
-                      )
-                    })()}
-                    {/* Checked In / In Progress → Belongings + Check Out */}
-                    {item.status === 'In Progress' && (
-                      <>
-                        <button
-                          className="frontdesk-btn frontdesk-btn--basket"
-                          onClick={() => setBelongingsFor({ id: item.id, mode: 'edit' })}
-                          title="View or edit belongings"
-                        >
-                          {belongingsMap[item.id]?.basket ? `Basket ${belongingsMap[item.id].basket}` : '+ Belongings'}
-                        </button>
-                        <button className="frontdesk-btn frontdesk-btn--out" onClick={() => setPendingAction({ type: 'checkout', booking: item })}>Check Out</button>
-                      </>
-                    )}
-                    {/* Checked Out → disabled, no action */}
-                    {item.status === 'Checked Out' && (
-                      <button className="frontdesk-btn frontdesk-btn--done" disabled>Completed</button>
-                    )}
+                      )}
+                      {/* Checked Out → disabled, no action */}
+                      {item.status === 'Checked Out' && (
+                        <button className="frontdesk-btn frontdesk-btn--done" disabled>Completed</button>
+                      )}
+                    </div>
                   </td>
                 </>
               )}
