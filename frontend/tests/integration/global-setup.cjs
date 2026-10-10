@@ -20,6 +20,23 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+// globalSetup runs in its own separate process, before any test file's
+// `setupFiles` (env.setup.cjs) ever runs -- so it has to load the stable
+// staff credentials itself, not rely on that file having already done it.
+function loadEnvFile(envPath) {
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, 'utf-8').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const value = trimmed.slice(eq + 1).trim();
+    if (!(key in process.env)) process.env[key] = value;
+  }
+}
+loadEnvFile(path.join(__dirname, '..', '..', '.env.test'));
+
 const BASE_URL = 'http://localhost:3000/api';
 const SHARED_ACCOUNTS_FILE = path.join(os.tmpdir(), 'capstone-fe-integration-accounts.json');
 
@@ -71,16 +88,31 @@ async function verifyStaffAccount(email, password, label) {
   return { email, password, userId, accessToken, roleId };
 }
 
+// Phase 2 needs every other staff role too (accounts/inventory/dashboard are
+// Business Owner only, facility care tasks are Attendant/Groomer, POS is
+// Front Desk, etc.) -- same self-signup restriction applies to all of them,
+// so each is optional and only verified when its env vars are present.
+const STAFF_ROLES = [
+  ['businessOwner', 'BUSINESS_OWNER_TEST_EMAIL', 'BUSINESS_OWNER_TEST_PASSWORD', 'Business Owner'],
+  ['manager', 'MANAGER_TEST_EMAIL', 'MANAGER_TEST_PASSWORD', 'Manager'],
+  ['frontDesk', 'FRONT_DESK_TEST_EMAIL', 'FRONT_DESK_TEST_PASSWORD', 'Front Desk'],
+  ['attendant', 'ATTENDANT_TEST_EMAIL', 'ATTENDANT_TEST_PASSWORD', 'Attendant/Groomer'],
+];
+
 module.exports = async function globalSetup() {
   const petOwnerA = await createPetOwner('owner-a');
   const petOwnerB = await createPetOwner('owner-b');
 
-  let attendant = null;
-  if (process.env.ATTENDANT_TEST_EMAIL && process.env.ATTENDANT_TEST_PASSWORD) {
-    attendant = await verifyStaffAccount(process.env.ATTENDANT_TEST_EMAIL, process.env.ATTENDANT_TEST_PASSWORD, 'Attendant/Groomer');
+  const staff = {};
+  for (const [key, emailVar, passwordVar, label] of STAFF_ROLES) {
+    if (process.env[emailVar] && process.env[passwordVar]) {
+      staff[key] = await verifyStaffAccount(process.env[emailVar], process.env[passwordVar], label);
+    } else {
+      staff[key] = null;
+    }
   }
 
-  fs.writeFileSync(SHARED_ACCOUNTS_FILE, JSON.stringify({ petOwnerA, petOwnerB, attendant }), 'utf-8');
+  fs.writeFileSync(SHARED_ACCOUNTS_FILE, JSON.stringify({ petOwnerA, petOwnerB, ...staff }), 'utf-8');
 };
 
 module.exports.SHARED_ACCOUNTS_FILE = SHARED_ACCOUNTS_FILE;

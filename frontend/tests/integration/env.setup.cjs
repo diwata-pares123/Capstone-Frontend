@@ -6,8 +6,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const envPath = path.join(__dirname, '..', '..', '.env');
-if (fs.existsSync(envPath)) {
+function loadEnvFile(envPath) {
+  if (!fs.existsSync(envPath)) return;
   const lines = fs.readFileSync(envPath, 'utf-8').split('\n');
   for (const line of lines) {
     const trimmed = line.trim();
@@ -21,3 +21,8 @@ if (fs.existsSync(envPath)) {
     }
   }
 }
+
+loadEnvFile(path.join(__dirname, '..', '..', '.env'));
+// Stable staff test credentials (Business Owner/Manager/Front Desk/
+// Attendant), gitignored, not part of the real app's .env.
+loadEnvFile(path.join(__dirname, '..', '..', '.env.test'));

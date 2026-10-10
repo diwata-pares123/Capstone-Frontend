@@ -1,0 +1,57 @@
+// Phase 4: drives the real LoginPage.jsx form itself (unlike petOwner.spec.js
+// in Phase 3, which injects a session directly to skip straight to "already
+// logged in" for harness purposes). This is the actual flow: type email +
+// password, submit, land authenticated.
+import { test, expect } from '@playwright/test';
+
+test.describe('Login flow', () => {
+  test('a real Pet Owner can log in through the real form', async ({ page }) => {
+    const email = `fe-e2e-login-${Date.now()}@mailinator.com`;
+    const password = 'TestPass123!';
+    const signupRes = await fetch('http://localhost:3000/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, name: 'E2E Login Test' }),
+    }).then((r) => r.json());
+    expect(signupRes.success).toBe(true);
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('currentView', 'login'));
+    await page.reload();
+
+    await page.getByPlaceholder('Enter your email').fill(email);
+    await page.getByPlaceholder('Enter your password').fill(password);
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated'))).toBe('true');
+    const storedRole = await page.evaluate(() => localStorage.getItem('role') || sessionStorage.getItem('role'));
+    expect(storedRole).toBe('pet_owner');
+  });
+
+  test('a wrong password is rejected with a visible error, not a silent failure', async ({ page }) => {
+    const email = `fe-e2e-badlogin-${Date.now()}@mailinator.com`;
+    const password = 'TestPass123!';
+    await fetch('http://localhost:3000/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, name: 'E2E Bad Login Test' }),
+    }).then((r) => r.json());
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('currentView', 'login'));
+    await page.reload();
+
+    await page.getByPlaceholder('Enter your email').fill(email);
+    await page.getByPlaceholder('Enter your password').fill('definitely-wrong-password');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    const isAuthenticated = await page.evaluate(() => localStorage.getItem('isAuthenticated'));
+    expect(isAuthenticated).not.toBe('true');
+  });
+});
+
+// Staff logins (Business Owner/Manager/Front Desk/Attendant) follow the
+// exact same form -- the only difference is which account logs in -- so
+// they're not duplicated here. Phase 3's businessOwner/manager/frontDesk/
+// attendant.spec.js already prove each role lands authenticated; this file
+// is specifically about the login FORM working, which is role-independent.

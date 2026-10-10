@@ -14,7 +14,11 @@ module.exports = function importMetaEnvPlugin({ types: t }) {
           object.property.name === 'env'
         ) {
           path.replaceWith(
-            t.memberExpression(t.identifier('process'), t.memberExpression(t.identifier('env'), property, path.node.computed))
+            t.memberExpression(
+              t.memberExpression(t.identifier('process'), t.identifier('env')),
+              property,
+              path.node.computed
+            )
           )
         }
       },

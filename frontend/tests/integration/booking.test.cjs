@@ -62,9 +62,18 @@ describe('bookingService (Phase 1 -- real backend)', () => {
       if (!accounts.attendant) {
         throw new Error('ATTENDANT_TEST_EMAIL/PASSWORD were set but login failed during global setup -- check the credentials.');
       }
+      // NOTE: this endpoint's array is under `bookings`, not `data` --
+      // unlike every other list endpoint in this codebase. Confirmed by
+      // reading GrommerAttendantView.jsx (lines ~517, ~1078), which already
+      // correctly reads `res.bookings` -- an earlier version of this test
+      // wrongly assumed `res.data` and failed on that mismatch, not a real
+      // app bug.
       const res = await listBookings({ token: accounts.attendant.accessToken, page_size: 200 });
       expect(res.success).toBe(true);
-      expect(Array.isArray(res.data)).toBe(true);
+      expect(Array.isArray(res.bookings)).toBe(true);
+      if (res.bookings.length > 0) {
+        expect(res.bookings.every((b) => b.assigned_staff_id === accounts.attendant.userId)).toBe(true);
+      }
     }
   );
 });

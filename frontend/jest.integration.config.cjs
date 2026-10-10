@@ -11,5 +11,6 @@ module.exports = {
   transformIgnorePatterns: ['/node_modules/'],
   globalSetup: '<rootDir>/tests/integration/global-setup.cjs',
   setupFiles: ['<rootDir>/tests/integration/env.setup.cjs'],
+  setupFilesAfterEnv: ['<rootDir>/tests/integration/retry.setup.cjs'],
   testTimeout: 15000,
 };

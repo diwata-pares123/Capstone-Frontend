@@ -1,0 +1,115 @@
+// Phase 3: builds one storageState file per role so each spec file opens
+// the real app already logged in (test.use({ storageState })), without
+// needing to drive the real login form every time -- that form itself is
+// Phase 4's own "login" flow test, not harness setup.
+//
+// Mirrors jest.integration.config.cjs's global-setup.cjs exactly: Pet Owner
+// is created fresh via the real /auth/signup (self-signup still works for
+// role_id 4 only -- a real backend security fix, confirmed live). Staff
+// roles can't be self-signed-up any more, so each is optional via its own
+// *_TEST_EMAIL/*_TEST_PASSWORD env vars; a role with none set is skipped,
+// and any spec file needing it skips itself too instead of failing.
+import { chromium } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const BASE_URL = 'http://localhost:3000/api';
+const AUTH_DIR = path.join(__dirname, '.auth');
+
+// Stable staff test credentials (gitignored, not part of the real app's
+// .env) -- same file tests/integration/env.setup.cjs reads for the Jest
+// integration suite.
+function loadEnvFile(envPath) {
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, 'utf-8').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const value = trimmed.slice(eq + 1).trim();
+    if (!(key in process.env)) process.env[key] = value;
+  }
+}
+loadEnvFile(path.join(__dirname, '..', '..', '.env.test'));
+
+const ROLE_STRING_BY_ID = { 1: 'bussowner', 2: 'frontdesk', 3: 'grommer_attendant', 4: 'pet_owner', 5: 'manager' };
+
+async function signUpPetOwner() {
+  const email = `fe-e2e-owner-${Date.now()}@mailinator.com`;
+  const password = 'TestPass123!';
+  const signupRes = await fetch(`${BASE_URL}/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, name: 'FE E2E Pet Owner' }),
+  }).then((r) => r.json());
+  if (!signupRes?.success) throw new Error(`E2E global setup: failed to sign up Pet Owner: ${JSON.stringify(signupRes)}`);
+  return loginAccount(email, password);
+}
+
+async function loginAccount(email, password) {
+  const loginRes = await fetch(`${BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  }).then((r) => r.json());
+  const user = loginRes?.data?.user;
+  const accessToken = loginRes?.data?.access_token;
+  if (!user || !accessToken) return null;
+  return { email, name: user.name, userId: user.user_id, roleId: user.role_id, specialization: user.specialization, accessToken };
+}
+
+// Injects the exact localStorage keys App.jsx's handleLoginSuccess writes
+// on a real "remember me" login, then saves the resulting storageState --
+// decoupled from LoginPage.jsx's own DOM so this harness doesn't break if
+// that form's markup changes (Phase 4 tests the form itself separately).
+async function saveStorageStateFor(browser, account, outFile) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto('http://localhost:5173/');
+  await page.evaluate((acc) => {
+    localStorage.setItem('isAuthenticated', 'true');
+    localStorage.setItem('role', acc.role);
+    localStorage.setItem('userName', acc.name || '');
+    localStorage.setItem('userPhone', '');
+    localStorage.setItem('currentUserEmail', acc.email || '');
+    localStorage.setItem('access_token', acc.accessToken || '');
+    localStorage.setItem('user_id', acc.userId || '');
+    if (acc.specialization) localStorage.setItem('specialization', acc.specialization);
+  }, { role: ROLE_STRING_BY_ID[account.roleId], name: account.name, email: account.email, accessToken: account.accessToken, userId: account.userId, specialization: account.specialization });
+  await page.reload();
+  await context.storageState({ path: outFile });
+  await context.close();
+}
+
+const STAFF_ROLES = [
+  ['businessOwner', 'BUSINESS_OWNER_TEST_EMAIL', 'BUSINESS_OWNER_TEST_PASSWORD'],
+  ['manager', 'MANAGER_TEST_EMAIL', 'MANAGER_TEST_PASSWORD'],
+  ['frontDesk', 'FRONT_DESK_TEST_EMAIL', 'FRONT_DESK_TEST_PASSWORD'],
+  ['attendant', 'ATTENDANT_TEST_EMAIL', 'ATTENDANT_TEST_PASSWORD'],
+];
+
+export default async function globalSetup() {
+  fs.mkdirSync(AUTH_DIR, { recursive: true });
+  const browser = await chromium.launch();
+
+  const petOwner = await signUpPetOwner();
+  await saveStorageStateFor(browser, petOwner, path.join(AUTH_DIR, 'petOwner.json'));
+
+  for (const [key, emailVar, passwordVar] of STAFF_ROLES) {
+    const outFile = path.join(AUTH_DIR, `${key}.json`);
+    if (process.env[emailVar] && process.env[passwordVar]) {
+      const account = await loginAccount(process.env[emailVar], process.env[passwordVar]);
+      if (account) {
+        await saveStorageStateFor(browser, account, outFile);
+        continue;
+      }
+      console.warn(`[e2e setup] ${key} credentials did not log in -- specs needing it will be skipped.`);
+    }
+    if (fs.existsSync(outFile)) fs.unlinkSync(outFile); // stale from a previous run with different env
+  }
+
+  await browser.close();
+}
