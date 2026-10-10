@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ROLE_LABELS } from './SidebarLayout.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { COUNTRIES } from '../utils/countries.js'
@@ -6,13 +6,28 @@ import { demoAccounts } from '../utils/accounts.js'
 import { changePassword } from '../services/authService.js'
 import Toast from '../components/Toast.jsx'
 
+// InlineSettings is conditionally rendered by each dashboard's own tab switcher
+// (e.g. `{activeTab === 'Settings' && <InlineSettings ... />}`), so navigating to
+// any other sidebar tab unmounts it and would otherwise silently wipe an in-progress,
+// unsaved edit. Caching the draft here (module-level, cleared on save or on a full
+// page reload) lets it survive that remount without touching every call site.
+let unsavedDraft = null
+
 const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEmail = '', userPhone = '', userCountry = 'Philippines', role, memberSince = '1 January 2026', onUpdateProfile }) => {
   const [activeTab, setActiveTab] = useState('userInfo')
   const [toast, setToast] = useState(null)
   const showToast = (message, type = 'success') => setToast({ message, type })
 
-  const [editingUserInfo, setEditingUserInfo] = useState(false)
-  const [userInfo, setUserInfo] = useState({ name: userName, phone: userPhone, country: userCountry })
+  const [editingUserInfo, setEditingUserInfo] = useState(() => unsavedDraft?.userEmail === userEmail && !!unsavedDraft?.editing)
+  const [userInfo, setUserInfo] = useState(() =>
+    unsavedDraft?.userEmail === userEmail && unsavedDraft?.editing
+      ? unsavedDraft.userInfo
+      : { name: userName, phone: userPhone, country: userCountry }
+  )
+
+  useEffect(() => {
+    unsavedDraft = editingUserInfo ? { userEmail, editing: true, userInfo } : null
+  }, [editingUserInfo, userInfo, userEmail])
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',

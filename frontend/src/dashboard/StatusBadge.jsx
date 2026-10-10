@@ -1,8 +1,8 @@
 const statusStyles = {
-  upcoming:      { bg: 'rgba(201, 169, 110, 0.18)',  color: '#8a6a1f',  border: '1px solid rgba(201,169,110,0.4)' },
-  confirmed:     { bg: '#ede7f6',                    color: '#5e35b1',  border: 'none' },
+  upcoming:      { bg: 'rgba(200, 200, 200, 0.2)',    color: '#888888',  border: '1px solid rgba(180,180,180,0.4)' },
+  confirmed:     { bg: 'rgba(230, 168, 23, 0.15)',   color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },
   'in progress': { bg: '#e3f2fd',                    color: '#1565c0',  border: '1px solid rgba(21,101,192,0.25)' },
-  completed:     { bg: 'rgba(11, 60, 63, 0.1)',      color: '#0b3c3f',  border: 'none' },
+  completed:     { bg: '#e6f6e8',                    color: '#2e7d32',  border: 'none' },
   cancelled:     { bg: '#ffebee',                    color: '#c62828',  border: 'none' },
   'checked in':  { bg: 'rgba(40, 167, 69, 0.13)',    color: '#28a745',  border: '1px solid rgba(40,167,69,0.25)' },
   'checked out': { bg: 'transparent',                 color: '#495057',  border: '1px solid #adb5bd' },
