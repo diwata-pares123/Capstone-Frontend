@@ -174,8 +174,11 @@ function App() {
   }, [orders])
   const [wishlist, setWishlist] = useState(new Set())
   const LEGACY_CATEGORY_NAMES = {
-    'Soaps for dogs and cats': 'Soaps',
+    'Soaps for dogs and cats': 'Soap',
     'Other essentials': 'Essentials',
+    'Pet foods': 'Pet Food',
+    'Shampoos': 'Shampoo',
+    'Soaps': 'Soap',
   }
   const LEGACY_UNIT_NAMES = {
     pcs: 'pieces',

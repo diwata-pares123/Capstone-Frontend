@@ -510,8 +510,10 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
         .gs-search {
           display: flex; align-items: center; gap: .4rem; background: var(--white);
           border: 1.5px solid var(--border); border-radius: 999px; padding: .4rem .85rem; min-width: 220px;
+          transition: border-color 0.2s, box-shadow 0.2s;
         }
         .gs-search input { border: none; outline: none; font: inherit; font-size: .85rem; width: 100%; background: transparent; }
+        .gs-search:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
 
         .gs-svc-tag {
           display: inline-flex; align-items: center; gap: .35rem; font-size: .72rem; font-weight: 700;

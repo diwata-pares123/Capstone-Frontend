@@ -1172,11 +1172,11 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, s
     return () => { cancelled = true }
   }, [token])
 
-  // Groomer's schedule pulls grooming supplies (Shampoos/Soaps); the Pet
+  // Groomer's schedule pulls grooming supplies (Shampoo/Soap); the Pet
   // Attendant's job is boarding/daycare care, so they see feeding &
-  // sanitation supplies (Pet foods/Essentials) instead.
+  // sanitation supplies (Pet Food/Essentials) instead.
   const suppliesInventory = (apiInventory || inventory).filter(i =>
-    isGroomer ? (i.category === 'Shampoos' || i.category === 'Soaps') : (i.category === 'Pet foods' || i.category === 'Essentials')
+    isGroomer ? (i.category === 'Shampoo' || i.category === 'Soap') : (i.category === 'Pet Food' || i.category === 'Essentials')
   )
 
   const parseTimeToMinutes = (time) => {

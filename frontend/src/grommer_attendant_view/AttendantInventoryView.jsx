@@ -100,7 +100,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
   // (POST /inventory/restock is Business Owner/Manager + password-gated),
   // so this section is view-only — no stepper, just real levels.
   const consumables = inventory
-    .filter((i) => isGroomer ? (i.category === 'Shampoos' || i.category === 'Soaps') : (i.category === 'Pet foods' || i.category === 'Essentials'))
+    .filter((i) => isGroomer ? (i.category === 'Shampoo' || i.category === 'Soap') : (i.category === 'Pet Food' || i.category === 'Essentials'))
     .map((i) => ({ id: i.id, name: i.name, category: i.category, services: ['pawtel', 'pawtect'], stock: i.stock, unit: i.unit, lowStockThreshold: i.lowStockThreshold }))
 
   const matches = (item) => {
@@ -207,8 +207,9 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
         }
         .ai-chip.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
         .ai-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-        .ai-search { display: flex; align-items: center; gap: .4rem; background: var(--white); border: 1.5px solid var(--border); border-radius: 999px; padding: .35rem .8rem; min-width: 200px; }
+        .ai-search { display: flex; align-items: center; gap: .4rem; background: var(--white); border: 1.5px solid var(--border); border-radius: 999px; padding: .35rem .8rem; min-width: 200px; transition: border-color 0.2s, box-shadow 0.2s; }
         .ai-search input { border: none; outline: none; font: inherit; font-size: .82rem; width: 100%; background: transparent; }
+        .ai-search:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
 
         /* water */
         .ai-water { display: grid; grid-template-columns: 200px 1fr; gap: 1.5rem; align-items: center; }
@@ -222,8 +223,9 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
         .ai-water-info { display: flex; flex-direction: column; gap: 1rem; }
         .ai-water-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
         .ai-select, .ai-input {
-          border: 1.5px solid var(--border); border-radius: 8px; padding: .5rem .65rem; font: inherit; font-size: .85rem; background: var(--white); color: var(--text);
+          border: 1.5px solid var(--border); border-radius: 8px; padding: .5rem .65rem; font: inherit; font-size: .85rem; background: var(--white); color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s;
         }
+        .ai-select:focus, .ai-input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
         .ai-input { width: 90px; }
         .ai-btn {
           display: inline-flex; align-items: center; gap: .35rem; border: 1.5px solid var(--teal); background: var(--teal); color: var(--white);

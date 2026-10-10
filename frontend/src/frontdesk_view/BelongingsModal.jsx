@@ -56,7 +56,8 @@ const BelongingsModal = ({ booking, mode = 'checkin', existing = null, takenBask
         .bm-chip { border: 1.5px solid var(--border); background: var(--white); border-radius: 999px; padding: .35rem .75rem; font: inherit; font-size: .8rem; font-weight: 600; color: var(--text); cursor: pointer; }
         .bm-chip.active { background: #e1f3f3; border-color: var(--teal); color: var(--teal); }
         .bm-row { display: flex; gap: .5rem; margin-top: .5rem; }
-        .bm-input, .bm-textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font: inherit; font-size: .85rem; color: var(--text); background: var(--white); }
+        .bm-input, .bm-textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font: inherit; font-size: .85rem; color: var(--text); background: var(--white); outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+        .bm-input:focus, .bm-textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
         .bm-textarea { min-height: 80px; resize: vertical; }
         .bm-check { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: var(--text); cursor: pointer; }
         .bm-actions { display: flex; justify-content: flex-end; gap: .5rem; }

@@ -1,7 +1,7 @@
 export const INVENTORY_CATEGORIES = [
-  'Pet foods',
-  'Shampoos',
-  'Soaps',
+  'Pet Food',
+  'Shampoo',
+  'Soap',
   'Essentials',
 ]
 
@@ -11,7 +11,7 @@ export const defaultInventory = [
   {
     id: 'inv-1',
     name: 'Blue Wilderness Treats',
-    category: 'Pet foods',
+    category: 'Pet Food',
     itemType: 'Non-Perishable',
     stock: 3,
     unit: 'pieces',
@@ -31,7 +31,7 @@ export const defaultInventory = [
   {
     id: 'inv-2',
     name: 'Grain-Free Wet Food',
-    category: 'Pet foods',
+    category: 'Pet Food',
     itemType: 'Perishable',
     stock: 8,
     unit: 'cans',
@@ -44,7 +44,7 @@ export const defaultInventory = [
   {
     id: 'inv-3',
     name: 'Premium Wet Food Tub',
-    category: 'Pet foods',
+    category: 'Pet Food',
     itemType: 'Perishable',
     stock: 0,
     unit: 'tubs',
@@ -72,7 +72,7 @@ export const defaultInventory = [
   {
     id: 'inv-4',
     name: 'Oatmeal Shampoo',
-    category: 'Shampoos',
+    category: 'Shampoo',
     itemType: 'Non-Perishable',
     stock: 2,
     unit: 'bottles',
@@ -85,7 +85,7 @@ export const defaultInventory = [
   {
     id: 'inv-5',
     name: 'Hypoallergenic Shampoo',
-    category: 'Shampoos',
+    category: 'Shampoo',
     itemType: 'Non-Perishable',
     stock: 0,
     unit: 'bottles',
@@ -98,7 +98,7 @@ export const defaultInventory = [
   {
     id: 'inv-6',
     name: 'Dog Soap Bar',
-    category: 'Soaps',
+    category: 'Soap',
     itemType: 'Non-Perishable',
     stock: 20,
     unit: 'pieces',
@@ -111,7 +111,7 @@ export const defaultInventory = [
   {
     id: 'inv-7',
     name: 'Cat Soap Bar',
-    category: 'Soaps',
+    category: 'Soap',
     itemType: 'Non-Perishable',
     stock: 4,
     unit: 'pieces',
@@ -170,7 +170,7 @@ export const defaultInventory = [
   {
     id: 'inv-11',
     name: 'Whimzees Dental Chews',
-    category: 'Pet foods',
+    category: 'Pet Food',
     itemType: 'Non-Perishable',
     stock: 1,
     unit: 'pieces',
@@ -183,7 +183,7 @@ export const defaultInventory = [
   {
     id: 'inv-12',
     name: 'Medicated Dog Shampoo',
-    category: 'Shampoos',
+    category: 'Shampoo',
     itemType: 'Non-Perishable',
     stock: 14,
     unit: 'bottles',

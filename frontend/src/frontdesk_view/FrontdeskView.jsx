@@ -476,7 +476,8 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
     >
       <style>{`
         .frontdesk-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
-        .frontdesk-search-wrap { display: flex; align-items: center; gap: .5rem; background: var(--white); border: 1px solid var(--border); border-radius: 999px; padding: .45rem .9rem; margin-bottom: 1rem; }
+        .frontdesk-search-wrap { display: flex; align-items: center; gap: .5rem; background: var(--white); border: 1px solid var(--border); border-radius: 999px; padding: .45rem .9rem; margin-bottom: 1rem; transition: border-color 0.2s, box-shadow 0.2s; }
+        .frontdesk-search-wrap:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
         .frontdesk-search-wrap svg { color: var(--text-muted); flex-shrink: 0; }
         .frontdesk-search { flex: 1; border: none; outline: none; font-size: .88rem; font-family: inherit; background: transparent; color: var(--text); }
         .frontdesk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }

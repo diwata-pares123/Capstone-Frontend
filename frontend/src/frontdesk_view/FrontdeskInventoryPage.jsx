@@ -252,8 +252,8 @@ const FrontdeskInventoryPage = ({ inventory, onAddInventoryItem, onUpdateInvento
         .fd-inv-tab:hover { border-color: var(--gold); color: var(--teal); }
         .fd-inv-tab--active { background: var(--teal); border-color: var(--teal); color: var(--white); }
         .fd-inv-tab--active:hover { background: var(--teal-light); border-color: var(--teal-light); color: var(--white); }
-        .fd-inv-table .dashboard-table__head th { text-align: center; }
-        .fd-inv-table .dashboard-table__body td { text-align: center; }
+        .fd-inv-table .dashboard-table__head th { text-align: left; }
+        .fd-inv-table .dashboard-table__body td { text-align: left; }
         .fd-inv-expiry--soon { color: #c62828; font-weight: 700; }
         .fd-inv-slip-cell { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
         .fd-inv-slip-btn { background: none; border: none; color: var(--teal); font-size: 0.78rem; font-weight: 700; cursor: pointer; font-family: inherit; text-decoration: underline; padding: 0; }
@@ -523,7 +523,7 @@ const FrontdeskInventoryPage = ({ inventory, onAddInventoryItem, onUpdateInvento
                   </div>
                   <div className="fd-inv-field">
                     <label htmlFor="item-category">Category</label>
-                    <input id="item-category" type="text" value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} placeholder="e.g. Pet foods, Medicine" required />
+                    <input id="item-category" type="text" value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} placeholder="e.g. Pet Food, Medicine" required />
                   </div>
                 </div>
                 <div className="fd-inv-field__row">

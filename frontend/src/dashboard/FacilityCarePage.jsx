@@ -413,7 +413,8 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-modal h2 { margin: 0; font-size: 1.2rem; color: var(--teal); }
         .fc-field { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
         .fc-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); }
-        .fc-input { width: 100%; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font: inherit; font-size: .85rem; color: var(--text); background: var(--white); }
+        .fc-input { width: 100%; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font: inherit; font-size: .85rem; color: var(--text); background: var(--white); outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+        .fc-input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
         .fc-textarea { min-height: 70px; resize: vertical; }
         .fc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
         .fc-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }

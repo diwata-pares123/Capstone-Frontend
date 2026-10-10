@@ -236,8 +236,8 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
         .inventory-search { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
         .inventory-search:focus { border-color: var(--gold); }
         .inventory-required { color: #c62828; margin-left: 0.15rem; }
-        .inventory-table .dashboard-table__head th { text-align: center; }
-        .inventory-table .dashboard-table__body td { text-align: center; }
+        .inventory-table .dashboard-table__head th { text-align: left; }
+        .inventory-table .dashboard-table__body td { text-align: left; }
         .inventory-add-btn { padding: 0.75rem 1.25rem; background: var(--gold); color: var(--teal-dark); border: none; border-radius: 999px; font-size: 0.95rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: opacity 0.2s, transform 0.15s; white-space: nowrap; }
         .inventory-add-btn:hover { opacity: 0.92; transform: translateY(-1px); }
         .inventory-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
