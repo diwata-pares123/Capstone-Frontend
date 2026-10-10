@@ -7,11 +7,21 @@ import PinModal from '../components/PinModal.jsx'
 import { INVENTORY_CATEGORIES, getInventoryStatus } from '../data/inventoryData.js'
 import { registerProduct, restockItem, getLowStockAlerts } from '../services/inventoryService.js'
 
-const capitalize = (str) => (str ? str.charAt(0).toUpperCase() + str.slice(1) : str)
+// Title-cases every word (e.g. "non-perishable" -> "Non-Perishable"), not just
+// the first letter of the whole string — matters for multi-word units/categories.
+const capitalize = (str) =>
+  str ? str.replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()) : str
+
+// type="number" still lets the browser accept "e", "+", "-", "." — none of
+// which make sense for a stock count — so block them outright on keydown.
+const blockNonIntegerKeys = (e) => {
+  if (['e', 'E', '+', '-', '.'].includes(e.key)) e.preventDefault()
+}
 
 const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRefresh }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isPinOpen, setIsPinOpen] = useState(false)
@@ -56,6 +66,11 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
       return matchesCategory && matchesSearch
     })
   }, [inventory, activeCategory, search])
+
+  const itemsPerPage = 10
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / itemsPerPage))
+  const clampedPage = Math.min(page, totalPages)
+  const paginatedItems = filteredItems.slice((clampedPage - 1) * itemsPerPage, clampedPage * itemsPerPage)
 
   const totalSkus = inventory.length
   const inStockCount = inventory.filter((i) => getInventoryStatus(i) === 'In Stock').length
@@ -266,6 +281,11 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
         .inventory-modal__btn--primary { background: var(--gold); color: var(--teal-dark); }
         .inventory-modal__btn--secondary { background: transparent; border: 1.5px solid var(--teal); color: var(--teal); }
         .inventory-form-error { color: #c62828; font-size: 0.85rem; }
+        .inventory-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+        .inventory-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; transition: all 0.2s ease; }
+        .inventory-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
+        .inventory-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .inventory-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
         @keyframes pinFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes pinSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         @media (max-width: 900px) {
@@ -352,7 +372,7 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
               type="text"
               placeholder="Search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             />
           </div>
           <button className="inventory-add-btn" onClick={handleOpenAdd}>
@@ -365,7 +385,7 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
             <button
               key={cat}
               className={`inventory-tab ${activeCategory === cat ? 'inventory-tab--active' : ''}`}
-              onClick={() => setActiveCategory(cat)}
+              onClick={() => { setActiveCategory(cat); setPage(1) }}
             >
               {cat}
             </button>
@@ -374,8 +394,8 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
 
         <div className="inventory-table">
           <DashboardTable
-            columns={['Item', 'Barcode', 'Category', 'Stock', 'Unit', 'Status', 'Actions']}
-            data={filteredItems}
+            columns={['Item Name', 'Barcode ID', 'Category', 'Stock', 'Unit', 'Status', 'Actions']}
+            data={paginatedItems}
             renderRow={(item) => {
               const status = getInventoryStatus(item)
               return (
@@ -403,6 +423,29 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
             }}
           />
         </div>
+        {totalPages > 1 && (
+          <div className="inventory-pagination" aria-label="Inventory pages">
+            <button
+              className="inventory-pagination__btn"
+              type="button"
+              disabled={clampedPage === 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              aria-label="Previous page"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+            </button>
+            <span className="inventory-pagination__label">{clampedPage} of {totalPages}</span>
+            <button
+              className="inventory-pagination__btn"
+              type="button"
+              disabled={clampedPage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Next page"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+            </button>
+          </div>
+        )}
       </DashboardCard>
 
       {isAddOpen && (
@@ -461,6 +504,8 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
                     id="inv-stock"
                     type="number"
                     min="0"
+                    inputMode="numeric"
+                    onKeyDown={blockNonIntegerKeys}
                     value={form.stock}
                     onChange={(e) => setForm({ ...form, stock: e.target.value })}
                     placeholder="0"
@@ -485,6 +530,8 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
                   id="inv-threshold"
                   type="number"
                   min="0"
+                  inputMode="numeric"
+                  onKeyDown={blockNonIntegerKeys}
                   value={form.lowStockThreshold}
                   onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
                   placeholder="0"
@@ -525,11 +572,11 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
               <div className="inventory-field__row">
                 <div className="inventory-field">
                   <label htmlFor="edit-category">Category</label>
-                  <input id="edit-category" type="text" value={editingItem.category} disabled />
+                  <input id="edit-category" type="text" value={capitalize(editingItem.category)} disabled />
                 </div>
                 <div className="inventory-field">
                   <label htmlFor="edit-unit">Unit</label>
-                  <input id="edit-unit" type="text" value={editingItem.unit} disabled />
+                  <input id="edit-unit" type="text" value={capitalize(editingItem.unit)} disabled />
                 </div>
               </div>
               <div className="inventory-field">
@@ -538,6 +585,8 @@ const ManagerInventoryPage = ({ token, inventory, onAddItem, onAdjustStock, onRe
                   id="edit-stock"
                   type="number"
                   min="0"
+                  inputMode="numeric"
+                  onKeyDown={blockNonIntegerKeys}
                   value={editStock}
                   onChange={(e) => {
                     setEditStock(e.target.value)

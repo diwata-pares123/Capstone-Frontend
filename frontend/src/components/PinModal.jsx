@@ -6,6 +6,9 @@ import { useState, useEffect, useRef } from 'react'
 // this one just collects the password; the real check happens server-side
 // as part of the same register/restock call, and `error` here is whatever
 // real message that call came back with (e.g. "Incorrect password").
+const MAX_ATTEMPTS = 3
+const COOLDOWN_SECONDS = 45
+
 const PinModal = ({
   isOpen,
   onClose,
@@ -17,21 +20,66 @@ const PinModal = ({
 }) => {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [attempts, setAttempts] = useState(0)
+  const [cooldownUntil, setCooldownUntil] = useState(null)
+  const [cooldownRemaining, setCooldownRemaining] = useState(0)
   const inputRef = useRef(null)
+  const wasSubmitting = useRef(false)
 
   useEffect(() => {
     if (isOpen) {
       setPassword('')
       setShowPassword(false)
+      setAttempts(0)
+      setCooldownUntil(null)
       setTimeout(() => inputRef.current?.focus(), 50)
     }
   }, [isOpen])
 
+  // A failed attempt is a submitting:true -> false transition that lands with
+  // a non-empty error. Track it here (rather than needing every call site to
+  // manage its own attempt count) and clear the password so the user isn't
+  // stuck deleting a wrong entry character by character.
+  useEffect(() => {
+    if (wasSubmitting.current && !submitting && error) {
+      setPassword('')
+      setTimeout(() => inputRef.current?.focus(), 50)
+      setAttempts((prev) => {
+        const next = prev + 1
+        if (next >= MAX_ATTEMPTS) {
+          setCooldownUntil(Date.now() + COOLDOWN_SECONDS * 1000)
+        }
+        return next
+      })
+    }
+    wasSubmitting.current = submitting
+  }, [submitting, error])
+
+  useEffect(() => {
+    if (!cooldownUntil) {
+      setCooldownRemaining(0)
+      return
+    }
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000))
+      setCooldownRemaining(remaining)
+      if (remaining <= 0) {
+        setCooldownUntil(null)
+        setAttempts(0)
+      }
+    }
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [cooldownUntil])
+
   if (!isOpen) return null
+
+  const isLockedOut = cooldownRemaining > 0
 
   const handleSubmit = (e) => {
     e?.preventDefault()
-    if (!password) return
+    if (!password || isLockedOut) return
     onConfirm(password)
   }
 
@@ -179,18 +227,23 @@ const PinModal = ({
               placeholder="Your account password"
               aria-label="Account password"
               autoComplete="current-password"
+              disabled={isLockedOut}
             />
             <button type="button" className="pin-modal__toggle" onClick={() => setShowPassword((v) => !v)}>
               {showPassword ? 'Hide' : 'Show'}
             </button>
           </div>
-          <div className="pin-modal__error">{error || ''}</div>
+          <div className="pin-modal__error">
+            {isLockedOut
+              ? `Too many incorrect attempts. Try again in ${cooldownRemaining}s.`
+              : (error || '')}
+          </div>
           <div className="pin-modal__actions">
-            <button type="submit" className="pin-modal__btn pin-modal__btn--primary" disabled={!password || submitting}>
-              {submitting ? 'Confirming…' : 'Confirm'}
-            </button>
             <button type="button" className="pin-modal__btn pin-modal__btn--secondary" onClick={handleClose} disabled={submitting}>
               Cancel
+            </button>
+            <button type="submit" className="pin-modal__btn pin-modal__btn--primary" disabled={!password || submitting || isLockedOut}>
+              {submitting ? 'Confirming…' : 'Confirm'}
             </button>
           </div>
         </form>
