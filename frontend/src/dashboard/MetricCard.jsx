@@ -84,6 +84,7 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
         .metric-card__icon svg {
           width: 24px;
           height: 24px;
+          overflow: visible;
         }
         .metric-card__image {
           object-fit: contain;
@@ -94,6 +95,12 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
           color: var(--teal);
           line-height: 1;
           margin-bottom: 0.25rem;
+        }
+        /* Peso sign rendered with the exact size, weight and color of the digits */
+        .metric-card__currency {
+          font: inherit;
+          color: inherit;
+          margin-right: 0.05em;
         }
         .metric-card__label {
           font-size: 0.85rem;

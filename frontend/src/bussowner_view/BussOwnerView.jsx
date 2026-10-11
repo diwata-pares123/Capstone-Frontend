@@ -7,14 +7,49 @@ import InlineSettings from '../dashboard/InlineSettings.jsx'
 import ManagerInventoryPage from '../manager_view/ManagerInventoryPage.jsx'
 import { getExecutiveStats } from '../services/dashboardService.js'
 import { getCatalog } from '../services/inventoryService.js'
-import { monthlyRevenue, revenueBreakdown, topProducts, bookings } from '../data/dashboardData.js'
+import { monthlyRevenue, revenueBreakdown, topProductsByPeriod, bookings } from '../data/dashboardData.js'
+import { products as shopProducts } from '../data/shopData.js'
+import { getServiceInfo } from '../utils/serviceTypes.js'
 
-const polarToCartesian = (cx, cy, radius, angleInDegrees) => {
-  const angleInRadians = (angleInDegrees - 90) * (Math.PI / 180)
-  return {
-    x: cx + radius * Math.cos(angleInRadians),
-    y: cy + radius * Math.sin(angleInRadians),
-  }
+// Small rounded dropdown shared by the Revenue Trend and Top Products headers
+const PeriodDropdown = ({ value, options, onChange }) => {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (ref.current && !ref.current.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const current = options.find((o) => o.key === value)
+  return (
+    <div className={`owner-period-dropdown ${open ? 'open' : ''}`} ref={ref}>
+      <button type="button" className="owner-period-trigger" onClick={() => setOpen((o) => !o)}>
+        {current?.label}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      {open && (
+        <ul className="owner-period-menu">
+          {options.map(({ key, label }) => (
+            <li key={key}>
+              <button
+                type="button"
+                className={`owner-period-option ${value === key ? 'selected' : ''}`}
+                onClick={() => { onChange(key); setOpen(false) }}
+              >
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
 }
 
 const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, onUpdateProfile, inventory, onAddInventoryItem, onAdjustInventoryStock, onDeleteInventoryItem }) => {
@@ -45,20 +80,11 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
   const [topProductsPeriod, setTopProductsPeriod] = useState('thisMonth')
-  const [periodOpen, setPeriodOpen] = useState(false)
-  const periodRef = useRef(null)
+  const [revenueRange, setRevenueRange] = useState('last6')
   const [execStats, setExecStats] = useState(null)
   const [revenueTrendReal, setRevenueTrendReal] = useState(null)
   const [revenueBreakdownReal, setRevenueBreakdownReal] = useState(null)
   const [topProductsReal, setTopProductsReal] = useState(null)
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (periodRef.current && !periodRef.current.contains(event.target)) setPeriodOpen(false)
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
 
   useEffect(() => {
     if (!token) return
@@ -79,26 +105,46 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
       })
   }, [token])
 
-  const totalRevenue = execStats?.total_revenue ?? monthlyRevenue.reduce((sum, m) => sum + m.amount, 0)
+  const allRevenue = revenueTrendReal ?? monthlyRevenue
+  // "Monthly Revenue" is this month's figure, not the sum of every month on the chart
+  const totalRevenue = execStats?.total_revenue ?? (allRevenue[allRevenue.length - 1]?.amount || 0)
   const totalBookings = execStats?.total_bookings ?? (bookings.length + 124)
   const newCustomers = execStats?.new_clients_this_month ?? 18
   const avgOrder = execStats?.average_order_value ?? Math.round(totalRevenue / (totalBookings || 1))
 
-  const breakdownPalette = ['#0b3c3f', '#164f52', '#c9a96e', '#d4b87e', '#2a6b6e', '#b08d55', '#6e9a9c']
+  // Backend categories -> official service types (names/colors in serviceTypes.js)
+  const CATEGORY_TO_SERVICE = {
+    grooming: 'grooming', pawlor: 'grooming',
+    hotel: 'hotel', boarding: 'hotel', pawtel: 'hotel',
+    daycare: 'daycare',
+    training: 'training', pawcademy: 'training',
+    vet: 'vet', veterinary: 'vet', vet_consultation: 'vet', pawtect: 'vet',
+    essentials: 'essentials', shop: 'essentials', retail: 'essentials', products: 'essentials', pet_essentials: 'essentials',
+  }
   const formatCategoryLabel = (category) =>
     category.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
 
-  const chartRevenue = revenueTrendReal ?? monthlyRevenue
-  const chartBreakdown = revenueBreakdownReal
-    ? revenueBreakdownReal.map((item, idx) => ({
-        category: formatCategoryLabel(item.category),
-        value: item.percentage,
-        color: breakdownPalette[idx % breakdownPalette.length],
-      }))
-    : revenueBreakdown
-  const chartTopProducts = topProductsReal
-    ? topProductsReal.map((item) => ({ id: item.item_id, name: item.name, sold: item.quantity_sold, revenue: item.revenue }))
-    : topProducts
+  const revenueRangeMonths = revenueRange === 'last12' ? 12 : 6
+  const chartRevenue = allRevenue.slice(-revenueRangeMonths)
+  const chartBreakdown = (revenueBreakdownReal
+    ? revenueBreakdownReal.map((item) => {
+        const type = CATEGORY_TO_SERVICE[String(item.category).toLowerCase()]
+        return { ...getServiceInfo(type, formatCategoryLabel(String(item.category))), value: item.percentage }
+      })
+    : revenueBreakdown.map((item) => ({ ...getServiceInfo(item.type), value: item.value }))
+  ).filter((item) => item.value > 0)
+
+  // Top Products only ever lists items the shop actually sells
+  const shopByName = new Map(shopProducts.map((p) => [p.name.toLowerCase(), p]))
+  const realTopProducts = (topProductsReal || [])
+    .filter((item) => shopByName.has(String(item.name).toLowerCase()))
+    .map((item) => ({ id: item.item_id, name: item.name, sold: item.quantity_sold, revenue: item.revenue }))
+  const chartTopProducts = realTopProducts.length > 0
+    ? realTopProducts
+    : (topProductsByPeriod[topProductsPeriod] || []).map(({ productId, sold }) => {
+        const product = shopProducts.find((p) => p.id === productId)
+        return { id: productId, name: product.name, sold, revenue: sold * product.price }
+      })
 
   const dashboardIcon = (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -157,8 +203,9 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
         .owner-chart__line { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
         .owner-chart__grid { stroke: var(--border, rgba(0,0,0,0.06)); stroke-width: 1; }
         .owner-chart__axis { font-size: 11px; fill: var(--text-light, #666666); }
-        .owner-chart__value { font-size: 11px; font-weight: 700; fill: var(--teal, #0b3c3f); }
-        .owner-chart__area { fill: var(--gold); fill-opacity: 0.08; stroke: none; }
+        .owner-chart__axis--year { font-size: 10px; fill: var(--text-muted, #999999); }
+        .owner-chart__axis-title { font-size: 12px; font-weight: 700; fill: var(--teal, #0b3c3f); letter-spacing: 0.3px; }
+        .owner-chart-header { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; justify-content: flex-end; }
         .owner-chart-legend { display: flex; align-items: center; gap: 1.25rem; }
         .owner-chart-legend__item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--text-light, #666666); font-weight: 600; }
         .owner-chart-legend__swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--teal, #0b3c3f); opacity: 0.85; flex-shrink: 0; }
@@ -179,31 +226,34 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
           gap: 0.5rem;
           padding: 0.35rem 0.75rem;
           border: 1px solid var(--border, rgba(0,0,0,0.08));
-          border-radius: var(--radius-md, 16px);
+          border-radius: 12px;
           background: var(--white, #ffffff);
           color: var(--text, #333333);
           font-size: 0.85rem;
           font-family: inherit;
           cursor: pointer;
           outline: none;
-          transition: border-color 0.15s, box-shadow 0.15s;
+          white-space: nowrap;
+          transition: border-color 0.15s;
         }
         .owner-period-trigger svg { flex-shrink: 0; color: var(--teal); transition: transform 0.2s ease; }
         .owner-period-dropdown.open .owner-period-trigger svg { transform: rotate(180deg); }
-        .owner-period-trigger:hover { border-color: var(--teal); }
-        .owner-period-dropdown.open .owner-period-trigger { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
+        .owner-period-trigger:hover,
+        .owner-period-trigger:focus-visible,
+        .owner-period-dropdown.open .owner-period-trigger { border-color: var(--teal); box-shadow: none; }
         .owner-period-menu {
           position: absolute;
           right: 0;
-          top: calc(100% + 0.5rem);
-          min-width: 140px;
+          top: calc(100% + 0.4rem);
+          min-width: 100%;
           margin: 0;
-          padding: 0.4rem;
+          padding: 0.35rem;
           list-style: none;
           background: var(--white, #ffffff);
           border: 1px solid var(--border, rgba(0,0,0,0.08));
-          border-radius: var(--radius-md, 16px);
-          box-shadow: var(--shadow-md);
+          border-radius: 12px;
+          box-shadow: 0 8px 24px rgba(11, 60, 63, 0.12);
+          overflow: hidden;
           z-index: 100;
           animation: ownerFade 0.15s ease-out;
         }
@@ -212,9 +262,11 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
           display: block;
           width: 100%;
           text-align: left;
+          white-space: nowrap;
           padding: 0.5rem 0.7rem;
           border: none;
-          border-radius: var(--radius-sm, 12px);
+          outline: none;
+          border-radius: 8px;
           background: transparent;
           color: var(--text, #333333);
           font-size: 0.85rem;
@@ -224,9 +276,11 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
         }
         .owner-period-option:hover { background: rgba(11,60,63,0.06); font-weight: 700; }
         .owner-period-option.selected { background: var(--teal); color: var(--white); font-weight: 700; }
-        .owner-pie { width: 160px; height: 160px; }
-        .owner-pie__slice { transition: opacity 0.2s; }
-        .owner-pie__slice:hover { opacity: 0.85; }
+        .owner-donut { width: 180px; height: 180px; }
+        .owner-donut__slice { transition: opacity 0.2s; cursor: default; }
+        .owner-donut__slice:hover { opacity: 0.8; }
+        .owner-donut__total { font-size: 22px; font-weight: 800; fill: var(--teal, #0b3c3f); }
+        .owner-donut__caption { font-size: 11px; font-weight: 600; fill: var(--text-light, #666666); }
 
 
         @media (max-width: 1024px) {
@@ -244,16 +298,17 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
           <div className="owner-metrics">
             <MetricCard
               label="Monthly Revenue"
-              value={`₱${totalRevenue.toLocaleString()}`}
+              value={<><span className="metric-card__currency">₱</span>{totalRevenue.toLocaleString()}</>}
               iconColor="green"
               icon={
                 <>
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                  <circle cx="17" cy="17" r="4" fill="currentColor" fillOpacity="0.15" stroke="none" />
-                  <text x="17" y="17" textAnchor="middle" dominantBaseline="central" fontSize="5" fontWeight="700" fill="currentColor" stroke="none">₱</text>
+                  <rect x="2" y="4" width="16" height="15" rx="2" ry="2" />
+                  <line x1="14" y1="2" x2="14" y2="6" />
+                  <line x1="6" y1="2" x2="6" y2="6" />
+                  <line x1="2" y1="9" x2="18" y2="9" />
+                  {/* Solid badge breaking out of the lower-right corner */}
+                  <circle cx="19.5" cy="19.5" r="7" fill="currentColor" stroke="var(--white, #fff)" strokeWidth="1.5" />
+                  <text x="19.5" y="20" textAnchor="middle" dominantBaseline="central" fontSize="10.5" fontWeight="700" fontFamily="Poppins, sans-serif" fill="var(--white, #fff)" stroke="none">₱</text>
                 </>
               }
             />
@@ -269,25 +324,28 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
               iconColor="purple"
               icon={
                 <>
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 20c0-4.418 3.582-8 8-8s8 3.582 8 8" />
-                  <circle cx="18" cy="18" r="4" fill="currentColor" fillOpacity="0.15" stroke="none" />
-                  <line x1="18" y1="16" x2="18" y2="20" strokeWidth="1.5" />
-                  <line x1="16" y1="18" x2="20" y2="18" strokeWidth="1.5" />
+                  <circle cx="10" cy="7" r="4" />
+                  <path d="M2 20c0-4.418 3.582-8 8-8 1.6 0 3.1.47 4.35 1.28" />
+                  {/* Solid badge breaking out of the lower-right corner */}
+                  <circle cx="19.5" cy="19.5" r="7" fill="currentColor" stroke="var(--white, #fff)" strokeWidth="1.5" />
+                  <line x1="19.5" y1="16" x2="19.5" y2="23" stroke="var(--white, #fff)" strokeWidth="2.2" />
+                  <line x1="16" y1="19.5" x2="23" y2="19.5" stroke="var(--white, #fff)" strokeWidth="2.2" />
                 </>
               }
             />
             <MetricCard
               label="Avg. Order Value"
-              value={`₱${avgOrder.toLocaleString()}`}
+              value={<><span className="metric-card__currency">₱</span>{avgOrder.toLocaleString()}</>}
               iconColor="gold"
               icon={
                 <>
-                  <rect x="4" y="15" width="4" height="7" rx="1" />
-                  <rect x="10" y="11" width="4" height="11" rx="1" />
-                  <rect x="16" y="7" width="4" height="15" rx="1" />
-                  <path d="M18 2.5c-1.66 0-3 1.34-3 3 0 2.25 3 5.5 3 5.5s3-3.25 3-5.5c0-1.66-1.34-3-3-3z" fill="currentColor" fillOpacity="0.9" stroke="none" />
-                  <circle cx="18" cy="5.5" r="1" fill="var(--white, #fff)" stroke="none" />
+                  {/* Receipt: one order, with its line items */}
+                  <path d="M4 2h12v19l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L4 21Z" />
+                  <line x1="7" y1="7" x2="13" y2="7" />
+                  <line x1="7" y1="11" x2="13" y2="11" />
+                  <line x1="7" y1="15" x2="10" y2="15" />
+                  <circle cx="19.5" cy="19.5" r="7" fill="currentColor" stroke="var(--white, #fff)" strokeWidth="1.5" />
+                  <text x="19.5" y="20" textAnchor="middle" dominantBaseline="central" fontSize="10.5" fontWeight="700" fontFamily="Poppins, sans-serif" fill="var(--white, #fff)" stroke="none">₱</text>
                 </>
               }
             />
@@ -297,37 +355,44 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
             <DashboardCard
               title="Revenue Trend"
               headerRight={
-                <div className="owner-chart-legend">
-                  <span className="owner-chart-legend__item">
-                    <span className="owner-chart-legend__swatch" />
-                    Monthly Revenue
-                  </span>
-                  <span className="owner-chart-legend__item">
-                    <span className="owner-chart-legend__swatch owner-chart-legend__swatch--line" />
-                    Trend
-                  </span>
+                <div className="owner-chart-header">
+                  <div className="owner-chart-legend">
+                    <span className="owner-chart-legend__item">
+                      <span className="owner-chart-legend__swatch" />
+                      Monthly Revenue
+                    </span>
+                    <span className="owner-chart-legend__item">
+                      <span className="owner-chart-legend__swatch owner-chart-legend__swatch--line" />
+                      Trend
+                    </span>
+                  </div>
+                  <PeriodDropdown
+                    value={revenueRange}
+                    options={[{ key: 'last6', label: 'Last 6 Months' }, { key: 'last12', label: 'Last 12 Months' }]}
+                    onChange={setRevenueRange}
+                  />
                 </div>
               }
             >
               {(() => {
-                const chartConfig = { width: 760, height: 340, padding: { top: 40, right: 24, bottom: 40, left: 76 } }
+                const chartConfig = { width: 760, height: 340, padding: { top: 24, right: 24, bottom: 56, left: 96 } }
                 const innerWidth = chartConfig.width - chartConfig.padding.left - chartConfig.padding.right
                 const innerHeight = chartConfig.height - chartConfig.padding.top - chartConfig.padding.bottom
                 const maxRawY = Math.max(...chartRevenue.map((m) => m.amount), 1)
-                const maxY = Math.max(Math.ceil((maxRawY * 1.25) / 1000) * 1000, 1000)
                 const yTicks = 5
-                const barWidth = 64
-                const barGap = (innerWidth - barWidth * chartRevenue.length) / (chartRevenue.length + 1)
+                // Round the step to a clean ₱10k/₱25k/₱50k... so ticks read nicely
+                const rawStep = (maxRawY * 1.1) / (yTicks - 1)
+                const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep || 1)))
+                const step = [1, 2, 2.5, 5, 10].map((n) => n * magnitude).find((s) => s >= rawStep) || rawStep
+                const maxY = Math.max(step * (yTicks - 1), 1000)
+                const slot = innerWidth / chartRevenue.length
+                const barWidth = Math.min(64, slot * 0.6)
+                // Show the year under a month when it starts a new year (or is the first bar)
+                const showYear = (m, idx) => m.year && (idx === 0 || chartRevenue[idx - 1].year !== m.year)
 
-                const barX = (idx) => chartConfig.padding.left + barGap + idx * (barWidth + barGap)
+                const barX = (idx) => chartConfig.padding.left + slot * idx + (slot - barWidth) / 2
                 const pointX = (idx) => barX(idx) + barWidth / 2
                 const pointY = (amount) => chartConfig.padding.top + innerHeight - (amount / maxY) * innerHeight
-
-                const areaPoints = [
-                  `${chartConfig.padding.left},${chartConfig.padding.top + innerHeight}`,
-                  ...chartRevenue.map((m, idx) => `${pointX(idx)},${pointY(m.amount)}`),
-                  `${chartConfig.padding.left + innerWidth},${chartConfig.padding.top + innerHeight}`,
-                ].join(' ')
 
                 return (
                   <svg viewBox={`0 0 ${chartConfig.width} ${chartConfig.height}`} className="owner-chart">
@@ -344,24 +409,40 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
                       )
                     })}
 
-                    <polygon className="owner-chart__area" points={areaPoints} />
-
                     {chartRevenue.map((m, idx) => {
                       const x = barX(idx)
                       const y = pointY(m.amount)
                       const barHeight = chartConfig.padding.top + innerHeight - y
                       return (
                         <g key={`${m.month}-${m.year ?? idx}`}>
-                          <rect className="owner-chart__bar" x={x} y={y} width={barWidth} height={barHeight} rx={6} />
-                          <text className="owner-chart__value" x={x + barWidth / 2} y={y - 8} textAnchor="middle">
-                            ₱{(m.amount / 1000).toFixed(0)}k
-                          </text>
-                          <text className="owner-chart__axis" x={x + barWidth / 2} y={chartConfig.padding.top + innerHeight + 20} textAnchor="middle">
+                          <rect className="owner-chart__bar" x={x} y={y} width={barWidth} height={barHeight} rx={6}>
+                            <title>{`${m.month}${m.year ? ` ${m.year}` : ''}: ₱${m.amount.toLocaleString()}`}</title>
+                          </rect>
+                          <text className="owner-chart__axis" x={x + barWidth / 2} y={chartConfig.padding.top + innerHeight + 18} textAnchor="middle">
                             {m.month}
                           </text>
+                          {showYear(m, idx) && (
+                            <text className="owner-chart__axis owner-chart__axis--year" x={x + barWidth / 2} y={chartConfig.padding.top + innerHeight + 31} textAnchor="middle">
+                              {m.year}
+                            </text>
+                          )}
                         </g>
                       )
                     })}
+
+                    {/* Axis titles */}
+                    <text className="owner-chart__axis-title" x={chartConfig.padding.left + innerWidth / 2} y={chartConfig.height - 6} textAnchor="middle">
+                      Month
+                    </text>
+                    <text
+                      className="owner-chart__axis-title"
+                      x={0}
+                      y={0}
+                      textAnchor="middle"
+                      transform={`translate(18 ${chartConfig.padding.top + innerHeight / 2}) rotate(-90)`}
+                    >
+                      Revenue (₱)
+                    </text>
 
                     <polyline
                       className="owner-chart__line"
@@ -377,7 +458,8 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
                   columns={['Month', 'Revenue', 'vs. Prev. Month']}
                   data={chartRevenue}
                   renderRow={(m, idx) => {
-                    const prev = chartRevenue[idx - 1]
+                    // Compare against the real previous month, even for the first row shown
+                    const prev = allRevenue[allRevenue.length - chartRevenue.length + idx - 1]
                     // prev.amount === 0 makes the percentage math produce
                     // Infinity (0 → something) or NaN (0 → 0) — neither is a
                     // meaningful "% change", so treat a zero-revenue prior
@@ -385,7 +467,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
                     const change = prev && prev.amount > 0 ? Math.round(((m.amount - prev.amount) / prev.amount) * 100) : null
                     return (
                       <>
-                        <td>{m.month}</td>
+                        <td>{m.month}{m.year ? ` ${m.year}` : ''}</td>
                         <td>₱{m.amount.toLocaleString()}</td>
                         <td>
                           {change === null ? (
@@ -406,33 +488,49 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
             <div>
               <DashboardCard title="Revenue Breakdown">
                 <div className="owner-breakdown-chart">
-                  <svg viewBox="0 0 200 200" className="owner-pie">
-                    {chartBreakdown.reduce((slices, item, index) => {
-                      const previousValue = chartBreakdown.slice(0, index).reduce((sum, i) => sum + i.value, 0)
-                      const startAngle = (previousValue / 100) * 360
-                      const endAngle = startAngle + (item.value / 100) * 360
-                      const start = polarToCartesian(100, 100, 80, endAngle)
-                      const end = polarToCartesian(100, 100, 80, startAngle)
-                      const largeArcFlag = endAngle - startAngle <= 180 ? 0 : 1
-                      const pathData = `M 100 100 L ${start.x} ${start.y} A 80 80 0 ${largeArcFlag} 0 ${end.x} ${end.y} Z`
-                      slices.push(
-                        <path
-                          key={item.category}
-                          d={pathData}
-                          fill={item.color}
-                          stroke="var(--white)"
-                          strokeWidth="2"
-                          className="owner-pie__slice"
-                        />
-                      )
-                      return slices
-                    }, [])}
-                  </svg>
+                  {(() => {
+                    const radius = 70
+                    const circumference = 2 * Math.PI * radius
+                    const total = chartBreakdown.reduce((sum, i) => sum + i.value, 0) || 1
+                    const gap = chartBreakdown.length > 1 ? 2 : 0
+                    let offset = 0
+                    return (
+                      <svg viewBox="0 0 200 200" className="owner-donut">
+                        <circle cx="100" cy="100" r={radius} fill="none" stroke="rgba(0,0,0,0.04)" strokeWidth="28" />
+                        {chartBreakdown.map((item) => {
+                          const length = (item.value / total) * circumference
+                          const segment = (
+                            <circle
+                              key={item.label}
+                              className="owner-donut__slice"
+                              cx="100"
+                              cy="100"
+                              r={radius}
+                              fill="none"
+                              stroke={item.color}
+                              strokeWidth="28"
+                              strokeDasharray={`${Math.max(length - gap, 0)} ${circumference}`}
+                              strokeDashoffset={-offset}
+                              transform="rotate(-90 100 100)"
+                            >
+                              <title>{`${item.label}: ${item.value}%`}</title>
+                            </circle>
+                          )
+                          offset += length
+                          return segment
+                        })}
+                        <text x="100" y="94" textAnchor="middle" className="owner-donut__total">
+                          ₱{totalRevenue >= 1000 ? `${Math.round(totalRevenue / 1000)}k` : totalRevenue}
+                        </text>
+                        <text x="100" y="114" textAnchor="middle" className="owner-donut__caption">This month</text>
+                      </svg>
+                    )
+                  })()}
                 </div>
                 {chartBreakdown.map((item) => (
-                  <div key={item.category} className="owner-breakdown-item">
+                  <div key={item.label} className="owner-breakdown-item">
                     <div className="owner-breakdown-color" style={{ background: item.color }} />
-                    <span className="owner-breakdown-label">{item.category}</span>
+                    <span className="owner-breakdown-label">{item.label}</span>
                     <span className="owner-breakdown-value">{item.value}%</span>
                   </div>
                 ))}
@@ -442,29 +540,11 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
                 <DashboardCard
                   title="Top Products"
                   headerRight={
-                    <div className={`owner-period-dropdown ${periodOpen ? 'open' : ''}`} ref={periodRef}>
-                      <button type="button" className="owner-period-trigger" onClick={() => setPeriodOpen(o => !o)}>
-                        {topProductsPeriod === 'thisWeek' ? 'This Week' : 'This Month'}
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                      </button>
-                      {periodOpen && (
-                        <ul className="owner-period-menu">
-                          {[{ key: 'thisWeek', label: 'This Week' }, { key: 'thisMonth', label: 'This Month' }].map(({ key, label }) => (
-                            <li key={key}>
-                              <button
-                                type="button"
-                                className={`owner-period-option ${topProductsPeriod === key ? 'selected' : ''}`}
-                                onClick={() => { setTopProductsPeriod(key); setPeriodOpen(false) }}
-                              >
-                                {label}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
+                    <PeriodDropdown
+                      value={topProductsPeriod}
+                      options={[{ key: 'thisWeek', label: 'This Week' }, { key: 'thisMonth', label: 'This Month' }]}
+                      onChange={setTopProductsPeriod}
+                    />
                   }
                 >
                   <DashboardTable
@@ -476,7 +556,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
                         <td>#{idx + 1}</td>
                         <td>{item.name}</td>
                         <td>{item.sold}</td>
-                        <td>₱{item.revenue}</td>
+                        <td>₱{Number(item.revenue).toLocaleString()}</td>
                       </>
                     )}
                   />

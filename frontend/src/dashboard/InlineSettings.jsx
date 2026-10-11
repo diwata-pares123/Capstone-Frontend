@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ROLE_LABELS } from './SidebarLayout.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { COUNTRIES } from '../utils/countries.js'
-import { demoAccounts } from '../utils/accounts.js'
+import { demoAccounts, updateLocalPassword } from '../utils/accounts.js'
 import { changePassword } from '../services/authService.js'
 import Toast from '../components/Toast.jsx'
 
@@ -12,6 +12,18 @@ import Toast from '../components/Toast.jsx'
 // unsaved edit. Caching the draft here (module-level, cleared on save or on a full
 // page reload) lets it survive that remount without touching every call site.
 let unsavedDraft = null
+
+// Same inline error look as the Sign In / Sign Up forms (icon + red text)
+const PasswordError = ({ message }) => (
+  <span className="inline-settings__error">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+    {message}
+  </span>
+)
 
 const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEmail = '', userPhone = '', userCountry = 'Philippines', role, memberSince = '1 January 2026', onUpdateProfile }) => {
   const [activeTab, setActiveTab] = useState('userInfo')
@@ -86,6 +98,8 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
       errors.newPassword = 'Password must be 20 characters or less.'
     } else if (!/\d/.test(passwordData.newPassword)) {
       errors.newPassword = 'Password must contain at least one number.'
+    } else if (passwordData.newPassword === passwordData.currentPassword) {
+      errors.newPassword = 'New password must be different from your current password.'
     }
 
     if (!passwordData.confirmPassword.trim()) {
@@ -99,6 +113,20 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
       return
     }
 
+    const passwordUpdated = () => {
+      showToast('Password updated successfully.')
+      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      setPasswordErrors({})
+    }
+
+    // Demo sign-ins have no session token, so there's nothing to send to the
+    // backend — the current password was already verified above.
+    if (!token && account) {
+      updateLocalPassword(userEmail, passwordData.newPassword)
+      passwordUpdated()
+      return
+    }
+
     setIsSavingPassword(true)
     try {
       const response = await changePassword({
@@ -107,14 +135,19 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
         new_password: passwordData.newPassword,
       })
       if (response?.success) {
-        showToast(response.message || 'Password updated successfully.')
-        setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+        if (account) updateLocalPassword(userEmail, passwordData.newPassword)
+        passwordUpdated()
       } else {
         showToast(response?.message || 'Could not update password. Please try again.', 'error')
       }
     } catch (err) {
-      if (err?.status === 401) {
-        showToast('Your current password is incorrect, or your session has expired.', 'error')
+      if (err?.status === undefined && account) {
+        // Backend unreachable (not connected yet) — apply it to the local
+        // account so the new password works on the next sign-in.
+        updateLocalPassword(userEmail, passwordData.newPassword)
+        passwordUpdated()
+      } else if (err?.status === 401) {
+        setPasswordErrors({ currentPassword: 'Current password is incorrect.' })
       } else {
         // Was previously showing a fake "success" here regardless of what
         // actually failed (e.g. Supabase rejecting a too-short password with
@@ -157,7 +190,8 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
         .inline-settings__input { padding: 0.65rem 0.9rem; border: 1px solid #d0d0d0; border-radius: var(--radius-sm, 12px); font-size: 0.95rem; color: var(--text, #333333); font-family: inherit; width: 100%; outline: none; box-sizing: border-box; }
         .inline-settings__input:focus { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
         .inline-settings__field.has-error .inline-settings__input { border-color: #e53e3e; background: #fff5f5; }
-        .inline-settings__error { display: block; font-size: 0.8rem; font-weight: 600; color: #e53e3e; margin-top: 0.3rem; }
+        .inline-settings__error { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 600; color: #e53e3e; margin-top: 0.35rem; margin-left: 0.25rem; }
+        .inline-settings__error svg { flex-shrink: 0; }
         .inline-settings__password-wrap { position: relative; display: flex; align-items: center; }
         .inline-settings__password-wrap .inline-settings__input { padding-right: 2.75rem; }
         .inline-settings__eye { position: absolute; right: 0.75rem; background: none; border: none; color: #999; cursor: pointer; display: flex; align-items: center; padding: 0; }
@@ -308,7 +342,7 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
                     </button>
                   </div>
                   {passwordErrors.currentPassword && (
-                    <span className="inline-settings__error">{passwordErrors.currentPassword}</span>
+                    <PasswordError message={passwordErrors.currentPassword} />
                   )}
                 </div>
                 <div className={`inline-settings__field ${passwordErrors.newPassword ? 'has-error' : ''}`}>
@@ -340,7 +374,7 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
                     </button>
                   </div>
                   {passwordErrors.newPassword && (
-                    <span className="inline-settings__error">{passwordErrors.newPassword}</span>
+                    <PasswordError message={passwordErrors.newPassword} />
                   )}
                 </div>
                 <div className={`inline-settings__field ${passwordErrors.confirmPassword ? 'has-error' : ''}`}>
@@ -371,7 +405,7 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
                     </button>
                   </div>
                   {passwordErrors.confirmPassword && (
-                    <span className="inline-settings__error">{passwordErrors.confirmPassword}</span>
+                    <PasswordError message={passwordErrors.confirmPassword} />
                   )}
                 </div>
                 <button type="submit" className="inline-settings__btn" disabled={isSavingPassword}>

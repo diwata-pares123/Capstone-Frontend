@@ -153,27 +153,43 @@ export const staff = [
   { id: 5, name: 'Jen', role: 'Frontdesk', status: 'Active' },
 ]
 
-export const monthlyRevenue = [
-  { month: 'Jan', amount: 125000 },
-  { month: 'Feb', amount: 132000 },
-  { month: 'Mar', amount: 145000 },
-  { month: 'Apr', amount: 138000 },
-  { month: 'May', amount: 155000 },
-  { month: 'Jun', amount: 162000 },
-]
+// Demo revenue for the past 12 months, ending with the current month, so the
+// Revenue Trend always reads as "recent" instead of a fixed Jan–Jun window.
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const DEMO_MONTHLY_AMOUNTS = [118000, 121000, 134000, 125000, 132000, 145000, 138000, 155000, 162000, 149000, 158000, 171000]
+export const monthlyRevenue = (() => {
+  const now = new Date()
+  return DEMO_MONTHLY_AMOUNTS.map((amount, idx) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (DEMO_MONTHLY_AMOUNTS.length - 1 - idx), 1)
+    return { month: MONTH_LABELS[d.getMonth()], year: d.getFullYear(), amount }
+  })
+})()
 
+// Share of revenue per service, keyed by the official service types in
+// utils/serviceTypes.js (names and colors come from there).
 export const revenueBreakdown = [
-  { category: 'Grooming', value: 35, color: '#0b3c3f' },
-  { category: 'Hotel', value: 30, color: '#164f52' },
-  { category: 'Vet', value: 20, color: '#c9a96e' },
-  { category: 'Shop', value: 15, color: '#d4b87e' },
+  { type: 'grooming', value: 30 },
+  { type: 'hotel', value: 22 },
+  { type: 'daycare', value: 15 },
+  { type: 'training', value: 8 },
+  { type: 'vet', value: 13 },
+  { type: 'essentials', value: 12 },
 ]
 
-export const topProducts = [
-  { id: 1, name: 'Pawvide Freeze-Dried Duck Liver 50g', sold: 42, revenue: 756 },
-  { id: 2, name: 'Pawvide Freeze-Dried Chicken Cubes 50g', sold: 38, revenue: 684 },
-  { id: 3, name: 'Pawvide Salmon Pet Food 500g', sold: 29, revenue: 580 },
-]
+// Best sellers per period, by product id in data/shopData.js so they're
+// always items the shop actually carries (revenue is derived from its price).
+export const topProductsByPeriod = {
+  thisWeek: [
+    { productId: 10, sold: 11 },
+    { productId: 4, sold: 9 },
+    { productId: 13, sold: 7 },
+  ],
+  thisMonth: [
+    { productId: 9, sold: 42 },
+    { productId: 10, sold: 38 },
+    { productId: 3, sold: 29 },
+  ],
+}
 
 export const alerts = [
   { id: 1, type: 'warning', title: 'Low Stock', detail: 'Pawvide Buffalo Pet Food 500g — only 3 left' },
