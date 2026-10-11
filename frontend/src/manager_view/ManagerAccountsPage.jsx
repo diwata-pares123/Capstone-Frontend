@@ -12,9 +12,9 @@ const titleCase = (str) =>
 // numeric role_id (+ specialization for the two attendant/groomer options)
 // instead of a fake string role. Business Owner was never offered here
 // before and still isn't — server-side this list only ever contains
-// role_id 2/3/4/5 anyway.
+// role_id 2/3/4/5 anyway. "User" (role_id 4) isn't offered either: customers
+// self-register through Sign Up, a Manager has no reason to create one.
 const ROLE_OPTIONS = [
-  { value: 'user', label: 'User', role_id: 4 },
   { value: 'pet_attendant', label: 'Pet Attendant', role_id: 3, specialization: 'attendant' },
   { value: 'pet_groomer', label: 'Pet Groomer', role_id: 3, specialization: 'groomer' },
   { value: 'frontdesk', label: 'Frontdesk', role_id: 2 },
