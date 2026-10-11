@@ -55,10 +55,12 @@ body.lightbox-open .pawbot-chat {
 .pawbot-chat {
   position: fixed;
   right: 20px;
-  bottom: 110px;
+  /* Sits fully above the PawBot button + label (~115px tall) instead of overlapping it */
+  bottom: 140px;
   z-index: 9998;
-  width: 360px;
+  width: 380px;
   max-width: calc(100vw - 40px);
+  height: min(620px, calc(100vh - 230px));
   background: #ffffff;
   border: 1px solid #e5e5e5;
   border-radius: 16px;
@@ -82,10 +84,11 @@ body.lightbox-open .pawbot-chat {
 }
 
 .pawbot-chat-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 20px;
+  padding: 16px 20px;
   border-bottom: 1px solid #e5e5e5;
 }
 
@@ -108,8 +111,8 @@ body.lightbox-open .pawbot-chat {
 
 .pawbot-chat-body {
   padding: 16px 20px;
-  min-height: 140px;
-  max-height: 260px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   background: #ffffff;
   display: flex;
@@ -121,6 +124,7 @@ body.lightbox-open .pawbot-chat {
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  max-width: 85%;
 }
 
 .pawbot-message-row-bot {
@@ -146,9 +150,13 @@ body.lightbox-open .pawbot-chat {
   border-radius: 18px;
   font-size: 13px;
   line-height: 1.45;
-  max-width: 70%;
-  width: fit-content;
-  word-wrap: break-word;
+  /* The row caps the width; the bubble just fills it. A % max-width here
+     resolved against a shrink-wrapped row and squeezed short messages like
+     "hi" into one letter per line. */
+  max-width: 100%;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
 .pawbot-bubble-bot {
@@ -164,7 +172,9 @@ body.lightbox-open .pawbot-chat {
 }
 
 .pawbot-suggested {
-  padding: 0 20px 16px;
+  flex-shrink: 0;
+  padding: 12px 20px;
+  border-top: 1px solid #f0f0f0;
   background: #ffffff;
   display: flex;
   flex-direction: column;
@@ -180,9 +190,8 @@ body.lightbox-open .pawbot-chat {
 
 .pawbot-suggested-list {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .pawbot-suggested-btn {
@@ -204,10 +213,11 @@ body.lightbox-open .pawbot-chat {
 }
 
 .pawbot-chat-footer {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 20px 20px;
+  padding: 4px 20px 16px;
   background: #ffffff;
 }
 
@@ -289,8 +299,9 @@ body.lightbox-open .pawbot-chat {
 
   .pawbot-chat {
     right: 12px;
-    bottom: 105px;
+    bottom: 120px;
     width: calc(100vw - 24px);
+    height: min(560px, calc(100vh - 200px));
   }
 
   .pawbot-header-text {

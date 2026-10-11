@@ -1,11 +1,41 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import '../styles/pawbot.css'
 
+// Answers mirror the FAQs on the About Us page so PawBot never contradicts it.
+const ANSWERS = {
+  hours:
+    'Our Pet Hotel (Pawtel) is open 24 hours a day, even on holidays — walk-ins are welcome from 9:00 AM to 6:00 PM. Grooming (Pawlor) is open daily from 10:00 AM to 7:00 PM, and our pet essentials store from 9:00 AM to 6:00 PM. Daycare, training, and vet consultations are by appointment.',
+  parking:
+    "We're on the 3rd Floor of Allianceland Tower, Paseo de Roxas cor. Dela Rosa St., Legazpi Village, Makati City. For parking arrangements, please message our front desk through Facebook Messenger before your visit and we'll be happy to help.",
+  payment:
+    'We accept Cash, GCash, and Credit/Debit Card. You can choose how to pay each time you check out.',
+  location:
+    'Pawsitive is on the 3rd Floor of Allianceland Tower, Paseo de Roxas cor. Dela Rosa St., Legazpi Village, Makati City. You can find us on the Location Map in our About Us page.',
+  booking:
+    'You can book through our Bookings page, or message us on Facebook Messenger and our team will assist you.',
+  services:
+    'We offer pet hotel, daycare, luxury grooming & spa, vet consultations (vaccinations), dog training, and in-store pet essentials.',
+}
+
 const SUGGESTED_QUESTIONS = [
-  'Are you open 24/7?',
-  'Do you have parking available?',
-  'What payment methods do you accept?',
+  { question: 'Are you open 24/7?', answer: ANSWERS.hours },
+  { question: 'Do you have parking available?', answer: ANSWERS.parking },
+  { question: 'What payment methods do you accept?', answer: ANSWERS.payment },
 ]
+
+// Simple keyword matching for typed messages; anything else goes to staff.
+const KEYWORD_ANSWERS = [
+  { pattern: /\b(open|hours?|24\/?7|time|schedule|close[sd]?)\b/i, answer: ANSWERS.hours },
+  { pattern: /\bpark(ing)?\b/i, answer: ANSWERS.parking },
+  { pattern: /\b(pay(ment)?|gcash|cash|card|credit|debit)\b/i, answer: ANSWERS.payment },
+  { pattern: /\b(where|location|address|located|map)\b/i, answer: ANSWERS.location },
+  { pattern: /\b(book(ing)?|reserv(e|ation)|appointment)\b/i, answer: ANSWERS.booking },
+  { pattern: /\b(services?|offer)\b/i, answer: ANSWERS.services },
+]
+
+const FALLBACK_ANSWER = 'Thanks for your message! A staff member will assist you soon.'
+
+const replyFor = (text) => KEYWORD_ANSWERS.find(({ pattern }) => pattern.test(text))?.answer || FALLBACK_ANSWER
 
 export default function PawBotWidget({ userName }) {
   const displayName = userName && userName.trim() ? userName.trim() : 'Pawrent'
@@ -14,6 +44,7 @@ export default function PawBotWidget({ userName }) {
     { sender: 'bot', text: `Good Day, ${displayName}!` },
   ])
   const [input, setInput] = useState('')
+  const bodyRef = useRef(null)
 
   useEffect(() => {
     setMessages((prev) => {
@@ -28,22 +59,25 @@ export default function PawBotWidget({ userName }) {
     })
   }, [displayName])
 
+  // Keep the newest message in view
+  useEffect(() => {
+    if (open && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
+  }, [messages, open])
+
   const toggle = () => setOpen((prev) => !prev)
 
-  const handleQuestionClick = (question) => {
-    setMessages((prev) => [...prev, { sender: 'user', text: question }])
+  const ask = (text, answer) => {
+    setMessages((prev) => [...prev, { sender: 'user', text }])
     setTimeout(() => {
-      setMessages((prev) => [...prev, { sender: 'bot', text: `Let me help you with: ${question}` }])
+      setMessages((prev) => [...prev, { sender: 'bot', text: answer }])
     }, 600)
   }
 
   const handleSend = () => {
-    if (!input.trim()) return
-    setMessages((prev) => [...prev, { sender: 'user', text: input.trim() }])
+    const text = input.trim()
+    if (!text) return
     setInput('')
-    setTimeout(() => {
-      setMessages((prev) => [...prev, { sender: 'bot', text: 'Thanks for your message! A staff member will assist you soon.' }])
-    }, 600)
+    ask(text, replyFor(text))
   }
 
   const handleKeyDown = (e) => {
@@ -79,9 +113,9 @@ export default function PawBotWidget({ userName }) {
             </div>
           </div>
 
-          <div className="pawbot-chat-body">
+          <div className="pawbot-chat-body" ref={bodyRef}>
             {messages.map((msg, index) => (
-              <div key={index} className={`pawbot-message-row pawbot-message-row-${msg.sender}` }>
+              <div key={index} className={`pawbot-message-row pawbot-message-row-${msg.sender}`}>
                 {msg.sender === 'bot' && (
                   <img src="/pawbot.png" alt="PawBot" className="pawbot-message-avatar" />
                 )}
@@ -93,11 +127,11 @@ export default function PawBotWidget({ userName }) {
           <div className="pawbot-suggested">
             <span className="pawbot-suggested-label">Suggested Questions:</span>
             <div className="pawbot-suggested-list">
-              {SUGGESTED_QUESTIONS.map((question) => (
+              {SUGGESTED_QUESTIONS.map(({ question, answer }) => (
                 <button
                   key={question}
                   className="pawbot-suggested-btn"
-                  onClick={() => handleQuestionClick(question)}
+                  onClick={() => ask(question, answer)}
                 >
                   {question}
                 </button>
