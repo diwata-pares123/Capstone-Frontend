@@ -33,6 +33,13 @@ const CloseIcon = () => (
 const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
   if (!pet) return null
 
+  // Mirrors the same check LiveTrackingSection uses for the "No tracking
+  // activity yet" summary on the pet profile — without it, this page showed
+  // a fully fabricated day-by-day boarding stay (always "today" has activity)
+  // regardless of whether the pet has any real tracking data, which looked
+  // like the summary card was lying.
+  const hasTrackingActivity = Boolean(pet?.locationStatus)
+
   const [selectedMedia, setSelectedMedia] = useState(null)
   const [feed, setFeed] = useState([])
 
@@ -899,10 +906,24 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
             </div>
             <div className="tracking-hero-card__right">
               <div className="tracking-hero-card__id">ID: {pet.id}</div>
-              <div className="tracking-hero-card__badge">{stay.status}</div>
+              <div className="tracking-hero-card__badge" style={hasTrackingActivity ? undefined : { background: '#eee', color: 'var(--text-muted)' }}>
+                {hasTrackingActivity ? stay.status : 'No tracking activity yet'}
+              </div>
             </div>
           </div>
 
+          {!hasTrackingActivity && (
+            <div className="tracking-stay-card">
+              <div className="tracking-stay__header">
+                <h2 className="tracking-stay__title">No tracking activity yet</h2>
+              </div>
+              <p style={{ color: 'var(--text-light)', fontSize: '0.95rem' }}>
+                {pet.name} doesn't have any live tracking activity right now. Check back once a stay or visit is checked in.
+              </p>
+            </div>
+          )}
+
+          {hasTrackingActivity && (
           <div className="tracking-stay-card">
             <div className="tracking-stay__header">
               <h2 className="tracking-stay__title">{pet.name}'s activity this week</h2>
@@ -993,6 +1014,7 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
               </div>
             </div>
           </div>
+          )}
 
           {feed.length > 0 && (
             <div className="tracking-stay-card" style={{ marginTop: '2rem' }}>
