@@ -70,7 +70,7 @@ export const FieldError = ({ message }) => {
   )
 }
 
-export const CustomSelect = ({ value, options, onChange, placeholder = '-- Select a Breed --' }) => {
+export const CustomSelect = ({ value, options, onChange, placeholder = '-- Select a Breed --', hidePlaceholderOption = false }) => {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const listRef = useRef(null)
@@ -108,7 +108,7 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
           align-items: center;
           justify-content: space-between;
           gap: 0.75rem;
-          padding: 0.65rem 1.1rem;
+          padding: 0.65rem 1.35rem 0.65rem 1.1rem;
           border: 1px solid #d0d0d0;
           border-radius: 16px;
           font-family: inherit;
@@ -181,14 +181,16 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
       </button>
       {open && (
         <ul className="custom-select__menu" role="listbox" ref={listRef}>
-          <li
-            role="option"
-            aria-selected={!value}
-            className={`custom-select__option custom-select__option--placeholder${!value ? ' custom-select__option--selected' : ''}`}
-            onClick={() => { onChange(''); setOpen(false) }}
-          >
-            {placeholder}
-          </li>
+          {!hidePlaceholderOption && (
+            <li
+              role="option"
+              aria-selected={!value}
+              className={`custom-select__option custom-select__option--placeholder${!value ? ' custom-select__option--selected' : ''}`}
+              onClick={() => { onChange(''); setOpen(false) }}
+            >
+              {placeholder}
+            </li>
+          )}
           {options.map((breed) => (
             <li
               key={breed}

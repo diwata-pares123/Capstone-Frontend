@@ -4,9 +4,15 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import PinModal from '../components/PinModal.jsx'
+import ConfirmModal from '../components/ConfirmModal.jsx'
+import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
 import { INVENTORY_CATEGORIES, getInventoryStatus } from '../data/inventoryData.js'
 import { registerProduct, restockItem, getLowStockAlerts } from '../services/inventoryService.js'
 import { demoAccounts } from '../utils/accounts.js'
+
+// UPC-A / GTIN-12 — the standard 12-digit retail barcode format, and what
+// every barcode in this catalog (src/data/inventoryData.js) already uses.
+const BARCODE_LENGTH = 12
 
 // Title-cases every word (e.g. "non-perishable" -> "Non-Perishable"), not just
 // the first letter of the whole string — matters for multi-word units/categories.
@@ -19,19 +25,20 @@ const blockNonIntegerKeys = (e) => {
   if (['e', 'E', '+', '-', '.'].includes(e.key)) e.preventDefault()
 }
 
-const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjustStock, onRefresh }) => {
+const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjustStock, onDeleteItem, onRefresh }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isPinOpen, setIsPinOpen] = useState(false)
-  const [pendingAction, setPendingAction] = useState(null) // { type: 'add' | 'edit', payload }
+  const [pendingAction, setPendingAction] = useState(null) // { type: 'add' | 'edit' | 'delete', payload }
   const [authError, setAuthError] = useState('')
   const [authSubmitting, setAuthSubmitting] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
   const [editStock, setEditStock] = useState('')
   const [editError, setEditError] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
   const [form, setForm] = useState({
     name: '',
@@ -42,7 +49,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     barcode: '',
   })
 
-  const [formError, setFormError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [lowStockAlerts, setLowStockAlerts] = useState([])
 
   useEffect(() => {
@@ -161,7 +168,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       lowStockThreshold: '',
       barcode: '',
     })
-    setFormError('')
+    setFieldErrors({})
   }
 
   const handleOpenAdd = () => {
@@ -178,17 +185,23 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     const stockNum = parseInt(form.stock, 10)
     const thresholdNum = parseInt(form.lowStockThreshold, 10)
 
-    if (
-      !form.name.trim() ||
-      !form.category ||
-      !form.unit.trim() ||
-      !form.barcode.trim() ||
-      Number.isNaN(stockNum) ||
-      Number.isNaN(thresholdNum)
-    ) {
-      setFormError('Please fill in all fields with valid values.')
+    const errors = {}
+    if (!form.name.trim()) errors.name = 'Please enter an item name.'
+    if (!form.barcode.trim()) {
+      errors.barcode = 'Please enter a barcode ID.'
+    } else if (form.barcode.trim().length !== BARCODE_LENGTH || !/^\d+$/.test(form.barcode.trim())) {
+      errors.barcode = `Barcode ID must be exactly ${BARCODE_LENGTH} digits.`
+    }
+    if (!form.category) errors.category = 'Please select a category.'
+    if (!form.unit.trim()) errors.unit = 'Please enter a unit.'
+    if (Number.isNaN(stockNum) || stockNum < 0) errors.stock = 'Please enter a valid quantity.'
+    if (Number.isNaN(thresholdNum) || thresholdNum < 0) errors.lowStockThreshold = 'Please enter a valid threshold.'
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
       return
     }
+    setFieldErrors({})
 
     const existing = inventory.find(
       (i) => i.name.trim().toLowerCase() === form.name.trim().toLowerCase() && i.category === form.category
@@ -286,6 +299,20 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     setIsPinOpen(true)
   }
 
+  const handleOpenDelete = (item) => setDeleteTarget(item)
+  const handleCloseDelete = () => setDeleteTarget(null)
+
+  // There's no DELETE inventory/:item_id endpoint on the backend yet (only
+  // PATCH for edits), so there's nothing to verify a password against here —
+  // unlike add/edit, this can't be routed through the same password modal.
+  // The "are you sure" confirmation is the one safeguard available until a
+  // real delete endpoint exists to gate this behind credentials too.
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return
+    if (onDeleteItem) onDeleteItem(deleteTarget.id)
+    setDeleteTarget(null)
+  }
+
   return (
     <>
       <style>{`
@@ -305,8 +332,11 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         .inventory-tab:hover { border-color: var(--gold); color: var(--teal); }
         .inventory-tab--active { background: var(--teal); border-color: var(--teal); color: var(--white); }
         .inventory-tab--active:hover { background: var(--teal-light); border-color: var(--teal-light); color: var(--white); }
-        .inventory-action-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--teal); color: var(--white); font-size: 1rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s; }
+        .inventory-action-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--teal); color: var(--white); font-size: 1rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s; margin-right: 0.4rem; }
+        .inventory-action-btn:last-child { margin-right: 0; }
         .inventory-action-btn:hover { background: var(--teal-light); }
+        .inventory-action-btn--danger { background: #dc2626; }
+        .inventory-action-btn--danger:hover { background: #b91c1c; }
         .inventory-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: pinFadeIn 0.2s ease; }
         .inventory-modal { background: var(--white); border-radius: var(--radius-md); width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); animation: pinSlideUp 0.25s ease; }
         .inventory-modal__header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
@@ -326,6 +356,9 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         .inventory-modal__btn--primary { background: var(--gold); color: var(--teal-dark); }
         .inventory-modal__btn--secondary { background: transparent; border: 1.5px solid var(--teal); color: var(--teal); }
         .inventory-form-error { color: #c62828; font-size: 0.85rem; }
+        .pet-form-field-error { display: inline-flex; align-items: center; gap: 0.35rem; color: #e53e3e; font-size: 0.8rem; font-weight: 600; margin-top: 0.3rem; }
+        .pet-form-field-error-icon { width: 14px; height: 14px; flex-shrink: 0; }
+        .inventory-field.has-error input, .inventory-field.has-error .custom-select__trigger { border-color: #e53e3e; background: #fff5f5; }
         .inventory-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
         .inventory-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; transition: all 0.2s ease; }
         .inventory-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
@@ -462,6 +495,18 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                       </svg>
                     </button>
+                    <button
+                      className="inventory-action-btn inventory-action-btn--danger"
+                      onClick={() => handleOpenDelete(item)}
+                      title="Delete supply"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        <line x1="10" y1="11" x2="10" y2="17" />
+                        <line x1="14" y1="11" x2="14" y2="17" />
+                      </svg>
+                    </button>
                   </td>
                 </>
               )
@@ -506,44 +551,47 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
               </button>
             </div>
             <form onSubmit={handleSubmitAdd} className="inventory-modal__body">
-              <div className="inventory-field">
+              <div className={`inventory-field ${fieldErrors.name ? 'has-error' : ''}`}>
                 <label htmlFor="inv-name">Item Name<span className="inventory-required">*</span></label>
                 <input
                   id="inv-name"
                   type="text"
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, name: e.target.value }); setFieldErrors({ ...fieldErrors, name: '' }) }}
                   placeholder="e.g. Pawvide Chicken Pet Food 500g"
-                  required
                 />
+                <FieldError message={fieldErrors.name} />
               </div>
-              <div className="inventory-field">
-                <label htmlFor="inv-barcode">Barcode<span className="inventory-required">*</span></label>
+              <div className={`inventory-field ${fieldErrors.barcode ? 'has-error' : ''}`}>
+                <label htmlFor="inv-barcode">Barcode ID<span className="inventory-required">*</span></label>
                 <input
                   id="inv-barcode"
                   type="text"
+                  inputMode="numeric"
+                  maxLength={BARCODE_LENGTH}
                   value={form.barcode}
-                  onChange={(e) => setForm({ ...form, barcode: e.target.value })}
-                  placeholder="e.g. 840123400011"
-                  required
+                  onChange={(e) => {
+                    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, BARCODE_LENGTH)
+                    setForm({ ...form, barcode: digitsOnly })
+                    setFieldErrors({ ...fieldErrors, barcode: '' })
+                  }}
+                  placeholder={`${BARCODE_LENGTH}-digit barcode, e.g. 840123400011`}
                 />
+                <FieldError message={fieldErrors.barcode} />
               </div>
-              <div className="inventory-field">
+              <div className={`inventory-field ${fieldErrors.category ? 'has-error' : ''}`}>
                 <label htmlFor="inv-category">Category<span className="inventory-required">*</span></label>
-                <select
-                  id="inv-category"
+                <CustomSelect
                   value={form.category}
-                  onChange={(e) => setForm({ ...form, category: e.target.value })}
-                  required
-                >
-                  <option value="" disabled>Select</option>
-                  {INVENTORY_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
+                  options={INVENTORY_CATEGORIES}
+                  onChange={(val) => { setForm({ ...form, category: val }); setFieldErrors({ ...fieldErrors, category: '' }) }}
+                  placeholder="Select a category"
+                  hidePlaceholderOption
+                />
+                <FieldError message={fieldErrors.category} />
               </div>
               <div className="inventory-field__row">
-                <div className="inventory-field">
+                <div className={`inventory-field ${fieldErrors.stock ? 'has-error' : ''}`}>
                   <label htmlFor="inv-stock">Quantity<span className="inventory-required">*</span></label>
                   <input
                     id="inv-stock"
@@ -552,24 +600,24 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                     inputMode="numeric"
                     onKeyDown={blockNonIntegerKeys}
                     value={form.stock}
-                    onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                    onChange={(e) => { setForm({ ...form, stock: e.target.value }); setFieldErrors({ ...fieldErrors, stock: '' }) }}
                     placeholder="0"
-                    required
                   />
+                  <FieldError message={fieldErrors.stock} />
                 </div>
-                <div className="inventory-field">
+                <div className={`inventory-field ${fieldErrors.unit ? 'has-error' : ''}`}>
                   <label htmlFor="inv-unit">Unit<span className="inventory-required">*</span></label>
                   <input
                     id="inv-unit"
                     type="text"
                     value={form.unit}
-                    onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                    onChange={(e) => { setForm({ ...form, unit: e.target.value }); setFieldErrors({ ...fieldErrors, unit: '' }) }}
                     placeholder="e.g. pieces, bottles"
-                    required
                   />
+                  <FieldError message={fieldErrors.unit} />
                 </div>
               </div>
-              <div className="inventory-field">
+              <div className={`inventory-field ${fieldErrors.lowStockThreshold ? 'has-error' : ''}`}>
                 <label htmlFor="inv-threshold">Low Stock Threshold<span className="inventory-required">*</span></label>
                 <input
                   id="inv-threshold"
@@ -578,12 +626,11 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                   inputMode="numeric"
                   onKeyDown={blockNonIntegerKeys}
                   value={form.lowStockThreshold}
-                  onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, lowStockThreshold: e.target.value }); setFieldErrors({ ...fieldErrors, lowStockThreshold: '' }) }}
                   placeholder="0"
-                  required
                 />
+                <FieldError message={fieldErrors.lowStockThreshold} />
               </div>
-              {formError && <div className="inventory-form-error">{formError}</div>}
               <div className="inventory-modal__actions">
                 <button type="button" className="inventory-modal__btn inventory-modal__btn--secondary" onClick={handleCloseAdd}>
                   Cancel
@@ -624,7 +671,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                   <input id="edit-unit" type="text" value={capitalize(editingItem.unit)} disabled />
                 </div>
               </div>
-              <div className="inventory-field">
+              <div className={`inventory-field ${editError ? 'has-error' : ''}`}>
                 <label htmlFor="edit-stock">Stock Quantity</label>
                 <input
                   id="edit-stock"
@@ -638,10 +685,9 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                     setEditError('')
                   }}
                   placeholder="0"
-                  required
                 />
+                <FieldError message={editError} />
               </div>
-              {editError && <div className="inventory-form-error">{editError}</div>}
               <div className="inventory-modal__actions">
                 <button type="button" className="inventory-modal__btn inventory-modal__btn--secondary" onClick={handleCloseEdit}>
                   Cancel
@@ -663,6 +709,16 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         description="Re-enter your account password to confirm this inventory change."
         error={authError}
         submitting={authSubmitting}
+      />
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={handleCloseDelete}
+        onConfirm={handleConfirmDelete}
+        title="Are you sure?"
+        message={deleteTarget ? `This will permanently delete "${deleteTarget.name}" from your inventory. This can't be undone.` : ''}
+        confirmText="Delete"
+        cancelText="Cancel"
       />
     </>
   )

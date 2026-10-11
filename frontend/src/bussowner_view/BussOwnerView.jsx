@@ -17,7 +17,7 @@ const polarToCartesian = (cx, cy, radius, angleInDegrees) => {
   }
 }
 
-const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout, onUpdateProfile, inventory, onAddInventoryItem, onAdjustInventoryStock }) => {
+const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout, onUpdateProfile, inventory, onAddInventoryItem, onAdjustInventoryStock, onDeleteInventoryItem }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [apiInventory, setApiInventory] = useState(null)
   const refreshInventory = () => {
@@ -494,6 +494,7 @@ const BussOwnerView = ({ token, userName, userEmail, userCountry, role, onLogout
           inventory={apiInventory || inventory}
           onAddItem={onAddInventoryItem}
           onAdjustStock={onAdjustInventoryStock}
+          onDeleteItem={onDeleteInventoryItem}
           onRefresh={refreshInventory}
         />
       )}
