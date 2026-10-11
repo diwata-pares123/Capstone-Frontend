@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { PawPrint } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 import { petTransactions } from '../data/petData.js'
 import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
@@ -15,15 +16,6 @@ const IconUser = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
     <circle cx="12" cy="7" r="4" />
-  </svg>
-)
-
-const IconReceipt = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7V4h16v3" />
-    <path d="M4 11h16" />
-    <path d="M4 15h16" />
-    <path d="M4 19h16" />
   </svg>
 )
 
@@ -71,23 +63,29 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
         .pet-profile-hero__chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
         .pet-profile-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.85rem; border-radius: 999px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); font-size: 0.85rem; font-weight: 600; backdrop-filter: blur(4px); }
         .pet-profile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; align-items: start; margin-top: 1.5rem; margin-bottom: 1.5rem; }
-        .pet-profile-card { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border); overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; }
-        .pet-profile-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(11,60,63,0.1); }
+        .pet-profile-card { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border); overflow: hidden; }
         .pet-profile-card__header { display: flex; align-items: center; gap: 0.6rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
         .pet-profile-card__icon { color: var(--gold); display: inline-flex; }
         .pet-profile-card__title { font-size: 0.95rem; font-weight: 700; color: var(--teal); margin: 0; text-transform: uppercase; letter-spacing: 0.5px; }
-        .pet-profile-card__body { padding: 1.25rem; }
-        .pet-profile-fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
-        .pet-profile-field { display: flex; flex-direction: column; gap: 0.25rem; }
+        .pet-profile-card__body { padding: 1.5rem; }
+        .pet-profile-fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem 1rem; }
+        .pet-profile-field { display: flex; flex-direction: column; gap: 0.35rem; }
         .pet-profile-field__label { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
         .pet-profile-field__value { font-size: 0.95rem; color: var(--text); font-weight: 500; line-height: 1.4; }
         .pet-profile-owner-card { min-height: 180px; }
-        .pet-profile-owner-card .pet-profile-fields { grid-template-columns: 1fr; gap: 0.75rem; }
-        .pet-profile-filters { display: flex; align-items: end; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
-        .pet-profile-filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; min-width: 160px; }
+        .pet-profile-owner-card .pet-profile-fields { grid-template-columns: 1fr; gap: 1rem; }
+        .pet-profile-filters { display: flex; align-items: end; gap: 0.75rem; margin-top: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .pet-profile-filter { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-width: 160px; }
         .pet-profile-filter label { font-size: 0.75rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: 0.5px; }
         .pet-profile-filter input, .pet-profile-filter select { padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: inherit; font-size: 0.9rem; color: var(--text); outline: none; background: var(--white); }
         .pet-profile-filter input:focus, .pet-profile-filter select:focus { border-color: var(--gold); }
+        .pet-profile-filter input[type="date"]::-webkit-calendar-picker-indicator {
+          cursor: pointer;
+          border-radius: 6px;
+          padding: 2px;
+          filter: invert(20%) sepia(28%) saturate(1000%) hue-rotate(140deg) brightness(90%);
+        }
+        .pet-profile-filter input[type="date"]::-webkit-calendar-picker-indicator:hover { background: rgba(11,60,63,0.08); }
         .pet-profile-clear-btn { padding: 0.55rem 1rem; background: transparent; border: 1.5px solid var(--teal); color: var(--teal); border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.2s; }
         .pet-profile-clear-btn:hover { background: var(--teal); color: #fff; }
         .pet-profile-transactions { display: flex; flex-direction: column; gap: 1.25rem; position: relative; padding-left: 1rem; }
@@ -206,24 +204,16 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
         </div>
       </div>
 
-      <DashboardCard title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-          <IconReceipt /> Transaction History
-        </span>
-      }>
+      <DashboardCard title="Transaction History">
         <div className="pet-profile-filters">
           <div className="pet-profile-filter">
             <label htmlFor="profile-txn-service">Service</label>
-            <select
-              id="profile-txn-service"
+            <CustomSelect
               value={serviceFilter}
-              onChange={(e) => setServiceFilter(e.target.value)}
-            >
-              <option value="">All services</option>
-              {serviceOptions.map((service) => (
-                <option key={service} value={service}>{service}</option>
-              ))}
-            </select>
+              options={serviceOptions}
+              onChange={setServiceFilter}
+              placeholder="All Services"
+            />
           </div>
           <div className="pet-profile-filter">
             <label htmlFor="profile-txn-date">Date</label>

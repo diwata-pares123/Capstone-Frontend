@@ -272,6 +272,13 @@ const FrontdeskInventoryPage = ({ inventory, onAddInventoryItem, onUpdateInvento
         .fd-inv-field label { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
         .fd-inv-field input, .fd-inv-field select, .fd-inv-field textarea { padding: 0.55rem 0.65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--text); font-family: inherit; outline: none; transition: border-color 0.15s; }
         .fd-inv-field input:focus, .fd-inv-field select:focus, .fd-inv-field textarea:focus { border-color: var(--gold); }
+        .fd-inv-field input[type="date"]::-webkit-calendar-picker-indicator {
+          cursor: pointer;
+          border-radius: 6px;
+          padding: 2px;
+          filter: invert(20%) sepia(28%) saturate(1000%) hue-rotate(140deg) brightness(90%);
+        }
+        .fd-inv-field input[type="date"]::-webkit-calendar-picker-indicator:hover { background: rgba(11,60,63,0.08); }
         .fd-inv-field textarea { resize: vertical; min-height: 44px; }
         .fd-inv-field__row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
         .fd-inv-modal__actions { display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; padding: 0.85rem 1.25rem; border-top: 1px solid var(--border); flex-wrap: wrap; flex-shrink: 0; }

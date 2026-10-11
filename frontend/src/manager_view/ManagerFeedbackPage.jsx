@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
 import { getFeedback } from '../services/feedbackService.js'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
@@ -65,6 +65,15 @@ const ManagerFeedbackPage = ({ token }) => {
     ? (feedbacks.reduce((sum, fb) => sum + fb.stars, 0) / totalFeedbacks).toFixed(1)
     : '0.0'
 
+  const itemsPerPage = 8
+  const [page, setPage] = useState(1)
+  const totalPages = Math.max(1, Math.ceil(feedbacks.length / itemsPerPage))
+  const clampedPage = Math.min(page, totalPages)
+  const paginatedFeedbacks = useMemo(
+    () => feedbacks.slice((clampedPage - 1) * itemsPerPage, clampedPage * itemsPerPage),
+    [feedbacks, clampedPage]
+  )
+
   return (
     <>
       <style>{`
@@ -104,11 +113,27 @@ const ManagerFeedbackPage = ({ token }) => {
           grid-template-columns: repeat(2, 1fr);
           gap: 1rem;
         }
+        .feedback-page__stat {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+        }
+        .feedback-page__stat-icon {
+          width: 48px;
+          height: 48px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .feedback-page__stat-icon--total { background: rgba(11,60,63,0.1); color: var(--teal); }
+        .feedback-page__stat-icon--rating { background: rgba(201,169,110,0.18); color: var(--gold); }
         .feedback-page__stat-value {
           font-size: 1.75rem;
           font-weight: 800;
           color: var(--teal);
-          margin: 0 0 0.25rem;
+          margin: 0 0 0.15rem;
         }
         .feedback-page__stat-label {
           font-size: 0.85rem;
@@ -132,16 +157,6 @@ const ManagerFeedbackPage = ({ token }) => {
           gap: 1rem;
           transition: all 0.3s;
           position: relative;
-        }
-        .feedback-card:hover { box-shadow: var(--shadow-md); }
-        .feedback-card__quote {
-          position: absolute;
-          top: 1rem;
-          right: 1.25rem;
-          font-size: 3rem;
-          color: rgba(201,169,110,0.12);
-          font-family: 'Poppins', sans-serif;
-          line-height: 1;
         }
         .feedback-card__header {
           display: flex;
@@ -188,6 +203,12 @@ const ManagerFeedbackPage = ({ token }) => {
           margin: 0;
         }
 
+        .feedback-page__pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+        .feedback-page__pagination-btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; transition: all 0.2s ease; }
+        .feedback-page__pagination-btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
+        .feedback-page__pagination-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .feedback-page__pagination-label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
+
         @media (max-width: 768px) {
           .feedback-page__grid { grid-template-columns: 1fr; }
         }
@@ -209,19 +230,36 @@ const ManagerFeedbackPage = ({ token }) => {
 
         <div className="feedback-page__stats">
           <DashboardCard>
-            <div className="feedback-page__stat-value">{totalFeedbacks}</div>
-            <div className="feedback-page__stat-label">Total Feedbacks</div>
+            <div className="feedback-page__stat">
+              <span className="feedback-page__stat-icon feedback-page__stat-icon--total">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+              </span>
+              <div>
+                <div className="feedback-page__stat-value">{totalFeedbacks}</div>
+                <div className="feedback-page__stat-label">Total Feedbacks</div>
+              </div>
+            </div>
           </DashboardCard>
           <DashboardCard>
-            <div className="feedback-page__stat-value">{averageRating}</div>
-            <div className="feedback-page__stat-label">Average Rating</div>
+            <div className="feedback-page__stat">
+              <span className="feedback-page__stat-icon feedback-page__stat-icon--rating">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+              </span>
+              <div>
+                <div className="feedback-page__stat-value">{averageRating}/5</div>
+                <div className="feedback-page__stat-label">Average Rating</div>
+              </div>
+            </div>
           </DashboardCard>
         </div>
 
         <div className="feedback-page__grid">
-          {feedbacks.map((fb, idx) => (
+          {paginatedFeedbacks.map((fb, idx) => (
             <div key={fb.id || idx} className="feedback-card">
-              <span className="feedback-card__quote">"</span>
               <div className="feedback-card__header">
                 <div className="feedback-card__avatar" style={{ backgroundColor: avatarColor(fb.name) }}>
                   {avatarInitials(fb.name)}
@@ -235,6 +273,30 @@ const ManagerFeedbackPage = ({ token }) => {
             </div>
           ))}
         </div>
+
+        {totalPages > 1 && (
+          <div className="feedback-page__pagination" aria-label="Feedback pages">
+            <button
+              className="feedback-page__pagination-btn"
+              type="button"
+              disabled={clampedPage === 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              aria-label="Previous page"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+            </button>
+            <span className="feedback-page__pagination-label">{clampedPage} of {totalPages}</span>
+            <button
+              className="feedback-page__pagination-btn"
+              type="button"
+              disabled={clampedPage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Next page"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+            </button>
+          </div>
+        )}
       </div>
     </>
   )

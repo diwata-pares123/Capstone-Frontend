@@ -1037,7 +1037,7 @@ const PetProfilesView = ({ pets }) => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateProfile }) => {
+const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCountry, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateProfile }) => {
   // Real accounts only ever carry the combined 'grommer_attendant' role
   // string — specialization (from the real login response) is what
   // actually distinguishes them. role === 'pet_groomer' is kept as a
@@ -2221,7 +2221,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userCountry, role, s
       {/* ── Settings Tab ── */}
       {activeTab === 'Settings' && (
         <div className="ga-section">
-          <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />
+          <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />
         </div>
       )}
     </SidebarLayout>

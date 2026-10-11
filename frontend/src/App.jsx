@@ -1261,7 +1261,7 @@ function App() {
       )}
       {view === 'bussowner' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventory} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} onDeleteInventoryItem={handleDeleteInventoryItem} />
+          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventory} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} onDeleteInventoryItem={handleDeleteInventoryItem} />
         </AuthGuard>
       )}
       {view === 'frontdesk' && (
@@ -1270,6 +1270,7 @@ function App() {
             token={token}
             userName={userName}
             userEmail={userEmail}
+            userPhone={userPhone}
             userCountry={userCountry}
             role={role}
             onLogout={handleLogout}
@@ -1287,6 +1288,7 @@ function App() {
             token={token}
             userName={userName}
             userEmail={userEmail}
+            userPhone={userPhone}
             userCountry={userCountry}
             role={role}
             specialization={specialization}
@@ -1304,6 +1306,7 @@ function App() {
             token={token}
             userName={userName}
             userEmail={userEmail}
+            userPhone={userPhone}
             userCountry={userCountry}
             role={role}
             onLogout={handleLogout}

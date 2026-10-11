@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { listPromotions, createPromotion, updatePromotion, deletePromotion as deletePromotionApi } from '../services/promotionsService.js'
+import { FieldError } from '../components/PetFormFields.jsx'
 
 const serviceOptions = [
   { key: 'pawlor', label: 'Pet Grooming' },
@@ -12,10 +13,10 @@ const serviceOptions = [
 
 const emptyPromotion = {
   image: '',
-  alt: 'New Promotion',
+  alt: '',
   heading: '',
   text: '',
-  btnText: 'Learn More',
+  btnText: '',
   services: [],
 }
 
@@ -38,7 +39,8 @@ const ManagerPromotionsPage = ({ token }) => {
   const [formData, setFormData] = useState({ ...emptyPromotion })
 
   const [confirm, setConfirm] = useState(null)
-  const [imageError, setImageError] = useState('')
+  const [modalError, setModalError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const fileInputRef = useRef(null)
 
   // Downscales + re-encodes as JPEG before embedding as base64 — a raw
@@ -69,7 +71,7 @@ const ManagerPromotionsPage = ({ token }) => {
   const handleImageSelect = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setImageError('')
+    setModalError('')
     // URL.createObjectURL alone (the old approach) made a blob: reference
     // that only resolves inside this browser tab — saving that string meant
     // the image "worked" until the tab closed or it was viewed anywhere
@@ -79,7 +81,7 @@ const ManagerPromotionsPage = ({ token }) => {
     // request size limit.
     compressImage(file)
       .then((dataUrl) => setFormData((prev) => ({ ...prev, image: dataUrl, alt: file.name })))
-      .catch((err) => setImageError(err.message))
+      .catch((err) => setModalError(err.message))
   }
 
   const handleRemoveImage = () => {
@@ -91,7 +93,8 @@ const ManagerPromotionsPage = ({ token }) => {
     setEditIndex(null)
     setFormData({ ...emptyPromotion })
     setPageError('')
-    setImageError('')
+    setModalError('')
+    setFieldErrors({})
     setShowModal(true)
   }
 
@@ -100,7 +103,8 @@ const ManagerPromotionsPage = ({ token }) => {
     setEditIndex(index)
     setFormData({ ...promotions[index] })
     setPageError('')
-    setImageError('')
+    setModalError('')
+    setFieldErrors({})
     setShowModal(true)
   }
 
@@ -108,7 +112,8 @@ const ManagerPromotionsPage = ({ token }) => {
     setShowModal(false)
     setFormData({ ...emptyPromotion })
     setPageError('')
-    setImageError('')
+    setModalError('')
+    setFieldErrors({})
   }
 
   const toggleService = (key) => {
@@ -121,7 +126,22 @@ const ManagerPromotionsPage = ({ token }) => {
   }
 
   const savePromotion = () => {
-    if (!token || formData.heading.trim() === '' || formData.text.trim() === '') return
+    // Validate before checking for a token — otherwise, without one, the
+    // button looked entirely dead (no feedback at all) no matter what was
+    // typed, since the old `if (!token) return` short-circuited first.
+    const errors = {}
+    if (!formData.heading.trim()) errors.heading = 'Please enter a heading.'
+    if (!formData.text.trim()) errors.text = 'Please enter a description.'
+    if (!formData.btnText.trim()) errors.btnText = 'Please enter the button text.'
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
+    setFieldErrors({})
+    if (!token) {
+      setModalError('Could not save — you need an active session to manage promotions.')
+      return
+    }
     setConfirm({
       type: 'save',
       title: modalMode === 'add' ? 'Add promotion?' : 'Save changes?',
@@ -205,6 +225,9 @@ const ManagerPromotionsPage = ({ token }) => {
         }
         .promo-page__title { font-size: 1.25rem; font-weight: 700; color: var(--teal); margin: 0; }
         .promo-page__add {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
           background: var(--teal);
           color: var(--white);
           border: none;
@@ -285,58 +308,51 @@ const ManagerPromotionsPage = ({ token }) => {
         }
         .promo-form__textarea { min-height: 100px; resize: vertical; }
         .promo-form__input:focus, .promo-form__textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
-        .promo-form__file {
+        .promo-required { color: #e53e3e; margin-left: 0.15rem; }
+        .promo-form__file-input { display: none; }
+        .promo-form__dropzone {
+          position: relative;
+          width: 100%;
+          height: 140px;
+          border-radius: var(--radius-sm);
+          border: 2px dashed rgba(11, 60, 63, 0.25);
+          background: var(--cream);
+          overflow: hidden;
+          cursor: pointer;
+          transition: border-color 0.2s, background 0.2s;
+        }
+        .promo-form__dropzone:hover { border-color: var(--gold); background: #f5f0e8; }
+        .promo-form__dropzone-empty {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          color: var(--teal);
+          font-size: 0.9rem;
+          font-weight: 600;
+        }
+        .promo-form__dropzone-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .promo-form__dropzone-actions {
           display: flex;
           align-items: center;
-          gap: 0.75rem;
-          flex-wrap: wrap;
+          justify-content: space-between;
+          margin-top: 0.6rem;
         }
-        .promo-form__file-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          background: var(--teal);
-          color: var(--white);
+        .promo-form__dropzone-link {
+          background: none;
           border: none;
-          border-radius: var(--radius-sm);
-          padding: 0.55rem 1rem;
-          font-size: 0.85rem;
-          font-weight: 700;
-          cursor: pointer;
-          font-family: inherit;
-          transition: all 0.2s;
-        }
-        .promo-form__file-btn:hover { background: var(--teal-light); }
-        .promo-form__file-input { display: none; }
-        .promo-form__file-name {
-          font-size: 0.85rem;
-          color: var(--text-light);
-          max-width: 100%;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .promo-form__file-preview {
-          width: 100%;
-          height: 120px;
-          border-radius: var(--radius-sm);
-          object-fit: cover;
-          border: 1px solid var(--border);
-          margin-top: 0.5rem;
-        }
-        .promo-form__remove-btn {
-          background: transparent;
-          color: #c62828;
-          border: none;
+          padding: 0;
           font-size: 0.85rem;
           font-weight: 600;
+          color: var(--teal);
           cursor: pointer;
-          padding: 0.25rem 0.5rem;
-          border-radius: var(--radius-sm);
-          transition: all 0.2s;
           font-family: inherit;
         }
-        .promo-form__remove-btn:hover { background: #ffebee; }
+        .promo-form__dropzone-link:hover { text-decoration: underline; }
+        .promo-form__dropzone-link--remove { color: #c62828; margin-left: auto; }
         .promo-form__services { display: flex; flex-wrap: wrap; gap: 0.5rem; }
         .promo-form__service {
           display: flex;
@@ -353,7 +369,7 @@ const ManagerPromotionsPage = ({ token }) => {
           transition: all 0.2s;
           user-select: none;
         }
-        .promo-form__service--active { background: rgba(201,169,110,0.15); border-color: var(--gold); color: var(--teal); }
+        .promo-form__service--active { background: rgba(201,169,110,0.3); border-color: var(--gold); color: var(--teal-dark); font-weight: 700; }
         .promo-form__actions { display: flex; gap: 0.75rem; margin-top: 0.5rem; }
         .promo-form__save, .promo-form__cancel {
           flex: 1;
@@ -392,7 +408,12 @@ const ManagerPromotionsPage = ({ token }) => {
           max-height: 90vh;
           overflow-y: auto;
           position: relative;
+          scrollbar-width: thin;
+          scrollbar-color: var(--gold) transparent;
         }
+        .promo-modal__card::-webkit-scrollbar { width: 7px; }
+        .promo-modal__card::-webkit-scrollbar-track { background: transparent; }
+        .promo-modal__card::-webkit-scrollbar-thumb { background-color: var(--gold); border-radius: 999px; }
         .promo-modal__title {
           font-size: 1.25rem;
           font-weight: 700;
@@ -473,7 +494,7 @@ const ManagerPromotionsPage = ({ token }) => {
       <div className="promo-page">
         <div className="promo-page__header">
           <h2 className="promo-page__title">Latest Promotions</h2>
-          <button className="promo-page__add" onClick={openAddModal}>+ Add promotion</button>
+          <button className="promo-page__add" onClick={openAddModal}><span>+</span> Add Promotion</button>
         </div>
         {pageError && <p style={{ color: '#c62828', fontSize: '0.9rem', margin: 0 }}>{pageError}</p>}
 
@@ -522,7 +543,7 @@ const ManagerPromotionsPage = ({ token }) => {
                 <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </button>
-            <h3 className="promo-modal__title">{modalMode === 'add' ? 'Add promotion' : 'Edit promotion'}</h3>
+            <h3 className="promo-modal__title">{modalMode === 'add' ? 'Add Promotion' : 'Edit Promotion'}</h3>
             <p className="promo-modal__text">
               {modalMode === 'add'
                 ? 'Create a new promotion with image, content, and service choices.'
@@ -530,65 +551,79 @@ const ManagerPromotionsPage = ({ token }) => {
             </p>
             <div className="promo-form">
               <div className="promo-form__field">
-                <label className="promo-form__label" htmlFor="promo-heading">Heading</label>
+                <label className="promo-form__label" htmlFor="promo-heading">Heading<span className="promo-required">*</span></label>
                 <input
                   id="promo-heading"
                   className="promo-form__input"
                   value={formData.heading}
-                  onChange={(e) => setFormData((p) => ({ ...p, heading: e.target.value }))}
+                  onChange={(e) => { setFormData((p) => ({ ...p, heading: e.target.value })); setFieldErrors((p) => ({ ...p, heading: '' })) }}
                 />
+                <FieldError message={fieldErrors.heading} />
               </div>
               <div className="promo-form__field">
-                <label className="promo-form__label" htmlFor="promo-text">Description</label>
+                <label className="promo-form__label" htmlFor="promo-text">Description<span className="promo-required">*</span></label>
                 <textarea
                   id="promo-text"
                   className="promo-form__textarea"
                   value={formData.text}
-                  onChange={(e) => setFormData((p) => ({ ...p, text: e.target.value }))}
+                  onChange={(e) => { setFormData((p) => ({ ...p, text: e.target.value })); setFieldErrors((p) => ({ ...p, text: '' })) }}
                 />
+                <FieldError message={fieldErrors.text} />
               </div>
               <div className="promo-form__field">
-                <label className="promo-form__label" htmlFor="promo-btn-text">Button text</label>
+                <label className="promo-form__label" htmlFor="promo-btn-text">Button Text<span className="promo-required">*</span></label>
                 <input
                   id="promo-btn-text"
                   className="promo-form__input"
                   value={formData.btnText}
-                  onChange={(e) => setFormData((p) => ({ ...p, btnText: e.target.value }))}
+                  onChange={(e) => { setFormData((p) => ({ ...p, btnText: e.target.value })); setFieldErrors((p) => ({ ...p, btnText: '' })) }}
                 />
+                <FieldError message={fieldErrors.btnText} />
               </div>
               <div className="promo-form__field">
-                <label className="promo-form__label" htmlFor="promo-image">Promotion image</label>
-                <div className="promo-form__file">
-                  <input
-                    id="promo-image"
-                    type="file"
-                    accept="image/*"
-                    className="promo-form__file-input"
-                    ref={fileInputRef}
-                    onChange={handleImageSelect}
-                  />
-                  <button type="button" className="promo-form__file-btn" onClick={() => fileInputRef.current?.click()}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="17 8 12 3 7 8" />
-                      <line x1="12" y1="3" x2="12" y2="15" />
-                    </svg>
-                    Upload picture
-                  </button>
-                  <span className="promo-form__file-name">{formData.alt}</span>
-                  {formData.image && (
-                    <button type="button" className="promo-form__remove-btn" onClick={handleRemoveImage}>
-                      Remove
-                    </button>
+                <label className="promo-form__label" htmlFor="promo-image">Promotion Image</label>
+                <input
+                  id="promo-image"
+                  type="file"
+                  accept="image/*"
+                  className="promo-form__file-input"
+                  ref={fileInputRef}
+                  onChange={handleImageSelect}
+                />
+                <div
+                  className="promo-form__dropzone"
+                  onClick={() => fileInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click() }}
+                >
+                  {formData.image ? (
+                    <img className="promo-form__dropzone-img" src={formData.image} alt="Preview" />
+                  ) : (
+                    <div className="promo-form__dropzone-empty">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                      </svg>
+                      <span>Upload Picture</span>
+                    </div>
                   )}
                 </div>
                 {formData.image && (
-                  <img className="promo-form__file-preview" src={formData.image} alt="Preview" />
+                  <div className="promo-form__dropzone-actions">
+                    <button type="button" className="promo-form__dropzone-link" onClick={() => fileInputRef.current?.click()}>
+                      Change Picture
+                    </button>
+                    <button type="button" className="promo-form__dropzone-link promo-form__dropzone-link--remove" onClick={handleRemoveImage}>
+                      Remove
+                    </button>
+                  </div>
                 )}
-                {imageError && <p style={{ color: '#c62828', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>{imageError}</p>}
+                {modalError && <p style={{ color: '#c62828', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>{modalError}</p>}
               </div>
               <div className="promo-form__field">
-                <label className="promo-form__label">Applies to services</label>
+                <label className="promo-form__label">Applies to Services</label>
                 <div className="promo-form__services">
                   {serviceOptions.map((svc) => (
                     <button
@@ -603,10 +638,10 @@ const ManagerPromotionsPage = ({ token }) => {
                 </div>
               </div>
               <div className="promo-form__actions">
+                <button type="button" className="promo-form__cancel" onClick={closeModal}>Cancel</button>
                 <button type="button" className="promo-form__save" onClick={savePromotion}>
                   {modalMode === 'add' ? 'Save' : 'Update'}
                 </button>
-                <button type="button" className="promo-form__cancel" onClick={closeModal}>Cancel</button>
               </div>
             </div>
           </div>
