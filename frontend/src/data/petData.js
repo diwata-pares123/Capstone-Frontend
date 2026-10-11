@@ -296,7 +296,7 @@ export const petTransactions = [
   {
     id: 'TXN-002',
     petId: 'PET-0001',
-    service: 'Daycare',
+    service: 'Pet Daycare',
     date: '2025-06-20',
     staff: 'Carlo',
     amount: 800,
