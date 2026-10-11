@@ -1,4 +1,4 @@
-const { registerPet, generateQrCode } = require('../../src/services/qrTrackingService.js');
+const { registerPet, generateQrCode, lookupQrCode, listAllPets } = require('../../src/services/qrTrackingService.js');
 const { loadSharedAccounts } = require('./helpers/testAccounts.cjs');
 
 describe('qrTrackingService (Phase 1 -- real backend)', () => {
@@ -35,5 +35,32 @@ describe('qrTrackingService (Phase 1 -- real backend)', () => {
     await expect(
       generateQrCode({ token: accounts.petOwnerB.accessToken, pet_id: ownerAPetId })
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  // GET /tracking/lookup/:qr_string is @Roles(1, 2, 3) -- the exact
+  // endpoint GrommerAttendantView.jsx's Pet QR Scanner should be calling
+  // but isn't yet (Section 4's known wiring gap). Needs a staff token.
+  const hasStaff = Boolean(
+    (process.env.BUSINESS_OWNER_TEST_EMAIL && process.env.BUSINESS_OWNER_TEST_PASSWORD) ||
+    (process.env.FRONT_DESK_TEST_EMAIL && process.env.FRONT_DESK_TEST_PASSWORD) ||
+    (process.env.ATTENDANT_TEST_EMAIL && process.env.ATTENDANT_TEST_PASSWORD)
+  );
+  (hasStaff ? it : it.skip)('lets staff look up a pet by its real scanned QR string', async () => {
+    const staff = accounts.businessOwner || accounts.frontDesk || accounts.attendant;
+    if (!staff) throw new Error('A staff test credential was set but login failed during global setup -- check it.');
+
+    const genRes = await generateQrCode({ token: accounts.petOwnerA.accessToken, pet_id: ownerAPetId });
+    const res = await lookupQrCode({ token: staff.accessToken, qr_string: genRes.qr_string });
+    expect(res.success).toBe(true);
+    expect(res.data.pet_id).toBe(ownerAPetId);
+  });
+
+  (hasStaff ? it : it.skip)('lets staff list every pet across all owners', async () => {
+    const staff = accounts.businessOwner || accounts.frontDesk || accounts.attendant;
+    if (!staff) throw new Error('A staff test credential was set but login failed during global setup -- check it.');
+    const res = await listAllPets({ token: staff.accessToken, search: 'FE Integration Test Pet', page_size: 50 });
+    expect(res.success).toBe(true);
+    expect(Array.isArray(res.data)).toBe(true);
+    expect(res.data.some((p) => p.pet_id === ownerAPetId)).toBe(true);
   });
 });

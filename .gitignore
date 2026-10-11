@@ -4,3 +4,7 @@ frontend/dist
 .claude
 /package-lock.json
 .env
+frontend/.env.test
+frontend/tests/e2e/.auth
+frontend/test-results
+frontend/playwright-report

@@ -1,4 +1,4 @@
-const { login, signup } = require('../../src/services/authService.js');
+const { login, signup, changePassword } = require('../../src/services/authService.js');
 const { loadSharedAccounts } = require('./helpers/testAccounts.cjs');
 
 describe('authService (Phase 1 -- real backend)', () => {
@@ -32,5 +32,24 @@ describe('authService (Phase 1 -- real backend)', () => {
 
     const loginRes = await login({ email, password: 'TestPass123!' });
     expect(loginRes.data.user.role_id).toBe(4);
+  });
+
+  // POST /auth/change-password has no @Roles() gate -- any authenticated
+  // user can change their own password. Uses a fresh disposable account,
+  // never the stable shared ones, so this never locks anyone out.
+  it('lets a user change their own password, then log in with the new one', async () => {
+    const email = `fe-it-changepw-${Date.now()}@mailinator.com`;
+    const oldPassword = 'TestPass123!';
+    const newPassword = 'NewTestPass456!';
+    await signup({ email, password: oldPassword, name: 'Change Password Test' });
+    const loginRes = await login({ email, password: oldPassword });
+    const token = loginRes.data.access_token;
+
+    const changeRes = await changePassword({ token, current_password: oldPassword, new_password: newPassword });
+    expect(changeRes.success).toBe(true);
+
+    await expect(login({ email, password: oldPassword })).rejects.toMatchObject({ status: expect.any(Number) });
+    const relogin = await login({ email, password: newPassword });
+    expect(relogin.success).toBe(true);
   });
 });

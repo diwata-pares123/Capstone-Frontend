@@ -1,4 +1,4 @@
-const { submitBooking, getMyBookings, listBookings } = require('../../src/services/bookingService.js');
+const { submitBooking, getMyBookings, listBookings, submitWaiver, cancelBooking } = require('../../src/services/bookingService.js');
 const { registerPet } = require('../../src/services/qrTrackingService.js');
 const { loadSharedAccounts } = require('./helpers/testAccounts.cjs');
 
@@ -49,6 +49,46 @@ describe('bookingService (Phase 1 -- real backend)', () => {
     const myBookings = await getMyBookings({ token: accounts.petOwnerA.accessToken, page_size: 200 });
     expect(myBookings.success).toBe(true);
     expect(myBookings.data.some((b) => b.pet_id === petId)).toBe(true);
+  });
+
+  it('lets a Pet Owner file a real digital waiver for their own booking', async () => {
+    const slot = uniqueBookingSlot();
+    const submitRes = await submitBooking({
+      token: accounts.petOwnerA.accessToken,
+      pet_id: petId,
+      service_type: 'grooming',
+      booking_date: slot.date,
+      time_slot: slot.time,
+    });
+    expect(submitRes.success).toBe(true);
+
+    const waiverRes = await submitWaiver({
+      token: accounts.petOwnerA.accessToken,
+      booking_id: submitRes.booking_id,
+      pet_id: petId,
+      waiver_content: 'I agree to the terms and conditions of the pet care facility safety policies.',
+      signature_data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    });
+    expect(waiverRes.success).toBe(true);
+  });
+
+  it('lets a Pet Owner cancel their own real booking', async () => {
+    const slot = uniqueBookingSlot();
+    const submitRes = await submitBooking({
+      token: accounts.petOwnerA.accessToken,
+      pet_id: petId,
+      service_type: 'grooming',
+      booking_date: slot.date,
+      time_slot: slot.time,
+    });
+    expect(submitRes.success).toBe(true);
+
+    const cancelRes = await cancelBooking({ token: accounts.petOwnerA.accessToken, booking_id: submitRes.booking_id });
+    expect(cancelRes.success).toBe(true);
+
+    const myBookings = await getMyBookings({ token: accounts.petOwnerA.accessToken, page_size: 200 });
+    const cancelled = myBookings.data.find((b) => b.booking_id === submitRes.booking_id);
+    expect(cancelled.status).toBe('cancelled');
   });
 
   // Needs a real Attendant/Groomer login -- can't be self-signed-up (see
