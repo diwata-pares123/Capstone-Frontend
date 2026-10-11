@@ -62,11 +62,15 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
         .pet-profile-hero__image { position: relative; z-index: 1; width: 100px; height: 100px; border-radius: 50%; background: var(--white); border: 4px solid rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center; font-size: 3rem; flex-shrink: 0; box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
         .pet-profile-hero__image img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
         .pet-profile-hero__content { position: relative; z-index: 1; flex: 1; }
+        .pet-profile-hero__qr { position: relative; z-index: 1; width: 100px; height: 100px; border-radius: var(--radius-sm); background: var(--white); border: 1px solid rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+        .pet-profile-hero__qr img { width: 100%; height: 100%; object-fit: contain; }
+        .pet-profile-hero__qr-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(45deg, #f8f8f8, #f8f8f8 4px, #eeeeee 4px, #eeeeee 8px); color: var(--text-muted); }
+        .pet-profile-hero__qr-placeholder svg { width: 40px; height: 40px; opacity: 0.5; }
         .pet-profile-hero__name { font-size: 2.25rem; font-weight: 800; margin: 0 0 0.35rem; letter-spacing: -0.02em; }
         .pet-profile-hero__meta { margin: 0; font-size: 1rem; opacity: 0.9; }
         .pet-profile-hero__chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
         .pet-profile-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.85rem; border-radius: 999px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); font-size: 0.85rem; font-weight: 600; backdrop-filter: blur(4px); }
-        .pet-profile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; align-items: start; margin-bottom: 1.5rem; }
+        .pet-profile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; align-items: start; margin-top: 1.5rem; margin-bottom: 1.5rem; }
         .pet-profile-card { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border); overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; }
         .pet-profile-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(11,60,63,0.1); }
         .pet-profile-card__header { display: flex; align-items: center; gap: 0.6rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
@@ -117,7 +121,7 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
 
       <div className="pet-profile-hero">
         <div className="pet-profile-hero__image" style={pet.image ? { background: '#ffffff' } : getPetTypeStyle(pet.type)}>
-          {pet.image ? <img src={pet.image} alt={pet.name} /> : <PetIcon type={pet.type} breed={pet.breed} size={48} />}
+          {pet.image ? <img src={pet.image} alt={pet.name} /> : <PetIcon type={pet.type} breed={pet.breed} size={32} />}
         </div>
         <div className="pet-profile-hero__content">
           <h2 className="pet-profile-hero__name">{pet.name}</h2>
@@ -128,9 +132,23 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
             <span className="pet-profile-chip">{formatPetAge(pet.age)}</span>
           </div>
         </div>
+        <div className="pet-profile-hero__qr">
+          {pet.qrCode ? (
+            <img src={pet.qrCode} alt="QR Code" />
+          ) : (
+            <div className="pet-profile-hero__qr-placeholder">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+              </svg>
+            </div>
+          )}
+        </div>
       </div>
 
-      <DashboardCard title="Live tracking">
+      <DashboardCard title="Live Tracking">
         <div style={{ padding: '0.5rem 0' }}>
           <LiveTrackingSection pet={pet} onTrack={onTrackPet} showTitle={false} />
         </div>

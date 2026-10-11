@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
-import { PetIcon, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 
 const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const filteredPets = useMemo(() => {
     const term = search.toLowerCase().trim()
@@ -19,6 +19,11 @@ const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
     })
   }, [pets, search])
 
+  const itemsPerPage = 10
+  const totalPages = Math.max(1, Math.ceil(filteredPets.length / itemsPerPage))
+  const clampedPage = Math.min(page, totalPages)
+  const paginatedPets = filteredPets.slice((clampedPage - 1) * itemsPerPage, clampedPage * itemsPerPage)
+
   return (
     <>
       <style>{`
@@ -27,11 +32,13 @@ const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
         .pet-profiles-search:focus { border-color: var(--gold); }
         .pet-profiles-view-btn { padding: 0.5rem 1rem; background: var(--teal); color: #fff; border: none; border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: background 0.2s, transform 0.15s; }
         .pet-profiles-view-btn:hover { background: var(--teal-light); transform: translateY(-1px); }
-        .pet-profiles-avatar-cell { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
-        .pet-profiles-avatar { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid #eaeaea; flex-shrink: 0; }
-        .pet-profiles-avatar img { width: 100%; height: 100%; object-fit: cover; }
-        .pet-profiles-table .dashboard-table__head th { text-align: center; }
-        .pet-profiles-table .dashboard-table__body td { text-align: center; }
+        .pet-profiles-table .dashboard-table__head th { text-align: left; }
+        .pet-profiles-table .dashboard-table__body td { text-align: left; }
+        .pet-profiles-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+        .pet-profiles-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; transition: all 0.2s ease; }
+        .pet-profiles-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
+        .pet-profiles-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .pet-profiles-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
       `}</style>
 
       <DashboardCard title="Pet Profiles">
@@ -39,31 +46,20 @@ const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
           <input
             className="pet-profiles-search"
             type="text"
-            placeholder="Search ID, pet, breed, or owner..."
+            placeholder="Search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
         </div>
 
         <div className="pet-profiles-table">
           <DashboardTable
-            columns={['Pet ID', 'Pet', 'Breed', 'Type', 'Owner', 'Contact', 'Actions']}
-            data={filteredPets}
+            columns={['Pet ID', 'Pet Name', 'Breed', 'Type', 'Owner', 'Contact No.', 'Actions']}
+            data={paginatedPets}
             renderRow={(pet) => (
               <>
-                <td><strong>{pet.id}</strong></td>
-                <td>
-                  <div className="pet-profiles-avatar-cell">
-                    <div className="pet-profiles-avatar" style={pet.image ? { background: '#ffffff' } : getPetTypeStyle(pet.type)}>
-                      {pet.image ? (
-                        <img src={pet.image} alt={pet.name} />
-                      ) : (
-                        <PetIcon type={pet.type} breed={pet.breed} size={18} />
-                      )}
-                    </div>
-                    <span>{pet.name}</span>
-                  </div>
-                </td>
+                <td>{pet.id}</td>
+                <td>{pet.name}</td>
                 <td>{pet.breed}</td>
                 <td>{pet.type}</td>
                 <td>{pet.ownerName}</td>
@@ -77,6 +73,29 @@ const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
             )}
           />
         </div>
+        {totalPages > 1 && (
+          <div className="pet-profiles-pagination" aria-label="Pet profiles pages">
+            <button
+              className="pet-profiles-pagination__btn"
+              type="button"
+              disabled={clampedPage === 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              aria-label="Previous page"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+            </button>
+            <span className="pet-profiles-pagination__label">{clampedPage} of {totalPages}</span>
+            <button
+              className="pet-profiles-pagination__btn"
+              type="button"
+              disabled={clampedPage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Next page"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+            </button>
+          </div>
+        )}
       </DashboardCard>
     </>
   )

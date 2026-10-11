@@ -8,7 +8,6 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
       <style>{`
         .live-tracking {
           padding: 2rem;
-          border-bottom: 1px solid #e0e0e0;
         }
 
         .live-tracking__title {
@@ -26,6 +25,7 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
           justify-content: space-between;
           gap: 1rem;
           flex-wrap: wrap;
+          max-width: 640px;
         }
 
         .live-tracking__status {
@@ -62,7 +62,7 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
           display: inline-flex;
           align-items: center;
           gap: 0.5rem;
-          background: #1a1a1a;
+          background: var(--teal);
           color: var(--white);
           border: none;
           border-radius: 999px;
@@ -75,9 +75,9 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
         }
 
         .live-tracking__button:hover {
-          background: #333;
+          background: var(--teal-light);
           transform: translateY(-2px);
-          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+          box-shadow: 0 8px 20px rgba(11, 60, 63, 0.25);
         }
 
         @media (max-width: 768px) {
