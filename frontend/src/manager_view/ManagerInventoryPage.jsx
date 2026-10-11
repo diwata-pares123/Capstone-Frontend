@@ -335,8 +335,8 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         .inventory-action-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--teal); color: var(--white); font-size: 1rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s; margin-right: 0.4rem; }
         .inventory-action-btn:last-child { margin-right: 0; }
         .inventory-action-btn:hover { background: var(--teal-light); }
-        .inventory-action-btn--danger { background: #dc2626; }
-        .inventory-action-btn--danger:hover { background: #b91c1c; }
+        .inventory-action-btn--danger { background: #c62828; }
+        .inventory-action-btn--danger:hover { background: #a91d2a; }
         .inventory-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: pinFadeIn 0.2s ease; }
         .inventory-modal { background: var(--white); border-radius: var(--radius-md); width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); animation: pinSlideUp 0.25s ease; }
         .inventory-modal__header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }

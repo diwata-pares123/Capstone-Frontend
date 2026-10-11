@@ -61,11 +61,11 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
           color: var(--teal-dark, #061d1e);
         }
         .confirm-modal__btn--danger {
-          background: #dc2626;
+          background: #c62828;
           color: #ffffff;
         }
         .confirm-modal__btn--danger:hover {
-          background: #b91c1c;
+          background: #a91d2a;
           opacity: 1;
         }
         .confirm-modal__btn--success {

@@ -2,7 +2,11 @@ import { useState, useEffect, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
 import { createAccount, listAccounts, deactivateAccount, reactivateAccount } from '../services/accountsService.js'
+
+const titleCase = (str) =>
+  str ? str.replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()) : str
 
 // Same flat list/shape as the old MANAGEABLE_ROLES, now backed by the real
 // numeric role_id (+ specialization for the two attendant/groomer options)
@@ -28,6 +32,8 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [confirm, setConfirm] = useState(null)
   const [pageError, setPageError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   const [form, setForm] = useState({
     name: '',
@@ -36,6 +42,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
     confirmPassword: '',
     role: ROLE_OPTIONS[0].value,
   })
+  const [fieldErrors, setFieldErrors] = useState({})
   const [formError, setFormError] = useState('')
 
   const refetchAccounts = () => {
@@ -55,15 +62,27 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
     return accounts.filter((acc) => acc.role_id !== 1 && (acc.name.toLowerCase().includes(term) || acc.email.toLowerCase().includes(term) || formatRole(acc).toLowerCase().includes(term)))
   }, [accounts, search])
 
+  // They'll only ever have the one manager — once an active account with
+  // role_id 5 exists, drop "Manager" from the role list so a second one
+  // can't be created by accident.
+  const hasActiveManager = accounts.some((acc) => acc.role_id === 5 && acc.is_active)
+  const availableRoleOptions = useMemo(
+    () => ROLE_OPTIONS.filter((r) => r.value !== 'manager' || !hasActiveManager),
+    [hasActiveManager]
+  )
+
   const resetForm = () => {
     setForm({
       name: '',
       email: '',
       password: '',
       confirmPassword: '',
-      role: ROLE_OPTIONS[0].value,
+      role: availableRoleOptions[0]?.value || ROLE_OPTIONS[0].value,
     })
+    setFieldErrors({})
     setFormError('')
+    setShowPassword(false)
+    setShowConfirmPassword(false)
   }
 
   const handleOpenAdd = () => {
@@ -79,21 +98,41 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
     e.preventDefault()
     const roleOption = ROLE_OPTIONS.find((r) => r.value === form.role)
     const trimmed = {
-      name: form.name.trim(),
+      name: titleCase(form.name.trim()),
       email: form.email.trim().toLowerCase(),
       password: form.password,
       role_id: roleOption.role_id,
       specialization: roleOption.specialization,
     }
 
-    if (!trimmed.name || !trimmed.email || !trimmed.password) {
-      setFormError('Please fill in all fields.')
+    const errors = {}
+    if (!trimmed.name) errors.name = 'Please enter a full name.'
+    if (!trimmed.email) {
+      errors.email = 'Please enter an email.'
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed.email)) {
+      errors.email = 'Please enter a valid email.'
+    }
+    if (!trimmed.password) {
+      errors.password = 'Please create a password.'
+    } else if (trimmed.password.length < 6) {
+      errors.password = 'Password must be at least 6 characters.'
+    } else if (trimmed.password.length > 20) {
+      errors.password = 'Password must be 20 characters or less.'
+    } else if (!/\d/.test(trimmed.password)) {
+      errors.password = 'Password must contain at least one number.'
+    }
+    if (!form.confirmPassword) {
+      errors.confirmPassword = 'Please confirm the password.'
+    } else if (trimmed.password !== form.confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match.'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
       return
     }
-    if (trimmed.password !== form.confirmPassword) {
-      setFormError('Passwords do not match.')
-      return
-    }
+    setFieldErrors({})
+
     if (accounts.some((acc) => acc.email.toLowerCase() === trimmed.email)) {
       setFormError('An account with this email already exists.')
       return
@@ -179,8 +218,8 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
         .accounts-delete-btn:hover { opacity: 0.92; transform: translateY(-1px); }
         .accounts-delete-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
         .accounts-delete-btn--reactivate { background: var(--teal); }
-        .accounts-table .dashboard-table__head th { text-align: center; }
-        .accounts-table .dashboard-table__body td { text-align: center; }
+        .accounts-table .dashboard-table__head th { text-align: left; }
+        .accounts-table .dashboard-table__body td { text-align: left; }
         .accounts-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: accountFadeIn 0.2s ease; }
         .accounts-modal { background: var(--white); border-radius: var(--radius-md); width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); animation: accountSlideUp 0.25s ease; }
         .accounts-modal__header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
@@ -190,15 +229,23 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
         .accounts-modal__body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
         .accounts-field { display: flex; flex-direction: column; gap: 0.35rem; }
         .accounts-field label { font-size: 0.85rem; font-weight: 600; color: var(--teal); }
-        .accounts-field input, .accounts-field select { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.95rem; color: var(--text); font-family: inherit; outline: none; }
+        .accounts-required { color: #e53e3e; margin-left: 0.15rem; }
+        .accounts-field input, .accounts-field select { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.95rem; color: var(--text); font-family: inherit; outline: none; width: 100%; box-sizing: border-box; }
         .accounts-field input:focus, .accounts-field select:focus { border-color: var(--gold); }
+        .accounts-field.has-error input, .accounts-field.has-error .custom-select__trigger { border-color: #e53e3e; background: #fff5f5; }
         .accounts-field__row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .accounts-password-wrap { position: relative; display: flex; align-items: center; }
+        .accounts-password-wrap input { padding-right: 2.75rem; }
+        .accounts-password-eye { position: absolute; right: 0.75rem; background: none; border: none; color: #999; cursor: pointer; display: flex; align-items: center; padding: 0; }
+        .accounts-password-eye:hover { color: var(--teal); }
         .accounts-modal__actions { display: flex; gap: 0.75rem; justify-content: flex-end; padding-top: 0.5rem; }
         .accounts-modal__btn { padding: 0.75rem 1.5rem; border-radius: 999px; font-size: 0.95rem; font-weight: 700; cursor: pointer; border: none; font-family: inherit; transition: opacity 0.2s, transform 0.15s; }
         .accounts-modal__btn:hover { opacity: 0.92; transform: translateY(-1px); }
         .accounts-modal__btn--primary { background: var(--gold); color: var(--teal-dark); }
         .accounts-modal__btn--secondary { background: transparent; border: 1.5px solid var(--teal); color: var(--teal); }
         .accounts-form-error { color: #c62828; font-size: 0.85rem; }
+        .pet-form-field-error { display: inline-flex; align-items: center; gap: 0.35rem; color: #e53e3e; font-size: 0.8rem; font-weight: 600; margin-top: 0.3rem; }
+        .pet-form-field-error-icon { width: 14px; height: 14px; flex-shrink: 0; }
         @keyframes accountFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes accountSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         @media (max-width: 768px) {
@@ -212,7 +259,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
           <input
             className="accounts-search"
             type="text"
-            placeholder="Search account..."
+            placeholder="Search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -224,7 +271,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
 
         <div className="accounts-table">
           <DashboardTable
-            columns={['Name', 'Email', 'Role', 'Actions']}
+            columns={['Full Name', 'Email', 'Role', 'Actions']}
             data={filteredAccounts}
             renderRow={(acc) => (
               <>
@@ -259,64 +306,98 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
               </button>
             </div>
             <form onSubmit={handleSubmitAdd} className="accounts-modal__body">
-              <div className="accounts-field">
-                <label htmlFor="acc-name">Full Name</label>
+              <div className={`accounts-field ${fieldErrors.name ? 'has-error' : ''}`}>
+                <label htmlFor="acc-name">Full Name<span className="accounts-required">*</span></label>
                 <input
                   id="acc-name"
                   type="text"
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, name: e.target.value }); setFieldErrors({ ...fieldErrors, name: '' }) }}
                   placeholder="e.g. Jane Doe"
-                  required
                 />
+                <FieldError message={fieldErrors.name} />
               </div>
-              <div className="accounts-field">
-                <label htmlFor="acc-email">Email</label>
+              <div className={`accounts-field ${fieldErrors.email ? 'has-error' : ''}`}>
+                <label htmlFor="acc-email">Email<span className="accounts-required">*</span></label>
                 <input
                   id="acc-email"
                   type="email"
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, email: e.target.value }); setFieldErrors({ ...fieldErrors, email: '' }) }}
                   placeholder="e.g. staff@gmail.com"
-                  required
                 />
+                <FieldError message={fieldErrors.email} />
               </div>
               <div className="accounts-field__row">
-                <div className="accounts-field">
-                  <label htmlFor="acc-password">Password</label>
-                  <input
-                    id="acc-password"
-                    type="password"
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    placeholder="••••••"
-                    required
-                  />
+                <div className={`accounts-field ${fieldErrors.password ? 'has-error' : ''}`}>
+                  <label htmlFor="acc-password">Password<span className="accounts-required">*</span></label>
+                  <div className="accounts-password-wrap">
+                    <input
+                      id="acc-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.password}
+                      onChange={(e) => { setForm({ ...form, password: e.target.value }); setFieldErrors({ ...fieldErrors, password: '' }) }}
+                      placeholder="At least 6 characters"
+                    />
+                    <button type="button" className="accounts-password-eye" onClick={() => setShowPassword((v) => !v)} aria-label="Toggle password visibility">
+                      {showPassword ? (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      ) : (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                          <line x1="2" x2="22" y1="2" y2="22" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                  <FieldError message={fieldErrors.password} />
                 </div>
-                <div className="accounts-field">
-                  <label htmlFor="acc-confirm">Confirm Password</label>
-                  <input
-                    id="acc-confirm"
-                    type="password"
-                    value={form.confirmPassword}
-                    onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                    placeholder="••••••"
-                    required
-                  />
+                <div className={`accounts-field ${fieldErrors.confirmPassword ? 'has-error' : ''}`}>
+                  <label htmlFor="acc-confirm">Confirm Password<span className="accounts-required">*</span></label>
+                  <div className="accounts-password-wrap">
+                    <input
+                      id="acc-confirm"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      value={form.confirmPassword}
+                      onChange={(e) => { setForm({ ...form, confirmPassword: e.target.value }); setFieldErrors({ ...fieldErrors, confirmPassword: '' }) }}
+                      placeholder="Re-enter password"
+                    />
+                    <button type="button" className="accounts-password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label="Toggle password visibility">
+                      {showConfirmPassword ? (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      ) : (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                          <line x1="2" x2="22" y1="2" y2="22" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                  <FieldError message={fieldErrors.confirmPassword} />
                 </div>
               </div>
               <div className="accounts-field">
-                <label htmlFor="acc-role">Role</label>
-                <select
-                  id="acc-role"
-                  value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  required
-                >
-                  {ROLE_OPTIONS.map((r) => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
-                </select>
+                <label htmlFor="acc-role">Role<span className="accounts-required">*</span></label>
+                <CustomSelect
+                  value={availableRoleOptions.find((r) => r.value === form.role)?.label || ''}
+                  options={availableRoleOptions.map((r) => r.label)}
+                  onChange={(label) => {
+                    const match = availableRoleOptions.find((r) => r.label === label)
+                    if (match) setForm({ ...form, role: match.value })
+                  }}
+                  placeholder="Select a role"
+                  hidePlaceholderOption
+                />
               </div>
               {formError && <div className="accounts-form-error">{formError}</div>}
               <div className="accounts-modal__actions">
