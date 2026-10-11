@@ -40,11 +40,6 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isSavingPassword, setIsSavingPassword] = useState(false)
 
-  const [notifications, setNotifications] = useState({
-    bookingReminders: true,
-    emailUpdates: true,
-  })
-
   const handleUserInfoChange = (e) => {
     const { name, value } = e.target
     if (name === 'phone') {
@@ -135,7 +130,6 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
   const tabs = [
     { key: 'userInfo', label: 'User Information' },
     ...(showBusinessTab ? [{ key: 'business', label: 'Business' }] : []),
-    { key: 'notifications', label: 'Notifications' },
     { key: 'password', label: 'Change Password' },
   ]
 
@@ -174,14 +168,6 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
         .inline-settings__btn--gold { background: var(--gold, #c9a96e); color: var(--teal-dark, #061d1e); }
         .inline-settings__btn--gold:hover { background: var(--gold-light, #d4b87e); }
         .inline-settings__status-badge { display: inline-flex; align-items: center; justify-self: start; width: fit-content; padding: 0.3rem 0.9rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: #e6f6e8; color: #2e7d32; }
-        .inline-settings__toggle { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid var(--border, rgba(0,0,0,0.06)); }
-        .inline-settings__toggle:last-child { border-bottom: none; }
-        .inline-settings__toggle-label { font-weight: 600; color: var(--text, #333333); font-size: 0.95rem; }
-        .inline-settings__toggle-desc { font-size: 0.85rem; color: var(--text-light, #666666); }
-        .inline-settings__switch { width: 44px; height: 24px; background: #ddd; border-radius: 999px; position: relative; cursor: pointer; transition: background 0.3s; flex-shrink: 0; }
-        .inline-settings__switch--on { background: var(--teal, #0b3c3f); }
-        .inline-settings__switch-thumb { width: 20px; height: 20px; background: var(--white, #ffffff); border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: transform 0.3s; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        .inline-settings__switch--on .inline-settings__switch-thumb { transform: translateX(20px); }
         .inline-settings__placeholder { color: var(--text-light, #666666); line-height: 1.6; margin: 0; }
 
         @media (max-width: 768px) {
@@ -410,36 +396,6 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
             </>
           )}
 
-          {activeTab === 'notifications' && (
-            <>
-              <h2 className="inline-settings__title" style={{ marginBottom: '1.5rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border, rgba(0,0,0,0.06))' }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                </svg>
-                Notifications
-              </h2>
-              {Object.entries({
-                bookingReminders: { label: 'Booking reminders', desc: 'Get notified before appointments.' },
-                emailUpdates: { label: 'Email updates', desc: 'Get email updates on your assigned tasks.' },
-              }).map(([key, { label, desc }]) => (
-                <div key={key} className="inline-settings__toggle">
-                  <div>
-                    <div className="inline-settings__toggle-label">{label}</div>
-                    <div className="inline-settings__toggle-desc">{desc}</div>
-                  </div>
-                  <div
-                    className={`inline-settings__switch ${notifications[key] ? 'inline-settings__switch--on' : ''}`}
-                    onClick={() => setNotifications((n) => ({ ...n, [key]: !n[key] }))}
-                    role="switch"
-                    aria-checked={!!notifications[key]}
-                  >
-                    <div className="inline-settings__switch-thumb" />
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
         </main>
       </div>
       <Toast toast={toast} onClose={() => setToast(null)} />

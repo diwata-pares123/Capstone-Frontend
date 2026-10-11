@@ -415,6 +415,13 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); }
         .fc-input { width: 100%; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font: inherit; font-size: .85rem; color: var(--text); background: var(--white); outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
         .fc-input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
+        .fc-input[type="date"]::-webkit-calendar-picker-indicator {
+          cursor: pointer;
+          border-radius: 6px;
+          padding: 2px;
+          filter: invert(20%) sepia(28%) saturate(1000%) hue-rotate(140deg) brightness(90%);
+        }
+        .fc-input[type="date"]::-webkit-calendar-picker-indicator:hover { background: rgba(11,60,63,0.08); }
         .fc-textarea { min-height: 70px; resize: vertical; }
         .fc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
         .fc-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }

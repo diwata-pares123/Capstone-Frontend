@@ -129,7 +129,7 @@ const PieChart = ({ segments }) => {
   )
 }
 
-const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout, inventory, onAddInventoryItem, onUpdateInventoryItem, onUpdateProfile }) => {
+const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onUpdateInventoryItem, onUpdateProfile }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [search, setSearch] = useState('')
   const [appointmentPage, setAppointmentPage] = useState(1)
@@ -879,7 +879,7 @@ const FrontdeskView = ({ token, userName, userEmail, userCountry, role, onLogout
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 
-      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
+      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
 
       {belongingsFor && (() => {
         const booking = schedule.find((b) => b.id === belongingsFor.id)

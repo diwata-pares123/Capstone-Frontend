@@ -335,23 +335,24 @@ const ManagerPromotionsPage = ({ token }) => {
           font-weight: 600;
         }
         .promo-form__dropzone-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .promo-form__dropzone-remove {
-          position: absolute;
-          top: 0.5rem;
-          right: 0.5rem;
-          width: 26px;
-          height: 26px;
-          border-radius: 50%;
-          background: rgba(0,0,0,0.55);
-          color: var(--white);
-          border: none;
-          cursor: pointer;
+        .promo-form__dropzone-actions {
           display: flex;
           align-items: center;
-          justify-content: center;
-          transition: background 0.2s;
+          justify-content: space-between;
+          margin-top: 0.6rem;
         }
-        .promo-form__dropzone-remove:hover { background: #c62828; }
+        .promo-form__dropzone-link {
+          background: none;
+          border: none;
+          padding: 0;
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: var(--teal);
+          cursor: pointer;
+          font-family: inherit;
+        }
+        .promo-form__dropzone-link:hover { text-decoration: underline; }
+        .promo-form__dropzone-link--remove { color: #c62828; margin-left: auto; }
         .promo-form__services { display: flex; flex-wrap: wrap; gap: 0.5rem; }
         .promo-form__service {
           display: flex;
@@ -597,20 +598,7 @@ const ManagerPromotionsPage = ({ token }) => {
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click() }}
                 >
                   {formData.image ? (
-                    <>
-                      <img className="promo-form__dropzone-img" src={formData.image} alt="Preview" />
-                      <button
-                        type="button"
-                        className="promo-form__dropzone-remove"
-                        onClick={(e) => { e.stopPropagation(); handleRemoveImage() }}
-                        aria-label="Remove image"
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <line x1="18" y1="6" x2="6" y2="18" />
-                          <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                      </button>
-                    </>
+                    <img className="promo-form__dropzone-img" src={formData.image} alt="Preview" />
                   ) : (
                     <div className="promo-form__dropzone-empty">
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -622,6 +610,16 @@ const ManagerPromotionsPage = ({ token }) => {
                     </div>
                   )}
                 </div>
+                {formData.image && (
+                  <div className="promo-form__dropzone-actions">
+                    <button type="button" className="promo-form__dropzone-link" onClick={() => fileInputRef.current?.click()}>
+                      Change Picture
+                    </button>
+                    <button type="button" className="promo-form__dropzone-link promo-form__dropzone-link--remove" onClick={handleRemoveImage}>
+                      Remove
+                    </button>
+                  </div>
+                )}
                 {modalError && <p style={{ color: '#c62828', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>{modalError}</p>}
               </div>
               <div className="promo-form__field">

@@ -107,7 +107,7 @@ const MANAGER_TAB_ICONS = {
   ),
 }
 
-const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onDeleteInventoryItem, onUpdateProfile }) => {
+const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onDeleteInventoryItem, onUpdateProfile }) => {
   const [activeAlerts] = useState(alerts)
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [pets, setPets] = useState(demoPets)
@@ -572,7 +572,7 @@ const ManagerView = ({ token, userName, userEmail, userCountry, role, onLogout, 
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear token={token} />}
 
-      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
+      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
     </SidebarLayout>
   )
 }

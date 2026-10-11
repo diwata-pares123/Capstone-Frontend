@@ -90,6 +90,13 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
         .pet-profile-filter label { font-size: 0.75rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: 0.5px; }
         .pet-profile-filter input, .pet-profile-filter select { padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: inherit; font-size: 0.9rem; color: var(--text); outline: none; background: var(--white); }
         .pet-profile-filter input:focus, .pet-profile-filter select:focus { border-color: var(--gold); }
+        .pet-profile-filter input[type="date"]::-webkit-calendar-picker-indicator {
+          cursor: pointer;
+          border-radius: 6px;
+          padding: 2px;
+          filter: invert(20%) sepia(28%) saturate(1000%) hue-rotate(140deg) brightness(90%);
+        }
+        .pet-profile-filter input[type="date"]::-webkit-calendar-picker-indicator:hover { background: rgba(11,60,63,0.08); }
         .pet-profile-clear-btn { padding: 0.55rem 1rem; background: transparent; border: 1.5px solid var(--teal); color: var(--teal); border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.2s; }
         .pet-profile-clear-btn:hover { background: var(--teal); color: #fff; }
         .pet-profile-transactions { display: flex; flex-direction: column; gap: 1.25rem; position: relative; padding-left: 1rem; }
