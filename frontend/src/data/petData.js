@@ -21,6 +21,8 @@ export const demoPets = [
     contactNo: '09171234567',
     image: '',
     qrCode: '',
+    locationStatus: 'Checked in - Boarding, Kennel 4',
+    lastUpdated: '10 mins ago',
   },
   {
     id: 'PET-0002',
@@ -44,6 +46,8 @@ export const demoPets = [
     contactNo: '09171234567',
     image: '',
     qrCode: '',
+    locationStatus: 'Playing in the outdoor yard',
+    lastUpdated: '25 mins ago',
   },
   {
     id: 'PET-0003',
@@ -67,6 +71,8 @@ export const demoPets = [
     contactNo: '0919 345 6789',
     image: '',
     qrCode: '',
+    locationStatus: 'Resting in the grooming lounge',
+    lastUpdated: '1 hour ago',
   },
   {
     id: 'PET-0004',
@@ -90,6 +96,8 @@ export const demoPets = [
     contactNo: '0920 456 7890',
     image: '',
     qrCode: '',
+    locationStatus: 'In grooming session',
+    lastUpdated: '15 mins ago',
   },
   {
     id: 'PET-0005',
@@ -113,6 +121,8 @@ export const demoPets = [
     contactNo: '0921 567 8901',
     image: '',
     qrCode: '',
+    locationStatus: 'Checked in - Boarding, Kennel 7',
+    lastUpdated: '2 hours ago',
   },
   {
     id: 'PET-0006',
@@ -136,6 +146,8 @@ export const demoPets = [
     contactNo: '0922 678 9012',
     image: '',
     qrCode: '',
+    locationStatus: 'Resting in the daycare lounge',
+    lastUpdated: '40 mins ago',
   },
   {
     id: 'PET-0007',
@@ -159,6 +171,8 @@ export const demoPets = [
     contactNo: '0923 789 0123',
     image: '',
     qrCode: '',
+    locationStatus: 'Group playtime in the yard',
+    lastUpdated: '5 mins ago',
   },
   {
     id: 'PET-0008',
@@ -182,6 +196,8 @@ export const demoPets = [
     contactNo: '0924 890 1234',
     image: '',
     qrCode: '',
+    locationStatus: 'Walking with attendant',
+    lastUpdated: '20 mins ago',
   },
   {
     id: 'PET-0009',
@@ -205,6 +221,8 @@ export const demoPets = [
     contactNo: '0925 901 2345',
     image: '',
     qrCode: '',
+    locationStatus: 'Observing from the cat perch',
+    lastUpdated: '50 mins ago',
   },
   {
     id: 'PET-0010',
@@ -228,6 +246,8 @@ export const demoPets = [
     contactNo: '0926 012 3456',
     image: '',
     qrCode: '',
+    locationStatus: 'Training session in progress',
+    lastUpdated: '8 mins ago',
   },
   {
     id: 'PET-0011',
@@ -251,6 +271,8 @@ export const demoPets = [
     contactNo: '0927 123 4567',
     image: '',
     qrCode: '',
+    locationStatus: 'Napping in the boarding suite',
+    lastUpdated: '1 hour ago',
   },
   {
     id: 'PET-0012',
@@ -274,6 +296,8 @@ export const demoPets = [
     contactNo: '0928 234 5678',
     image: '',
     qrCode: '',
+    locationStatus: 'Checked in - Grooming visit',
+    lastUpdated: '12 mins ago',
   },
 ]
 
