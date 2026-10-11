@@ -34,6 +34,11 @@ export const REAL_ITEM_ID_BY_LOCAL_ID = {
   16: '0e309a3a-1818-46fb-aa61-9feb0711c3c4',
 }
 
+// Reverse of REAL_ITEM_ID_BY_LOCAL_ID (real item_id -> this catalog's local id).
+export const LOCAL_ID_BY_REAL_ITEM_ID = Object.fromEntries(
+  Object.entries(REAL_ITEM_ID_BY_LOCAL_ID).map(([localId, itemId]) => [itemId, Number(localId)])
+)
+
 export const products = [
   { id: 1, name: "Pawvide Rabbit Pet Food 500g", price: 360.00, originalPrice: 390.00, rating: 5, images: ['/pawvide-rabbit-500g-tub.jpg', '/pawvide-rabbit-500g-bowl.jpg', '/pawvide-rabbit-500g-tub-angled.jpg', '/pawvide-rabbit-benefits.jpg'], badge: 'Sale', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for reducing allergy symptoms and upset stomachs.\n\nRecommended for pawbabies with gastrointestinal issues, high allergen sensitivity, or weight management needs." },
   { id: 2, name: "Pawvide Buffalo Pet Food 500g", price: 390.00, rating: 5, images: ['/pawvide-buffalo-500g-tub.jpg', '/pawvide-buffalo-500g-bowl.jpg', '/pawvide-buffalo-500g-tub-angled.jpg', '/pawvide-buffalo-benefits.jpg'], badge: 'New', category: 'Pawvide Fresh Pet Meals', description: "This human-grade, slow-cooked meal is prepared with care using all-natural ingredients meant to aid in digestion and provide your pet with the right micro- and macronutrients for healthier weight-loss.\n\nRecommended for pets that may be sensitive to beef and chicken." },

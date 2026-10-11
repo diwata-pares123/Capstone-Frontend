@@ -2,12 +2,12 @@ import { useState, useMemo } from 'react'
 import { Check, ClipboardList, Package, ShoppingCart, CreditCard } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import BackButton from '../components/BackButton.jsx'
-import { REAL_ITEM_ID_BY_LOCAL_ID } from '../data/shopData.js'
-import { addToCart, checkout } from '../services/shopService.js'
+import { REAL_ITEM_ID_BY_LOCAL_ID, LOCAL_ID_BY_REAL_ITEM_ID } from '../data/shopData.js'
+import { getCart, checkout } from '../services/shopService.js'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-const CheckoutPage = ({ token, cartItems = [], userName = '', userEmail = '', userPhone = '', deliveryMethod = 'pickup', onBack, onPlaceOrder, onContinueShopping, onViewOrders }) => {
+const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '', userEmail = '', userPhone = '', deliveryMethod = 'pickup', onBack, onPlaceOrder, onContinueShopping, onViewOrders }) => {
   const [paymentMethod, setPaymentMethod] = useState('cash')
   const [formData, setFormData] = useState({
     fullName: userName || '',
@@ -104,17 +104,27 @@ const CheckoutPage = ({ token, cartItems = [], userName = '', userEmail = '', us
 
     if (token && shopLines.length > 0) {
       try {
-        for (const line of shopLines) {
-          const response = await addToCart({
-            token,
-            item_id: REAL_ITEM_ID_BY_LOCAL_ID[line.id],
-            quantity: line.quantity,
+        // The real cart is now synced live as items are added/removed (not
+        // replayed here anymore) -- checkout only needs to say WHICH of the
+        // real cart lines this particular checkout covers, so unselected
+        // items correctly stay in the cart instead of being sold too
+        // (backend GAP FIX: checkout now supports a partial cart_item_ids
+        // list). Refresh the id map once first to cover the rare case where
+        // an earlier add's background sync hadn't resolved yet.
+        const cartRes = await getCart({ token })
+        if (cartRes?.success && Array.isArray(cartRes.data) && cartLineIdByLocalId) {
+          cartRes.data.forEach((line) => {
+            const localId = LOCAL_ID_BY_REAL_ITEM_ID[line.item_id]
+            if (localId != null) cartLineIdByLocalId.current[localId] = line.cart_item_id
           })
-          if (!response?.success) {
-            throw new Error(response?.message || `Could not add ${line.name} to your order.`)
-          }
         }
-        const checkoutResponse = await checkout({ token, delivery_method: deliveryMethod })
+        const cartItemIds = shopLines
+          .map((line) => cartLineIdByLocalId?.current?.[line.id])
+          .filter(Boolean)
+        if (cartItemIds.length !== shopLines.length) {
+          throw new Error('Some items in your cart could not be confirmed with the server. Please go back to your cart and try again.')
+        }
+        const checkoutResponse = await checkout({ token, delivery_method: deliveryMethod, cart_item_ids: cartItemIds })
         if (!checkoutResponse?.success) {
           throw new Error(checkoutResponse?.message || 'Could not place your order. Please try again.')
         }

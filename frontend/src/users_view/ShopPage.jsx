@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { shopInfo, categoryInfo, products } from '../data/shopData.js'
+import { shopInfo, categoryInfo, products, LOCAL_ID_BY_REAL_ITEM_ID } from '../data/shopData.js'
+import { listShopProducts } from '../services/shopService.js'
 
 const categories = [
   'All',
@@ -45,6 +46,38 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
   const [photoIndexes, setPhotoIndexes] = useState({})
   const [detailProduct, setDetailProduct] = useState(null)
 
+  // Real price/stock overlay — the catalog itself (name/images/description/
+  // rating) stays the local demo data, but price and stock come from the
+  // live backend (GET /shop/products, public, no auth, cached 60s there).
+  // Real finding: checkout bills sale_price (not price) whenever is_sale is
+  // true, and is_sale is live/toggle-able server-side -- so originalPrice
+  // is overridden from the real data too (null when not on sale), instead
+  // of leaving the one hardcoded local "originalPrice" to go stale/wrong.
+  const [liveById, setLiveById] = useState({})
+  useEffect(() => {
+    let cancelled = false
+    listShopProducts({ page_size: 50 })
+      .then((res) => {
+        if (cancelled || !res?.success || !Array.isArray(res.data)) return
+        const next = {}
+        res.data.forEach((item) => {
+          const localId = LOCAL_ID_BY_REAL_ITEM_ID[item.item_id]
+          if (localId == null) return
+          next[localId] = item.is_sale && item.sale_price != null
+            ? { price: item.sale_price, originalPrice: item.price, stock_quantity: item.stock_quantity }
+            : { price: item.price, originalPrice: null, stock_quantity: item.stock_quantity }
+        })
+        setLiveById(next)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  const liveProducts = useMemo(() => {
+    if (Object.keys(liveById).length === 0) return products
+    return products.map((p) => (liveById[p.id] ? { ...p, price: liveById[p.id].price, originalPrice: liveById[p.id].originalPrice, stock_quantity: liveById[p.id].stock_quantity } : p))
+  }, [liveById])
+
   const getQuantity = (productId) => quantities[productId] || 1
 
   const adjustQuantity = (productId, delta) => {
@@ -74,7 +107,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
   }, [])
 
   const filteredProducts = useMemo(() => {
-    let result = [...products]
+    let result = [...liveProducts]
     if (activeCategory !== 'All') result = result.filter((p) => p.category === activeCategory)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
@@ -85,7 +118,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
     if (!isNaN(min)) result = result.filter((p) => p.price >= min)
     if (!isNaN(max)) result = result.filter((p) => p.price <= max)
     return result
-  }, [activeCategory, searchQuery, priceMin, priceMax])
+  }, [liveProducts, activeCategory, searchQuery, priceMin, priceMax])
 
   const activeFilters = []
   if (activeCategory !== 'All') activeFilters.push({ type: 'category', label: activeCategory })
@@ -113,13 +146,13 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
 
   const productsToDisplay = useMemo(() => {
     if (!showWishlist) return filteredProducts
-    let result = products.filter((p) => wishlist.has(p.id))
+    let result = liveProducts.filter((p) => wishlist.has(p.id))
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       result = result.filter((p) => p.name.toLowerCase().includes(q))
     }
     return result
-  }, [filteredProducts, showWishlist, wishlist, products, searchQuery])
+  }, [filteredProducts, showWishlist, wishlist, liveProducts, searchQuery])
 
   const revealRefs = useRef([])
   useEffect(() => {

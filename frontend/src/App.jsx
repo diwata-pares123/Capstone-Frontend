@@ -32,7 +32,7 @@ import Navbar from './users_view/Navbar.jsx'
 import AuthGuard from './users_view/AuthGuard.jsx'
 import PawBotWidget from './components/PawBotWidget.jsx'
 import { defaultInventory, INVENTORY_DATA_VERSION } from './data/inventoryData.js'
-import { products as allProducts } from './data/shopData.js'
+import { products as allProducts, REAL_ITEM_ID_BY_LOCAL_ID, LOCAL_ID_BY_REAL_ITEM_ID } from './data/shopData.js'
 
 import { bookings as initialBookings } from './data/dashboardData.js'
 import { demoAccounts } from './utils/accounts.js'
@@ -42,6 +42,7 @@ import { supabase } from './services/supabaseClient.js'
 import { googleSync } from './services/authService.js'
 import { listMyPets } from './services/qrTrackingService.js'
 import { cancelBooking, getMyBookings } from './services/bookingService.js'
+import { getMyOrders, getCart, addToCart as addToCartApi, updateCartItem as updateCartItemApi, removeCartItem as removeCartItemApi } from './services/shopService.js'
 
 // Real booking/my-bookings returns the backend's lowercase service_type
 // enum (grooming/boarding/training/vet_consultations/daycare) — maps to
@@ -267,6 +268,35 @@ function App() {
       .catch(() => {})
   }, [token, isAuthenticated])
 
+  // Real shop orders for the Pet Owner's own "My Orders" page -- same
+  // apiX || localX fallback pattern as apiMyBookings above. The real
+  // backend has no payment-method concept for shop orders (checkout only
+  // takes delivery_method), so mapped orders simply have no paymentMethod;
+  // OrdersPage already falls back to showing the raw value (or blank).
+  const [apiOrders, setApiOrders] = useState(null)
+  useEffect(() => {
+    if (!token || !isAuthenticated) return
+    getMyOrders({ token, page_size: 100 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setApiOrders(res.data.map((o) => ({
+            id: o.order_id,
+            placedAt: o.created_at,
+            items: (o.items || []).map((line) => ({
+              id: line.item_id,
+              name: line.product?.name || 'Item',
+              price: line.unit_price,
+              quantity: line.quantity,
+            })),
+            deliveryMethod: o.delivery_method,
+            total: o.total,
+            status: o.status,
+          })))
+        }
+      })
+      .catch(() => {})
+  }, [token, isAuthenticated])
+
   useEffect(() => {
     localStorage.setItem('currentView', view)
   }, [view])
@@ -420,10 +450,50 @@ function App() {
     return () => { cancelled = true }
   }, [token, userName])
 
+  // Real cart sync (Pet Owner only). Local `cartItems` stays the source of
+  // truth for the UI (unchanged, zero regression) -- this is a best-effort
+  // side channel that mirrors product lines (not services, which have no
+  // backend concept) to the real backend cart, keyed by the server's own
+  // cart_item_id. Safe now that checkout supports a partial cart_item_ids
+  // list (backend GAP FIX) -- before that, syncing every add/remove live
+  // would have risked checkout silently selling items the user left
+  // unselected, since checkout used to always operate on the whole cart.
+  const cartLineIdByLocalId = useRef({})
+
+  // Hydrate from the real cart on login/reload -- this is what makes the
+  // cart actually persist across a reload, which it never did before.
+  useEffect(() => {
+    if (!token || !isAuthenticated) return
+    getCart({ token }).then((res) => {
+      if (!res?.success || !Array.isArray(res.data)) return
+      const toAdd = []
+      res.data.forEach((line) => {
+        const localId = LOCAL_ID_BY_REAL_ITEM_ID[line.item_id]
+        if (localId == null) return
+        cartLineIdByLocalId.current[localId] = line.cart_item_id
+        toAdd.push({ localId, quantity: line.quantity, unitPrice: line.unit_price })
+      })
+      if (toAdd.length === 0) return
+      setCartItems((prev) => {
+        const next = [...prev]
+        toAdd.forEach(({ localId, quantity, unitPrice }) => {
+          if (next.some((i) => i.id === localId)) return
+          const product = allProducts.find((p) => p.id === localId)
+          if (!product) return
+          next.push({ ...product, price: unitPrice, quantity })
+        })
+        return next
+      })
+    }).catch(() => {})
+  }, [token, isAuthenticated])
+
   const addToCart = (productOrItem) => {
+    let localId, addedQty
     if (typeof productOrItem === 'number' || typeof productOrItem === 'string') {
       const product = allProducts.find(p => p.id === productOrItem)
       if (!product) return
+      localId = product.id
+      addedQty = 1
       setCartItems(prev => {
         const existing = prev.some(item => item.id === product.id)
         if (existing) {
@@ -435,6 +505,8 @@ function App() {
       })
     } else {
       const item = productOrItem
+      localId = item.id
+      addedQty = item.quantity || 1
       setCartItems(prev => {
         const existing = prev.some(i => i.id === item.id)
         if (existing) {
@@ -445,10 +517,32 @@ function App() {
         return [...prev, { ...item, quantity: item.quantity || 1 }]
       })
     }
+
+    const realItemId = REAL_ITEM_ID_BY_LOCAL_ID[localId]
+    if (token && realItemId) {
+      addToCartApi({ token, item_id: realItemId, quantity: addedQty })
+        .then((res) => {
+          if (!res?.success) return
+          // First-time add for this product -- discover its real
+          // cart_item_id so later remove/update-quantity calls can target it.
+          if (cartLineIdByLocalId.current[localId]) return
+          getCart({ token }).then((cartRes) => {
+            if (!cartRes?.success || !Array.isArray(cartRes.data)) return
+            const line = cartRes.data.find((l) => l.item_id === realItemId)
+            if (line) cartLineIdByLocalId.current[localId] = line.cart_item_id
+          }).catch(() => {})
+        })
+        .catch(() => {})
+    }
   }
 
   const removeFromCart = (productId) => {
     setCartItems(cartItems.filter(item => item.id !== productId))
+    const cartItemId = cartLineIdByLocalId.current[productId]
+    if (token && cartItemId) {
+      removeCartItemApi({ token, cart_item_id: cartItemId }).catch(() => {})
+      delete cartLineIdByLocalId.current[productId]
+    }
   }
 
   const updateCartQuantity = (productId, quantity) => {
@@ -456,6 +550,10 @@ function App() {
     setCartItems(prev => prev.map(item => (
       item.id === productId ? { ...item, quantity } : item
     )))
+    const cartItemId = cartLineIdByLocalId.current[productId]
+    if (token && cartItemId) {
+      updateCartItemApi({ token, cart_item_id: cartItemId, quantity }).catch(() => {})
+    }
   }
 
   const toggleWishlist = (productId) => {
@@ -1071,6 +1169,7 @@ function App() {
           <CheckoutPage
             token={token}
             cartItems={checkoutItems}
+            cartLineIdByLocalId={cartLineIdByLocalId}
             userName={userName}
             userEmail={userEmail}
             userPhone={userPhone}
@@ -1085,6 +1184,11 @@ function App() {
               }
               const orderedIds = new Set((order?.items || []).map((item) => item.id))
               setCartItems((prev) => prev.filter((item) => !orderedIds.has(item.id)))
+              // The real cart rows for these ids no longer exist server-side
+              // (checkout just deleted them) -- drop the stale mapping too,
+              // so re-adding the same product later discovers a fresh
+              // cart_item_id instead of targeting a deleted one.
+              orderedIds.forEach((id) => { delete cartLineIdByLocalId.current[id] })
               setCheckoutItems([])
               setOrders((prev) => [{ ...order, placedAt: new Date().toISOString(), status: 'Processing' }, ...prev])
             }}
@@ -1199,7 +1303,7 @@ function App() {
       {view === 'orders' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <OrdersPage
-            orders={isAuthenticated ? orders : []}
+            orders={isAuthenticated ? (apiOrders || orders) : []}
             onBack={() => setView('shop')}
           />
         </AuthGuard>

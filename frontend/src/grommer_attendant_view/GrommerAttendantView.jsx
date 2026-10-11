@@ -19,7 +19,7 @@ import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { listBookings } from '../services/bookingService.js'
-import { listAllPets } from '../services/qrTrackingService.js'
+import { listAllPets, lookupQrCode } from '../services/qrTrackingService.js'
 import { listCareTasks, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
 import { occursOn, taskFromApi, completionsToMap, careDoneEntry, toISO } from '../utils/facilityCareStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
@@ -1211,10 +1211,59 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
   const INVALID_PET_QR_MESSAGE = 'Invalid QR code. Please scan a valid pet tag.'
 
   /* ── QR scan handler ── */
-  const handleScanSuccess = (rawData) => {
+  const handleScanSuccess = async (rawData) => {
     setScanError('')
     setSuccessMessage('')
-    // Validate format: "Pet ID: PET-XXXXXXX | Name: PetName"
+
+    // Real pet QR codes (generated via tracking/generate) encode just the raw
+    // qr_string, not the legacy "Pet ID: ... | Name: ..." text below -- try
+    // the real backend lookup first so a genuine scan actually works.
+    if (token) {
+      try {
+        const res = await lookupQrCode({ token, qr_string: rawData })
+        if (res?.success && res.data) {
+          const p = res.data
+          const ownerMatch = (apiPetProfiles || []).find((profile) => profile.id === p.pet_id)
+          setScannedPet({
+            id: p.pet_id,
+            name: p.name,
+            breed: p.breed || '',
+            type: p.species || '',
+            color: getPetColor(p.name),
+            sex: p.sex || '',
+            weight: p.weight_kg != null ? `${p.weight_kg} kg` : '',
+            image: p.photo_url || '',
+            birthdate: p.birthdate || '',
+            age: p.age ?? '',
+            vaccinationRecords: p.vaccination_status || '',
+            dietaryRestrictions: p.dietary_restrictions || '',
+            allergies: p.allergies || '',
+            medications: p.medications || '',
+            disability: '',
+            temperament: p.temperament || '',
+            triggers: p.triggers || '',
+            socialPreference: p.social_preference || '',
+            compatibility: ownerMatch?.compatibility || '',
+            ownerName: ownerMatch?.owner?.replace('Pet Owner: ', '') || '',
+            contactNo: ownerMatch?.contactNo || '',
+          })
+          logAuditEvent({
+            role,
+            actor: userName,
+            module: 'Scanner',
+            action: 'Scanned pet QR code',
+            details: `Viewed pet profile — ${p.name || p.pet_id}`,
+          })
+          return
+        }
+      } catch {
+        // Not a real backend qr_string (or lookup failed) -- fall through to
+        // the legacy local-demo format below instead of failing outright.
+      }
+    }
+
+    // Legacy/demo fallback: locally-registered demo pets that never got a
+    // real backend-generated QR still encode "Pet ID: PET-XXXXXXX | Name: PetName".
     const petIdMatch = rawData.match(/Pet ID:\s*(PET-[A-Z0-9]+)/)
     if (!petIdMatch) {
       setScanError(INVALID_PET_QR_MESSAGE)

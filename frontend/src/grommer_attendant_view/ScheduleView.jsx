@@ -361,6 +361,39 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
     const latest = schedule.reduce((max, { booking }) => (booking.date > max ? booking.date : max), schedule[0].booking.date)
     return parseDate(latest)
   })
+  // Real finding: this initial guess above runs synchronously at mount,
+  // before the real booking fetch resolves -- so it's always computed
+  // against the local demo `bookings` fallback (schedule is apiBookings ||
+  // bookings, and apiBookings is still null then). Once the real bookings
+  // load, `schedule` updates via the useMemo above, but anchorDate never
+  // got re-evaluated against it -- the calendar stayed stuck on whatever
+  // week the stale demo data guessed, even though the chip counts (which
+  // read `schedule` directly) already reflected the real numbers. Re-run
+  // the same "today, else latest booking" guess once, the first time real
+  // bookings actually arrive, so the two stay in sync.
+  const [hasAutoAnchored, setHasAutoAnchored] = useState(false)
+  useEffect(() => {
+    if (!apiBookings || hasAutoAnchored) return
+    setHasAutoAnchored(true)
+    const now = new Date()
+    const thisWeek = startOfWeek(now)
+    const thisWeekEnd = addDays(thisWeek, 7)
+    const hasThisWeek = schedule.some(({ booking }) => {
+      const d = parseDate(booking.date)
+      return d >= thisWeek && d < thisWeekEnd
+    })
+    // Always re-anchor to the correct value, even when that value is `now`:
+    // the initial guess above may have already wandered off to a local-demo
+    // date (no real bookings existed yet to check against), so skipping the
+    // update here when hasThisWeek is true would leave it stuck there.
+    if (hasThisWeek || schedule.length === 0) {
+      setAnchorDate(now)
+      return
+    }
+    const latest = schedule.reduce((max, { booking }) => (booking.date > max ? booking.date : max), schedule[0].booking.date)
+    setAnchorDate(parseDate(latest))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiBookings])
 
   // Covers the full week around whatever's on screen, regardless of
   // day-vs-week view mode, so completions are always ready without needing
