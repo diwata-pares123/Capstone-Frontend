@@ -30,8 +30,12 @@ const CloseIcon = () => (
   </svg>
 )
 
-const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
-  if (!pet) return null
+const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBack }) => {
+  if (!basePet) return null
+
+  // liveStatus carries the same { locationStatus, lastUpdated } the pet
+  // profile's Live Tracking card displayed, so both pages tell one story.
+  const pet = liveStatus ? { ...basePet, ...liveStatus } : basePet
 
   // Mirrors the same check LiveTrackingSection uses for the "No tracking
   // activity yet" summary on the pet profile — without it, this page showed
@@ -80,29 +84,65 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
   const fmtFull = (d) => `${monthsFull[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
   const fmtSlash = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${d.getFullYear()}`
 
+  // "9:30 AM" -> minutes since midnight
+  const toMinutes = (time) => {
+    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(time || '')
+    if (!m) return 0
+    const h = (Number(m[1]) % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0)
+    return h * 60 + Number(m[2])
+  }
+  const fmtTime = (d) => {
+    const h = d.getHours()
+    return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+  }
+
+  // When the live status was posted, from strings like "10 mins ago",
+  // "1 hour ago" or "just now". Anything unparseable counts as "now".
+  const liveUpdatedAt = (() => {
+    const ago = /(\d+)\s*(min|hour|hr)/i.exec(pet.lastUpdated || '')
+    if (!ago) return today
+    const mins = Number(ago[1]) * (/^min/i.test(ago[2]) ? 1 : 60)
+    const d = new Date(today.getTime() - mins * 60000)
+    // Keep the live update on today's card even if it's from before midnight
+    return d.toDateString() === today.toDateString() ? d : new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0)
+  })()
+  const liveMinutes = liveUpdatedAt.getHours() * 60 + liveUpdatedAt.getMinutes()
+  const nowMinutes = today.getHours() * 60 + today.getMinutes()
+
+  // Day state comes from the calendar, not from how many demo activities
+  // happen to be ticked — so the stay always lines up with the actual date
+  // and today's card ends with the same status shown under Live Tracking.
   const applyRealDates = (stayData, startOffsetDays) => {
     const startDate = addDays(today, -startOffsetDays)
     const totalDays = stayData.days.length
-    const days = stayData.days.map((d, idx) => {
-      const date = addDays(startDate, idx)
-      const activities = stayData.dayDetails[d.day]?.activities || []
-      const completedCount = activities.filter((a) => a.completed).length
-      const totalCount = activities.length
-      let taskState
-      if (totalCount > 0 && completedCount === totalCount) taskState = 'past'
-      else if (completedCount > 0) taskState = 'today'
-      else taskState = 'upcoming'
-      return { ...d, date: fmtShort(date), state: taskState }
-    })
-    const currentDayIndex = days.findIndex((d) => d.state === 'today')
-    const currentDay = currentDayIndex >= 0 ? currentDayIndex + 1 : Math.min(startOffsetDays + 1, totalDays)
+    const todayIdx = Math.min(startOffsetDays, totalDays - 1)
+    const stateFor = (idx) => (idx < todayIdx ? 'past' : idx === todayIdx ? 'today' : 'upcoming')
+    const days = stayData.days.map((d, idx) => ({ ...d, date: fmtShort(addDays(startDate, idx)), state: stateFor(idx) }))
+    const currentDay = todayIdx + 1
     const dayDetails = {}
     Object.keys(stayData.dayDetails).forEach((key) => {
       const idx = Number(key) - 1
       const date = addDays(startDate, idx)
+      const state = stateFor(idx)
       const oldTitle = stayData.dayDetails[key].title
       const suffix = oldTitle.split('·')[1]?.trim() || `Day ${key} of ${totalDays}`
-      dayDetails[key] = { ...stayData.dayDetails[key], title: `${fmtFull(date)} · ${suffix}` }
+      let activities = stayData.dayDetails[key].activities.map((a) => ({
+        ...a,
+        completed: state === 'past' || (state === 'today' && toMinutes(a.time) <= nowMinutes),
+      }))
+      if (state === 'today' && hasTrackingActivity) {
+        const liveEntry = {
+          time: fmtTime(liveUpdatedAt),
+          title: pet.locationStatus,
+          note: `Live update · ${pet.lastUpdated || 'just now'}`,
+          completed: true,
+          live: true,
+        }
+        activities = [...activities, liveEntry].sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
+        // Nothing scheduled after the live update can already be done
+        activities = activities.map((a) => (a.live || toMinutes(a.time) <= liveMinutes ? a : { ...a, completed: false }))
+      }
+      dayDetails[key] = { ...stayData.dayDetails[key], title: `${fmtFull(date)} · ${suffix}`, activities }
     })
     const statusSuffix = stayData.currentDayText.split('—')[1]?.trim() || ''
     return {
@@ -286,7 +326,15 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
     .map((s, idx) => applyRealDates(s, stayOffsets[idx] ?? 0))
     .map((s) => (isCompleted ? markStayCompleted(s) : s))
 
-  const [selectedStayIndex, setSelectedStayIndex] = useState(0)
+  // Open on the stay that matches what Live Tracking says the pet is doing
+  const liveStayIndex = (() => {
+    const s = pet.locationStatus || ''
+    if (/groom/i.test(s)) return 2
+    if (/daycare/i.test(s)) return 1
+    return 0
+  })()
+
+  const [selectedStayIndex, setSelectedStayIndex] = useState(liveStayIndex)
   const stay = stays[selectedStayIndex]
   const [selectedDay, setSelectedDay] = useState(stay.currentDay)
 
@@ -757,6 +805,20 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
         .tracking-activity__title--completed { text-decoration: line-through; color: var(--text-light); }
         .tracking-activity__note { font-size: 0.85rem; color: var(--text-light); }
 
+        .tracking-activity__live {
+          display: inline-block;
+          margin-right: 0.5rem;
+          padding: 0.1rem 0.5rem;
+          border-radius: 999px;
+          background: var(--blue-light);
+          color: var(--blue);
+          font-size: 0.65rem;
+          font-weight: 800;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+          vertical-align: middle;
+        }
+
         .tracking-activity__media-btn {
           display: inline-flex;
           align-items: center;
@@ -907,7 +969,7 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
             <div className="tracking-hero-card__right">
               <div className="tracking-hero-card__id">ID: {pet.id}</div>
               <div className="tracking-hero-card__badge" style={hasTrackingActivity ? undefined : { background: '#eee', color: 'var(--text-muted)' }}>
-                {hasTrackingActivity ? stay.status : 'No tracking activity yet'}
+                {hasTrackingActivity ? `${pet.locationStatus} · updated ${pet.lastUpdated || 'just now'}` : 'No tracking activity yet'}
               </div>
             </div>
           </div>
@@ -996,10 +1058,12 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
                     <div className="tracking-activity__main">
                       <div className="tracking-activity__time">{activity.time}</div>
                       <div className="tracking-activity__text">
-                        <div className={`tracking-activity__title ${activity.completed ? 'tracking-activity__title--completed' : ''}`}>
+                        <div className={`tracking-activity__title ${activity.completed && !activity.live ? 'tracking-activity__title--completed' : ''}`}>
+                          {activity.live && <span className="tracking-activity__live">Live</span>}
                           {activity.title}
                         </div>
                         <div className="tracking-activity__note">{activity.note}</div>
+                        {activity.media && (
                         <button
                           className="tracking-activity__media-btn"
                           onClick={() => setSelectedMedia(activity)}
@@ -1007,6 +1071,7 @@ const PetTrackingPage = ({ token, pet, bookingStatus, onBack }) => {
                           {activity.mediaType === 'video' ? <VideoIcon /> : <PhotoIcon />}
                           <span>View {activity.mediaType === 'video' ? 'video' : 'photo'}</span>
                         </button>
+                        )}
                       </div>
                     </div>
                   </div>

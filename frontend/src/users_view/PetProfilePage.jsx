@@ -35,7 +35,11 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
     : pet
 
   const handleTrackClick = () => {
-    if (onTrackPet) onTrackPet(matched?.booking)
+    if (onTrackPet) {
+      onTrackPet(matched?.booking, hasActiveTracking
+        ? { locationStatus: trackingPet.locationStatus, lastUpdated: trackingPet.lastUpdated }
+        : null)
+    }
   }
 
   const handleDeleteClick = () => {

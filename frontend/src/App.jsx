@@ -156,6 +156,7 @@ function App() {
   const [selectedPet, setSelectedPet] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
   const [trackedBookingStatus, setTrackedBookingStatus] = useState(null)
+  const [trackedLiveStatus, setTrackedLiveStatus] = useState(null)
   const [aboutScrollTarget, setAboutScrollTarget] = useState(null)
   const [landingScrollTarget, setLandingScrollTarget] = useState(null)
   const [cartItems, setCartItems] = useState([])
@@ -1245,8 +1246,9 @@ function App() {
               setPets(prev => prev.map(p => (p.id === updatedPet.id ? updatedPet : p)))
               setSelectedPet(updatedPet)
             }}
-            onTrackPet={(booking) => {
+            onTrackPet={(booking, liveStatus) => {
               setTrackedBookingStatus(booking ? normalizeStatus(booking.status) : null)
+              setTrackedLiveStatus(liveStatus || null)
               setView('pettracking')
             }}
             isAuthenticated={isAuthenticated}
@@ -1258,6 +1260,7 @@ function App() {
           <PetTrackingPage
             token={token}
             pet={selectedPet}
+            liveStatus={trackedLiveStatus}
             bookingStatus={trackedBookingStatus}
             onBack={() => setView('petprofile')}
           />
@@ -1318,6 +1321,7 @@ function App() {
             onTrackPet={(pet, bookingStatus) => {
               setSelectedPet(pet)
               setTrackedBookingStatus(bookingStatus || null)
+              setTrackedLiveStatus(null)
               setView('pettracking')
             }}
           />
