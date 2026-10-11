@@ -31,6 +31,17 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
   const [dateFilter, setDateFilter] = useState('')
   const [serviceFilter, setServiceFilter] = useState('')
 
+  // Neither the demo seed data nor the live listAllPets endpoint carries a QR
+  // image — that only exists once something explicitly calls POST
+  // tracking/generate for a pet. Rather than show an empty placeholder box,
+  // derive the same client-side QR MyPetPage already falls back to when
+  // registering a pet, so there's always something scannable to show here.
+  const qrCodeUrl = useMemo(() => {
+    if (pet?.qrCode) return pet.qrCode
+    if (!pet?.id) return ''
+    return `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`Pet ID: ${pet.id} | Name: ${pet.name}`)}`
+  }, [pet?.qrCode, pet?.id, pet?.name])
+
   const serviceOptions = useMemo(() => {
     const services = new Set(petTransactions.map((txn) => txn.service))
     return Array.from(services).sort()
@@ -133,8 +144,8 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
           </div>
         </div>
         <div className="pet-profile-hero__qr">
-          {pet.qrCode ? (
-            <img src={pet.qrCode} alt="QR Code" />
+          {qrCodeUrl ? (
+            <img src={qrCodeUrl} alt="QR Code" />
           ) : (
             <div className="pet-profile-hero__qr-placeholder">
               <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
