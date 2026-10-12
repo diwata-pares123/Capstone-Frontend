@@ -3,7 +3,7 @@ import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { listAccounts } from '../services/accountsService.js'
-import { getSchedule, getAttendance } from '../services/staffService.js'
+import { getScheduleBulk, getAttendanceBulk } from '../services/staffService.js'
 
 // Real staff directory is Front Desk, Attendant/Groomer, Manager only —
 // no Veterinarian/Trainer role_id exists in the real system.
@@ -45,45 +45,29 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
           }))
         setStaffList(staff)
 
-        // Real finding: this used to fire getSchedule+getAttendance for
-        // EVERY staff member all at once (Promise.all over the whole list)
-        // -- 2 requests x N staff, all simultaneous. With a real-size
-        // roster that blows straight through the backend's 10-req/60s rate
-        // limiter, and the failures were caught silently, so the page just
-        // rendered "No data available" with no indication why. Chunking
-        // into small sequential batches keeps this well under that budget
-        // regardless of staff count.
+        // GAP FIX (backend): this used to fire getSchedule+getAttendance for
+        // EVERY staff member individually (2 requests x N staff, batched as
+        // a stopgap) -- now uses the real bulk endpoints (one request each,
+        // for the whole roster), which is what the backend added this gap
+        // fix specifically for. Same shiftById/attendanceById output shape
+        // as before, nothing downstream needed to change.
         const today = todayDayOfWeek()
-        const BATCH_SIZE = 4
-        const shifts = {}
-        const attendances = {}
-        const runBatches = async () => {
-          for (let i = 0; i < staff.length; i += BATCH_SIZE) {
-            const batch = staff.slice(i, i + BATCH_SIZE)
-            const results = await Promise.all(
-              batch.map((s) =>
-                Promise.all([
-                  getSchedule({ token, staff_id: s.id }).catch(() => null),
-                  getAttendance({ token, staff_id: s.id }).catch(() => null),
-                ]).then(([scheduleRes, attendanceRes]) => {
-                  const todayRow = scheduleRes?.success
-                    ? scheduleRes.data.find((row) => row.day_of_week === today)
-                    : null
-                  const latest = attendanceRes?.success ? attendanceRes.data[0] : null
-                  return [s.id, todayRow, latest]
-                })
-              )
-            )
-            results.forEach(([id, todayRow, latest]) => {
-              shifts[id] = todayRow
-              attendances[id] = latest
-            })
-            setShiftById({ ...shifts })
-            setAttendanceById({ ...attendances })
-            if (i + BATCH_SIZE < staff.length) await new Promise((resolve) => setTimeout(resolve, 1500))
-          }
-        }
-        runBatches()
+        const staffIds = staff.map((s) => s.id)
+        Promise.all([
+          getScheduleBulk({ token, staff_ids: staffIds }).catch(() => null),
+          getAttendanceBulk({ token, staff_ids: staffIds }).catch(() => null),
+        ]).then(([scheduleRes, attendanceRes]) => {
+          const shifts = {}
+          const attendances = {}
+          staffIds.forEach((id) => {
+            const scheduleRows = scheduleRes?.success ? scheduleRes.data[id] || [] : []
+            shifts[id] = scheduleRows.find((row) => row.day_of_week === today) || null
+            const attendanceRows = attendanceRes?.success ? attendanceRes.data[id] || [] : []
+            attendances[id] = attendanceRows[0] || null
+          })
+          setShiftById(shifts)
+          setAttendanceById(attendances)
+        })
       })
       .catch(() => {})
   }, [token])

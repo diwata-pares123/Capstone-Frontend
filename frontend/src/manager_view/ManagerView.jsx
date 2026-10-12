@@ -25,7 +25,7 @@ import { listBookings } from '../services/bookingService.js'
 import { getExecutiveStats } from '../services/dashboardService.js'
 import { listAllPets } from '../services/qrTrackingService.js'
 import { listAccounts } from '../services/accountsService.js'
-import { getAttendance } from '../services/staffService.js'
+import { getAttendanceBulk } from '../services/staffService.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
 
 const STAFF_ROLE_LABEL = { 2: 'Front Desk', 3: 'Attendant/Groomer', 5: 'Manager' }
@@ -215,29 +215,31 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
   useEffect(() => {
     if (!token) return
+    let cancelled = false
     listAccounts({ token })
-      .then((res) => {
-        if (!res?.success || !Array.isArray(res.data)) return
+      .then(async (res) => {
+        if (cancelled || !res?.success || !Array.isArray(res.data)) return
         const staffAccounts = res.data.filter((acc) => [2, 3, 5].includes(acc.role_id))
-        Promise.all(
-          staffAccounts.map((acc) =>
-            getAttendance({ token, staff_id: acc.user_id })
-              .then((r) => (r?.success ? r.data[0] : null))
-              .catch(() => null)
-          )
-        ).then((latestRecords) => {
-          setApiStaff(staffAccounts.map((acc, idx) => {
-            const latest = latestRecords[idx]
-            const onDuty = !!latest && !!latest.clock_in && !latest.clock_out
-            return {
-              name: acc.name,
-              role: STAFF_ROLE_LABEL[acc.role_id] || `Role ${acc.role_id}`,
-              status: onDuty ? 'Clocked In' : (acc.is_active ? 'Active' : 'Inactive'),
-            }
-          }))
-        })
+        // GAP FIX (backend): this used to fire getAttendance for every staff
+        // account at once on every mount (batched as a stopgap) -- now uses
+        // the real bulk endpoint, one request for the whole roster. Same
+        // apiStaff output shape as before.
+        const staffIds = staffAccounts.map((acc) => acc.user_id)
+        const attendanceRes = await getAttendanceBulk({ token, staff_ids: staffIds }).catch(() => null)
+        if (cancelled) return
+        setApiStaff(staffAccounts.map((acc) => {
+          const rows = attendanceRes?.success ? attendanceRes.data[acc.user_id] || [] : []
+          const latest = rows[0] || null
+          const onDuty = !!latest && !!latest.clock_in && !latest.clock_out
+          return {
+            name: acc.name,
+            role: STAFF_ROLE_LABEL[acc.role_id] || `Role ${acc.role_id}`,
+            status: onDuty ? 'Clocked In' : (acc.is_active ? 'Active' : 'Inactive'),
+          }
+        }))
       })
       .catch(() => {})
+    return () => { cancelled = true }
   }, [token])
 
   useEffect(() => {

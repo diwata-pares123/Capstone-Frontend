@@ -89,6 +89,10 @@ const STAFF_ROLES = [
   ['manager', 'MANAGER_TEST_EMAIL', 'MANAGER_TEST_PASSWORD'],
   ['frontDesk', 'FRONT_DESK_TEST_EMAIL', 'FRONT_DESK_TEST_PASSWORD'],
   ['attendant', 'ATTENDANT_TEST_EMAIL', 'ATTENDANT_TEST_PASSWORD'],
+  // specialization: 'attendant' (the shared 'attendant' credential above is
+  // actually 'groomer') -- needed specifically for AttendantInventoryView's
+  // guest-item lend/return/clean/damage tab, which only renders for it.
+  ['attendant2', 'ATTENDANT2_TEST_EMAIL', 'ATTENDANT2_TEST_PASSWORD'],
 ];
 
 export default async function globalSetup() {

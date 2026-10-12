@@ -13,7 +13,7 @@ import ConfirmModal from '../components/ConfirmModal.jsx'
 import BelongingsModal from './BelongingsModal.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
 import { SprayCan } from 'lucide-react'
-import { getBelongings, saveBelongings } from '../services/facilityService.js'
+import { getBelongingsBulk, saveBelongings } from '../services/facilityService.js'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
@@ -237,20 +237,25 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   useEffect(() => {
     if (!token || !inProgressIds) return
     let cancelled = false
-    Promise.all(
-      inProgressIds.split(',').map((id) =>
-        getBelongings({ token, booking_id: id })
-          .then((res) => [id, res?.success ? res.data : null])
-          .catch(() => [id, null])
-      )
-    ).then((entries) => {
-      if (cancelled) return
-      setBelongingsMap((prev) => {
-        const next = { ...prev }
-        for (const [id, data] of entries) next[id] = data
-        return next
+    const ids = inProgressIds.split(',')
+    // GAP FIX (backend): this used to fire getBelongings for every
+    // in-progress booking at once (batched as a stopgap after it grew to
+    // 140+ simultaneous requests) -- now uses the real bulk endpoint, one
+    // request for every in-progress booking. Bulk response only includes
+    // keys for bookings that actually have a recorded belongings entry, so
+    // every id gets an explicit null default to match the old per-id
+    // behavior (no silent "missing key" case downstream).
+    getBelongingsBulk({ token, booking_ids: ids })
+      .then((res) => {
+        if (cancelled) return
+        const data = res?.success ? res.data : {};
+        setBelongingsMap((prev) => {
+          const next = { ...prev }
+          ids.forEach((id) => { next[id] = data[id] || null })
+          return next
+        })
       })
-    })
+      .catch(() => {})
     return () => { cancelled = true }
   }, [token, inProgressIds])
 
@@ -858,6 +863,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Staff' && (
         <ManagerStaffPage
+          token={token}
           onViewStaff={(member) => {
             setSelectedStaff(member)
             setActiveTab('Staff Profile')
@@ -868,6 +874,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       {activeTab === 'Staff Profile' && selectedStaff && (
         <ManagerStaffProfilePage
           staff={selectedStaff}
+          token={token}
           onBack={() => {
             setSelectedStaff(null)
             setActiveTab('Staff')

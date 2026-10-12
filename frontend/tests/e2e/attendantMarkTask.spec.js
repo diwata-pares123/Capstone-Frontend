@@ -5,11 +5,11 @@
 // today's real task list happens to contain.
 //
 // NOTE: the guest-item lend/return/clean/damage flow (AttendantInventoryView,
-// the "Inventory" tab) is NOT covered here -- confirmed live that tab only
-// renders when specialization === 'attendant' (GrommerAttendantView.jsx:
-// `...(isGroomer ? [] : ['Inventory'])`), and the only real Attendant/
-// Groomer test credential available has specialization: 'groomer'. Needs
-// an actual attendant-specialization login to write and verify that part.
+// the "Inventory" tab) is NOT covered here -- that tab only renders when
+// specialization === 'attendant' (GrommerAttendantView.jsx:
+// `...(isGroomer ? [] : ['Inventory'])`), and this file's own credential has
+// specialization: 'groomer'. See attendantGuestItems.spec.js, which uses a
+// separate specialization: 'attendant' credential for that flow.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';

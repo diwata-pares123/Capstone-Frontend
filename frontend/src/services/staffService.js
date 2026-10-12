@@ -4,6 +4,13 @@ export async function getSchedule({ token, staff_id }) {
   return apiClient(`staff/schedule/${staff_id}`, { method: 'GET', token });
 }
 
+// Bulk variant -- one request for N staff instead of N requests. Response
+// is {success, data: {staff_id: [...schedule rows]}}, every requested id
+// present as a key (empty array if none).
+export async function getScheduleBulk({ token, staff_ids }) {
+  return apiClient('staff/schedule', { method: 'GET', token, query: { staff_ids: staff_ids.join(',') } });
+}
+
 export async function setSchedule({ token, staff_id, day_of_week, shift_start, shift_end, is_day_off }) {
   return apiClient(`staff/schedule/${staff_id}`, {
     method: 'POST',
@@ -14,6 +21,11 @@ export async function setSchedule({ token, staff_id, day_of_week, shift_start, s
 
 export async function getAttendance({ token, staff_id }) {
   return apiClient(`staff/attendance/${staff_id}`, { method: 'GET', token });
+}
+
+// Bulk variant -- same shape as getScheduleBulk, attendance rows.
+export async function getAttendanceBulk({ token, staff_ids }) {
+  return apiClient('staff/attendance', { method: 'GET', token, query: { staff_ids: staff_ids.join(',') } });
 }
 
 export async function clockIn({ token }) {

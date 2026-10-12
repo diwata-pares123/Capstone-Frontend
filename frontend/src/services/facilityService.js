@@ -58,6 +58,17 @@ export async function getBelongings({ token, booking_id }) {
   });
 }
 
+// Bulk variant -- one request for N bookings instead of N requests.
+// Response is {success, data: {booking_id: {...record}}}, only bookings
+// that actually have recorded belongings appear as keys.
+export async function getBelongingsBulk({ token, booking_ids }) {
+  return apiClient('facility/belongings', {
+    method: 'GET',
+    token,
+    query: { booking_ids: booking_ids.join(',') },
+  });
+}
+
 export async function saveBelongings({ token, booking_id, basket, items, note }) {
   return apiClient(`facility/belongings/${booking_id}`, {
     method: 'PUT',

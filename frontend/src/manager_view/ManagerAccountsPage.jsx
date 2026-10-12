@@ -155,7 +155,12 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
           setFormError(res?.message || 'Could not create this account. Please try again.')
           return
         }
-        refetchAccounts()
+        // GAP FIX (backend): POST /auth/accounts now returns the full
+        // created record, so the new row can be pushed straight into local
+        // state instead of re-fetching the entire (now 600+ row) accounts
+        // list just to pick up one addition.
+        if (res.data) setAccounts((prev) => [res.data, ...prev])
+        else refetchAccounts()
         setConfirm(null)
         setIsAddOpen(false)
         resetForm()
@@ -193,7 +198,14 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
           setConfirm(null)
           return
         }
-        refetchAccounts()
+        // GAP FIX (backend): deactivate/reactivate now also return the full
+        // updated record -- swap just that one row in place instead of
+        // re-fetching the whole list.
+        if (res.data) {
+          setAccounts((prev) => prev.map((acc) => (acc.user_id === res.data.user_id ? res.data : acc)))
+        } else {
+          refetchAccounts()
+        }
         setConfirm(null)
       })
       .catch((err) => {
