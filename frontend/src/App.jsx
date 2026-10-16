@@ -306,7 +306,10 @@ function App() {
   // without a full page reload.
   const [apiPaymentProofs, setApiPaymentProofs] = useState([])
   const refetchPaymentProofs = () => {
-    if (!token || !isAuthenticated) return
+    // GET /payments/mine is Pet-Owner-only (403 for every staff role) --
+    // skip the call entirely for staff instead of firing a guaranteed-to-fail
+    // request on every load.
+    if (!token || !isAuthenticated || role !== 'pet_owner') return
     getMyPaymentProofs({ token })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) setApiPaymentProofs(res.data)
@@ -316,7 +319,7 @@ function App() {
   useEffect(() => {
     refetchPaymentProofs()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, isAuthenticated])
+  }, [token, isAuthenticated, role])
 
   useEffect(() => {
     localStorage.setItem('currentView', view)
@@ -635,15 +638,6 @@ function App() {
     setInventory(prev =>
       prev.map(i => (i.id === id ? { ...i, stock: Math.max(0, i.stock + delta) } : i))
     )
-  }
-
-  // Local-only: the backend doesn't have a delete-item endpoint yet (only
-  // PATCH inventory/:item_id for edits), so this removes it from local state
-  // regardless of session. On a live backend connection the row still exists
-  // there and would reappear after a refetch — this is a known gap until a
-  // real DELETE inventory/:item_id endpoint exists to call instead.
-  const handleDeleteInventoryItem = (id) => {
-    setInventory(prev => prev.filter(i => i.id !== id))
   }
 
   const handleUpdateInventoryItem = (id, updates) => {
@@ -1448,7 +1442,7 @@ function App() {
       )}
       {view === 'bussowner' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventory} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} onDeleteInventoryItem={handleDeleteInventoryItem} />
+          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventory} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} onUpdateInventoryItem={handleUpdateInventoryItem} />
         </AuthGuard>
       )}
       {view === 'frontdesk' && (
@@ -1501,7 +1495,7 @@ function App() {
             inventory={inventory}
             onAddInventoryItem={handleAddInventoryItem}
             onAdjustInventoryStock={handleAdjustInventoryStock}
-            onDeleteInventoryItem={handleDeleteInventoryItem}
+            onUpdateInventoryItem={handleUpdateInventoryItem}
             onUpdateProfile={handleUpdateProfile}
           />
         </AuthGuard>

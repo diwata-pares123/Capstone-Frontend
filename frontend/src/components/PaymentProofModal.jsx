@@ -39,6 +39,7 @@ const dataUrlToBase64 = (dataUrl) => {
 const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId, requireAmount, onUploaded }) => {
   const [image, setImage] = useState('')
   const [amount, setAmount] = useState('')
+  const [referenceNumber, setReferenceNumber] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [modalError, setModalError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -60,6 +61,7 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
   const reset = () => {
     setImage('')
     setAmount('')
+    setReferenceNumber('')
     setFieldErrors({})
     setModalError('')
     setSubmitting(false)
@@ -77,6 +79,8 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
     if (requireAmount && amount.trim() && (Number.isNaN(Number(amount)) || Number(amount) <= 0)) {
       errors.amount = 'Please enter a valid amount.'
     }
+    if (!referenceNumber.trim()) errors.referenceNumber = 'Please enter your GCash/bank transfer reference number.'
+    else if (referenceNumber.trim().length > 100) errors.referenceNumber = 'Reference number is too long (max 100 characters).'
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       return
@@ -95,6 +99,7 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
         reference_type: referenceType,
         reference_id: referenceId,
         ...(requireAmount ? { amount: Number(amount) } : {}),
+        reference_number: referenceNumber.trim(),
         image_base64: base64,
         mime_type,
       })
@@ -201,6 +206,21 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
             Upload a screenshot of your payment (e.g. bank transfer or GCash). Front Desk will review it and confirm your payment.
           </p>
           <div className="payment-proof-form">
+            <div className="payment-proof-form__field">
+              <label className="payment-proof-form__label" htmlFor="payment-proof-reference-number">
+                GCash/Bank Reference Number<span className="payment-proof-required">*</span>
+              </label>
+              <input
+                id="payment-proof-reference-number"
+                type="text"
+                maxLength={100}
+                className="payment-proof-form__input"
+                value={referenceNumber}
+                onChange={(e) => { setReferenceNumber(e.target.value); setFieldErrors((p) => ({ ...p, referenceNumber: '' })) }}
+                placeholder="e.g. GC-998877665544"
+              />
+              <FieldError message={fieldErrors.referenceNumber} />
+            </div>
             {requireAmount && (
               <div className="payment-proof-form__field">
                 <label className="payment-proof-form__label" htmlFor="payment-proof-amount">

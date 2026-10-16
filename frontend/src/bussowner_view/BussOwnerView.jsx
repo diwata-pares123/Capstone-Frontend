@@ -53,7 +53,7 @@ const PeriodDropdown = ({ value, options, onChange }) => {
   )
 }
 
-const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, onUpdateProfile, inventory, onAddInventoryItem, onAdjustInventoryStock, onDeleteInventoryItem }) => {
+const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, onUpdateProfile, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [apiInventory, setApiInventory] = useState(null)
   const refreshInventory = () => {
@@ -586,7 +586,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
           inventory={apiInventory || inventory}
           onAddItem={onAddInventoryItem}
           onAdjustStock={onAdjustInventoryStock}
-          onDeleteItem={onDeleteInventoryItem}
+          onUpdateItem={onUpdateInventoryItem}
           onRefresh={refreshInventory}
         />
       )}

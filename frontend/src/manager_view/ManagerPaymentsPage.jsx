@@ -31,7 +31,10 @@ const ManagerPaymentsPage = ({ token }) => {
     if (!token) return
     listPayments({ token, status: statusFilter || undefined, page, page_size: pageSize })
       .then((res) => {
-        if (res?.success && Array.isArray(res.data)) setPayments(res.data)
+        // Unlike most endpoints, GET /payments doesn't send a `success`
+        // field at all -- just `{ data, pagination }`. A 200 response
+        // always has a real data array, so that's the real signal.
+        if (Array.isArray(res?.data)) setPayments(res.data)
       })
       .catch(() => {})
   }, [token, statusFilter, page])
@@ -127,13 +130,14 @@ const ManagerPaymentsPage = ({ token }) => {
 
         <DashboardCard>
           <DashboardTable
-            columns={['Date', 'Customer', 'Reference', 'Amount', 'Status']}
+            columns={['Date', 'Customer', 'Reference', 'Ref #', 'Amount', 'Status']}
             data={payments}
             renderRow={(item) => (
               <>
                 <td>{formatDate(item.created_at)}</td>
                 <td>{item.customer_name || '—'}</td>
                 <td>{REFERENCE_LABEL[item.reference_type] || item.reference_type} #{String(item.reference_id).slice(0, 8)}</td>
+                <td>{item.reference_number || '—'}</td>
                 <td>₱{Number(item.amount || 0).toFixed(2)}</td>
                 <td><StatusBadge status={String(item.status || '').replace(/_/g, ' ')} /></td>
               </>

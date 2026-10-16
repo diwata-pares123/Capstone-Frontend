@@ -10,12 +10,14 @@ import { apiClient } from './apiClient';
 // screenshot and resets status to pending_review -- this is how a Pet Owner
 // responds to a rejection. amount is required for a booking (no price list
 // server-side to check against) and ignored for an order (server resolves
-// the real total itself).
-export async function uploadPaymentProof({ token, reference_type, reference_id, amount, image_base64, mime_type }) {
+// the real total itself). reference_number (the GCash/bank transaction
+// reference) is required for both reference types, any non-empty string up
+// to 100 chars -- no format restriction since GCash and bank formats vary.
+export async function uploadPaymentProof({ token, reference_type, reference_id, amount, reference_number, image_base64, mime_type }) {
   return apiClient('payments/proof', {
     method: 'POST',
     token,
-    body: { reference_type, reference_id, amount, image_base64, mime_type },
+    body: { reference_type, reference_id, amount, reference_number, image_base64, mime_type },
   });
 }
 

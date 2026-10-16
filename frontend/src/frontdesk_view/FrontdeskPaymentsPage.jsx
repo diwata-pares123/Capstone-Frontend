@@ -24,7 +24,10 @@ const FrontdeskPaymentsPage = ({ token }) => {
     setLoading(true)
     getPaymentsQueue({ token, page_size: 100 })
       .then((res) => {
-        if (res?.success && Array.isArray(res.data)) setQueue(res.data)
+        // Unlike most endpoints, GET /payments/queue doesn't send a
+        // `success` field at all -- just `{ data, pagination }`. A 200
+        // response always has a real data array, so that's the real signal.
+        if (Array.isArray(res?.data)) setQueue(res.data)
       })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -111,6 +114,7 @@ const FrontdeskPaymentsPage = ({ token }) => {
         .fd-payment-card__customer { font-weight: 700; color: var(--teal); }
         .fd-payment-card__amount { font-weight: 800; color: var(--teal); }
         .fd-payment-card__ref { font-size: 0.85rem; color: var(--text-light); }
+        .fd-payment-card__ref-number { font-size: 0.85rem; color: var(--text); font-weight: 600; }
         .fd-payment-card__actions { display: flex; gap: 0.6rem; margin-top: 0.5rem; }
         .fd-payment-card__btn {
           flex: 1;
@@ -196,6 +200,7 @@ const FrontdeskPaymentsPage = ({ token }) => {
                   <span className="fd-payment-card__ref">
                     {REFERENCE_LABEL[item.reference_type] || item.reference_type} #{String(item.reference_id).slice(0, 8)}
                   </span>
+                  <span className="fd-payment-card__ref-number">Ref #: {item.reference_number || '—'}</span>
                   <div className="fd-payment-card__actions">
                     <button className="fd-payment-card__btn fd-payment-card__btn--approve" onClick={() => setConfirmApprove(item)}>
                       Approve

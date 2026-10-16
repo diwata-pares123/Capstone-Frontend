@@ -4,10 +4,9 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import PinModal from '../components/PinModal.jsx'
-import ConfirmModal from '../components/ConfirmModal.jsx'
 import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
 import { INVENTORY_CATEGORIES, getInventoryStatus } from '../data/inventoryData.js'
-import { registerProduct, restockItem, getLowStockAlerts } from '../services/inventoryService.js'
+import { registerProduct, restockItem, getLowStockAlerts, deactivateProduct, reactivateProduct } from '../services/inventoryService.js'
 import { demoAccounts } from '../utils/accounts.js'
 
 // UPC-A / GTIN-12 — the standard 12-digit retail barcode format, and what
@@ -25,7 +24,7 @@ const blockNonIntegerKeys = (e) => {
   if (['e', 'E', '+', '-', '.'].includes(e.key)) e.preventDefault()
 }
 
-const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjustStock, onDeleteItem, onRefresh }) => {
+const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjustStock, onUpdateItem, onRefresh }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -38,7 +37,6 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
   const [editingItem, setEditingItem] = useState(null)
   const [editStock, setEditStock] = useState('')
   const [editError, setEditError] = useState('')
-  const [deleteTarget, setDeleteTarget] = useState(null)
 
   const [form, setForm] = useState({
     name: '',
@@ -123,6 +121,9 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         setEditingItem(null)
         setEditStock('')
         setEditError('')
+      } else if (pendingAction.type === 'deactivate' || pendingAction.type === 'reactivate') {
+        if (onUpdateItem) onUpdateItem(pendingAction.local.id, { is_active: pendingAction.local.is_active })
+        handleAuthClose()
       }
       setAuthSubmitting(false)
       return
@@ -148,6 +149,15 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
           setEditingItem(null)
           setEditStock('')
           setEditError('')
+        } else {
+          setAuthError(response?.message || 'Could not confirm. Please try again.')
+        }
+      } else if (pendingAction.type === 'deactivate' || pendingAction.type === 'reactivate') {
+        const call = pendingAction.type === 'deactivate' ? deactivateProduct : reactivateProduct
+        const response = await call({ token, confirm_password: password, item_id: pendingAction.payload.item_id })
+        if (response?.success) {
+          if (onRefresh) onRefresh()
+          handleAuthClose()
         } else {
           setAuthError(response?.message || 'Could not confirm. Please try again.')
         }
@@ -299,18 +309,18 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     setIsPinOpen(true)
   }
 
-  const handleOpenDelete = (item) => setDeleteTarget(item)
-  const handleCloseDelete = () => setDeleteTarget(null)
-
-  // There's no DELETE inventory/:item_id endpoint on the backend yet (only
-  // PATCH for edits), so there's nothing to verify a password against here —
-  // unlike add/edit, this can't be routed through the same password modal.
-  // The "are you sure" confirmation is the one safeguard available until a
-  // real delete endpoint exists to gate this behind credentials too.
-  const handleConfirmDelete = () => {
-    if (!deleteTarget) return
-    if (onDeleteItem) onDeleteItem(deleteTarget.id)
-    setDeleteTarget(null)
+  // GAP FIX (backend): there used to be no delete/retire endpoint at all, so
+  // this was local-only with just an "are you sure" confirm. The backend now
+  // has a real soft-delete (is_active toggle), password-gated the same way
+  // restock already is — routed through the same PinModal as add/edit.
+  const handleToggleActive = (item) => {
+    setPendingAction({
+      type: item.is_active ? 'deactivate' : 'reactivate',
+      payload: { item_id: item.id },
+      local: { id: item.id, is_active: !item.is_active },
+    })
+    setAuthError('')
+    setIsPinOpen(true)
   }
 
   return (
@@ -337,6 +347,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         .inventory-action-btn:hover { background: var(--teal-light); }
         .inventory-action-btn--danger { background: #c62828; }
         .inventory-action-btn--danger:hover { background: #a91d2a; }
+        .inventory-inactive-tag { display: inline-block; margin-left: 0.5rem; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; padding: 0.15rem 0.5rem; border-radius: 999px; background: rgba(198,40,40,0.1); color: #c62828; }
         .inventory-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: pinFadeIn 0.2s ease; }
         .inventory-modal { background: var(--white); border-radius: var(--radius-md); width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); animation: pinSlideUp 0.25s ease; }
         .inventory-modal__header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
@@ -478,7 +489,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
               const status = getInventoryStatus(item)
               return (
                 <>
-                  <td>{item.name}</td>
+                  <td>{item.name}{item.is_active === false && <span className="inventory-inactive-tag">Inactive</span>}</td>
                   <td>{item.barcode || '—'}</td>
                   <td>{item.category}</td>
                   <td>{item.stock}</td>
@@ -495,18 +506,28 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                       </svg>
                     </button>
-                    <button
-                      className="inventory-action-btn inventory-action-btn--danger"
-                      onClick={() => handleOpenDelete(item)}
-                      title="Delete supply"
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                        <line x1="10" y1="11" x2="10" y2="17" />
-                        <line x1="14" y1="11" x2="14" y2="17" />
-                      </svg>
-                    </button>
+                    {item.is_active === false ? (
+                      <button
+                        className="inventory-action-btn"
+                        onClick={() => handleToggleActive(item)}
+                        title="Reactivate product"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      </button>
+                    ) : (
+                      <button
+                        className="inventory-action-btn inventory-action-btn--danger"
+                        onClick={() => handleToggleActive(item)}
+                        title="Deactivate product"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="10" />
+                          <line x1="8" y1="12" x2="16" y2="12" />
+                        </svg>
+                      </button>
+                    )}
                   </td>
                 </>
               )
@@ -709,16 +730,6 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         description="Re-enter your account password to confirm this inventory change."
         error={authError}
         submitting={authSubmitting}
-      />
-
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        onClose={handleCloseDelete}
-        onConfirm={handleConfirmDelete}
-        title="Are you sure?"
-        message={deleteTarget ? `This will permanently delete "${deleteTarget.name}" from your inventory. This can't be undone.` : ''}
-        confirmText="Delete"
-        cancelText="Cancel"
       />
     </>
   )

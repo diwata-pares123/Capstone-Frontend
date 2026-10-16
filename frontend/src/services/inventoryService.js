@@ -56,6 +56,27 @@ export async function restockItem({ token, item_id, quantity_added, confirm_pass
   });
 }
 
+// Backend gap found while fixing test-suite hygiene: there was no way to
+// retire a discontinued product at all. Soft-delete via is_active=false --
+// same shape as account/pet deactivation elsewhere in this app. Hides the
+// item from the public GET /shop/products catalog immediately; staff's own
+// GET /inventory view keeps showing it so it can be reactivated later.
+export async function deactivateProduct({ token, item_id, confirm_password }) {
+  return apiClient(`inventory/${item_id}/deactivate`, {
+    method: 'PATCH',
+    token,
+    body: { confirm_password },
+  });
+}
+
+export async function reactivateProduct({ token, item_id, confirm_password }) {
+  return apiClient(`inventory/${item_id}/reactivate`, {
+    method: 'PATCH',
+    token,
+    body: { confirm_password },
+  });
+}
+
 export async function getLowStockAlerts({ token }) {
   return apiClient('inventory/low-stock', {
     method: 'GET',

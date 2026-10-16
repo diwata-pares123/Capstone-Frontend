@@ -115,7 +115,7 @@ const MANAGER_TAB_ICONS = {
   ),
 }
 
-const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onDeleteInventoryItem, onUpdateProfile }) => {
+const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem, onUpdateProfile }) => {
   const [activeAlerts] = useState(alerts)
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [pets, setPets] = useState(demoPets)
@@ -514,7 +514,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
           inventory={apiInventory || inventory}
           onAddItem={onAddInventoryItem}
           onAdjustStock={onAdjustInventoryStock}
-          onDeleteItem={onDeleteInventoryItem}
+          onUpdateItem={onUpdateInventoryItem}
           onRefresh={refreshInventory}
         />
       )}
