@@ -1,4 +1,4 @@
-const { login, signup, changePassword } = require('../../src/services/authService.js');
+const { login, signup, changePassword, googleSync } = require('../../src/services/authService.js');
 const { loadSharedAccounts } = require('./helpers/testAccounts.cjs');
 
 describe('authService (Phase 1 -- real backend)', () => {
@@ -51,5 +51,23 @@ describe('authService (Phase 1 -- real backend)', () => {
     await expect(login({ email, password: oldPassword })).rejects.toMatchObject({ status: expect.any(Number) });
     const relogin = await login({ email, password: newPassword });
     expect(relogin.success).toBe(true);
+  });
+
+  // The full happy path (a real Google OAuth consent flow -> brand-new
+  // account always gets role_id 4) can't be automated here -- it needs a
+  // real Google account and a real browser consent screen, not something
+  // to fake with a scripted token. What IS testable, and what actually
+  // matters for the security question ("can Google sync be used to create
+  // a non-Pet-Owner account"): confirmed by reading auth.service.ts
+  // directly that role_id: 4 is hardcoded into the INSERT for any new
+  // user, never read from the request body at all -- there's no field a
+  // client could even send to influence it. These two cover the endpoint's
+  // real, scriptable surface: input validation.
+  it('rejects a Google sync request with no access_token', async () => {
+    await expect(googleSync({ access_token: undefined })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('rejects a Google sync request with an invalid/expired access_token', async () => {
+    await expect(googleSync({ access_token: 'not-a-real-token' })).rejects.toMatchObject({ status: 401 });
   });
 });

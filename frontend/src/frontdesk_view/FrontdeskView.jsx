@@ -6,6 +6,7 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
+import FrontdeskPaymentsPage from './FrontdeskPaymentsPage.jsx'
 import ManagerStaffPage from '../manager_view/ManagerStaffPage.jsx'
 import ManagerStaffProfilePage from '../manager_view/ManagerStaffProfilePage.jsx'
 import FrontdeskInventoryPage from './FrontdeskInventoryPage.jsx'
@@ -85,6 +86,13 @@ const TAB_ICONS = {
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
       <path d="M14 2v6h6" />
       <path d="M9 13h6M9 17h6M9 9h1" />
+    </svg>
+  ),
+  Payments: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <line x1="2" y1="10" x2="22" y2="10" />
+      <circle cx="12" cy="15" r="2" />
     </svg>
   ),
 }
@@ -174,6 +182,23 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
             barcode: item.barcode_id,
             price: item.price,
             is_active: item.is_active,
+            purchaseRequest: item.purchase_request ? {
+              id: item.purchase_request.request_id,
+              quantityRequested: item.purchase_request.quantity_requested,
+              requestedBy: item.purchase_request.requested_by,
+              dateRequested: item.purchase_request.date_requested,
+              status: item.purchase_request.status,
+              notes: item.purchase_request.notes || '',
+            } : null,
+            deliverySlip: item.delivery_slip ? {
+              id: item.delivery_slip.delivery_id,
+              quantityReceived: item.delivery_slip.quantity_received,
+              supplier: item.delivery_slip.supplier,
+              receivedBy: item.delivery_slip.received_by,
+              dateDelivered: item.delivery_slip.date_delivered,
+              status: item.delivery_slip.status,
+              notes: item.delivery_slip.notes || '',
+            } : null,
           })))
         }
       })
@@ -475,6 +500,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         { label: 'Inventory', icon: TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
         { label: 'Staff', icon: TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
         { label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
+        { label: 'Payments', icon: TAB_ICONS.Payments, onClick: () => setActiveTab('Payments') },
         { label: 'Audit Trail', icon: TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
         { label: 'Settings', icon: TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
       ]}
@@ -854,6 +880,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Inventory' && (
         <FrontdeskInventoryPage
+          token={token}
           inventory={apiInventory || inventory}
           onAddInventoryItem={onAddInventoryItem}
           onUpdateInventoryItem={onUpdateInventoryItem}
@@ -883,6 +910,8 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       )}
 
       {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
+
+      {activeTab === 'Payments' && <FrontdeskPaymentsPage token={token} />}
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 

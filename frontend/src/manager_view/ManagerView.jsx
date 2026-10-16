@@ -14,6 +14,7 @@ import PetTrackingPage from '../users_view/PetTrackingPage.jsx'
 import ManagerPromotionsPage from './ManagerPromotionsPage.jsx'
 import ManagerFeedbackPage from './ManagerFeedbackPage.jsx'
 import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
+import ManagerPaymentsPage from './ManagerPaymentsPage.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
 import { SprayCan } from 'lucide-react'
@@ -97,6 +98,13 @@ const MANAGER_TAB_ICONS = {
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
       <path d="M14 2v6h6" />
       <path d="M9 13h6M9 17h6M9 9h1" />
+    </svg>
+  ),
+  Payments: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <line x1="2" y1="10" x2="22" y2="10" />
+      <circle cx="12" cy="15" r="2" />
     </svg>
   ),
   Settings: (
@@ -275,6 +283,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
     { label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
     { label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions') },
     { label: 'Feedback', icon: MANAGER_TAB_ICONS.Feedback, onClick: () => setActiveTab('Feedback') },
+    { label: 'Payments', icon: MANAGER_TAB_ICONS.Payments, onClick: () => setActiveTab('Payments') },
     { label: 'Audit Trail', icon: MANAGER_TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
     { label: 'Settings', icon: MANAGER_TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
   ]
@@ -572,6 +581,8 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       {activeTab === 'Promotions' && <ManagerPromotionsPage token={token} />}
 
       {activeTab === 'Feedback' && <ManagerFeedbackPage token={token} />}
+
+      {activeTab === 'Payments' && <ManagerPaymentsPage token={token} />}
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear token={token} />}
 

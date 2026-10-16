@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import PaymentProofModal from '../components/PaymentProofModal.jsx'
 import { normalizeStatus, getStatusStyle } from '../utils/bookingStatus.js'
 import { PetIcon } from '../utils/petIcons.jsx'
 
-const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemoveBooking, onViewBooking }) => {
+const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemoveBooking, onViewBooking, token, paymentProofs = [], onProofUploaded }) => {
   const [filter, setFilter] = useState('All')
   const [bookingToRemove, setBookingToRemove] = useState(null)
+  const [uploadFor, setUploadFor] = useState(null)
 
   const filteredBookings = filter === 'All'
     ? bookings
@@ -353,6 +355,34 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
           border-color: var(--status-color, var(--gold));
         }
 
+        .booked-card__payment {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.6rem;
+          margin-top: 0.75rem;
+        }
+
+        .booked-card__payment-badge {
+          font-size: 0.75rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          padding: 0.3rem 0.75rem;
+          border-radius: 999px;
+          white-space: nowrap;
+        }
+
+        .booked-card__payment-badge--pending { background: rgba(230,168,23,0.15); color: #b8860b; }
+        .booked-card__payment-badge--approved { background: rgba(76,175,127,0.15); color: #2e7d52; }
+        .booked-card__payment-badge--rejected { background: rgba(198,40,40,0.1); color: #c62828; }
+
+        .booked-card__payment-reason {
+          font-size: 0.85rem;
+          color: var(--text-light);
+          font-style: italic;
+        }
+
         .booked-card__btn--primary:hover {
           background: var(--status-color, var(--gold));
           border-color: var(--status-color, var(--gold));
@@ -514,6 +544,45 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
                           <button className="booked-card__btn" onClick={() => setBookingToRemove(booking)}>Cancel</button>
                         )}
                       </div>
+
+                      {(() => {
+                        const proof = paymentProofs.find((p) => p.reference_type === 'booking' && p.reference_id === booking.id)
+                        if (!proof) {
+                          return (
+                            <div className="booked-card__payment">
+                              <button type="button" className="booked-card__btn" onClick={() => setUploadFor(booking.id)}>
+                                Upload Payment Proof
+                              </button>
+                            </div>
+                          )
+                        }
+                        if (proof.status === 'pending_review') {
+                          return (
+                            <div className="booked-card__payment">
+                              <span className="booked-card__payment-badge booked-card__payment-badge--pending">Payment Pending Review</span>
+                            </div>
+                          )
+                        }
+                        if (proof.status === 'approved') {
+                          return (
+                            <div className="booked-card__payment">
+                              <span className="booked-card__payment-badge booked-card__payment-badge--approved">Payment Confirmed</span>
+                            </div>
+                          )
+                        }
+                        if (proof.status === 'rejected') {
+                          return (
+                            <div className="booked-card__payment">
+                              <span className="booked-card__payment-badge booked-card__payment-badge--rejected">Payment Rejected</span>
+                              {proof.reject_reason && <span className="booked-card__payment-reason">{proof.reject_reason}</span>}
+                              <button type="button" className="booked-card__btn" onClick={() => setUploadFor(booking.id)}>
+                                Re-upload Payment Proof
+                              </button>
+                            </div>
+                          )
+                        }
+                        return null
+                      })()}
                     </div>
                   </div>
                 )
@@ -522,6 +591,15 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
           </div>
         </main>
       </div>
+      <PaymentProofModal
+        isOpen={Boolean(uploadFor)}
+        onClose={() => setUploadFor(null)}
+        token={token}
+        referenceType="booking"
+        referenceId={uploadFor}
+        requireAmount
+        onUploaded={() => { if (onProofUploaded) onProofUploaded() }}
+      />
       <ConfirmModal
         isOpen={Boolean(bookingToRemove)}
         onClose={() => setBookingToRemove(null)}

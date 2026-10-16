@@ -40,9 +40,10 @@ import { defaultPets } from './data/defaultPets.js'
 import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
 import { googleSync } from './services/authService.js'
-import { listMyPets } from './services/qrTrackingService.js'
+import { listMyPets, deactivatePet } from './services/qrTrackingService.js'
 import { cancelBooking, getMyBookings } from './services/bookingService.js'
 import { getMyOrders, getCart, addToCart as addToCartApi, updateCartItem as updateCartItemApi, removeCartItem as removeCartItemApi } from './services/shopService.js'
+import { getMyPaymentProofs } from './services/paymentsService.js'
 
 // Real booking/my-bookings returns the backend's lowercase service_type
 // enum (grooming/boarding/training/vet_consultations/daycare) — maps to
@@ -298,9 +299,69 @@ function App() {
       .catch(() => {})
   }, [token, isAuthenticated])
 
+  // Pet Owner's own payment-proof uploads, across both orders and bookings
+  // -- matched to a specific card by reference_type + reference_id in
+  // OrdersPage.jsx / BookedServicesPage.jsx. refetchPaymentProofs is passed
+  // down so each page can refresh this right after a successful upload,
+  // without a full page reload.
+  const [apiPaymentProofs, setApiPaymentProofs] = useState([])
+  const refetchPaymentProofs = () => {
+    if (!token || !isAuthenticated) return
+    getMyPaymentProofs({ token })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) setApiPaymentProofs(res.data)
+      })
+      .catch(() => {})
+  }
+  useEffect(() => {
+    refetchPaymentProofs()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, isAuthenticated])
+
   useEffect(() => {
     localStorage.setItem('currentView', view)
   }, [view])
+
+  // Real browser Back/Forward support for top-level navigation. The app
+  // never used the History API before -- every `setView(...)` call (there
+  // are dozens, across this file and nested views) just swapped local
+  // state, so the browser's own Back button had no app navigation to go
+  // back to and fell straight through to whatever real page was open
+  // before this app loaded. This observes `view` changes passively --
+  // doesn't touch any existing setView call site -- and keeps the
+  // browser's history stack in sync: the first render tags the current
+  // entry (no extra back-stack entry for the page you're already on),
+  // every later view change pushes a new one, and a real Back/Forward
+  // press is caught and turned into the matching setView call instead of
+  // leaving the app. Scoped to top-level views only -- modal open/close
+  // and in-component tabs (e.g. a staff dashboard's own Inventory/Staff/
+  // Promotions switching) are separate local state this doesn't cover.
+  const isFirstViewRender = useRef(true)
+  const isSyncingFromPopState = useRef(false)
+  useEffect(() => {
+    if (isFirstViewRender.current) {
+      isFirstViewRender.current = false
+      window.history.replaceState({ view }, '', window.location.pathname)
+      return
+    }
+    if (isSyncingFromPopState.current) {
+      isSyncingFromPopState.current = false
+      return
+    }
+    window.history.pushState({ view }, '', window.location.pathname)
+  }, [view])
+
+  useEffect(() => {
+    const onPopState = (e) => {
+      const previousView = e.state?.view
+      if (previousView) {
+        isSyncingFromPopState.current = true
+        setView(previousView)
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
 
   // Redirect stale or removed views to landing
   useEffect(() => {
@@ -1238,7 +1299,20 @@ function App() {
               setSelectedPet(null)
               setView('mypet')
             }}
-            onDelete={(petToDelete) => {
+            onDelete={async (petToDelete) => {
+              const isRealPet = token && typeof petToDelete.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(petToDelete.id)
+              if (isRealPet) {
+                try {
+                  const response = await deactivatePet({ token, pet_id: petToDelete.id })
+                  if (!response?.success) {
+                    alert(response?.message || 'Could not delete this pet. Please try again.')
+                    return false
+                  }
+                } catch (err) {
+                  alert(err?.message || 'Could not delete this pet. Please try again.')
+                  return false
+                }
+              }
               setPets(prev => prev.filter(p => p.id !== petToDelete.id))
               setSelectedPet(null)
             }}
@@ -1273,6 +1347,8 @@ function App() {
             isAuthenticated={isAuthenticated}
             bookings={isAuthenticated ? (apiMyBookings || bookings) : []}
             pets={pets}
+            paymentProofs={apiPaymentProofs}
+            onProofUploaded={refetchPaymentProofs}
             onRemoveBooking={async (id) => {
               const isRealBooking = token && typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
               if (isRealBooking) {
@@ -1308,6 +1384,9 @@ function App() {
           <OrdersPage
             orders={isAuthenticated ? (apiOrders || orders) : []}
             onBack={() => setView('shop')}
+            token={token}
+            paymentProofs={apiPaymentProofs}
+            onProofUploaded={refetchPaymentProofs}
           />
         </AuthGuard>
       )}

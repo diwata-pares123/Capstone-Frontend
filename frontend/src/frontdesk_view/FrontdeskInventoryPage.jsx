@@ -4,6 +4,29 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { getInventoryStatus } from '../data/inventoryData.js'
+import { setPurchaseRequest, clearPurchaseRequest, setDelivery, clearDelivery } from '../services/inventoryService.js'
+
+// Maps the real backend's purchase_request/delivery_slip shape (snake_case,
+// real ids) to this page's existing local camelCase shape -- same mapping
+// FrontdeskView.jsx already does for the initial catalog load, needed again
+// here since each mutation's response needs the same treatment.
+const mapRequest = (r) => r && {
+  id: r.request_id,
+  quantityRequested: r.quantity_requested,
+  requestedBy: r.requested_by,
+  dateRequested: r.date_requested,
+  status: r.status,
+  notes: r.notes || '',
+}
+const mapDelivery = (d) => d && {
+  id: d.delivery_id,
+  quantityReceived: d.quantity_received,
+  supplier: d.supplier,
+  receivedBy: d.received_by,
+  dateDelivered: d.date_delivered,
+  status: d.status,
+  notes: d.notes || '',
+}
 
 const todayISO = () => new Date().toISOString().slice(0, 10)
 
@@ -25,7 +48,7 @@ const emptyRequestForm = { quantityRequested: '', requestedBy: '', dateRequested
 const emptyDeliveryForm = { quantityReceived: '', supplier: '', receivedBy: '', dateDelivered: '', status: 'Received', notes: '' }
 const emptyItemForm = { name: '', itemType: 'Non-Perishable', category: '', stock: '', unit: '', lowStockThreshold: '', barcode: '', expiryDate: '' }
 
-const FrontdeskInventoryPage = ({ inventory, onAddInventoryItem, onUpdateInventoryItem, userName }) => {
+const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdateInventoryItem, userName }) => {
   const [search, setSearch] = useState('')
   const [goodsTab, setGoodsTab] = useState('All')
   const [medicalTab, setMedicalTab] = useState('All')
@@ -96,22 +119,39 @@ const FrontdeskInventoryPage = ({ inventory, onAddInventoryItem, onUpdateInvento
       setRequestError('Please fill in all required fields with valid values.')
       return
     }
-    onUpdateInventoryItem(requestItem.id, {
-      purchaseRequest: {
-        id: requestItem.purchaseRequest?.id || `PR-${Date.now()}`,
-        dateRequested: requestForm.dateRequested,
-        requestedBy: requestForm.requestedBy.trim(),
-        quantityRequested: qty,
-        status: requestForm.status,
-        notes: requestForm.notes.trim(),
-      },
+    // status isn't sent -- the real backend manages it itself (Pending on
+    // create, auto-flips to Fulfilled when a matching delivery is marked
+    // Received), no approval-gate concept to set from here.
+    setPurchaseRequest({
+      token,
+      item_id: requestItem.id,
+      quantity_requested: qty,
+      requested_by: requestForm.requestedBy.trim(),
+      date_requested: requestForm.dateRequested,
+      notes: requestForm.notes.trim(),
     })
-    closeRequestModal()
+      .then((res) => {
+        if (!res?.success) {
+          setRequestError(res?.message || 'Could not save this request. Please try again.')
+          return
+        }
+        onUpdateInventoryItem(requestItem.id, { purchaseRequest: mapRequest(res.data) })
+        closeRequestModal()
+      })
+      .catch((err) => setRequestError(err?.message || 'Could not save this request. Please try again.'))
   }
 
   const handleClearRequest = () => {
-    onUpdateInventoryItem(requestItem.id, { purchaseRequest: null })
-    closeRequestModal()
+    clearPurchaseRequest({ token, item_id: requestItem.id })
+      .then((res) => {
+        if (!res?.success) {
+          setRequestError(res?.message || 'Could not clear this request. Please try again.')
+          return
+        }
+        onUpdateInventoryItem(requestItem.id, { purchaseRequest: null })
+        closeRequestModal()
+      })
+      .catch((err) => setRequestError(err?.message || 'Could not clear this request. Please try again.'))
   }
 
   // ── Delivery Slip modal ──
@@ -140,29 +180,49 @@ const FrontdeskInventoryPage = ({ inventory, onAddInventoryItem, onUpdateInvento
       setDeliveryError('Please fill in all required fields with valid values.')
       return
     }
+    // quantityReceived is the total so far, not an increment -- the real
+    // backend moves stock by the delta against whatever was previously
+    // saved (same math this page already did locally), and auto-fulfills a
+    // matching open purchase request when status is Received (returned as
+    // fulfilled_request -- real server truth, not a local guess).
     const previousQty = deliveryItem.deliverySlip?.quantityReceived || 0
     const delta = qty - previousQty
-    onUpdateInventoryItem(deliveryItem.id, {
-      deliverySlip: {
-        id: deliveryItem.deliverySlip?.id || `DR-${Date.now()}`,
-        dateDelivered: deliveryForm.dateDelivered,
-        supplier: deliveryForm.supplier.trim(),
-        receivedBy: deliveryForm.receivedBy.trim(),
-        quantityReceived: qty,
-        status: deliveryForm.status,
-        notes: deliveryForm.notes.trim(),
-      },
-      stock: Math.max(0, deliveryItem.stock + delta),
-      ...(deliveryForm.status === 'Received' && deliveryItem.purchaseRequest
-        ? { purchaseRequest: { ...deliveryItem.purchaseRequest, status: 'Fulfilled' } }
-        : {}),
+    setDelivery({
+      token,
+      item_id: deliveryItem.id,
+      quantity_received: qty,
+      supplier: deliveryForm.supplier.trim(),
+      received_by: deliveryForm.receivedBy.trim(),
+      date_delivered: deliveryForm.dateDelivered,
+      status: deliveryForm.status,
+      notes: deliveryForm.notes.trim(),
     })
-    closeDeliveryModal()
+      .then((res) => {
+        if (!res?.success) {
+          setDeliveryError(res?.message || 'Could not save this delivery. Please try again.')
+          return
+        }
+        onUpdateInventoryItem(deliveryItem.id, {
+          deliverySlip: mapDelivery(res.data),
+          stock: Math.max(0, deliveryItem.stock + delta),
+          ...(res.fulfilled_request ? { purchaseRequest: mapRequest(res.fulfilled_request) } : {}),
+        })
+        closeDeliveryModal()
+      })
+      .catch((err) => setDeliveryError(err?.message || 'Could not save this delivery. Please try again.'))
   }
 
   const handleClearDelivery = () => {
-    onUpdateInventoryItem(deliveryItem.id, { deliverySlip: null })
-    closeDeliveryModal()
+    clearDelivery({ token, item_id: deliveryItem.id })
+      .then((res) => {
+        if (!res?.success) {
+          setDeliveryError(res?.message || 'Could not clear this delivery. Please try again.')
+          return
+        }
+        onUpdateInventoryItem(deliveryItem.id, { deliverySlip: null })
+        closeDeliveryModal()
+      })
+      .catch((err) => setDeliveryError(err?.message || 'Could not clear this delivery. Please try again.'))
   }
 
   // ── Add new item modal ──

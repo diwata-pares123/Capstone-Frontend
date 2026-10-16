@@ -46,10 +46,11 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
     setShowDeleteConfirm(true)
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     setShowDeleteConfirm(false)
     if (onDelete) {
-      onDelete(pet)
+      const result = await onDelete(pet)
+      if (result === false) return
     }
     if (onBack) {
       onBack()

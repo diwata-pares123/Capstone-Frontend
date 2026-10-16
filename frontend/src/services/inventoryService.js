@@ -70,3 +70,39 @@ export async function getDeductionReport({ token, month, year }) {
     query: { month, year },
   });
 }
+
+// Purchase Request / Delivery Slip -- single-record-per-item, no approval
+// gate, status is server-managed. purchase_request/delivery_slip also come
+// back inline on every GET /inventory row (null if neither exists yet), so
+// these are only for creating/clearing, not for listing.
+export async function setPurchaseRequest({ token, item_id, quantity_requested, requested_by, date_requested, notes }) {
+  return apiClient(`inventory/${item_id}/purchase-request`, {
+    method: 'POST',
+    token,
+    body: { quantity_requested, requested_by, date_requested, notes },
+  });
+}
+
+export async function clearPurchaseRequest({ token, item_id }) {
+  return apiClient(`inventory/${item_id}/purchase-request`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
+// quantity_received is the TOTAL so far, not an increment -- the backend
+// moves stock by the delta against whatever was previously saved.
+export async function setDelivery({ token, item_id, quantity_received, supplier, received_by, date_delivered, status, notes }) {
+  return apiClient(`inventory/${item_id}/delivery`, {
+    method: 'POST',
+    token,
+    body: { quantity_received, supplier, received_by, date_delivered, status, notes },
+  });
+}
+
+export async function clearDelivery({ token, item_id }) {
+  return apiClient(`inventory/${item_id}/delivery`, {
+    method: 'DELETE',
+    token,
+  });
+}

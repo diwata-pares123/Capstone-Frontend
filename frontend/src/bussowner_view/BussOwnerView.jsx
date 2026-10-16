@@ -5,6 +5,7 @@ import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import ManagerInventoryPage from '../manager_view/ManagerInventoryPage.jsx'
+import ManagerPaymentsPage from '../manager_view/ManagerPaymentsPage.jsx'
 import { getExecutiveStats } from '../services/dashboardService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { monthlyRevenue, revenueBreakdown, topProductsByPeriod, bookings } from '../data/dashboardData.js'
@@ -186,6 +187,17 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
             </svg>
           ),
           onClick: () => setActiveTab('Inventory'),
+        },
+        {
+          label: 'Payments',
+          icon: (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <line x1="2" y1="10" x2="22" y2="10" />
+              <circle cx="12" cy="15" r="2" />
+            </svg>
+          ),
+          onClick: () => setActiveTab('Payments'),
         },
         {
           label: 'Settings',
@@ -578,6 +590,8 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
           onRefresh={refreshInventory}
         />
       )}
+
+      {activeTab === 'Payments' && <ManagerPaymentsPage token={token} />}
 
       {activeTab === 'Settings' && (
         <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} showBusinessTab />

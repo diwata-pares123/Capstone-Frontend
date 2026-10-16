@@ -22,6 +22,16 @@ export async function listMyPets({ token }) {
   });
 }
 
+// Soft-delete: Pet-Owner-only (403 on another owner's pet), 404 on a bad
+// id, idempotent on a pet already deactivated. GET already excludes
+// is_active: false pets, so no FE-side filtering is needed after this.
+export async function deactivatePet({ token, pet_id }) {
+  return apiClient(`qr-tracking/core/pets/${pet_id}/deactivate`, {
+    method: 'PATCH',
+    token,
+  });
+}
+
 // Staff-only: list pets across every owner, with owner name/contact.
 export async function listAllPets({ token, search, page, page_size }) {
   const query = {};

@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import BackButton from '../components/BackButton.jsx'
+import PaymentProofModal from '../components/PaymentProofModal.jsx'
 
 const PAYMENT_LABELS = { cash: 'Cash', gcash: 'GCash', card: 'Credit/Debit Card' }
 
@@ -8,7 +10,8 @@ const formatDate = (iso) => {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
-const OrdersPage = ({ orders = [], onBack }) => {
+const OrdersPage = ({ orders = [], onBack, token, paymentProofs = [], onProofUploaded }) => {
+  const [uploadFor, setUploadFor] = useState(null)
   return (
     <>
       <style>{`
@@ -157,6 +160,51 @@ const OrdersPage = ({ orders = [], onBack }) => {
           color: var(--teal);
         }
 
+        .order-card__payment {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.6rem;
+          margin-top: 1rem;
+          padding-top: 1rem;
+          border-top: 1px solid rgba(0,0,0,0.06);
+        }
+
+        .order-card__payment-badge {
+          font-size: 0.75rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          padding: 0.3rem 0.75rem;
+          border-radius: 999px;
+          white-space: nowrap;
+        }
+
+        .order-card__payment-badge--pending { background: rgba(230,168,23,0.15); color: #b8860b; }
+        .order-card__payment-badge--approved { background: rgba(76,175,127,0.15); color: #2e7d52; }
+        .order-card__payment-badge--rejected { background: rgba(198,40,40,0.1); color: #c62828; }
+
+        .order-card__payment-reason {
+          font-size: 0.85rem;
+          color: var(--text-light);
+          font-style: italic;
+        }
+
+        .order-card__payment-btn {
+          padding: 0.5rem 1rem;
+          border-radius: 999px;
+          border: 1.5px solid var(--teal);
+          background: var(--white);
+          color: var(--teal);
+          font-size: 0.85rem;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+          transition: all 0.2s;
+        }
+
+        .order-card__payment-btn:hover { background: var(--teal); color: var(--white); }
+
         .orders-empty {
           text-align: center;
           padding: 4rem 1rem;
@@ -217,11 +265,59 @@ const OrdersPage = ({ orders = [], onBack }) => {
                   <span>Total</span>
                   <span>₱{Number(order.total || 0).toFixed(2)}</span>
                 </div>
+
+                {(() => {
+                  const proof = paymentProofs.find((p) => p.reference_type === 'order' && p.reference_id === order.id)
+                  if (!proof) {
+                    return (
+                      <div className="order-card__payment">
+                        <button type="button" className="order-card__payment-btn" onClick={() => setUploadFor(order.id)}>
+                          Upload Payment Proof
+                        </button>
+                      </div>
+                    )
+                  }
+                  if (proof.status === 'pending_review') {
+                    return (
+                      <div className="order-card__payment">
+                        <span className="order-card__payment-badge order-card__payment-badge--pending">Payment Pending Review</span>
+                      </div>
+                    )
+                  }
+                  if (proof.status === 'approved') {
+                    return (
+                      <div className="order-card__payment">
+                        <span className="order-card__payment-badge order-card__payment-badge--approved">Payment Confirmed</span>
+                      </div>
+                    )
+                  }
+                  if (proof.status === 'rejected') {
+                    return (
+                      <div className="order-card__payment">
+                        <span className="order-card__payment-badge order-card__payment-badge--rejected">Payment Rejected</span>
+                        {proof.reject_reason && <span className="order-card__payment-reason">{proof.reject_reason}</span>}
+                        <button type="button" className="order-card__payment-btn" onClick={() => setUploadFor(order.id)}>
+                          Re-upload Payment Proof
+                        </button>
+                      </div>
+                    )
+                  }
+                  return null
+                })()}
               </div>
             ))
           )}
         </main>
       </div>
+      <PaymentProofModal
+        isOpen={Boolean(uploadFor)}
+        onClose={() => setUploadFor(null)}
+        token={token}
+        referenceType="order"
+        referenceId={uploadFor}
+        requireAmount={false}
+        onUploaded={() => { if (onProofUploaded) onProofUploaded() }}
+      />
     </>
   )
 }

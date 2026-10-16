@@ -7,6 +7,7 @@ const statusStyles = {
   'checked in':  { bg: 'rgba(40, 167, 69, 0.13)',    color: '#28a745',  border: '1px solid rgba(40,167,69,0.25)' },
   'checked out': { bg: 'transparent',                 color: '#495057',  border: '1px solid #adb5bd' },
   pending:       { bg: 'rgba(230, 168, 23, 0.15)',   color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },
+  'pending review': { bg: 'rgba(230, 168, 23, 0.15)', color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },
   warning:       { bg: '#fff3e0',                    color: '#ef6c00',  border: 'none' },
   critical:      { bg: '#ffebee',                    color: '#c62828',  border: 'none' },
   'in stock':    { bg: '#e6f6e8',                    color: '#2e7d32',  border: 'none' },
