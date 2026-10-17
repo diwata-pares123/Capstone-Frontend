@@ -364,6 +364,20 @@ const BookingDetailsPage = ({ booking, pets, token, onBack, onTrackPet }) => {
               <span className="booking-details__value">{booking.customer || '—'}</span>
             </div>
 
+            {booking.totalPrice != null && (
+              <div className="booking-details__row">
+                <span className="booking-details__label">Total Price</span>
+                <span className="booking-details__value">₱{Number(booking.totalPrice).toLocaleString()}</span>
+              </div>
+            )}
+
+            {booking.amountDueNow != null && (
+              <div className="booking-details__row">
+                <span className="booking-details__label">Reservation Fee Due</span>
+                <span className="booking-details__value">₱{Number(booking.amountDueNow).toLocaleString()}</span>
+              </div>
+            )}
+
             {booking.addOns && booking.addOns.length > 0 && (
               <div className="booking-details__row">
                 <span className="booking-details__label">Add-ons</span>

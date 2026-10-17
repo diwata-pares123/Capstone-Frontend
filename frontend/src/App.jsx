@@ -249,7 +249,10 @@ function App() {
   // throughout ManagerView.jsx.
   const [apiMyBookings, setApiMyBookings] = useState(null)
   const refetchMyBookings = () => {
-    if (!token || !isAuthenticated) return
+    // GET /booking/my-bookings is Pet-Owner-only (403 for every staff role,
+    // confirmed live) -- skip the call entirely for staff instead of firing
+    // a guaranteed-to-fail request on every load.
+    if (!token || !isAuthenticated || role !== 'pet_owner') return
     getMyBookings({ token, page_size: 100 })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
@@ -264,6 +267,8 @@ function App() {
             staff: b.assigned_staff_name || undefined,
             notes: b.notes || undefined,
             serviceRequestId: b.service_request_id || null,
+            totalPrice: b.total_price ?? null,
+            amountDueNow: b.amount_due_now ?? null,
           })))
         }
       })
@@ -285,7 +290,10 @@ function App() {
   // OrdersPage already falls back to showing the raw value (or blank).
   const [apiOrders, setApiOrders] = useState(null)
   const refetchMyOrders = () => {
-    if (!token || !isAuthenticated) return
+    // GET /shop/orders is Pet-Owner-only (403 for every staff role,
+    // confirmed live) -- skip the call entirely for staff instead of firing
+    // a guaranteed-to-fail request on every load.
+    if (!token || !isAuthenticated || role !== 'pet_owner') return
     getMyOrders({ token, page_size: 100 })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
@@ -503,7 +511,10 @@ function App() {
   // records instead of trusting whatever was cached locally, so every
   // pet's id is a real UUID the booking endpoint will accept.
   useEffect(() => {
-    if (!token || !userName) return
+    // GET /qr-tracking/core/pets is Pet-Owner-only (403 for every staff
+    // role, confirmed live) -- skip the call entirely for staff instead of
+    // firing a guaranteed-to-fail request on every load.
+    if (!token || !userName || role !== 'pet_owner') return
     let cancelled = false
     listMyPets({ token }).then((response) => {
       if (cancelled || !response?.success || !Array.isArray(response.data)) return
@@ -542,7 +553,10 @@ function App() {
   // Hydrate from the real cart on login/reload -- this is what makes the
   // cart actually persist across a reload, which it never did before.
   useEffect(() => {
-    if (!token || !isAuthenticated) return
+    // GET /shop/cart is Pet-Owner-only (403 for every staff role, confirmed
+    // live) -- skip the call entirely for staff instead of firing a
+    // guaranteed-to-fail request on every load.
+    if (!token || !isAuthenticated || role !== 'pet_owner') return
     getCart({ token }).then((res) => {
       if (!res?.success || !Array.isArray(res.data)) return
       const toAdd = []

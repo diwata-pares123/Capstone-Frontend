@@ -13,11 +13,14 @@ import { apiClient } from './apiClient';
 // the real total itself). reference_number (the GCash/bank transaction
 // reference) is required for both reference types, any non-empty string up
 // to 100 chars -- no format restriction since GCash and bank formats vary.
-export async function uploadPaymentProof({ token, reference_type, reference_id, amount, reference_number, image_base64, mime_type }) {
+// No amount is sent -- the backend resolves the real amount itself for both
+// orders (the real order total) and bookings (the fixed ₱100 reservation
+// fee) and ignores a client-sent value.
+export async function uploadPaymentProof({ token, reference_type, reference_id, reference_number, image_base64, mime_type }) {
   return apiClient('payments/proof', {
     method: 'POST',
     token,
-    body: { reference_type, reference_id, amount, reference_number, image_base64, mime_type },
+    body: { reference_type, reference_id, reference_number, image_base64, mime_type },
   });
 }
 

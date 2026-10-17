@@ -57,18 +57,15 @@ export async function submitBooking({
   booking_date,
   time_slot,
   total_price,
-  amount_due_now,
 }) {
-  const body = { pet_id, service_type, booking_date, time_slot };
-  // Sent only once backend confirms it accepts/persists these (see the
-  // backend prompt for the "no price on bookings" gap) -- harmless to send
-  // in the meantime since an unrecognized field is just ignored server-side.
-  if (total_price != null) body.total_price = total_price;
-  if (amount_due_now != null) body.amount_due_now = amount_due_now;
+  // total_price is required by the backend (400 if missing) -- the real
+  // computed total for this booking (base + add-ons). amount_due_now is NOT
+  // sent: the backend now sets it itself as a fixed ₱100 reservation fee on
+  // every booking and ignores a client-sent value.
   return apiClient('booking/submit', {
     method: 'POST',
     token,
-    body,
+    body: { pet_id, service_type, booking_date, time_slot, total_price },
   });
 }
 

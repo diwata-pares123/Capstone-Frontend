@@ -29,6 +29,21 @@ import { REAL_ITEM_ID_BY_LOCAL_ID } from '../../src/data/shopData.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
 
+// Checkout with no cart_item_ids operates on the WHOLE real cart -- on this
+// shared, long-lived test account that can include an unrelated stale line
+// left over from earlier manual QA or a prior failed run (confirmed live:
+// a leftover qty-15 line with since-depleted stock 409'd every checkout
+// call here, even ones adding a completely different item). Scope to just
+// the item(s) this call added, same as the real CheckoutPage.jsx UI does.
+async function checkoutItem(token, itemId) {
+  const cart = await fetch(`${BASE}/shop/cart`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+  const line = cart.data.find((l) => l.item_id === itemId);
+  return fetch(`${BASE}/shop/checkout`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ delivery_method: 'pickup', confirmed: true, cart_item_ids: [line.cart_item_id] }),
+  }).then((r) => r.json());
+}
+
 test.use({ storageState: path.join(__dirname, '.auth', 'petOwner.json') });
 
 test('Checkout page renders without crashing and has no leftover Payment Method section', async ({ page }) => {
@@ -86,6 +101,13 @@ test('a real shop order shows up on My Orders immediately, with no manual reload
   // refetchMyOrders() call actually works.
   await page.getByRole('button', { name: 'View My Orders' }).click();
   await expect(page.locator('.order-card', { hasText: orderId })).toBeVisible({ timeout: 8000 });
+
+  // Vice versa of petOwnerBooking.spec.js's "never creates a fake order on
+  // the Orders tab" check -- a real shop order must never show up on the
+  // Bookings tab either.
+  await page.getByRole('button', { name: 'Bookings', exact: true }).click({ timeout: 8000 });
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.booked-card', { hasText: orderId })).toHaveCount(0);
 });
 
 test.describe('Out-of-stock item is disabled on the Shop page', () => {
@@ -115,14 +137,22 @@ test.describe('Out-of-stock item is disabled on the Shop page', () => {
     const originalStock = target.stock_quantity;
 
     try {
+      // POST /shop/cart ADDS to any existing quantity for this item rather
+      // than setting an absolute one -- a leftover line from an earlier run
+      // (this is a popular "first in-stock item" pick across several tests
+      // on this shared account) would silently push the total requested
+      // above currently available stock. Clear any pre-existing line for
+      // this exact item first so the depletion math is exact.
+      const cartBefore = await fetch(`${BASE}/shop/cart`, { headers: { Authorization: `Bearer ${poToken}` } }).then((r) => r.json());
+      const staleLine = cartBefore.data.find((l) => l.item_id === target.item_id);
+      if (staleLine) {
+        await fetch(`${BASE}/shop/cart/${staleLine.cart_item_id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${poToken}` } });
+      }
       await fetch(`${BASE}/shop/cart`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
         body: JSON.stringify({ item_id: target.item_id, quantity: originalStock }),
       }).then((r) => r.json());
-      const checkoutRes = await fetch(`${BASE}/shop/checkout`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-        body: JSON.stringify({ delivery_method: 'pickup', confirmed: true }),
-      }).then((r) => r.json());
+      const checkoutRes = await checkoutItem(poToken, target.item_id);
       expect(checkoutRes.success).toBe(true);
 
       // GET /shop/products is cached 60s on the real backend (see the

@@ -58,12 +58,13 @@ const PlaceholderQrCode = () => (
 )
 
 // Shared by Pet Owner's Orders and Bookings cards -- uploads a screenshot as
-// proof of payment for one specific order/booking. amount is required for a
-// booking (no backend price list to check against) and not asked for an
-// order (the server resolves the real total itself).
-const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId, requireAmount, onUploaded }) => {
+// proof of payment for one specific order/booking. No amount is ever asked
+// for here: the backend resolves the real amount itself on both sides now
+// (the order's real total, or the booking's fixed ₱100 reservation fee) and
+// ignores anything sent for that field -- an input here would just be a
+// self-reported guess nobody validates against the real price.
+const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId, onUploaded }) => {
   const [image, setImage] = useState('')
-  const [amount, setAmount] = useState('')
   const [referenceNumber, setReferenceNumber] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [modalError, setModalError] = useState('')
@@ -85,7 +86,6 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
 
   const reset = () => {
     setImage('')
-    setAmount('')
     setReferenceNumber('')
     setFieldErrors({})
     setModalError('')
@@ -100,10 +100,6 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
   const handleSubmit = async () => {
     const errors = {}
     if (!image) errors.image = 'Please upload a screenshot of your payment.'
-    if (requireAmount && !amount.trim()) errors.amount = 'Please enter the amount you paid.'
-    if (requireAmount && amount.trim() && (Number.isNaN(Number(amount)) || Number(amount) <= 0)) {
-      errors.amount = 'Please enter a valid amount.'
-    }
     if (!referenceNumber.trim()) errors.referenceNumber = 'Please enter your GCash/bank transfer reference number.'
     else if (referenceNumber.trim().length > 100) errors.referenceNumber = 'Reference number is too long (max 100 characters).'
     if (Object.keys(errors).length > 0) {
@@ -123,7 +119,6 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
         token,
         reference_type: referenceType,
         reference_id: referenceId,
-        ...(requireAmount ? { amount: Number(amount) } : {}),
         reference_number: referenceNumber.trim(),
         image_base64: base64,
         mime_type,
@@ -244,10 +239,18 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
           </div>
 
           <p className="payment-proof-modal__text">
-            Step 2 — Upload that screenshot below with your reference number{requireAmount ? ' and the amount you paid' : ''}.
+            Step 2 — Upload that screenshot below with your reference number.
             Front Desk will review it, and you'll see the result right here on your {referenceType === 'booking' ? 'Bookings' : 'Orders'} tab.
           </p>
           <div className="payment-proof-form">
+            {referenceType === 'booking' && (
+              <div className="payment-proof-form__field">
+                <span className="payment-proof-form__label">Reservation Fee Due</span>
+                <div className="payment-proof-form__input" style={{ background: '#f5f0e8', color: 'var(--teal, #0b3c3f)', fontWeight: 700 }}>
+                  ₱100.00
+                </div>
+              </div>
+            )}
             <div className="payment-proof-form__field">
               <label className="payment-proof-form__label" htmlFor="payment-proof-reference-number">
                 GCash/Bank Reference Number<span className="payment-proof-required">*</span>
@@ -263,24 +266,6 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
               />
               <FieldError message={fieldErrors.referenceNumber} />
             </div>
-            {requireAmount && (
-              <div className="payment-proof-form__field">
-                <label className="payment-proof-form__label" htmlFor="payment-proof-amount">
-                  Amount Paid<span className="payment-proof-required">*</span>
-                </label>
-                <input
-                  id="payment-proof-amount"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  className="payment-proof-form__input"
-                  value={amount}
-                  onChange={(e) => { setAmount(e.target.value); setFieldErrors((p) => ({ ...p, amount: '' })) }}
-                  placeholder="0.00"
-                />
-                <FieldError message={fieldErrors.amount} />
-              </div>
-            )}
             <div className="payment-proof-form__field">
               <label className="payment-proof-form__label" htmlFor="payment-proof-image">
                 Screenshot<span className="payment-proof-required">*</span>

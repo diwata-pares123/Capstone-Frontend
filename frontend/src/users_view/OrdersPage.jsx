@@ -315,7 +315,6 @@ const OrdersPage = ({ orders = [], onBack, token, paymentProofs = [], onProofUpl
         token={token}
         referenceType="order"
         referenceId={uploadFor}
-        requireAmount={false}
         onUploaded={() => { if (onProofUploaded) onProofUploaded() }}
       />
     </>

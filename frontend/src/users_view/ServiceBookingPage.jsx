@@ -65,6 +65,14 @@ const BACKEND_SERVICE_TYPE = {
   vet: 'vet_consultations',
 }
 
+// Backend now sets amount_due_now itself as a fixed ₱100 reservation fee on
+// EVERY booking, regardless of service type or price (it ignores a
+// client-sent value entirely) -- so this is no longer a per-service choice
+// the Pet Owner makes here. Used for the local "due now" display only; the
+// real total (total_price) is still what's sent and what's shown elsewhere.
+const RESERVATION_FEE_AMOUNT = 100
+const RESERVATION_FEE_NOTE = 'A non-refundable ₱100 reservation fee is required now to confirm your booking. The remaining balance is settled at the time of service.'
+
 const serviceConfig = {
   pawlor: {
     title: 'Book a Grooming Session',
@@ -83,7 +91,6 @@ const serviceConfig = {
         'Face trim', 'Paw pads shaving', 'Sanitary trim', 'Toothbrush service', 'Cologne',
       ],
     },
-    reservationFee: { type: 'fixed', amount: 100, note: 'Non-refundable ₱100 booking fee, deductible from your final bill.' },
     addOnGroups: [
       {
         key: 'upgrades',
@@ -195,7 +202,6 @@ const serviceConfig = {
         'Meal and water service', 'Routine potty breaks', 'Playtime and enrichment', 'Outdoor walks (upon approval)',
       ],
     },
-    reservationFee: { type: 'percent', percent: 50, note: '50% reservation fee required to confirm your booking.' },
     addOnGroups: [
       {
         key: 'addons',
@@ -229,7 +235,7 @@ const serviceConfig = {
           'Not allowed: pets in heat or pregnant',
           'Senior pets (10+ years) subject to approval',
           'Vaccinations required (rabies, 5-in-1, bordetella, etc.)',
-          '50% reservation fee required',
+          '₱100 reservation fee required',
         ],
       },
       {
@@ -431,7 +437,6 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   const [hourlyDuration, setHourlyDuration] = useState(1)
   const [selectedTrainingType, setSelectedTrainingType] = useState('')
   const [selectedAddOns, setSelectedAddOns] = useState([])
-  const [paymentOption, setPaymentOption] = useState('full')
   const [waiverAccepted, setWaiverAccepted] = useState(false)
   const [signedWaiverFile, setSignedWaiverFile] = useState(null)
   const [showBookingConfirmed, setShowBookingConfirmed] = useState(false)
@@ -542,14 +547,11 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   }, 0)
   const total = basePrice + addOnTotal
 
-  const reservationAmount = config.reservationFee
-    ? config.reservationFee.type === 'fixed'
-      ? config.reservationFee.amount
-      : Math.round((total * config.reservationFee.percent) / 100)
-    : null
-
-  const amountDueNow = config.reservationFee && paymentOption === 'reservation' ? reservationAmount : total
-  const balanceDue = config.reservationFee && paymentOption === 'reservation' ? total - reservationAmount : 0
+  // Always the fixed ₱100 fee -- see RESERVATION_FEE_AMOUNT above. Capped
+  // at `total` so this never displays "due now" as more than the total
+  // itself (e.g. before any pricing selection is made and total is still 0).
+  const amountDueNow = Math.min(RESERVATION_FEE_AMOUNT, total)
+  const balanceDue = Math.max(0, total - amountDueNow)
 
   const pricingSummaryLabel = config.trainingTypes
     ? trainingSelection?.label || ''
@@ -570,7 +572,7 @@ Pet: ${selectedPet ? selectedPet.name : '—'}
 Customer: ${customerName}
 Add-ons: ${addOnLabels.length > 0 ? addOnLabels.join(', ') : 'None'}
 Total: ₱${total.toLocaleString()}
-${config.reservationFee ? `Payment: ${paymentOption === 'reservation' ? `Reservation fee now (₱${reservationAmount.toLocaleString()}), balance ₱${balanceDue.toLocaleString()} due at service` : `Full amount now (₱${total.toLocaleString()})`}` : ''}
+Payment: Reservation fee now (₱${amountDueNow.toLocaleString()}), balance ₱${balanceDue.toLocaleString()} due at service
 
 I, the undersigned, acknowledge that I have read and understood the terms and conditions for the above service. I release the facility from any liability arising from the service, except in cases of proven negligence. I confirm that the information provided is accurate and that I will bring my pet in good health condition.
 
@@ -614,15 +616,14 @@ Date Signed: _______________________
           service_type: backendServiceType,
           booking_date: dateKey,
           time_slot: selectedTime,
-          // GAP: the backend persists no price on a booking at all, so Pet
-          // Owners currently have to self-report a guessed amount when
-          // uploading payment proof -- confirmed live, see the backend
-          // prompt drafted alongside this change. This is the real total
-          // computed from this exact booking's size/type/add-ons (the only
-          // place that pricing table exists), sent so backend can start
-          // persisting + returning it once it accepts these fields.
+          // total_price is now required by the backend (400 if missing) --
+          // the real total computed from this exact booking's size/type/
+          // add-ons (the only place that pricing table exists). Persisted
+          // and returned on GET /booking/my-bookings + /booking/manage/list.
+          // amount_due_now is NOT sent anymore -- the backend now sets it
+          // itself as a fixed ₱100 reservation fee on every booking and
+          // ignores a client-sent value.
           total_price: total,
-          amount_due_now: amountDueNow,
         })
         if (response?.success && response.booking_id) {
           if (onBookingSubmitted) onBookingSubmitted()
@@ -1390,38 +1391,15 @@ Date Signed: _______________________
             </div>
           )}
 
-          {/* Payment option */}
-          {config.reservationFee && (
-            <div className="booking-card">
-              <div className="booking-card__title"><Wallet size={20} /> Payment Option</div>
-              <p className="payment-note">{config.reservationFee.note}</p>
-              <div className="payment-options">
-                <label className={`payment-option ${paymentOption === 'reservation' ? 'payment-option--selected' : ''}`}>
-                  <input
-                    type="radio"
-                    name="paymentOption"
-                    checked={paymentOption === 'reservation'}
-                    onChange={() => setPaymentOption('reservation')}
-                  />
-                  <span className="payment-option__label">Pay Reservation Fee Now</span>
-                  <span className="payment-option__amount">₱{(reservationAmount || 0).toLocaleString()}</span>
-                </label>
-                <label className={`payment-option ${paymentOption === 'full' ? 'payment-option--selected' : ''}`}>
-                  <input
-                    type="radio"
-                    name="paymentOption"
-                    checked={paymentOption === 'full'}
-                    onChange={() => setPaymentOption('full')}
-                  />
-                  <span className="payment-option__label">Pay Full Amount Now</span>
-                  <span className="payment-option__amount">₱{total.toLocaleString()}</span>
-                </label>
-              </div>
-              {paymentOption === 'reservation' && (
-                <p className="payment-balance">Balance of ₱{balanceDue.toLocaleString()} due at the time of service.</p>
-              )}
-            </div>
-          )}
+          {/* Payment -- always just the fixed ₱100 reservation fee now (see
+              RESERVATION_FEE_AMOUNT above); there's no longer a "pay in
+              full now" choice since the backend only ever resolves ₱100 as
+              amount_due_now regardless of what's selected here. */}
+          <div className="booking-card">
+            <div className="booking-card__title"><Wallet size={20} /> Payment</div>
+            <p className="payment-note">{RESERVATION_FEE_NOTE}</p>
+            <p className="payment-balance">Balance of ₱{balanceDue.toLocaleString()} due at the time of service.</p>
+          </div>
 
           {/* Policies */}
           {config.policies && config.policies.length > 0 && (
@@ -1532,29 +1510,18 @@ Date Signed: _______________________
                 <span className="summary-row__value">₱0</span>
               </div>
             )}
-            {config.reservationFee ? (
-              <>
-                <div className="summary-row">
-                  <span className="summary-row__label">Total Service Cost</span>
-                  <span className="summary-row__value">₱{total.toLocaleString()}</span>
-                </div>
-                <div className="summary-total">
-                  <span>{paymentOption === 'reservation' ? 'Due Now (Reservation)' : 'Due Now (Full Payment)'}</span>
-                  <span>₱{amountDueNow.toLocaleString()}</span>
-                </div>
-                {paymentOption === 'reservation' && (
-                  <div className="summary-row">
-                    <span className="summary-row__label">Balance at Service</span>
-                    <span className="summary-row__value">₱{balanceDue.toLocaleString()}</span>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="summary-total">
-                <span>Total</span>
-                <span>₱{total.toLocaleString()}</span>
-              </div>
-            )}
+            <div className="summary-row">
+              <span className="summary-row__label">Total Service Cost</span>
+              <span className="summary-row__value">₱{total.toLocaleString()}</span>
+            </div>
+            <div className="summary-total">
+              <span>Due Now (Reservation)</span>
+              <span>₱{amountDueNow.toLocaleString()}</span>
+            </div>
+            <div className="summary-row">
+              <span className="summary-row__label">Balance at Service</span>
+              <span className="summary-row__value">₱{balanceDue.toLocaleString()}</span>
+            </div>
             <button
               type="submit"
               className="submit-btn"
