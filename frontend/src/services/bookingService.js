@@ -38,17 +38,37 @@ export async function getMyBookings({ token, page, page_size }) {
   });
 }
 
+// Which slots are already taken for a date+service, system-wide (not just
+// the logged-in owner's own bookings) -- lets the calendar cross out a slot
+// before the owner picks it, instead of only finding out via submit/booking
+// returning "This time slot is already booked".
+export async function getBookingAvailability({ token, date, service_type }) {
+  return apiClient('booking/availability', {
+    method: 'GET',
+    token,
+    query: { date, service_type },
+  });
+}
+
 export async function submitBooking({
   token,
   pet_id,
   service_type,
   booking_date,
   time_slot,
+  total_price,
+  amount_due_now,
 }) {
+  const body = { pet_id, service_type, booking_date, time_slot };
+  // Sent only once backend confirms it accepts/persists these (see the
+  // backend prompt for the "no price on bookings" gap) -- harmless to send
+  // in the meantime since an unrecognized field is just ignored server-side.
+  if (total_price != null) body.total_price = total_price;
+  if (amount_due_now != null) body.amount_due_now = amount_due_now;
   return apiClient('booking/submit', {
     method: 'POST',
     token,
-    body: { pet_id, service_type, booking_date, time_slot },
+    body,
   });
 }
 

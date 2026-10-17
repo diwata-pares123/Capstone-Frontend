@@ -32,6 +32,31 @@ const dataUrlToBase64 = (dataUrl) => {
   return { base64, mime_type }
 }
 
+// Deterministic pseudo-QR pattern -- NOT a real scannable code. Placeholder
+// only, until the business provides their actual GCash QR image to swap in.
+const PLACEHOLDER_QR_CELLS = (() => {
+  const size = 11
+  let seed = 42
+  const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+  const cells = []
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const isFinder = (row < 3 && col < 3) || (row < 3 && col >= size - 3) || (row >= size - 3 && col < 3)
+      if (isFinder || rand() > 0.52) cells.push({ row, col })
+    }
+  }
+  return cells
+})()
+
+const PlaceholderQrCode = () => (
+  <svg viewBox="0 0 110 110" width="120" height="120" role="img" aria-label="Sample QR code placeholder">
+    <rect width="110" height="110" fill="#ffffff" />
+    {PLACEHOLDER_QR_CELLS.map(({ row, col }) => (
+      <rect key={`${row}-${col}`} x={col * 10} y={row * 10} width="10" height="10" fill="#0b3c3f" />
+    ))}
+  </svg>
+)
+
 // Shared by Pet Owner's Orders and Bookings cards -- uploads a screenshot as
 // proof of payment for one specific order/booking. amount is required for a
 // booking (no backend price list to check against) and not asked for an
@@ -202,8 +227,25 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
       <div className="payment-proof-modal" onClick={handleClose}>
         <div className="payment-proof-modal__card" onClick={(e) => e.stopPropagation()}>
           <h3 className="payment-proof-modal__title">Upload Payment Proof</h3>
+
+          <div className="payment-proof-howto">
+            <span className="payment-proof-howto__badge">Sample — not a real GCash account</span>
+            <div className="payment-proof-howto__body">
+              <PlaceholderQrCode />
+              <div className="payment-proof-howto__details">
+                <div className="payment-proof-howto__step">Step 1 — Pay via GCash</div>
+                <div className="payment-proof-howto__name">Pawsitive Pet Care Services</div>
+                <div className="payment-proof-howto__number">0917-000-0000</div>
+                <p className="payment-proof-howto__text">
+                  Scan the QR or send your payment to the GCash number above, then take a screenshot of the confirmation.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <p className="payment-proof-modal__text">
-            Upload a screenshot of your payment (e.g. bank transfer or GCash). Front Desk will review it and confirm your payment.
+            Step 2 — Upload that screenshot below with your reference number{requireAmount ? ' and the amount you paid' : ''}.
+            Front Desk will review it, and you'll see the result right here on your {referenceType === 'booking' ? 'Bookings' : 'Orders'} tab.
           </p>
           <div className="payment-proof-form">
             <div className="payment-proof-form__field">

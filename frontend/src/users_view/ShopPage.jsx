@@ -56,7 +56,15 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
   const [liveById, setLiveById] = useState({})
   useEffect(() => {
     let cancelled = false
-    listShopProducts({ page_size: 50 })
+    // GAP FIX: the real catalog has grown to 1,700+ items -- a page of 50
+    // could miss some or all of the 16 real-mapped demo items entirely
+    // (depending on where they land in the result set), silently falling
+    // back to stale local demo data with no real stock_quantity at all.
+    // Confirmed live: this let a genuinely 0-stock item display as
+    // purchasable all the way through checkout before the backend's final
+    // rejection. page_size must cover the whole catalog, same fix already
+    // applied elsewhere this session.
+    listShopProducts({ page_size: 2000 })
       .then((res) => {
         if (cancelled || !res?.success || !Array.isArray(res.data)) return
         const next = {}
@@ -80,9 +88,10 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
 
   const getQuantity = (productId) => quantities[productId] || 1
 
-  const adjustQuantity = (productId, delta) => {
+  const adjustQuantity = (productId, delta, maxStock) => {
     setQuantities((prev) => {
-      const next = Math.max(1, (prev[productId] || 1) + delta)
+      const uncapped = Math.max(1, (prev[productId] || 1) + delta)
+      const next = typeof maxStock === 'number' ? Math.min(uncapped, Math.max(1, maxStock)) : uncapped
       return { ...prev, [productId]: next }
     })
   }
@@ -134,6 +143,11 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
   }
 
   const handleAddToCart = (product) => {
+    // GAP FIX: confirmed live -- an out-of-stock item used to be addable
+    // all the way through checkout before the backend's final rejection.
+    // This guard backs up the disabled button below in case stock changes
+    // between render and click.
+    if (product.stock_quantity === 0) return
     const quantity = getQuantity(product.id)
     if (onAddToCart) onAddToCart({ ...product, quantity })
     setQuantities((prev) => ({ ...prev, [product.id]: 1 }))
@@ -761,6 +775,11 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           color: var(--white);
         }
 
+        .product-card__badge--outofstock {
+          background: #6b7280;
+          color: var(--white);
+        }
+
         .product-card__body {
           padding: 1.25rem;
           display: flex;
@@ -866,10 +885,15 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           transition: all 0.3s;
         }
 
-        .product-card__btn:hover {
+        .product-card__btn:hover:not(:disabled) {
           background: var(--teal-light);
           transform: translateY(-2px);
           box-shadow: var(--shadow-md);
+        }
+
+        .product-card__btn:disabled {
+          background: #9ca3af;
+          cursor: not-allowed;
         }
 
         .product-card__wishlist {
@@ -1343,6 +1367,9 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                             {product.badge}
                           </span>
                         )}
+                        {product.stock_quantity === 0 && (
+                          <span className="product-card__badge product-card__badge--outofstock">Out of Stock</span>
+                        )}
                       </div>
 
                       <div className="product-card__body">
@@ -1358,8 +1385,8 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                           <button
                             type="button"
                             className="product-card__qty-btn"
-                            onClick={(e) => { e.stopPropagation(); adjustQuantity(product.id, -1) }}
-                            disabled={getQuantity(product.id) <= 1}
+                            onClick={(e) => { e.stopPropagation(); adjustQuantity(product.id, -1, product.stock_quantity) }}
+                            disabled={getQuantity(product.id) <= 1 || product.stock_quantity === 0}
                             aria-label="Decrease quantity"
                           >
                             −
@@ -1368,7 +1395,8 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                           <button
                             type="button"
                             className="product-card__qty-btn"
-                            onClick={(e) => { e.stopPropagation(); adjustQuantity(product.id, 1) }}
+                            onClick={(e) => { e.stopPropagation(); adjustQuantity(product.id, 1, product.stock_quantity) }}
+                            disabled={typeof product.stock_quantity === 'number' && getQuantity(product.id) >= product.stock_quantity}
                             aria-label="Increase quantity"
                           >
                             +
@@ -1378,8 +1406,9 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                           <button
                             className="product-card__btn"
                             onClick={(e) => { e.stopPropagation(); handleAddToCart(product) }}
+                            disabled={product.stock_quantity === 0}
                           >
-                            Add to Cart
+                            {product.stock_quantity === 0 ? 'Out of Stock' : 'Add to Cart'}
                           </button>
                           <button
                             className={`product-card__wishlist ${wishlist.has(product.id) ? 'product-card__wishlist--active' : ''}`}
@@ -1478,12 +1507,15 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                   {detailProduct.description && (
                     <p className="product-modal__desc">{detailProduct.description}</p>
                   )}
+                  {detailProduct.stock_quantity === 0 && (
+                    <span className="product-card__badge product-card__badge--outofstock">Out of Stock</span>
+                  )}
                   <div className="product-card__qty">
                     <button
                       type="button"
                       className="product-card__qty-btn"
-                      onClick={() => adjustQuantity(detailProduct.id, -1)}
-                      disabled={getQuantity(detailProduct.id) <= 1}
+                      onClick={() => adjustQuantity(detailProduct.id, -1, detailProduct.stock_quantity)}
+                      disabled={getQuantity(detailProduct.id) <= 1 || detailProduct.stock_quantity === 0}
                       aria-label="Decrease quantity"
                     >
                       −
@@ -1492,7 +1524,8 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                     <button
                       type="button"
                       className="product-card__qty-btn"
-                      onClick={() => adjustQuantity(detailProduct.id, 1)}
+                      onClick={() => adjustQuantity(detailProduct.id, 1, detailProduct.stock_quantity)}
+                      disabled={typeof detailProduct.stock_quantity === 'number' && getQuantity(detailProduct.id) >= detailProduct.stock_quantity}
                       aria-label="Increase quantity"
                     >
                       +
@@ -1502,8 +1535,9 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                     <button
                       className="product-card__btn"
                       onClick={() => handleAddToCart(detailProduct)}
+                      disabled={detailProduct.stock_quantity === 0}
                     >
-                      Add to Cart
+                      {detailProduct.stock_quantity === 0 ? 'Out of Stock' : 'Add to Cart'}
                     </button>
                     <button
                       className={`product-card__wishlist ${wishlist.has(detailProduct.id) ? 'product-card__wishlist--active' : ''}`}

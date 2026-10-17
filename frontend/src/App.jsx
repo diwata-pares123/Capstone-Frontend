@@ -248,7 +248,7 @@ function App() {
   // keeps the change isolated, same apiX || localX fallback pattern used
   // throughout ManagerView.jsx.
   const [apiMyBookings, setApiMyBookings] = useState(null)
-  useEffect(() => {
+  const refetchMyBookings = () => {
     if (!token || !isAuthenticated) return
     getMyBookings({ token, page_size: 100 })
       .then((res) => {
@@ -268,6 +268,14 @@ function App() {
         }
       })
       .catch(() => {})
+  }
+  // GAP FIX: this used to only fetch once on login/page-load, so a brand-new
+  // booking never appeared on My Bookings until a manual reload -- confirmed
+  // live. ServiceBookingPage now calls this directly after a real
+  // submitBooking succeeds (see onBookingSubmitted below).
+  useEffect(() => {
+    refetchMyBookings()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, isAuthenticated])
 
   // Real shop orders for the Pet Owner's own "My Orders" page -- same
@@ -276,7 +284,7 @@ function App() {
   // takes delivery_method), so mapped orders simply have no paymentMethod;
   // OrdersPage already falls back to showing the raw value (or blank).
   const [apiOrders, setApiOrders] = useState(null)
-  useEffect(() => {
+  const refetchMyOrders = () => {
     if (!token || !isAuthenticated) return
     getMyOrders({ token, page_size: 100 })
       .then((res) => {
@@ -297,7 +305,13 @@ function App() {
         }
       })
       .catch(() => {})
-  }, [token, isAuthenticated])
+  }
+  // GAP FIX: this used to only fetch once on login/page-load (same bug
+  // already fixed for My Bookings), so a brand-new order never appeared on
+  // My Orders until a manual reload -- confirmed live. onPlaceOrder below
+  // now calls this directly after a real checkout succeeds.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { refetchMyOrders() }, [token, isAuthenticated])
 
   // Pet Owner's own payment-proof uploads, across both orders and bookings
   // -- matched to a specific card by reference_type + reference_id in
@@ -1232,12 +1246,6 @@ function App() {
             deliveryMethod={checkoutDeliveryMethod}
             onBack={() => setView('cart')}
             onPlaceOrder={(order) => {
-              const bookedServices = (order?.items || [])
-                .filter((item) => item.category === 'Service' && item.bookingDetails)
-                .map((item) => item.bookingDetails)
-              if (bookedServices.length > 0) {
-                setBookings((prev) => [...bookedServices, ...prev])
-              }
               const orderedIds = new Set((order?.items || []).map((item) => item.id))
               setCartItems((prev) => prev.filter((item) => !orderedIds.has(item.id)))
               // The real cart rows for these ids no longer exist server-side
@@ -1247,6 +1255,7 @@ function App() {
               orderedIds.forEach((id) => { delete cartLineIdByLocalId.current[id] })
               setCheckoutItems([])
               setOrders((prev) => [{ ...order, placedAt: new Date().toISOString(), status: 'Processing' }, ...prev])
+              refetchMyOrders()
             }}
             onContinueShopping={() => setView('shop')}
             onViewOrders={() => setView('orders')}
@@ -1415,8 +1424,8 @@ function App() {
             userName={userName}
             onBack={() => setView(bookingService === 'daycare' ? 'pawtect' : bookingService)}
             onAddPet={() => setView('mypet')}
-            onAddToCart={addToCart}
-            onGoToCart={() => setView('cart')}
+            onBookingSubmitted={refetchMyBookings}
+            onGoToBookings={() => setView('bookings')}
           />
         </AuthGuard>
       )}

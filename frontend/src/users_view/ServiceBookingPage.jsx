@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Calendar, Cat, ClipboardList, Dog, Download, FileText, Info, Paperclip, PawPrint, ShoppingCart, Sparkles, Wallet } from 'lucide-react'
+import { Calendar, Cat, ClipboardList, Dog, Download, FileText, Info, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
-import { submitBooking as submitBookingApi } from '../services/bookingService.js'
+import { submitBooking as submitBookingApi, getBookingAvailability } from '../services/bookingService.js'
 
 const GROOMING_SIZES = [
   'Dog Small (7kg & Below)',
@@ -372,6 +372,13 @@ const parseSlotTime = (date, time) => {
   return result
 }
 
+// GET /booking/availability returns 24-hour "HH:MM" strings; this app's own
+// slot grid is "hh:mm AM/PM" -- convert to compare the two.
+const to24Hour = (date, time) => {
+  const d = parseSlotTime(date, time)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 const HOTEL_HOURLY_CUTOFF_HOUR = 18 // 6:00 PM — hourly stays must end by this time
 
 // How many hours a pet can stay if dropped off at the given time, without going past 6:00 PM.
@@ -386,7 +393,7 @@ const getMaxHourlyDuration = (date, time) => {
 
 const CUSTOMER_NAME_FALLBACK = 'Irene Kim'
 
-const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existingBookings = [], userName = '', onBack, onAddPet, onAddToCart, onGoToCart }) => {
+const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existingBookings = [], userName = '', onBack, onAddPet, onGoToBookings, onBookingSubmitted }) => {
   const customerName = userName || CUSTOMER_NAME_FALLBACK
   const config = serviceConfig[serviceType] || serviceConfig.pawlor
 
@@ -427,7 +434,7 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   const [paymentOption, setPaymentOption] = useState('full')
   const [waiverAccepted, setWaiverAccepted] = useState(false)
   const [signedWaiverFile, setSignedWaiverFile] = useState(null)
-  const [showCartPopup, setShowCartPopup] = useState(false)
+  const [showBookingConfirmed, setShowBookingConfirmed] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(10)
 
   const allOptions = useMemo(() => getAllOptions(config), [config])
@@ -461,10 +468,42 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
     return map
   }, [existingBookings])
 
+  // Backup for isSlotAvailable below, independent of the real
+  // GET /booking/availability fetch: if a submit is rejected as "already
+  // booked" anyway (a race against another owner, or the availability
+  // fetch failing/being stale), remember that slot for the rest of this
+  // session so it's crossed out immediately instead of staying clickable.
+  const [rejectedSlots, setRejectedSlots] = useState(new Set())
+
   const dateKey = formatDateKey(selectedDate)
+  const backendServiceType = BACKEND_SERVICE_TYPE[config.type] || config.type
+
+  // Real system-wide availability (any pet owner, not just this one) --
+  // null while unknown/unloaded so isSlotAvailable falls back to only the
+  // signals it already had (this owner's own bookings, past-time cutoff)
+  // instead of wrongly blocking every slot on a slow network or an error.
+  const [availableSlots, setAvailableSlots] = useState(null)
+  useEffect(() => {
+    if (!token) { setAvailableSlots(null); return }
+    let cancelled = false
+    getBookingAvailability({ token, date: dateKey, service_type: backendServiceType })
+      .then((res) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.available_slots)) {
+          setAvailableSlots(new Set(res.available_slots))
+        } else {
+          setAvailableSlots(null)
+        }
+      })
+      .catch(() => { if (!cancelled) setAvailableSlots(null) })
+    return () => { cancelled = true }
+  }, [token, dateKey, backendServiceType])
 
   const isSlotAvailable = (time) => {
-    if (bookedTimesByDate.get(`${dateKey}__${time}__${config.type}`)) return false
+    const slotKey = `${dateKey}__${time}__${config.type}`
+    if (bookedTimesByDate.get(slotKey)) return false
+    if (rejectedSlots.has(slotKey)) return false
+    if (availableSlots && !availableSlots.has(to24Hour(selectedDate, time))) return false
     if (isSameDay(selectedDate, today) && parseSlotTime(selectedDate, time) < today) return false
     return true
   }
@@ -561,8 +600,6 @@ Date Signed: _______________________
     e.preventDefault()
     if (!selectedTime || !selectedPet || !waiverAccepted || !signedWaiverFile || !pricingComplete) return
 
-    let realBookingId = null
-
     const isRealPetId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedPet.id)
     if (token && !isRealPetId) {
       alert('Please select one of your registered pets to book.')
@@ -574,69 +611,66 @@ Date Signed: _______________________
         const response = await submitBookingApi({
           token,
           pet_id: selectedPet.id,
-          service_type: BACKEND_SERVICE_TYPE[config.type] || config.type,
+          service_type: backendServiceType,
           booking_date: dateKey,
           time_slot: selectedTime,
+          // GAP: the backend persists no price on a booking at all, so Pet
+          // Owners currently have to self-report a guessed amount when
+          // uploading payment proof -- confirmed live, see the backend
+          // prompt drafted alongside this change. This is the real total
+          // computed from this exact booking's size/type/add-ons (the only
+          // place that pricing table exists), sent so backend can start
+          // persisting + returning it once it accepts these fields.
+          total_price: total,
+          amount_due_now: amountDueNow,
         })
         if (response?.success && response.booking_id) {
-          realBookingId = response.booking_id
+          if (onBookingSubmitted) onBookingSubmitted()
         } else {
+          if (/already booked/i.test(response?.message || '')) {
+            setRejectedSlots((prev) => new Set(prev).add(`${dateKey}__${selectedTime}__${config.type}`))
+            setSelectedTime(null)
+          }
           alert(response?.message || 'Could not submit your booking. Please try again.')
           return
         }
       } catch (err) {
+        if (/already booked/i.test(err?.message || '')) {
+          setRejectedSlots((prev) => new Set(prev).add(`${dateKey}__${selectedTime}__${config.type}`))
+          setSelectedTime(null)
+        }
         alert(err?.message || 'Could not submit your booking. Please try again.')
         return
       }
     }
 
-    const bookingId = realBookingId || `PAW-${String(Date.now()).slice(-6)}`
-    const booking = {
-      id: bookingId,
-      service: config.service,
-      pricingLabel: pricingSummaryLabel,
-      pet: selectedPet.name,
-      customer: customerName,
-      date: dateKey,
-      time: selectedTime,
-      status: 'Upcoming',
-      staff: 'TBD',
-      type: config.type,
-      addOns: selectedAddOns.map((key) => allOptions.get(key)?.label || key),
-      totalPrice: total,
-      paymentOption: config.reservationFee ? paymentOption : 'full',
-      amountPaid: amountDueNow,
-      balanceDue,
-      waiverSigned: true,
-      waiverFileName: signedWaiverFile.name,
-    }
-    if (onAddToCart) {
-      const paymentNote = config.reservationFee && paymentOption === 'reservation' ? ' (Reservation Fee)' : ''
-      onAddToCart({
-        id: bookingId,
-        name: `${config.service}${pricingSummaryLabel ? ` (${pricingSummaryLabel})` : ''} Booking${paymentNote}`,
-        price: amountDueNow,
-        quantity: 1,
-        category: 'Service',
-        bookingDetails: booking,
-      })
-    }
-    setShowCartPopup(true)
+    // GAP FIX: this used to also add a cart line (category: 'Service') and
+    // rely on the shop checkout flow to "place" the booking -- a relic from
+    // before real bookings existed, when there was nothing else to show the
+    // user had booked something. Now that submitBooking above is the real,
+    // complete action (and payment is handled separately via the proof-upload
+    // flow on My Bookings), routing through the cart/checkout at all caused a
+    // real booking to also surface as a fake local "order" -- confirmed live:
+    // it showed up on the Orders tab instead of Bookings, and Front Desk's
+    // Payments queue treated it as reference_type "order" instead of
+    // "booking". A booking is complete and real the moment submitBooking
+    // succeeds; nothing downstream should route it through Orders at all.
+    setShowBookingConfirmed(true)
     setSecondsLeft(10)
   }
 
   useEffect(() => {
-    if (!showCartPopup) return
+    if (!showBookingConfirmed) return
     if (secondsLeft <= 0) {
-      if (onGoToCart) onGoToCart()
+      if (onGoToBookings) onGoToBookings()
       return
     }
     const timer = setTimeout(() => setSecondsLeft((s) => s - 1), 1000)
     return () => clearTimeout(timer)
-  }, [showCartPopup, secondsLeft, onGoToCart])
+  }, [showBookingConfirmed, secondsLeft, onGoToBookings])
 
   const handleStayHere = () => {
-    setShowCartPopup(false)
+    setShowBookingConfirmed(false)
     setSecondsLeft(10)
   }
 
@@ -1526,21 +1560,21 @@ Date Signed: _______________________
               className="submit-btn"
               disabled={!selectedTime || !selectedPet || !waiverAccepted || !signedWaiverFile || !pricingComplete}
             >
-              Add to Cart
+              Confirm Booking
             </button>
           </div>
         </form>
 
-        {showCartPopup && (
+        {showBookingConfirmed && (
           <div className="popup-overlay">
             <div className="popup-card">
-              <div className="popup-card__title"><ShoppingCart size={20} /> Added to Cart</div>
+              <div className="popup-card__title"><Calendar size={20} /> Booking Confirmed</div>
               <p className="popup-card__text">
-                Your booking has been added to the cart. Redirecting to cart in <strong>{secondsLeft}</strong> second{secondsLeft !== 1 ? 's' : ''}...
+                Your booking is confirmed. Redirecting to My Bookings in <strong>{secondsLeft}</strong> second{secondsLeft !== 1 ? 's' : ''}...
               </p>
               <div className="popup-actions">
-                <button className="popup-btn popup-btn--primary" onClick={onGoToCart}>
-                  Go to Cart Now
+                <button className="popup-btn popup-btn--primary" onClick={onGoToBookings}>
+                  View My Bookings Now
                 </button>
                 <button className="popup-btn popup-btn--secondary" onClick={handleStayHere}>
                   Stay Here

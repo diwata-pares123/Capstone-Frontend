@@ -45,7 +45,11 @@ async function createRealBooking(token, petId) {
 }
 
 async function createRealOrder(token) {
-  const shopRes = await fetch(`${BASE}/shop/products?page_size=50`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+  // page_size must cover the whole real catalog (1,700+ items and growing) --
+  // a small page can miss every real-mapped item entirely depending on
+  // where they land in the result set (same fix already applied elsewhere
+  // this session, after it caused exactly this kind of silent failure).
+  const shopRes = await fetch(`${BASE}/shop/products?page_size=2000`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
   const item = (shopRes.data || []).find((i) => i.stock_quantity > 0 && i.price > 0);
   await fetch(`${BASE}/shop/cart`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

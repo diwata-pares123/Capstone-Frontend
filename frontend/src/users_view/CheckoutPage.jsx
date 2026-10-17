@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Check, ClipboardList, Package, ShoppingCart, CreditCard } from 'lucide-react'
+import { Check, ClipboardList, Package, ShoppingCart } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import BackButton from '../components/BackButton.jsx'
 import { REAL_ITEM_ID_BY_LOCAL_ID, LOCAL_ID_BY_REAL_ITEM_ID } from '../data/shopData.js'
@@ -8,7 +8,6 @@ import { getCart, checkout } from '../services/shopService.js'
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '', userEmail = '', userPhone = '', deliveryMethod = 'pickup', onBack, onPlaceOrder, onContinueShopping, onViewOrders }) => {
-  const [paymentMethod, setPaymentMethod] = useState('cash')
   const [formData, setFormData] = useState({
     fullName: userName || '',
     phone: (userPhone || '').replace(/\D/g, '').slice(0, 11),
@@ -17,11 +16,6 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
     city: '',
     zip: '',
     notes: '',
-    cardName: userName || '',
-    cardNumber: '',
-    cardExpiry: '',
-    cardCvv: '',
-    gcashNumber: (userPhone || '').replace(/\D/g, '').slice(0, 11),
   })
   const [fieldErrors, setFieldErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -42,39 +36,20 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
   // Excludes email on purpose: the button stays clickable when only the email is
   // invalid so handlePlaceOrder can show an inline error instead of a silent disable.
   const isNonEmailFormValid = () => {
-    const { fullName, phone, address, city, zip, cardName, cardNumber, cardExpiry, cardCvv, gcashNumber } = formData
+    const { fullName, phone, address, city, zip } = formData
     if (!fullName.trim() || !phone.trim()) return false
     if (deliveryMethod === 'delivery' && (!address.trim() || !city.trim() || !zip.trim())) return false
-    if (paymentMethod === 'card') {
-      if (!cardName.trim() || cardNumber.length !== 16 || cardCvv.length < 3) return false
-      if (!/^\d{2}\/\d{2}$/.test(cardExpiry)) return false
-    }
-    if (paymentMethod === 'gcash' && gcashNumber.length !== 11) return false
     return true
   }
 
   const handleChange = (e) => {
     const { name, value } = e.target
-    if (name === 'phone' || name === 'gcashNumber') {
+    if (name === 'phone') {
       setFormData((prev) => ({ ...prev, [name]: value.replace(/\D/g, '').slice(0, 11) }))
       return
     }
     if (name === 'zip') {
       setFormData((prev) => ({ ...prev, zip: value.replace(/\D/g, '').slice(0, 4) }))
-      return
-    }
-    if (name === 'cardNumber') {
-      setFormData((prev) => ({ ...prev, cardNumber: value.replace(/\D/g, '').slice(0, 16) }))
-      return
-    }
-    if (name === 'cardCvv') {
-      setFormData((prev) => ({ ...prev, cardCvv: value.replace(/\D/g, '').slice(0, 4) }))
-      return
-    }
-    if (name === 'cardExpiry') {
-      const digits = value.replace(/\D/g, '').slice(0, 4)
-      const formatted = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
-      setFormData((prev) => ({ ...prev, cardExpiry: formatted }))
       return
     }
     setFormData((prev) => ({ ...prev, [name]: value }))
@@ -101,6 +76,14 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
     setIsSubmitting(true)
 
     const shopLines = cartItems.filter((item) => !isServiceItem(item) && REAL_ITEM_ID_BY_LOCAL_ID[item.id])
+    // Real id/total from the backend's own checkout response -- GAP FIX:
+    // this used to be discarded entirely in favor of a fake locally-built
+    // `ORD-${Date.now()}` id and a locally-recomputed total, so the success
+    // screen (and the order pushed into state) never matched the real
+    // order Front Desk/Manager/the owner's own "My Orders" refetch would
+    // show. Confirmed live via a direct checkout call -- the real response
+    // is { order_id, subtotal, delivery_fee, total, status, message }.
+    let realOrder = null
 
     if (token && shopLines.length > 0) {
       try {
@@ -128,6 +111,7 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
         if (!checkoutResponse?.success) {
           throw new Error(checkoutResponse?.message || 'Could not place your order. Please try again.')
         }
+        realOrder = checkoutResponse
       } catch (err) {
         setIsSubmitting(false)
         alert(err?.message || 'Could not place your order. Please try again.')
@@ -135,16 +119,14 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
       }
     }
 
-    const id = `ORD-${Date.now()}`
     const order = {
-      id,
+      id: realOrder?.order_id || `ORD-${Date.now()}`,
       items: [...cartItems],
       formData,
       deliveryMethod,
-      paymentMethod,
-      subtotal,
-      deliveryFee,
-      total,
+      subtotal: realOrder?.subtotal ?? subtotal,
+      deliveryFee: realOrder?.delivery_fee ?? deliveryFee,
+      total: realOrder?.total ?? total,
     }
 
     setTimeout(() => {
@@ -848,116 +830,6 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
               </div>
 
               <div className="checkout-card">
-                <div className="checkout-card__title"><CreditCard size={20} /> Payment Method</div>
-                <div className="checkout-options">
-                  <label className="checkout-option">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="cash"
-                      checked={paymentMethod === 'cash'}
-                      onChange={() => setPaymentMethod('cash')}
-                    />
-                    Cash {deliveryMethod === 'delivery' ? 'on Delivery' : 'on Pickup'}
-                  </label>
-                  <label className="checkout-option">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="gcash"
-                      checked={paymentMethod === 'gcash'}
-                      onChange={() => setPaymentMethod('gcash')}
-                    />
-                    GCash
-                  </label>
-                  <label className="checkout-option">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="card"
-                      checked={paymentMethod === 'card'}
-                      onChange={() => setPaymentMethod('card')}
-                    />
-                    Credit/Debit Card
-                  </label>
-                </div>
-
-                {paymentMethod === 'gcash' && (
-                  <div className="checkout-form__group checkout-form__group--payment">
-                    <label className="checkout-form__label">GCash Mobile Number <span className="checkout-form__required">*</span></label>
-                    <input
-                      className="checkout-form__input"
-                      type="tel"
-                      inputMode="numeric"
-                      name="gcashNumber"
-                      value={formData.gcashNumber}
-                      onChange={handleChange}
-                      placeholder="09XXXXXXXXX"
-                      maxLength={11}
-                    />
-                    <span className="checkout-form__field-hint">The mobile number linked to your GCash account.</span>
-                  </div>
-                )}
-
-                {paymentMethod === 'card' && (
-                  <div className="checkout-form__group--payment">
-                    <div className="checkout-form__group">
-                      <label className="checkout-form__label">Cardholder Name <span className="checkout-form__required">*</span></label>
-                      <input
-                        className="checkout-form__input"
-                        type="text"
-                        name="cardName"
-                        value={formData.cardName}
-                        onChange={handleChange}
-                        placeholder="Name on card"
-                      />
-                    </div>
-                    <div className="checkout-form__group">
-                      <label className="checkout-form__label">Card Number <span className="checkout-form__required">*</span></label>
-                      <input
-                        className="checkout-form__input"
-                        type="text"
-                        inputMode="numeric"
-                        name="cardNumber"
-                        value={formData.cardNumber}
-                        onChange={handleChange}
-                        placeholder="0000000000000000"
-                        maxLength={16}
-                      />
-                    </div>
-                    <div className="checkout-form__row">
-                      <div className="checkout-form__group">
-                        <label className="checkout-form__label">Expiry (MM/YY) <span className="checkout-form__required">*</span></label>
-                        <input
-                          className="checkout-form__input"
-                          type="text"
-                          inputMode="numeric"
-                          name="cardExpiry"
-                          value={formData.cardExpiry}
-                          onChange={handleChange}
-                          placeholder="MM/YY"
-                          maxLength={5}
-                        />
-                      </div>
-                      <div className="checkout-form__group">
-                        <label className="checkout-form__label">CVV <span className="checkout-form__required">*</span></label>
-                        <input
-                          className="checkout-form__input"
-                          type="text"
-                          inputMode="numeric"
-                          name="cardCvv"
-                          value={formData.cardCvv}
-                          onChange={handleChange}
-                          placeholder="123"
-                          maxLength={4}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="checkout-card">
                 <div className="checkout-card__title"><ClipboardList size={20} /> Order Summary</div>
 
                 <div className="checkout-summary__row">
@@ -1006,7 +878,7 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
             <div className="success-card__icon"><Check size={40} /></div>
             <h2 className="success-card__title">Order Placed!</h2>
             <p className="success-card__text">
-              Thank you for your order. Your booking and items are being processed.
+              Thank you for your order. Visit My Orders to upload your payment proof so Front Desk can confirm it.
             </p>
             <div className="success-card__order">
               <div className="success-card__order-row">
@@ -1016,10 +888,6 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
               <div className="success-card__order-row">
                 <span>Method</span>
                 <strong>{placedOrder.deliveryMethod === 'delivery' ? 'Delivery' : 'Pickup'}</strong>
-              </div>
-              <div className="success-card__order-row">
-                <span>Payment</span>
-                <strong>{{ cash: `Cash on ${placedOrder.deliveryMethod === 'delivery' ? 'Delivery' : 'Pickup'}`, gcash: 'GCash', card: 'Credit/Debit Card' }[placedOrder.paymentMethod]}</strong>
               </div>
               <div className="success-card__order-row success-card__order-row--total">
                 <span>Total</span>

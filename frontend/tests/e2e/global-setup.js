@@ -3,12 +3,17 @@
 // needing to drive the real login form every time -- that form itself is
 // Phase 4's own "login" flow test, not harness setup.
 //
-// Mirrors jest.integration.config.cjs's global-setup.cjs exactly: Pet Owner
-// is created fresh via the real /auth/signup (self-signup still works for
-// role_id 4 only -- a real backend security fix, confirmed live). Staff
-// roles can't be self-signed-up any more, so each is optional via its own
-// *_TEST_EMAIL/*_TEST_PASSWORD env vars; a role with none set is skipped,
-// and any spec file needing it skips itself too instead of failing.
+// Pet Owner and every staff role all log into one fixed, persistent account
+// each (PET_OWNER_TEST_EMAIL/PASSWORD, BUSINESS_OWNER_TEST_EMAIL/PASSWORD,
+// etc. in .env.test) -- so a full E2E run's pets/bookings/orders/payments
+// all land on the same 5 accounts every time, letting the user open any one
+// of them in the real app afterward and see the exact data these specs
+// created. Falls back to a disposable fresh signup for Pet Owner only if
+// PET_OWNER_TEST_EMAIL/PASSWORD aren't set, so the suite still runs before
+// that's configured. Staff roles can't be self-signed-up at all any more
+// (a real backend security fix, confirmed live), so each is optional via
+// its own *_TEST_EMAIL/*_TEST_PASSWORD env vars; a role with none set is
+// skipped, and any spec file needing it skips itself too instead of failing.
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -84,7 +89,8 @@ async function saveStorageStateFor(browser, account, outFile) {
   await context.close();
 }
 
-const STAFF_ROLES = [
+const ROLE_ACCOUNTS = [
+  ['petOwner', 'PET_OWNER_TEST_EMAIL', 'PET_OWNER_TEST_PASSWORD'],
   ['businessOwner', 'BUSINESS_OWNER_TEST_EMAIL', 'BUSINESS_OWNER_TEST_PASSWORD'],
   ['manager', 'MANAGER_TEST_EMAIL', 'MANAGER_TEST_PASSWORD'],
   ['frontDesk', 'FRONT_DESK_TEST_EMAIL', 'FRONT_DESK_TEST_PASSWORD'],
@@ -99,10 +105,7 @@ export default async function globalSetup() {
   fs.mkdirSync(AUTH_DIR, { recursive: true });
   const browser = await chromium.launch();
 
-  const petOwner = await signUpPetOwner();
-  await saveStorageStateFor(browser, petOwner, path.join(AUTH_DIR, 'petOwner.json'));
-
-  for (const [key, emailVar, passwordVar] of STAFF_ROLES) {
+  for (const [key, emailVar, passwordVar] of ROLE_ACCOUNTS) {
     const outFile = path.join(AUTH_DIR, `${key}.json`);
     if (process.env[emailVar] && process.env[passwordVar]) {
       const account = await loginAccount(process.env[emailVar], process.env[passwordVar]);
@@ -111,6 +114,11 @@ export default async function globalSetup() {
         continue;
       }
       console.warn(`[e2e setup] ${key} credentials did not log in -- specs needing it will be skipped.`);
+    } else if (key === 'petOwner') {
+      console.warn('[e2e setup] PET_OWNER_TEST_EMAIL/PASSWORD not set -- falling back to a disposable fresh signup. Set them in .env.test to consolidate all Pet Owner test data onto one account.');
+      const petOwner = await signUpPetOwner();
+      await saveStorageStateFor(browser, petOwner, outFile);
+      continue;
     }
     if (fs.existsSync(outFile)) fs.unlinkSync(outFile); // stale from a previous run with different env
   }

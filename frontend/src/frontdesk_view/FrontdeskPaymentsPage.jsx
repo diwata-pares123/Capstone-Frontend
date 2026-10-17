@@ -1,23 +1,39 @@
 import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import ManagerPaymentsPage from '../manager_view/ManagerPaymentsPage.jsx'
+import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { getPaymentsQueue, approvePaymentProof, rejectPaymentProof } from '../services/paymentsService.js'
+
+const POLL_INTERVAL_MS = 30000
 
 const REFERENCE_LABEL = { order: 'Shop Order', booking: 'Booking' }
 
 // Front Desk's approval queue -- review the screenshot a Pet Owner
 // uploaded as proof of payment, then approve (marks the order/booking
 // paid) or reject (optionally with a reason the Pet Owner sees so they
-// know to re-upload). Manager/BO can also reach this via their own
-// Payments tab, but their primary view is the full history list instead
-// (ManagerPaymentsPage.jsx) -- this component is the queue specifically.
+// know to re-upload). Backend now also grants Front Desk read-only access
+// to the full history (GET /payments is @Roles(1,2,5) as of this pass) --
+// the "Payment History" tab below reuses ManagerPaymentsPage.jsx as-is,
+// same component Manager/BO already use, read-only (approve/reject only
+// ever happens from the queue tab, never from here).
+const REFERENCE_FILTERS = [
+  { key: '', label: 'All' },
+  { key: 'booking', label: 'Bookings' },
+  { key: 'order', label: 'Orders' },
+]
+
 const FrontdeskPaymentsPage = ({ token }) => {
+  const [activeTab, setActiveTab] = useState('queue')
   const [queue, setQueue] = useState([])
   const [loading, setLoading] = useState(false)
   const [actionError, setActionError] = useState('')
   const [confirmApprove, setConfirmApprove] = useState(null)
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
+  const [search, setSearch] = useState('')
+  const [referenceFilter, setReferenceFilter] = useState('')
+  const [zoomedImage, setZoomedImage] = useState(null)
 
   const refetch = () => {
     if (!token) return
@@ -37,6 +53,22 @@ const FrontdeskPaymentsPage = ({ token }) => {
     refetch()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
+
+  // Keeps the review queue fresh without a manual reload -- paused while
+  // the tab is backgrounded, so it never competes with real backend load
+  // for a screen nobody's currently looking at.
+  useVisiblePolling(refetch, POLL_INTERVAL_MS)
+
+  const filteredQueue = queue.filter((item) => {
+    if (referenceFilter && item.reference_type !== referenceFilter) return false
+    const term = search.toLowerCase().trim()
+    if (!term) return true
+    return (
+      (item.customer_name || '').toLowerCase().includes(term) ||
+      (item.reference_number || '').toLowerCase().includes(term) ||
+      String(item.reference_id || '').toLowerCase().includes(term)
+    )
+  })
 
   const handleApprove = async () => {
     if (!confirmApprove) return
@@ -98,6 +130,26 @@ const FrontdeskPaymentsPage = ({ token }) => {
         .fd-payments-page__subtitle { font-size: 0.95rem; color: var(--text-light); margin: 0; }
         .fd-payments-page__empty { text-align: center; padding: 1.5rem; color: var(--text-light); }
 
+        .fd-payments-page__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+        .fd-payments-page__search-wrap { position: relative; flex: 1; min-width: 200px; display: flex; align-items: center; }
+        .fd-payments-page__search-icon { position: absolute; left: 0.9rem; color: var(--text-light); pointer-events: none; display: flex; }
+        .fd-payments-page__search { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; color: var(--text); }
+        .fd-payments-page__search:focus { border-color: var(--gold); }
+        .fd-payments-page__filters { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .fd-payments-page__filter {
+          padding: 0.45rem 0.9rem;
+          border-radius: 999px;
+          border: 1.5px solid var(--border);
+          background: var(--white);
+          color: var(--text);
+          font-size: 0.85rem;
+          font-weight: 600;
+          cursor: pointer;
+          font-family: inherit;
+          transition: all 0.2s;
+        }
+        .fd-payments-page__filter--active { background: var(--teal); border-color: var(--teal); color: var(--white); }
+
         .fd-payments-page__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
         .fd-payment-card {
           background: var(--white);
@@ -108,7 +160,39 @@ const FrontdeskPaymentsPage = ({ token }) => {
           display: flex;
           flex-direction: column;
         }
-        .fd-payment-card__image { width: 100%; height: 180px; object-fit: cover; background: var(--cream); display: block; }
+        .fd-payment-card__image { width: 100%; height: 180px; object-fit: cover; background: var(--cream); display: block; cursor: zoom-in; transition: opacity 0.15s; }
+        .fd-payment-card__image:hover { opacity: 0.85; }
+        .fd-payment-card__zoom-hint { font-size: 0.72rem; color: var(--text-light); text-align: center; padding: 0.3rem 0; background: var(--cream); }
+
+        .fd-image-lightbox {
+          position: fixed;
+          inset: 0;
+          background: rgba(0,0,0,0.85);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 3000;
+          padding: 2rem;
+          cursor: zoom-out;
+        }
+        .fd-image-lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: var(--shadow-lg); cursor: default; }
+        .fd-image-lightbox__close {
+          position: absolute;
+          top: 1.25rem;
+          right: 1.5rem;
+          background: rgba(255,255,255,0.15);
+          border: none;
+          color: var(--white);
+          width: 36px;
+          height: 36px;
+          border-radius: 50%;
+          font-size: 1.1rem;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .fd-image-lightbox__close:hover { background: rgba(255,255,255,0.3); }
         .fd-payment-card__body { padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
         .fd-payment-card__top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
         .fd-payment-card__customer { font-weight: 700; color: var(--teal); }
@@ -172,6 +256,27 @@ const FrontdeskPaymentsPage = ({ token }) => {
       `}</style>
 
       <div className="fd-payments-page">
+        <div className="fd-payments-page__filters">
+          <button
+            type="button"
+            className={`fd-payments-page__filter ${activeTab === 'queue' ? 'fd-payments-page__filter--active' : ''}`}
+            onClick={() => setActiveTab('queue')}
+          >
+            Review Queue
+          </button>
+          <button
+            type="button"
+            className={`fd-payments-page__filter ${activeTab === 'history' ? 'fd-payments-page__filter--active' : ''}`}
+            onClick={() => setActiveTab('history')}
+          >
+            Payment History
+          </button>
+        </div>
+
+        {activeTab === 'history' ? (
+          <ManagerPaymentsPage token={token} />
+        ) : (
+          <>
         <div>
           <h2 className="fd-payments-page__title">Payment Review Queue</h2>
           <p className="fd-payments-page__subtitle">Review payment screenshots submitted by pet owners, then approve or reject them.</p>
@@ -183,15 +288,53 @@ const FrontdeskPaymentsPage = ({ token }) => {
           </DashboardCard>
         )}
 
-        {!loading && queue.length === 0 ? (
+        <div className="fd-payments-page__controls">
+          <div className="fd-payments-page__search-wrap">
+            <span className="fd-payments-page__search-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+            </span>
+            <input
+              type="text"
+              className="fd-payments-page__search"
+              placeholder="Search by customer, reference number, or booking/order ID"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="fd-payments-page__filters">
+            {REFERENCE_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={`fd-payments-page__filter ${referenceFilter === f.key ? 'fd-payments-page__filter--active' : ''}`}
+                onClick={() => setReferenceFilter(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {!loading && filteredQueue.length === 0 ? (
           <DashboardCard>
-            <div className="fd-payments-page__empty">No payments waiting for review.</div>
+            <div className="fd-payments-page__empty">
+              {queue.length === 0 ? 'No payments waiting for review.' : 'No payments match your search/filter.'}
+            </div>
           </DashboardCard>
         ) : (
           <div className="fd-payments-page__grid">
-            {queue.map((item) => (
+            {filteredQueue.map((item) => (
               <div key={item.proof_id} className="fd-payment-card">
-                <img className="fd-payment-card__image" src={item.screenshot_url} alt="Payment screenshot" />
+                <img
+                  className="fd-payment-card__image"
+                  src={item.screenshot_url}
+                  alt="Payment screenshot"
+                  onClick={() => setZoomedImage(item.screenshot_url)}
+                />
+                <div className="fd-payment-card__zoom-hint">Click to view full size</div>
                 <div className="fd-payment-card__body">
                   <div className="fd-payment-card__top">
                     <span className="fd-payment-card__customer">{item.customer_name}</span>
@@ -213,6 +356,8 @@ const FrontdeskPaymentsPage = ({ token }) => {
               </div>
             ))}
           </div>
+        )}
+          </>
         )}
       </div>
 
@@ -247,6 +392,18 @@ const FrontdeskPaymentsPage = ({ token }) => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {zoomedImage && (
+        <div className="fd-image-lightbox" onClick={() => setZoomedImage(null)}>
+          <button className="fd-image-lightbox__close" onClick={() => setZoomedImage(null)} aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+          <img src={zoomedImage} alt="Payment screenshot, full size" onClick={(e) => e.stopPropagation()} />
         </div>
       )}
     </>
