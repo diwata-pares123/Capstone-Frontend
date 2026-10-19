@@ -4,6 +4,9 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
 import { createAccount, listAccounts, deactivateAccount, reactivateAccount } from '../services/accountsService.js'
+import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+
+const POLL_INTERVAL_MS = 30000
 
 const titleCase = (str) =>
   str ? str.replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()) : str
@@ -56,6 +59,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
     refetchAccounts()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
+  useVisiblePolling(refetchAccounts, POLL_INTERVAL_MS)
 
   const filteredAccounts = useMemo(() => {
     const term = search.toLowerCase().trim()

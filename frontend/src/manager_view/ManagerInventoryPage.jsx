@@ -4,8 +4,8 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import PinModal from '../components/PinModal.jsx'
-import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
-import { INVENTORY_CATEGORIES, getInventoryStatus } from '../data/inventoryData.js'
+import { FieldError } from '../components/PetFormFields.jsx'
+import { getInventoryStatus } from '../data/inventoryData.js'
 import { registerProduct, restockItem, getLowStockAlerts, deactivateProduct, reactivateProduct } from '../services/inventoryService.js'
 import { demoAccounts } from '../utils/accounts.js'
 
@@ -60,6 +60,19 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       })
       .catch(() => {})
   }, [token])
+
+  // GAP FIX: the real backend has no fixed category enum -- category is
+  // just whatever free-text string was typed in at creation (confirmed
+  // live: real values include "Grooming", "Merch", "consumables", "General
+  // Inventory", "Food", "Booster", "Treats"). The old hardcoded tab list
+  // ('Pet Food', 'Shampoo', 'Soap', 'Essentials', 'Medicine', 'Vaccine')
+  // never matched any of them, so every non-"All" tab silently filtered to
+  // nothing. Deriving the tabs from the real data means they can never
+  // drift out of sync with it again.
+  const realCategories = useMemo(
+    () => [...new Set(inventory.map((item) => item.category).filter(Boolean))].sort(),
+    [inventory]
+  )
 
   const filteredItems = useMemo(() => {
     const term = search.toLowerCase().trim()
@@ -470,7 +483,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         </div>
 
         <div className="inventory-tabs">
-          {['All', ...INVENTORY_CATEGORIES].map((cat) => (
+          {['All', ...realCategories].map((cat) => (
             <button
               key={cat}
               className={`inventory-tab ${activeCategory === cat ? 'inventory-tab--active' : ''}`}
@@ -602,13 +615,17 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
               </div>
               <div className={`inventory-field ${fieldErrors.category ? 'has-error' : ''}`}>
                 <label htmlFor="inv-category">Category<span className="inventory-required">*</span></label>
-                <CustomSelect
+                <input
+                  id="inv-category"
+                  type="text"
+                  list="inv-category-options"
                   value={form.category}
-                  options={INVENTORY_CATEGORIES}
-                  onChange={(val) => { setForm({ ...form, category: val }); setFieldErrors({ ...fieldErrors, category: '' }) }}
-                  placeholder="Select a category"
-                  hidePlaceholderOption
+                  onChange={(e) => { setForm({ ...form, category: e.target.value }); setFieldErrors({ ...fieldErrors, category: '' }) }}
+                  placeholder="e.g. Grooming, Food, Merch"
                 />
+                <datalist id="inv-category-options">
+                  {realCategories.map((cat) => <option key={cat} value={cat} />)}
+                </datalist>
                 <FieldError message={fieldErrors.category} />
               </div>
               <div className="inventory-field__row">

@@ -1,12 +1,3 @@
-export const INVENTORY_CATEGORIES = [
-  'Pet Food',
-  'Shampoo',
-  'Soap',
-  'Essentials',
-  'Medicine',
-  'Vaccine',
-]
-
 export const ITEM_TYPES = ['Perishable', 'Non-Perishable', 'Medicine', 'Vaccine']
 
 // Bump this whenever defaultInventory's catalog changes (items added/removed/

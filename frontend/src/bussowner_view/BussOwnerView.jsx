@@ -107,11 +107,19 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
   }, [token])
 
   const allRevenue = revenueTrendReal ?? monthlyRevenue
-  // "Monthly Revenue" is this month's figure, not the sum of every month on the chart
-  const totalRevenue = execStats?.total_revenue ?? (allRevenue[allRevenue.length - 1]?.amount || 0)
+  // "Monthly Revenue" is this month's figure, not the sum of every month on the chart.
+  // GAP FIX: this used to fall back to the local demo chart's last entry
+  // whenever execStats hadn't loaded (still fetching, or a real failure --
+  // e.g. an expired token, confirmed live) -- showing a stale, unrelated
+  // demo figure as if it were real. Manager's own equivalent metric falls
+  // back to a DIFFERENT unrelated demo formula, so the two dashboards could
+  // show two different "revenue" numbers for the same month, neither real.
+  // null here (rendered as "—" below) is honest about not having loaded yet
+  // instead of answering with a number that was never real.
+  const totalRevenue = execStats?.total_revenue ?? null
   const totalBookings = execStats?.total_bookings ?? (bookings.length + 124)
   const newCustomers = execStats?.new_clients_this_month ?? 18
-  const avgOrder = execStats?.average_order_value ?? Math.round(totalRevenue / (totalBookings || 1))
+  const avgOrder = execStats?.average_order_value ?? (totalRevenue == null ? null : Math.round(totalRevenue / (totalBookings || 1)))
 
   // Backend categories -> official service types (names/colors in serviceTypes.js)
   const CATEGORY_TO_SERVICE = {
@@ -309,8 +317,8 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
         <>
           <div className="owner-metrics">
             <MetricCard
-              label="Monthly Revenue"
-              value={<><span className="metric-card__currency">₱</span>{totalRevenue.toLocaleString()}</>}
+              label="This Month's Revenue"
+              value={totalRevenue == null ? '—' : <><span className="metric-card__currency">₱</span>{totalRevenue.toLocaleString()}</>}
               iconColor="green"
               icon={
                 <>
@@ -347,7 +355,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
             />
             <MetricCard
               label="Avg. Order Value"
-              value={<><span className="metric-card__currency">₱</span>{avgOrder.toLocaleString()}</>}
+              value={avgOrder == null ? '—' : <><span className="metric-card__currency">₱</span>{avgOrder.toLocaleString()}</>}
               iconColor="gold"
               icon={
                 <>

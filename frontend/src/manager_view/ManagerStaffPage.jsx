@@ -4,6 +4,9 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { listAccounts } from '../services/accountsService.js'
 import { getScheduleBulk, getAttendanceBulk } from '../services/staffService.js'
+import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+
+const POLL_INTERVAL_MS = 30000
 
 // Real staff directory is Front Desk, Attendant/Groomer, Manager only —
 // no Veterinarian/Trainer role_id exists in the real system.
@@ -28,7 +31,7 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
 
-  useEffect(() => {
+  const refetch = () => {
     if (!token) return
     listAccounts({ token })
       .then((res) => {
@@ -70,7 +73,13 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
         })
       })
       .catch(() => {})
+  }
+
+  useEffect(() => {
+    refetch()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
+  useVisiblePolling(refetch, POLL_INTERVAL_MS)
 
   const roleOptions = useMemo(() => {
     const roles = new Set(staffList.map((s) => s.role))

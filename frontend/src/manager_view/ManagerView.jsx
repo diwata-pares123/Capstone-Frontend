@@ -122,6 +122,8 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const [selectedPet, setSelectedPet] = useState(null)
   const [selectedStaff, setSelectedStaff] = useState(null)
   const [schedulePage, setSchedulePage] = useState(1)
+  const [scheduleSearch, setScheduleSearch] = useState('')
+  const [alertsExpanded, setAlertsExpanded] = useState(false)
   const [apiInventory, setApiInventory] = useState(null)
   const [apiSchedule, setApiSchedule] = useState(null)
   const [apiActivePets, setApiActivePets] = useState(null)
@@ -294,14 +296,34 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       ? 'Staff'
       : activeTab
 
-  const scheduleSource = [...(apiSchedule || bookings)].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time))
+  const scheduleSourceAll = [...(apiSchedule || bookings)].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time))
   const todayBookings = apiSchedule ? apiSchedule.length : bookings.length
+  // GAP FIX: "Today's Schedule" had no way to search/filter at all -- on a
+  // real day with many appointments, finding one specific pet/customer to
+  // check in meant paging through 10-row pages one at a time. Matches by
+  // pet, customer, or staff name since those are what someone would
+  // actually be searching for.
+  const scheduleTerm = scheduleSearch.trim().toLowerCase()
+  const scheduleSource = scheduleTerm
+    ? scheduleSourceAll.filter((item) =>
+        [item.pet, item.customer, item.staff].some((field) => (field || '').toLowerCase().includes(scheduleTerm))
+      )
+    : scheduleSourceAll
   const activePets = apiActivePets ?? bookings.filter((b) => b.status === 'Checked In').length
   const staffSource = apiStaff || staff
   const activeStaff = apiStaff ? apiStaff.filter((s) => s.status === 'Clocked In').length : staff.filter((s) => s.status === 'Active').length
   // dashboard/executive's total_revenue is month-scoped, not daily — card is
   // labeled "This Month's Revenue" accordingly, not "Today's Revenue".
-  const monthlyRevenue = apiMonthlyRevenue ?? bookings.length * 1250
+  // GAP FIX: this used to fall back to a hardcoded demo formula
+  // (bookings.length * 1250) whenever apiMonthlyRevenue hadn't loaded --
+  // showing a fake number as if real. Business Owner's own equivalent
+  // metric fell back to a DIFFERENT unrelated demo formula, so the two
+  // dashboards could show two different "revenue" figures for the same
+  // month side by side, neither real -- confirmed live, this is what
+  // "monthly revenue of BO and manager is not aligned" was. null here
+  // (rendered as "—" below) is honest about not having loaded instead of
+  // answering with a number that was never real.
+  const monthlyRevenue = apiMonthlyRevenue ?? null
 
   const bookingsPerPage = 10
   const totalSchedulePages = Math.max(1, Math.ceil(scheduleSource.length / bookingsPerPage))
@@ -337,13 +359,17 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
            at a visibly different size/weight than the digits beside it. Pinning
            the size/weight explicitly keeps it looking like one piece of text. */
         .metric-card__currency { font-size: 1.75rem; font-weight: 800; }
-        .manager-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
+        .manager-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: start; }
+        .manager-schedule-search { width: 100%; padding: 0.6rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.9rem; font-family: inherit; margin-bottom: 1rem; box-sizing: border-box; }
+        .manager-schedule-search:focus { outline: none; border-color: var(--gold); }
         .manager-staff { margin-top: 1.5rem; }
         .manager-alert { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
         .manager-alert__icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .manager-alert__text { min-width: 0; }
         .manager-alert__title { font-size: 0.9rem; font-weight: 700; color: var(--text); }
         .manager-alert__detail { font-size: 0.82rem; color: var(--text-light); margin-top: 0.15rem; }
+        .manager-alerts-more { width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px dashed var(--border); background: none; color: var(--teal); font-weight: 600; font-size: 0.85rem; cursor: pointer; font-family: inherit; }
+        .manager-alerts-more:hover { background: rgba(11,60,63,0.06); }
         .manager-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
         .manager-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; transition: all 0.2s ease; }
         .manager-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
@@ -390,7 +416,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
             />
             <MetricCard
               label="This Month's Revenue"
-              value={<><span className="metric-card__currency">₱</span>{monthlyRevenue.toLocaleString()}</>}
+              value={monthlyRevenue == null ? '—' : <><span className="metric-card__currency">₱</span>{monthlyRevenue.toLocaleString()}</>}
               iconColor="gold"
               icon={
                 <>
@@ -404,6 +430,13 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
           <div className="manager-grid">
             <div>
               <DashboardCard title="Today's Schedule">
+                <input
+                  type="text"
+                  className="manager-schedule-search"
+                  placeholder="Search by pet, customer, or staff name"
+                  value={scheduleSearch}
+                  onChange={(e) => { setScheduleSearch(e.target.value); setSchedulePage(1) }}
+                />
                 <DashboardTable
                   columns={['Time', 'Service', 'Pet', 'Customer', 'Staff', 'Status']}
                   data={paginatedBookings}
@@ -446,7 +479,13 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
             <div>
               <DashboardCard title="Alerts">
-                {displayAlerts.map((alert) => (
+                {/* GAP FIX: this list was fully unbounded -- with a real
+                    catalog of 1,700+ items, every out-of-stock/low-stock one
+                    rendered here at once, making this column (and the whole
+                    row, since the grid stretched to match it) dramatically
+                    taller than Today's Schedule next to it. Capped with an
+                    explicit expand toggle instead. */}
+                {(alertsExpanded ? displayAlerts : displayAlerts.slice(0, 5)).map((alert) => (
                   <div key={alert.id} className="manager-alert">
                     <div
                       className="manager-alert__icon"
@@ -485,6 +524,18 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                     </div>
                   </div>
                 ))}
+                {displayAlerts.length === 0 && (
+                  <p style={{ color: 'var(--text-light)', fontSize: '0.85rem', margin: 0 }}>No alerts right now.</p>
+                )}
+                {displayAlerts.length > 5 && (
+                  <button
+                    type="button"
+                    className="manager-alerts-more"
+                    onClick={() => setAlertsExpanded((v) => !v)}
+                  >
+                    {alertsExpanded ? 'Show fewer' : `+${displayAlerts.length - 5} more alerts`}
+                  </button>
+                )}
               </DashboardCard>
 
               <div className="manager-staff">
