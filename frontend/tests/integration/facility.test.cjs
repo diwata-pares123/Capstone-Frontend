@@ -108,6 +108,7 @@ describe('facilityService (Phase 2 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: date.toISOString().slice(0, 10),
       time_slot: '10:00',
+      total_price: 500, // GAP FIX: now required by the backend (400 without it).
     });
     await confirmBooking({ token, booking_id: submitRes.booking_id });
 

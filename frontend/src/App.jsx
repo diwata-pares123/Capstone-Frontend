@@ -263,7 +263,22 @@ function App() {
             date: b.booking_date,
             time: b.appointment_time,
             pet: b.pet_name,
-            status: b.status,
+            // GAP FIX: this used to always read the booking's own `status`
+            // field, which only ever moves through pending/confirmed/
+            // cancelled -- confirmed live, it stays "confirmed" forever
+            // even after a real check-in/check-out, so a booking could
+            // never actually reach "In Progress" or "Completed" here. The
+            // real completion signal lives in the separate
+            // `service_request_status` field (checked_in/under_care/
+            // completed/closed), which normalizeStatus() was already
+            // written to handle -- just never actually received it.
+            // Cancellation always wins regardless: confirmed live,
+            // cancelling a confirmed booking sets status to "cancelled"
+            // but leaves service_request_status exactly as it was (still
+            // "pending", not cleared) -- naively preferring
+            // service_request_status there would wrongly resurrect a
+            // cancelled booking as "Upcoming".
+            status: b.status === 'cancelled' ? 'cancelled' : (b.service_request_status || b.status),
             staff: b.assigned_staff_name || undefined,
             notes: b.notes || undefined,
             serviceRequestId: b.service_request_id || null,

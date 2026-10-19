@@ -26,12 +26,13 @@ const ROLE_OPTIONS = [
 
 // The list endpoint doesn't return specialization, so role_id 3 can't be
 // split into Attendant/Groomer here the way the add-account form can.
-const ROLE_ID_LABEL = { 1: 'Business Owner', 2: 'Frontdesk', 3: 'Attendant/Groomer', 4: 'User', 5: 'Manager' }
+const ROLE_ID_LABEL = { 1: 'Business Owner', 2: 'Frontdesk', 3: 'Attendant/Groomer', 4: 'Pet Owner', 5: 'Manager' }
 const formatRole = (acc) => ROLE_ID_LABEL[acc.role_id] || `Role ${acc.role_id}`
 
 const ManagerAccountsPage = ({ token, currentUserEmail }) => {
   const [accounts, setAccounts] = useState([])
   const [search, setSearch] = useState('')
+  const [activeRole, setActiveRole] = useState('All')
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [confirm, setConfirm] = useState(null)
   const [pageError, setPageError] = useState('')
@@ -61,10 +62,22 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
   }, [token])
   useVisiblePolling(refetchAccounts, POLL_INTERVAL_MS)
 
+  // role_id 1 (Business Owner) is excluded from this list entirely, same as
+  // before -- so the filter tabs only ever offer roles that can actually
+  // appear here (Frontdesk, Attendant/Groomer, User, Manager).
+  const roleTabs = useMemo(
+    () => [...new Set(accounts.filter((acc) => acc.role_id !== 1).map((acc) => formatRole(acc)))].sort(),
+    [accounts]
+  )
+
   const filteredAccounts = useMemo(() => {
     const term = search.toLowerCase().trim()
-    return accounts.filter((acc) => acc.role_id !== 1 && (acc.name.toLowerCase().includes(term) || acc.email.toLowerCase().includes(term) || formatRole(acc).toLowerCase().includes(term)))
-  }, [accounts, search])
+    return accounts.filter((acc) =>
+      acc.role_id !== 1 &&
+      (activeRole === 'All' || formatRole(acc) === activeRole) &&
+      (acc.name.toLowerCase().includes(term) || acc.email.toLowerCase().includes(term) || formatRole(acc).toLowerCase().includes(term))
+    )
+  }, [accounts, search, activeRole])
 
   // They'll only ever have the one manager — once an active account with
   // role_id 5 exists, drop "Manager" from the role list so a second one
@@ -226,6 +239,10 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
     <>
       <style>{`
         .accounts-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .accounts-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .accounts-tab { padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--border); background: var(--white); color: var(--text); font-size: 0.85rem; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.2s ease; }
+        .accounts-tab:hover { border-color: var(--gold); }
+        .accounts-tab--active { background: var(--teal); border-color: var(--teal); color: var(--white); }
         .accounts-search { flex: 1; min-width: 200px; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
         .accounts-search:focus { border-color: var(--gold); }
         .accounts-add-btn { padding: 0.75rem 1.25rem; background: var(--gold); color: var(--teal-dark); border: none; border-radius: 999px; font-size: 0.95rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: opacity 0.2s, transform 0.15s; white-space: nowrap; }
@@ -275,13 +292,25 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
           <input
             className="accounts-search"
             type="text"
-            placeholder="Search"
+            placeholder="Search name, role, or email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <button className="accounts-add-btn" onClick={handleOpenAdd}>
             + Add Account
           </button>
+        </div>
+        <div className="accounts-tabs">
+          {['All', ...roleTabs].map((role) => (
+            <button
+              key={role}
+              type="button"
+              className={`accounts-tab ${activeRole === role ? 'accounts-tab--active' : ''}`}
+              onClick={() => setActiveRole(role)}
+            >
+              {role}
+            </button>
+          ))}
         </div>
         {pageError && <p className="accounts-form-error">{pageError}</p>}
 

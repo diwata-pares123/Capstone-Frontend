@@ -27,6 +27,7 @@ const blockNonIntegerKeys = (e) => {
 const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjustStock, onUpdateItem, onRefresh }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
+  const [showInactive, setShowInactive] = useState(false)
   const [page, setPage] = useState(1)
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -69,22 +70,40 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
   // never matched any of them, so every non-"All" tab silently filtered to
   // nothing. Deriving the tabs from the real data means they can never
   // drift out of sync with it again.
+  // Respects showInactive too: a category with zero active items (e.g.
+  // "x", a junk value from a handful of inactive test rows) shouldn't
+  // appear as a clickable tab at all while inactive items are hidden --
+  // clicking it would just land on an empty list. Toggling "Show inactive
+  // items" back on brings it back, same as any other now-visible category.
   const realCategories = useMemo(
-    () => [...new Set(inventory.map((item) => item.category).filter(Boolean))].sort(),
-    [inventory]
+    () => [...new Set(
+      inventory.filter((item) => showInactive || item.is_active).map((item) => item.category)
+    )].filter(Boolean).sort(),
+    [inventory, showInactive]
   )
 
   const filteredItems = useMemo(() => {
     const term = search.toLowerCase().trim()
-    return inventory.filter((item) => {
-      const matchesCategory = activeCategory === 'All' || item.category === activeCategory
-      const matchesSearch =
-        item.name.toLowerCase().includes(term) ||
-        item.category.toLowerCase().includes(term) ||
-        (item.barcode || '').toLowerCase().includes(term)
-      return matchesCategory && matchesSearch
-    })
-  }, [inventory, activeCategory, search])
+    // GAP FIX: with no sort applied, items rendered in whatever order the
+    // backend happened to return (effectively creation order) -- confirmed
+    // live, several categories are now dominated by inactive test items
+    // (e.g. "consumables": 1,845 inactive vs 0 active), so real active
+    // stock could be buried pages deep or not visible at all without
+    // scrolling past a wall of deactivated test rows. Active items first
+    // means a staff member looking at any category sees real, actionable
+    // stock before anything deactivated.
+    return inventory
+      .filter((item) => {
+        const matchesCategory = activeCategory === 'All' || item.category === activeCategory
+        const matchesSearch =
+          item.name.toLowerCase().includes(term) ||
+          item.category.toLowerCase().includes(term) ||
+          (item.barcode || '').toLowerCase().includes(term)
+        const matchesActive = showInactive || item.is_active
+        return matchesCategory && matchesSearch && matchesActive
+      })
+      .sort((a, b) => Number(b.is_active) - Number(a.is_active))
+  }, [inventory, activeCategory, search, showInactive])
 
   const itemsPerPage = 10
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / itemsPerPage))
@@ -341,6 +360,8 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       <style>{`
         .inventory-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
         .inventory-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .inventory-inactive-toggle { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: var(--text-light); cursor: pointer; white-space: nowrap; }
+        .inventory-inactive-toggle input { width: 16px; height: 16px; accent-color: var(--teal); cursor: pointer; }
         .inventory-search-wrap { position: relative; flex: 1; min-width: 200px; display: flex; align-items: center; }
         .inventory-search-icon { position: absolute; left: 0.9rem; color: var(--text-muted); pointer-events: none; display: flex; }
         .inventory-search { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
@@ -477,6 +498,14 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
               onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             />
           </div>
+          <label className="inventory-inactive-toggle">
+            <input
+              type="checkbox"
+              checked={showInactive}
+              onChange={(e) => { setShowInactive(e.target.checked); setPage(1) }}
+            />
+            Show inactive items
+          </label>
           <button className="inventory-add-btn" onClick={handleOpenAdd}>
             + Add Supply
           </button>

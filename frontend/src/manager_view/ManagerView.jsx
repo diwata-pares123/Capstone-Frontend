@@ -17,6 +17,7 @@ import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import ManagerPaymentsPage from './ManagerPaymentsPage.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
+import { normalizeStatus } from '../utils/bookingStatus.js'
 import { SprayCan } from 'lucide-react'
 import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
@@ -170,7 +171,18 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
             pet: b.pet_name || b.pet_id,
             customer: b.owner_name || 'Customer',
             staff: b.assigned_staff_name || 'Unassigned',
-            status: b.status === 'cancelled' ? 'Cancelled' : 'Upcoming',
+            // GAP FIX: this used to collapse every booking to either
+            // 'Cancelled' or 'Upcoming', regardless of real check-in/
+            // check-out state -- confirmed live, the real completion
+            // signal lives in the separate service_request_status field
+            // (checked_in/under_care/completed/closed), not the booking's
+            // own status (which only ever reaches pending/confirmed/
+            // cancelled). Same root cause as the Pet Owner My Bookings fix.
+            // Cancellation always wins regardless of service_request_status
+            // -- confirmed live, cancelling leaves service_request_status
+            // untouched (still "pending"), so naively preferring it would
+            // wrongly resurrect a cancelled booking as "Upcoming".
+            status: normalizeStatus(b.status === 'cancelled' ? 'cancelled' : (b.service_request_status || b.status)),
           })))
         }
       })
@@ -447,7 +459,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                       <td>{item.pet}</td>
                       <td>{item.customer}</td>
                       <td>{item.staff}</td>
-                      <td><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></td>
+                      <td><StatusBadge status={item.status} /></td>
                     </>
                   )}
                 />

@@ -639,12 +639,16 @@ const PetProfilesView = ({ pets }) => {
   const dropdownRef = useRef(null)
 
   // Active filter state
+  // GAP FIX: a "FILTER BY STATUS" section (Currently Checked-In / Upcoming
+  // Stay / Inactive) used to live here too, but every real pet's `status`
+  // is hardcoded to 'Active' (see the real Pet Profiles mapping above) --
+  // there's no real-time service-request/kennel data joined in to know
+  // which pets are actually checked in right now. That made 2 of the 3
+  // checkboxes permanently unable to match anything and the 3rd unable to
+  // ever fire -- removed rather than left looking functional while
+  // silently broken. Missing QR/Missing Vax below are both real fields and
+  // still work.
   const [activeSort, setActiveSort] = useState('Newest Added')
-  const [activeStatusFilters, setActiveStatusFilters] = useState({
-    checkedIn: false,
-    upcomingStay: false,
-    inactive: false
-  })
   const [activeAttentionFilters, setActiveAttentionFilters] = useState({
     missingQr: false,
     missingVax: false
@@ -652,11 +656,6 @@ const PetProfilesView = ({ pets }) => {
 
   // Temporary filter state (inside dropdown inputs)
   const [tempSort, setTempSort] = useState('Newest Added')
-  const [tempStatusFilters, setTempStatusFilters] = useState({
-    checkedIn: false,
-    upcomingStay: false,
-    inactive: false
-  })
   const [tempAttentionFilters, setTempAttentionFilters] = useState({
     missingQr: false,
     missingVax: false
@@ -677,22 +676,18 @@ const PetProfilesView = ({ pets }) => {
 
   const handleApply = () => {
     setActiveSort(tempSort)
-    setActiveStatusFilters({ ...tempStatusFilters })
     setActiveAttentionFilters({ ...tempAttentionFilters })
     setFilterOpen(false)
   }
 
   const handleClear = () => {
     const defaultSort = 'Newest Added'
-    const defaultStatus = { checkedIn: false, upcomingStay: false, inactive: false }
     const defaultAttention = { missingQr: false, missingVax: false }
 
     setTempSort(defaultSort)
-    setTempStatusFilters({ ...defaultStatus })
     setTempAttentionFilters({ ...defaultAttention })
 
     setActiveSort(defaultSort)
-    setActiveStatusFilters({ ...defaultStatus })
     setActiveAttentionFilters({ ...defaultAttention })
     setFilterOpen(false)
   }
@@ -702,18 +697,10 @@ const PetProfilesView = ({ pets }) => {
     .filter(p => {
       // Search text filter
       const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
-                            p.owner.toLowerCase().includes(search.toLowerCase())
+                            p.owner.toLowerCase().includes(search.toLowerCase()) ||
+                            (p.breed || '').toLowerCase().includes(search.toLowerCase()) ||
+                            (p.type || '').toLowerCase().includes(search.toLowerCase())
       if (!matchesSearch) return false
-
-      // Status filters
-      const hasStatusFilter = activeStatusFilters.checkedIn || activeStatusFilters.upcomingStay || activeStatusFilters.inactive
-      if (hasStatusFilter) {
-        let matchesStatus = false
-        if (activeStatusFilters.checkedIn && p.status === 'Checked In') matchesStatus = true
-        if (activeStatusFilters.upcomingStay && p.status === 'Upcoming Stay') matchesStatus = true
-        if (activeStatusFilters.inactive && p.status === 'Inactive') matchesStatus = true
-        if (!matchesStatus) return false
-      }
 
       // Attention/Need Attention filters
       if (activeAttentionFilters.missingQr && !p.missingQr) return false
@@ -746,7 +733,7 @@ const PetProfilesView = ({ pets }) => {
 
   useEffect(() => {
     setProfilesPage(1)
-  }, [search, activeSort, activeStatusFilters, activeAttentionFilters])
+  }, [search, activeSort, activeAttentionFilters])
 
   return (
     <div className="petprofiles-view">
@@ -757,7 +744,7 @@ const PetProfilesView = ({ pets }) => {
           </svg>
           <input
             className="petprofiles-search"
-            placeholder="Search"
+            placeholder="Search by pet name, owner, breed, or type..."
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -811,34 +798,6 @@ const PetProfilesView = ({ pets }) => {
                     checked={tempSort === 'Newest Added'}
                     onChange={() => setTempSort('Newest Added')}
                   />Newest Added
-                </label>
-              </div>
-
-              <div className="filter-divider"></div>
-
-              {/* FILTER BY STATUS */}
-              <div className="filter-section">
-                <div className="filter-section-title">FILTER BY STATUS</div>
-                <label className="filter-option-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={tempStatusFilters.checkedIn}
-                    onChange={(e) => setTempStatusFilters({ ...tempStatusFilters, checkedIn: e.target.checked })}
-                  />Currently Checked-In
-                </label>
-                <label className="filter-option-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={tempStatusFilters.upcomingStay}
-                    onChange={(e) => setTempStatusFilters({ ...tempStatusFilters, upcomingStay: e.target.checked })}
-                  />Upcoming Stay
-                </label>
-                <label className="filter-option-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={tempStatusFilters.inactive}
-                    onChange={(e) => setTempStatusFilters({ ...tempStatusFilters, inactive: e.target.checked })}
-                  />Inactive / Past Guest
                 </label>
               </div>
 

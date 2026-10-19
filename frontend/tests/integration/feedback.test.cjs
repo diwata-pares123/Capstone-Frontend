@@ -1,6 +1,7 @@
 const { submitReview, getFeedback } = require('../../src/services/feedbackService.js');
 const { submitBooking, confirmBooking } = require('../../src/services/bookingService.js');
-const { registerPet } = require('../../src/services/qrTrackingService.js');
+const { registerPet, generateQrCode, checkIn } = require('../../src/services/qrTrackingService.js');
+const { checkOutKennel } = require('../../src/services/trackingService.js');
 const { loadSharedAccounts } = require('./helpers/testAccounts.cjs');
 
 function uniqueBookingSlot() {
@@ -47,6 +48,7 @@ describe('feedbackService (Phase 2 -- real backend)', () => {
       weight: 6,
       sex: 'Female',
     });
+    const qrRes = await generateQrCode({ token: accounts.petOwnerA.accessToken, pet_id: petRes.pet_id });
     const slot = uniqueBookingSlot();
     const submitRes = await submitBooking({
       token: accounts.petOwnerA.accessToken,
@@ -54,9 +56,20 @@ describe('feedbackService (Phase 2 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
+      total_price: 500, // GAP FIX: now required by the backend (400 without it).
     });
     const confirmRes = await confirmBooking({ token: confirmer.accessToken, booking_id: submitRes.booking_id });
     const serviceRequestId = confirmRes.service_request_id;
+
+    // GAP FIX: this test only confirmed the booking and stopped there, which
+    // used to be enough to leave feedback -- the backend now independently
+    // enforces that service_request_status is genuinely completed/closed
+    // (a real guard added this session, closing a gap where a direct API
+    // call could bypass the frontend's own "Leave Feedback" gate). A real
+    // check-in/check-out is now required to reach that state.
+    const checkInRes = await checkIn({ token: confirmer.accessToken, qr_string: qrRes.qr_string, service_request_id: serviceRequestId });
+    const kennelId = checkInRes.data.assigned_kennel.kennel_id;
+    await checkOutKennel({ token: confirmer.accessToken, kennel_id: kennelId });
 
     const reviewRes = await submitReview({
       token: accounts.petOwnerA.accessToken,

@@ -52,7 +52,8 @@ async function createRealOrder(token) {
 
 async function createRealBooking(token, petId) {
   const slot = uniqueBookingSlot();
-  return submitBooking({ token, pet_id: petId, service_type: 'grooming', booking_date: slot.date, time_slot: slot.time });
+  // GAP FIX: total_price is now required by the backend (400 without it).
+  return submitBooking({ token, pet_id: petId, service_type: 'grooming', booking_date: slot.date, time_slot: slot.time, total_price: 500 });
 }
 
 describe('paymentsService (Phase 5 -- real backend, payment-proof workflow)', () => {
@@ -109,16 +110,25 @@ describe('paymentsService (Phase 5 -- real backend, payment-proof workflow)', ()
     expect(proofRes.status).toBe('pending_review');
   });
 
-  it('rejects a booking proof upload with no amount -- there is no backend price list to fall back on', async () => {
+  // GAP FIX: this test's own premise ("no backend price list to fall back
+  // on") predates this session's booking-pricing work -- the backend now
+  // sets a fixed ₱100 amount_due_now reservation fee itself on every real
+  // booking, and resolves a booking proof's omitted amount to that same
+  // ₱100 server-side (confirmed live), the same way an order's proof
+  // already resolves its amount server-side (test above). Updated to assert
+  // the real, current contract instead of the one it replaced.
+  it('a booking proof upload with no amount resolves to the real ₱100 reservation fee server-side', async () => {
     const booking = await createRealBooking(accounts.petOwnerA.accessToken, petId);
-    await expect(uploadPaymentProof({
+    const proofRes = await uploadPaymentProof({
       token: accounts.petOwnerA.accessToken,
       reference_type: 'booking',
       reference_id: booking.booking_id,
       reference_number: `TEST-NOAMOUNT-${Date.now()}`,
       image_base64: TINY_PNG_BASE64,
       mime_type: 'image/png',
-    })).rejects.toMatchObject({ status: 400 });
+    });
+    expect(proofRes.success).toBe(true);
+    expect(proofRes.amount).toBe(100);
   });
 
   it('rejects an upload with no reference_number', async () => {
@@ -197,8 +207,19 @@ describe('paymentsService (Phase 5 -- real backend, payment-proof workflow)', ()
     expect(queue.data.some((p) => p.proof_id === proof.proof_id)).toBe(true);
   });
 
-  (hasFrontDesk ? it : it.skip)('rejects Front Desk calling the Manager/BO-only full history list', async () => {
-    await expect(listPayments({ token: accounts.frontDesk.accessToken })).rejects.toMatchObject({ status: 403 });
+  // GAP FIX: this used to be Manager/BO-only (@Roles(1, 5)), but the
+  // backend team deliberately widened GET /payments to @Roles(1, 2, 5)
+  // earlier this session -- confirmed with the backend team directly --
+  // specifically because Front Desk had no way to see proofs they'd
+  // already reviewed (the /queue endpoint only ever shows pending_review).
+  // Read-only: approve/reject are untouched, still @Roles(1, 2, 5) with the
+  // same pre-existing 409 re-review guard, so this doesn't let Front Desk
+  // un-approve or un-reject anything -- just see history they couldn't
+  // before. This test's old 403 assertion predates that change.
+  (hasFrontDesk ? it : it.skip)('lets Front Desk see the full payments history too, by design (read-only, not approve/reject)', async () => {
+    const res = await listPayments({ token: accounts.frontDesk.accessToken });
+    expect(Array.isArray(res.data)).toBe(true);
+    expect(res.pagination.total).toBeGreaterThan(0);
   });
 
   (hasFrontDesk ? it : it.skip)('lets Front Desk approve a proof, marking it approved', async () => {

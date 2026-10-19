@@ -43,6 +43,7 @@ describe('bookingService (Phase 1 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
+      total_price: 500, // GAP FIX: now required by the backend (400 without it).
     });
     expect(submitRes.success).toBe(true);
 
@@ -59,6 +60,7 @@ describe('bookingService (Phase 1 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
+      total_price: 500, // GAP FIX: now required by the backend (400 without it).
     });
     expect(submitRes.success).toBe(true);
 
@@ -80,6 +82,7 @@ describe('bookingService (Phase 1 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
+      total_price: 500, // GAP FIX: now required by the backend (400 without it).
     });
     expect(submitRes.success).toBe(true);
 

@@ -1,0 +1,429 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Booking &amp; Revenue QA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: a single scrolling column, one card per role, items grouped
+     in hand-off order (Pet Owner -> Front Desk -> Business Owner/Manager)
+     so cross-role dependencies read top to bottom without jumping around. */
+  :root {
+    --bg: #faf8f5;
+    --surface: #ffffff;
+    --fg: #1a2e2a;
+    --muted: #5c6b66;
+    --border: rgba(11,60,63,0.14);
+    --teal: #0b3c3f;
+    --teal-dark: #061d1e;
+    --gold: #c9a96e;
+    --good: #2e7d52;
+    --good-bg: color-mix(in srgb, #2e7d52 14%, transparent);
+    --warn: #9a6b00;
+    --warn-bg: color-mix(in srgb, #c9a96e 22%, transparent);
+    --code-bg: rgba(11,60,63,0.06);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1a18; --surface: #12211e; --fg: #eef3f1; --muted: #9db3ac;
+      --border: rgba(201,169,110,0.22); --teal: #8fc9c4; --teal-dark: #dff3f1; --gold: #e0bf85;
+      --good: #6fcf97; --good-bg: rgba(111,207,151,0.14);
+      --warn: #f0c36d; --warn-bg: rgba(240,195,109,0.14);
+      --code-bg: rgba(143,201,196,0.1);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1a18; --surface: #12211e; --fg: #eef3f1; --muted: #9db3ac;
+    --border: rgba(201,169,110,0.22); --teal: #8fc9c4; --teal-dark: #dff3f1; --gold: #e0bf85;
+    --good: #6fcf97; --good-bg: rgba(111,207,151,0.14);
+    --warn: #f0c36d; --warn-bg: rgba(240,195,109,0.14);
+    --code-bg: rgba(143,201,196,0.1);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Source Sans 3', -apple-system, 'Segoe UI', sans-serif;
+    line-height: 1.55;
+  }
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 2.25rem 4rem;
+  }
+
+  header.hero { padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); margin-bottom: 1.75rem; }
+  .kicker { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--gold); margin: 0 0 0.5rem; }
+  h1 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; color: var(--teal); margin: 0 0 0.6rem; font-size: clamp(1.5rem, 5vw, 2rem); text-wrap: balance; }
+  .lede { font-size: 0.98rem; color: var(--muted); max-width: 58ch; margin: 0 0 1rem; }
+  .lede strong { color: var(--fg); }
+
+  .progress-track { height: 8px; border-radius: 999px; background: var(--code-bg); overflow: hidden; margin-top: 0.9rem; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--teal)); border-radius: 999px; transition: width 0.3s ease; width: 0%; }
+  .progress-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.45rem; font-variant-numeric: tabular-nums; }
+
+  .flow-note {
+    display: flex; gap: 0.6rem; align-items: flex-start;
+    background: var(--warn-bg); border: 1px solid var(--border); border-left: 3px solid var(--gold);
+    border-radius: 10px; padding: 0.85rem 1rem; font-size: 0.86rem; color: var(--fg);
+    margin: 1.5rem 0;
+  }
+  .flow-note svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--gold); }
+
+  .role-card { margin-bottom: 2rem; }
+  .role-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    margin-bottom: 0.9rem; flex-wrap: wrap;
+  }
+  .role-title-wrap { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+  h2 {
+    font-family: 'Fraunces', Georgia, serif; font-weight: 600; color: var(--teal);
+    font-size: 1.2rem; margin: 0;
+  }
+  .role-sub { font-size: 0.82rem; color: var(--muted); }
+  .role-count { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .item-list { display: flex; flex-direction: column; gap: 0.6rem; }
+  .item {
+    display: grid; grid-template-columns: auto 1fr; gap: 0.75rem;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 0.85rem 1rem; align-items: start;
+  }
+  .item input[type="checkbox"] {
+    width: 19px; height: 19px; margin-top: 0.15rem; accent-color: var(--teal); cursor: pointer; flex-shrink: 0;
+  }
+  .item label { cursor: pointer; min-width: 0; }
+  .item-step { font-size: 0.72rem; font-weight: 700; color: var(--gold); letter-spacing: 0.03em; }
+  .item-action { font-weight: 600; color: var(--fg); margin: 0.1rem 0 0.25rem; }
+  .item-expect { font-size: 0.86rem; color: var(--muted); }
+  .item-expect code { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 0.85em; background: var(--code-bg); padding: 0.1em 0.4em; border-radius: 5px; }
+  .item.checked { opacity: 0.56; }
+  .item.checked .item-action { text-decoration: line-through; text-decoration-color: var(--muted); }
+
+  .badge-pill {
+    display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 700;
+    padding: 0.2rem 0.65rem; border-radius: 999px; letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .badge-pill.owner { background: var(--good-bg); color: var(--good); }
+  .badge-pill.fd { background: var(--warn-bg); color: var(--warn); }
+  .badge-pill.bo { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
+
+  /* The revenue flow: one continuous numbered sequence instead of three
+     separate sections, so following it never means losing your place by
+     scrolling to a different part of the page -- each step just says
+     which account to be on, inline, right where you need it. */
+  .flow-list { display: flex; flex-direction: column; gap: 0; }
+  .flow-step {
+    display: grid; grid-template-columns: 2rem 1fr; gap: 0.9rem;
+    position: relative; padding-bottom: 1.1rem;
+  }
+  .flow-step:not(:last-child)::before {
+    content: ''; position: absolute; left: 0.95rem; top: 2.1rem; bottom: -0.1rem;
+    width: 2px; background: var(--border);
+  }
+  .flow-num {
+    width: 2rem; height: 2rem; border-radius: 50%; background: var(--surface);
+    border: 2px solid var(--border); display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.85rem; color: var(--muted); flex-shrink: 0; z-index: 1;
+  }
+  .flow-step.checked .flow-num { background: var(--good); border-color: var(--good); color: #fff; }
+  .flow-body {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 0.85rem 1rem;
+  }
+  .flow-body.checked { opacity: 0.56; }
+  .flow-body.checked .item-action { text-decoration: line-through; text-decoration-color: var(--muted); }
+  .flow-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem; }
+  .flow-head input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0; }
+  .flow-head label { cursor: pointer; font-weight: 600; color: var(--fg); min-width: 0; }
+
+  .item-highlight { background: var(--warn-bg); padding: 0.1em 0.4em; border-radius: 5px; font-weight: 600; }
+
+  footer {
+    margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border);
+    font-size: 0.84rem; color: var(--muted);
+  }
+  footer strong { color: var(--fg); }
+  .reset-btn {
+    font-family: inherit; font-size: 0.8rem; font-weight: 600; color: var(--teal);
+    background: none; border: 1px solid var(--border); border-radius: 999px;
+    padding: 0.4rem 0.9rem; cursor: pointer; margin-top: 0.75rem;
+  }
+  .reset-btn:hover { border-color: var(--gold); }
+
+  @media (max-width: 480px) {
+    .item { grid-template-columns: auto 1fr; }
+  }
+</style>
+
+<div class="page">
+  <header class="hero">
+    <p class="kicker">Pawsitive &middot; Manual QA</p>
+    <h1>Booking Pricing &amp; Revenue Checklist</h1>
+    <p class="lede">
+      Start with <strong>Pet Owner</strong> on its own &mdash; those checks don't need
+      anyone else. Then <strong>the revenue story</strong> is one single numbered
+      sequence: each step names the account to be on, right inside the step itself,
+      so you never have to scroll away and lose your place. Checks persist in this
+      browser, so you can leave and come back mid-pass.
+    </p>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <p class="progress-label" id="progressLabel">0 of 0 checked</p>
+  </header>
+
+  <div class="flow-note">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span>If anything here doesn't match what's described, flag it in chat &mdash; it can be checked directly against the live backend in real time rather than guessed at.</span>
+  </div>
+
+  <section class="role-card" data-role="owner">
+    <div class="role-head">
+      <div class="role-title-wrap">
+        <span class="badge-pill owner">Pet Owner</span>
+        <h2>Booking + shop, as the customer</h2>
+      </div>
+      <span class="role-count" data-count></span>
+    </div>
+    <p class="role-sub">Log in as a Pet Owner for this whole section.</p>
+    <div class="item-list" data-list>
+
+      <div class="item"><input type="checkbox" id="o1"><label for="o1">
+        <div class="item-action">Book a real service with a non-zero total (pick a size/type and at least one add-on)</div>
+        <div class="item-expect">The total shown on the confirmation popup isn't <code>₱0</code>.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o2"><label for="o2">
+        <div class="item-action">Open My Bookings</div>
+        <div class="item-expect">The card for that booking shows the real total price, not blank.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o3"><label for="o3">
+        <div class="item-action">Open that booking's Details page</div>
+        <div class="item-expect">Shows both <strong>Total Price</strong> and <strong>Reservation Fee Due (₱100)</strong>.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o4"><label for="o4">
+        <div class="item-action">Try to pick an already-booked date + time + service</div>
+        <div class="item-expect">That slot shows greyed out / unclickable &mdash; you never even reach the "already booked" alert.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o5"><label for="o5">
+        <div class="item-action">Upload payment proof for that booking</div>
+        <div class="item-expect">Shows a fixed <code>₱100.00</code> as plain text &mdash; no typed "Amount Paid" field anywhere in the modal.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o6"><label for="o6">
+        <div class="item-action">Add a real item to cart and check out</div>
+        <div class="item-expect">Checkout page renders normally (no blank/white screen); success screen shows a real order ID.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o7"><label for="o7">
+        <div class="item-action">Go straight to My Orders (no page refresh)</div>
+        <div class="item-expect">The order you just placed is already there.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o8"><label for="o8">
+        <div class="item-action">Check My Bookings</div>
+        <div class="item-expect">That same order does <strong>not</strong> show up here.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o9"><label for="o9">
+        <div class="item-action">Upload payment proof for that order</div>
+        <div class="item-expect">No amount field asked &mdash; the real order total is used automatically.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="o10"><label for="o10">
+        <div class="item-action">Deplete a real item to 0 stock, then check the Shop page</div>
+        <div class="item-expect">
+          On the Shop page, find <span class="item-highlight">Pawvide Freeze-Dried Beef Liver 50g</span>.
+          Check its current stock shown there first (it drifts as this checklist gets reused) &mdash;
+          add exactly that many units to cart and check out, bringing it to 0.
+          Reload the Shop page: it should now show an "Out of Stock" badge and a disabled Add to Cart button.
+          <br><br>
+          <em>Stock takes up to ~60 seconds to refresh after checkout (the product list is cached) &mdash; if it still looks purchasable right after, wait a minute and reload again before calling it a bug.</em>
+        </div>
+      </label></div>
+
+    </div>
+  </section>
+
+  <section class="role-card" data-role="revenue">
+    <div class="role-head">
+      <div class="role-title-wrap">
+        <h2>The revenue story, one step at a time</h2>
+      </div>
+      <span class="role-count" data-count></span>
+    </div>
+    <p class="role-sub">
+      One continuous sequence &mdash; each step says which account to be logged into.
+      Follow it straight down; nothing here requires scrolling to a different section.
+    </p>
+    <div class="flow-list" data-list>
+
+      <div class="flow-step"><div class="flow-num">1</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r1"><label for="r1"><span class="badge-pill owner">Pet Owner</span> Note the booking's total price from step O1/O2</label></div>
+        <div class="item-expect">You'll compare this exact number against revenue later &mdash; write it down.</div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">2</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r2"><label for="r2"><span class="badge-pill bo">Business Owner / Manager</span> Open the Dashboard, note "This Month's Revenue"</label></div>
+        <div class="item-expect">This is your <strong>baseline</strong> &mdash; the number everything below gets compared to.</div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">3</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r3"><label for="r3"><span class="badge-pill fd">Front Desk</span> Confirm the Pet Owner's booking from step O1</label></div>
+        <div class="item-expect">Status moves to Confirmed; a service request is created.</div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">4</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r4"><label for="r4"><span class="badge-pill fd">Front Desk</span> Approve <strong>only</strong> the ₱100 reservation-fee proof from step O5</label></div>
+        <div class="item-expect">Approval succeeds.</div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">5</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r5"><label for="r5"><span class="badge-pill bo">Business Owner / Manager</span> Re-check "This Month's Revenue"</label></div>
+        <div class="item-expect"><strong>Unchanged</strong> from your step 2 baseline &mdash; the ₱100 fee alone must not count as revenue yet.</div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">6</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r6"><label for="r6"><span class="badge-pill fd">Front Desk</span> Check the pet in, then check the pet out</label></div>
+        <div class="item-expect">Status moves to In Progress, then to Checked Out / Completed. This is the moment that should trigger revenue.</div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">7</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r7"><label for="r7"><span class="badge-pill bo">Business Owner / Manager</span> Re-check "This Month's Revenue" and the breakdown chart</label></div>
+        <div class="item-expect">
+          Jumped up by the <strong>exact total price</strong> you wrote down in step 1 (not just by ₱100).
+          In the category breakdown chart, that amount is filed under the booking's real service
+          (e.g. "grooming") &mdash; not lumped into "shop".
+        </div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">8</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r8"><label for="r8"><span class="badge-pill fd">Front Desk</span> Approve the shop order's payment proof from step O9</label></div>
+        <div class="item-expect">Approval succeeds.</div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">9</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r9"><label for="r9"><span class="badge-pill bo">Business Owner / Manager</span> Re-check revenue one more time</label></div>
+        <div class="item-expect">Jumped up again, this time by the order's full amount, filed under "shop" in the breakdown chart.</div>
+      </div></div>
+
+      <div class="flow-step"><div class="flow-num">10</div><div class="flow-body" data-body>
+        <div class="flow-head"><input type="checkbox" id="r10"><label for="r10"><span class="badge-pill bo">Business Owner AND Manager</span> Compare the revenue figure on both dashboards side by side</label></div>
+        <div class="item-expect">Identical number on both. They're reading the exact same real figure &mdash; if they ever differ, that's a real bug worth flagging.</div>
+      </div></div>
+
+    </div>
+  </section>
+
+  <section class="role-card" data-role="dash">
+    <div class="role-head">
+      <div class="role-title-wrap">
+        <span class="badge-pill bo">Business Owner / Manager</span>
+        <h2>Dashboard &amp; Inventory fixes</h2>
+      </div>
+      <span class="role-count" data-count></span>
+    </div>
+    <p class="role-sub">Real bugs found and fixed this pass &mdash; re-check they actually landed.</p>
+    <div class="item-list" data-list>
+
+      <div class="item"><input type="checkbox" id="d1"><label for="d1">
+        <div class="item-action">Open Inventory, click a category tab that isn't "All" (e.g. "Grooming", "Food", "Merch")</div>
+        <div class="item-expect">The list actually filters down to just that category &mdash; it used to silently show nothing/everything because the tabs were hardcoded names that never matched the real data.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="d2"><label for="d2">
+        <div class="item-action">Open the Dashboard tab, use the new search box above "Today's Schedule"</div>
+        <div class="item-expect">Typing a pet, customer, or staff name filters the table down &mdash; this search box didn't exist before.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="d3"><label for="d3">
+        <div class="item-action">Check the "Alerts" card on the same Dashboard</div>
+        <div class="item-expect">Shows at most 5 alerts with a "+N more alerts" button if there are more &mdash; it used to render every single low-stock item unbounded, which could push "Today's Schedule" far down the page.</div>
+      </label></div>
+
+      <div class="item"><input type="checkbox" id="d4"><label for="d4">
+        <div class="item-action">Load the Dashboard before the page finishes fetching real data (hard refresh, look immediately)</div>
+        <div class="item-expect">Revenue briefly shows "&mdash;" instead of a number &mdash; it used to show a fake placeholder number that could differ between Business Owner and Manager.</div>
+      </label></div>
+
+    </div>
+  </section>
+
+  <footer>
+    <strong>Done when:</strong> every box above is checked and nothing you saw contradicted its expected result.
+    <br>
+    <button class="reset-btn" id="resetBtn" type="button">Reset all checks</button>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var STORAGE_KEY = 'pawsitive-qa-checklist-v1';
+  var checkboxes = Array.prototype.slice.call(document.querySelectorAll('.item input[type="checkbox"], .flow-head input[type="checkbox"]'));
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+  function saveState(state) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function updateProgress() {
+    var total = checkboxes.length;
+    var checked = checkboxes.filter(function (cb) { return cb.checked; }).length;
+    var fill = document.getElementById('progressFill');
+    var label = document.getElementById('progressLabel');
+    if (fill) fill.style.width = (total ? (checked / total * 100) : 0) + '%';
+    if (label) label.textContent = checked + ' of ' + total + ' checked';
+
+    document.querySelectorAll('.role-card').forEach(function (section) {
+      var boxes = section.querySelectorAll('input[type="checkbox"]');
+      var done = Array.prototype.filter.call(boxes, function (cb) { return cb.checked; }).length;
+      var countEl = section.querySelector('[data-count]');
+      if (countEl) countEl.textContent = done + ' / ' + boxes.length;
+    });
+  }
+
+  function applyItemState(cb) {
+    var item = cb.closest('.item');
+    if (item) { item.classList.toggle('checked', cb.checked); return; }
+    var body = cb.closest('.flow-body');
+    var step = cb.closest('.flow-step');
+    if (body) body.classList.toggle('checked', cb.checked);
+    if (step) step.classList.toggle('checked', cb.checked);
+  }
+
+  var state = loadState();
+  checkboxes.forEach(function (cb) {
+    if (state[cb.id]) cb.checked = true;
+    applyItemState(cb);
+    cb.addEventListener('change', function () {
+      var s = loadState();
+      s[cb.id] = cb.checked;
+      saveState(s);
+      applyItemState(cb);
+      updateProgress();
+    });
+  });
+  updateProgress();
+
+  var resetBtn = document.getElementById('resetBtn');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      checkboxes.forEach(function (cb) { cb.checked = false; applyItemState(cb); });
+      updateProgress();
+    });
+  }
+})();
+</script>
