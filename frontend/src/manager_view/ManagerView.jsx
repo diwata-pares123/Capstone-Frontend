@@ -490,7 +490,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
             </div>
 
             <div>
-              <DashboardCard title="Alerts">
+              <DashboardCard title="Alerts" className="dashboard-card--fixed-list">
                 {/* GAP FIX: this list was fully unbounded -- with a real
                     catalog of 1,700+ items, every out-of-stock/low-stock one
                     rendered here at once, making this column (and the whole

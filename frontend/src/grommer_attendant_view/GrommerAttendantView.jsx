@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
-import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, formatPetWeight } from '../utils/petIcons.jsx'
 import { QrCode, CalendarClock, Package, SprayCan } from 'lucide-react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
@@ -842,7 +842,7 @@ const PetProfilesView = ({ pets }) => {
             </div>
             <div className="petprofile-info">
               <div className="petprofile-name">{pet.name} <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', background: '#eaeaea', padding: '0.15rem 0.4rem', borderRadius: '4px', marginLeft: '0.5rem', fontWeight: 'normal' }}>ID: {pet.id}</span></div>
-              <div className="petprofile-meta">{pet.breed} · {formatPetAge(pet.age)}</div>
+              <div className="petprofile-meta">{pet.breed} · {getPetAge(pet)}</div>
               <div className="petprofile-owner">{pet.owner}</div>
             </div>
             <button className="petprofile-view-btn" onClick={() => setSelectedPet(pet)}>View Profile</button>
@@ -887,7 +887,7 @@ const PetProfilesView = ({ pets }) => {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h3 className="pet-modal-title">{selectedPet.name} <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', background: '#f0f0f0', padding: '0.2rem 0.5rem', borderRadius: '6px', marginLeft: '0.25rem', fontWeight: 'normal' }}>ID: {selectedPet.id}</span></h3>
-                <p className="pet-modal-subtitle">{selectedPet.breed} • {formatPetAge(selectedPet.age)}</p>
+                <p className="pet-modal-subtitle">{selectedPet.breed} • {getPetAge(selectedPet)}</p>
                 <div className="pet-modal-qr-row">
                   {selectedPet.qrCode ? (
                     <div className="pet-modal-qr">
@@ -924,7 +924,7 @@ const PetProfilesView = ({ pets }) => {
                 </div>
                 <div className="pet-modal-field">
                   <label htmlFor="pm-age">Age</label>
-                  <input id="pm-age" type="text" readOnly value={formatPetAge(selectedPet.age)} />
+                  <input id="pm-age" type="text" readOnly value={getPetAge(selectedPet)} />
                 </div>
                 <div className="pet-modal-field">
                   <label htmlFor="pm-sex">Sex</label>
@@ -932,7 +932,7 @@ const PetProfilesView = ({ pets }) => {
                 </div>
                 <div className="pet-modal-field">
                   <label htmlFor="pm-weight">Weight</label>
-                  <input id="pm-weight" type="text" readOnly value={selectedPet.weight || '12 lbs'} />
+                  <input id="pm-weight" type="text" readOnly value={formatPetWeight(selectedPet.weight) || '—'} />
                 </div>
                 <div className="pet-modal-field">
                   <label htmlFor="pm-vax">Vaccination Records</label>
@@ -1023,6 +1023,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
   const [detailsBooking, setDetailsBooking] = useState(null)
   const [apiInventory, setApiInventory] = useState(null)
   const [apiMyBookings, setApiMyBookings] = useState(null)
+  const [suppliesPage, setSuppliesPage] = useState(1)
 
   // Real booking/manage/list, now open to role 3 — for Attendant/Groomer it
   // comes back pre-scoped server-side (RLS) to only their own assigned
@@ -1137,6 +1138,17 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
   const suppliesInventory = (apiInventory || inventory).filter(i =>
     isGroomer ? (i.category === 'Shampoo' || i.category === 'Soap') : (i.category === 'Pet Food' || i.category === 'Essentials')
   )
+  const suppliesPerPage = 5
+  const totalSuppliesPages = Math.max(1, Math.ceil(suppliesInventory.length / suppliesPerPage))
+  const clampedSuppliesPage = Math.min(suppliesPage, totalSuppliesPages)
+  const paginatedSupplies = suppliesInventory.slice(
+    (clampedSuppliesPage - 1) * suppliesPerPage,
+    clampedSuppliesPage * suppliesPerPage
+  )
+
+  useEffect(() => {
+    setSuppliesPage(1)
+  }, [isGroomer, suppliesInventory.length])
 
   const parseTimeToMinutes = (time) => {
     // \d{1,2} (hours/minutes are always 1-2 digits) instead of unbounded
@@ -1524,9 +1536,8 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
         .ga-inv-alert-tag { font-size: .7rem; font-weight: 700; white-space: nowrap; }
         .ga-inv-alert-tag.low-stock { color: #ef6c00; }
         .ga-inv-alert-tag.out-of-stock { color: #c62828; }
-        .ga-inv-leader { flex: 1; min-width: 1.5rem; overflow: hidden; white-space: nowrap; color: var(--text-muted); letter-spacing: 2px; }
         .ga-inv-leader::after { content: ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."; }
-        .ga-inv-qty { font-size: .875rem; color: var(--text); white-space: nowrap; }
+        .ga-inv-qty { margin-left: auto; font-size: .875rem; color: var(--text); white-space: nowrap; }
         .ga-inv-qty.in-stock { color: #2e7d32; font-weight: 700; }
         .ga-inv-qty.low-stock { color: #ef6c00; font-weight: 700; }
         .ga-inv-qty.out-of-stock { color: #c62828; font-weight: 700; }
@@ -1919,7 +1930,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
           </DashboardCard>
 
           <div className="grommer-grid" style={{ marginTop: '1.5rem' }}>
-            <DashboardCard title="My Tasks">
+            <DashboardCard title="My Tasks" className="dashboard-card--fixed-list">
               {myTasksToday.length === 0 && <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1rem' }}>No tasks for today.</p>}
               {myTasksToday.map((task) => (
                 <div key={task.id} className={`grommer-task ${task.completed ? 'completed' : ''}`}>
@@ -1934,12 +1945,12 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
               ))}
             </DashboardCard>
 
-            <DashboardCard title={isGroomer ? 'Grooming Supplies' : 'Pet Care Supplies'}>
+            <DashboardCard title={isGroomer ? 'Grooming Supplies' : 'Pet Care Supplies'} className="dashboard-card--fixed-list">
             {suppliesInventory.length === 0 ? (
               <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1rem' }}>No supplies found.</p>
             ) : (
               <div className="ga-inventory-list">
-                {suppliesInventory.map((item) => {
+                {paginatedSupplies.map((item) => {
                   const rawStatus = getInventoryStatus(item)
                   const statusKey = rawStatus.toLowerCase().replaceAll(' ', '-')
                   let icon = '!'
@@ -1956,11 +1967,33 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
                           </span>
                         )}
                       </span>
-                      <span className="ga-inv-leader" />
                       <span className={`ga-inv-qty ${statusKey}`}>{item.stock} {item.unit}</span>
                     </div>
                   )
                 })}
+              </div>
+            )}
+            {totalSuppliesPages > 1 && (
+              <div className="records-pagination" aria-label="Pet care supply pages">
+                <button
+                  className="records-pagination__btn"
+                  type="button"
+                  disabled={clampedSuppliesPage === 1}
+                  onClick={() => setSuppliesPage((page) => Math.max(1, page - 1))}
+                  aria-label="Previous supplies page"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+                <span className="records-pagination__label">{clampedSuppliesPage} of {totalSuppliesPages}</span>
+                <button
+                  className="records-pagination__btn"
+                  type="button"
+                  disabled={clampedSuppliesPage >= totalSuppliesPages}
+                  onClick={() => setSuppliesPage((page) => Math.min(totalSuppliesPages, page + 1))}
+                  aria-label="Next supplies page"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
               </div>
             )}
             </DashboardCard>
@@ -2155,9 +2188,9 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
                       { label: 'Pet Name',             value: scannedPet.name },
                       { label: 'Breed',                value: scannedPet.breed },
                       { label: 'Birthdate',            value: scannedPet.birthdate },
-                      { label: 'Age',                  value: formatPetAge(scannedPet.age) },
+                      { label: 'Age',                  value: getPetAge(scannedPet) },
                       { label: 'Sex',                  value: scannedPet.sex },
-                      { label: 'Weight',               value: scannedPet.weight },
+                      { label: 'Weight',               value: formatPetWeight(scannedPet.weight) },
                       { label: 'Vaccination Records',  value: scannedPet.vaccinationRecords },
                       { label: 'Dietary Restrictions', value: scannedPet.dietaryRestrictions },
                       { label: 'Allergies',            value: scannedPet.allergies },

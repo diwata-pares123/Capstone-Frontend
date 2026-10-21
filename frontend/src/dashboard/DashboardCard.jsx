@@ -9,6 +9,16 @@ const DashboardCard = ({ title, children, className = '', headerRight }) => {
           border: 1px solid var(--border);
           overflow: hidden;
         }
+        .dashboard-card--fixed-list {
+          height: 420px;
+          display: flex;
+          flex-direction: column;
+        }
+        .dashboard-card--fixed-list .dashboard-card__body {
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+        }
         .dashboard-card__header {
           padding: 1rem 1.25rem;
           border-bottom: 1px solid var(--border);

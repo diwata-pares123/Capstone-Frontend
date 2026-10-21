@@ -10,10 +10,11 @@ import FrontdeskPaymentsPage from './FrontdeskPaymentsPage.jsx'
 import ManagerStaffPage from '../manager_view/ManagerStaffPage.jsx'
 import ManagerStaffProfilePage from '../manager_view/ManagerStaffProfilePage.jsx'
 import FrontdeskInventoryPage from './FrontdeskInventoryPage.jsx'
+import FrontdeskTaskAssignmentPage from './FrontdeskTaskAssignmentPage.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import BelongingsModal from './BelongingsModal.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
-import { SprayCan } from 'lucide-react'
+import { ClipboardCheck, SprayCan } from 'lucide-react'
 import { getBelongingsBulk, saveBelongings } from '../services/facilityService.js'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
@@ -499,6 +500,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         { label: 'Dashboard', icon: TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
         { label: 'Inventory', icon: TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
         { label: 'Staff', icon: TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
+        { label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments') },
         { label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
         { label: 'Payments', icon: TAB_ICONS.Payments, onClick: () => setActiveTab('Payments') },
         { label: 'Audit Trail', icon: TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
@@ -687,7 +689,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           <div className="fd-activity-row">
 
             {/* Recent Activity */}
-            <DashboardCard title="Recent Activity">
+            <DashboardCard title="Recent Activity" className="dashboard-card--fixed-list">
               <div className="fd-activity-list">
                 {recentActivity.map((b) => {
                   const cfg = SERVICE_COLORS[b.type] || { color: OTHERS_COLOR, label: b.service }
@@ -730,7 +732,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
             {/* Inventory Alerts — compact so it sits comfortably beside Recent Activity */}
             {hasInventoryAlerts && (
-              <DashboardCard title="Inventory Alerts">
+              <DashboardCard title="Inventory Alerts" className="dashboard-card--fixed-list">
                 <div className="inv-alert-list inv-alert-list--grid">
                   {outOfStock.length > 0 && (
                     <>
@@ -908,6 +910,8 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           }}
         />
       )}
+
+      {activeTab === 'Staff Assignments' && <FrontdeskTaskAssignmentPage />}
 
       {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
 
