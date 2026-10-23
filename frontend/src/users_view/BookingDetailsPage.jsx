@@ -2,31 +2,43 @@ import { useState } from 'react'
 import BackButton from '../components/BackButton.jsx'
 import { getStatusStyle, normalizeStatus } from '../utils/bookingStatus.js'
 import { submitReview } from '../services/feedbackService.js'
+import { addLocalFeedback, hasLocalFeedbackFor, notifyFeedbackChanged } from '../utils/feedbackStore.js'
 
-const BookingDetailsPage = ({ booking, pets, token, onBack, onTrackPet }) => {
+const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet }) => {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [rating, setRating] = useState(0)
   const [comments, setComments] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [feedbackError, setFeedbackError] = useState('')
-  const [submitted, setSubmitted] = useState(false)
+  const [submitted, setSubmitted] = useState(() => hasLocalFeedbackFor(booking?.id))
 
   if (!booking) return null
 
   const pet = pets.find((p) => p.name === booking.pet)
   const normalizedStatus = normalizeStatus(booking.status)
   const canTrackProgress = normalizedStatus === 'In Progress' || normalizedStatus === 'Completed'
-  // Only real, backend-confirmed bookings carry a serviceRequestId — local
-  // demo bookings never will, so this naturally stays hidden for those.
-  const canLeaveFeedback = normalizedStatus === 'Completed' && Boolean(booking.serviceRequestId)
+  // Real bookings (with a serviceRequestId) go to the backend; local demo
+  // bookings are kept in the local feedback store so they still show up on
+  // the landing page and in the Manager's Feedback page.
+  const canLeaveFeedback = normalizedStatus === 'Completed'
 
   const handleTrackProgress = () => {
     if (!pet || !canTrackProgress) return
     onTrackPet(pet, normalizedStatus)
   }
 
+  const saveLocally = () => {
+    addLocalFeedback({ bookingId: booking.id, name: userName || booking.customer, stars: rating, text: comments })
+    setSubmitted(true)
+    setFeedbackOpen(false)
+  }
+
   const handleSubmitFeedback = async () => {
-    if (!token || !booking.serviceRequestId || rating === 0) return
+    if (rating === 0) return
+    if (!token || !booking.serviceRequestId) {
+      saveLocally()
+      return
+    }
     setSubmitting(true)
     setFeedbackError('')
     try {
@@ -42,8 +54,14 @@ const BookingDetailsPage = ({ booking, pets, token, onBack, onTrackPet }) => {
       }
       setSubmitted(true)
       setFeedbackOpen(false)
+      notifyFeedbackChanged()
     } catch (err) {
-      setFeedbackError(err?.message || 'Could not submit your feedback. Please try again.')
+      // Backend not reachable (no HTTP status) — keep the review locally instead of losing it
+      if (err?.status === undefined) {
+        saveLocally()
+      } else {
+        setFeedbackError(err?.message || 'Could not submit your feedback. Please try again.')
+      }
     } finally {
       setSubmitting(false)
     }

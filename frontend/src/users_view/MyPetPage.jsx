@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Bird, Cat, Dog, PawPrint } from 'lucide-react'
-import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, getPetAgeYears } from '../utils/petIcons.jsx'
 import { registerPet, generateQrCode } from '../services/qrTrackingService.js'
 import {
   DOG_BREEDS,
@@ -91,7 +91,8 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
   }
 
   const handleSavePet = async () => {
-    const requiredFields = ['name', 'breed', 'birthdate', 'age', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
+    // Age isn't asked for — it's worked out from the birthdate
+    const requiredFields = ['name', 'breed', 'birthdate', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
     const missingFields = requiredFields.filter(field => !formData[field])
 
     if (missingFields.length > 0) {
@@ -114,9 +115,9 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
       return
     }
 
-    const ageValue = parseFloat(formData.age)
-    if (!/^\d+(\.\d+)?$/.test(formData.age.trim()) || ageValue < 0 || ageValue > 30) {
-      setFieldErrors((prev) => ({ ...prev, age: 'Age must be a number between 0 and 30 years.' }))
+    const ageYears = getPetAgeYears(formData.birthdate)
+    if (ageYears === null || ageYears > 30) {
+      setFieldErrors((prev) => ({ ...prev, birthdate: 'Please choose a valid birthdate (pets up to 30 years old).' }))
       return
     }
 
@@ -142,7 +143,7 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
         name: formData.name,
         breed: formData.breed,
         species: selectedPetType,
-        age: parseInt(formData.age, 10) || 0,
+        age: ageYears,
         weight: parseFloat(formData.weight) || 0,
         sex: formData.sex,
         vaccination_status: formData.vaccinationRecords,
@@ -186,6 +187,10 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
       const normalizedContactNo = `+63${formData.contactNo.slice(1)}`
       onAddPet({
         ...formData,
+        age: ageYears,
+        weight: parseFloat(formData.weight),
+        // When the weight was last recorded, shown next to it on the profile
+        weightUpdatedAt: new Date().toISOString().slice(0, 10),
         contactNo: normalizedContactNo,
         id: realPetId || petId,
         qrCode: qrCodeUrl,
@@ -1548,20 +1553,17 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
                   />
                   <FieldError message={fieldErrors.birthdate} />
                 </div>
-                <div className={`form-group${fieldErrors.age ? ' has-error' : ''}`}>
-                  <label className="form-group__label">Age (years) <span style={{ color: 'red' }}>*</span></label>
+                <div className="form-group">
+                  <label className="form-group__label">Age</label>
                   <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="30"
+                    type="text"
                     className="form-group__input"
-                    name="age"
-                    value={formData.age}
-                    onChange={handleFormChange}
-                    placeholder="e.g., 2"
+                    value={formData.birthdate ? getPetAge({ birthdate: formData.birthdate }) : ''}
+                    placeholder="Calculated from birthdate"
+                    readOnly
+                    tabIndex={-1}
+                    style={{ background: '#f5f5f5', cursor: 'default' }}
                   />
-                  <FieldError message={fieldErrors.age} />
                 </div>
                 <div className={`form-group${fieldErrors.sex ? ' has-error' : ''}`}>
                   <label className="form-group__label">Sex <span style={{ color: 'red' }}>*</span></label>

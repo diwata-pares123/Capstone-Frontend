@@ -1,0 +1,124 @@
+import { useState } from 'react'
+import DashboardCard from './DashboardCard.jsx'
+import { useLocalStore, isoDay } from '../utils/localStore.js'
+import { sopCompletionStore, SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
+
+const formatDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+
+const pctColor = (pct) => (pct >= 90 ? '#2e7d32' : pct >= 70 ? '#ef6c00' : '#c62828')
+
+// Manager / Business Owner view of whether each role followed its SOP:
+// today's per-item status, plus a 7-day completion history per role.
+const SopCompliancePage = () => {
+  const completions = useLocalStore(sopCompletionStore)
+  const [selectedRole, setSelectedRole] = useState('frontdesk')
+  const [selectedDay, setSelectedDay] = useState(isoDay(0))
+  const days = Array.from({ length: 7 }, (_, i) => isoDay(i - 6))
+
+  const rate = (roleKey, day) => {
+    const items = SOP_ITEMS[roleKey]
+    const done = items.filter((item) => completions[`${day}|${item.id}`]).length
+    return Math.round((done / items.length) * 100)
+  }
+  const weekRate = (roleKey) => Math.round(days.reduce((sum, d) => sum + rate(roleKey, d), 0) / days.length)
+
+  const items = SOP_ITEMS[selectedRole]
+
+  return (
+    <>
+      <style>{`
+        .sop-comp__roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .85rem; margin-bottom: 1.25rem; }
+        .sop-comp__role { text-align: left; background: var(--white); border: 1.5px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: 1rem 1.1rem; cursor: pointer; font: inherit; }
+        .sop-comp__role--active { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(11,60,63,.08); }
+        .sop-comp__role-name { font-weight: 700; color: var(--teal); }
+        .sop-comp__role-pct { font-size: 1.6rem; font-weight: 800; margin: .25rem 0; }
+        .sop-comp__role-sub { font-size: .78rem; color: var(--text-light); }
+        .sop-comp__grid-wrap { overflow-x: auto; }
+        .sop-comp__grid { width: 100%; border-collapse: collapse; min-width: 560px; }
+        .sop-comp__grid th, .sop-comp__grid td { padding: .6rem .5rem; text-align: center; font-size: .85rem; border-bottom: 1px solid var(--border); }
+        .sop-comp__grid th { font-size: .72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; }
+        .sop-comp__grid td:first-child, .sop-comp__grid th:first-child { text-align: left; font-weight: 600; color: var(--text); }
+        .sop-comp__cell { border: 0; border-radius: 8px; padding: .3rem .55rem; font: inherit; font-weight: 700; cursor: pointer; background: transparent; }
+        .sop-comp__cell--active { outline: 2px solid var(--teal); }
+        .sop-comp__items { display: flex; flex-direction: column; }
+        .sop-comp__item { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+        .sop-comp__item:last-child { border-bottom: none; }
+        .sop-comp__shift { font-size: .72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-right: .4rem; }
+        .sop-comp__done { color: #2e7d32; font-weight: 600; white-space: nowrap; font-size: .82rem; }
+        .sop-comp__missed { color: #c62828; font-weight: 700; white-space: nowrap; font-size: .82rem; }
+        .sop-comp__note { color: var(--text-muted); font-size: .82rem; margin: 0 0 .75rem; }
+        @media (max-width: 800px) { .sop-comp__roles { grid-template-columns: 1fr; } }
+      `}</style>
+
+      <div className="sop-comp__roles">
+        {Object.entries(SOP_ROLES).map(([key, label]) => {
+          const todayPct = rate(key, isoDay(0))
+          return (
+            <button key={key} type="button" className={`sop-comp__role ${selectedRole === key ? 'sop-comp__role--active' : ''}`} onClick={() => setSelectedRole(key)}>
+              <div className="sop-comp__role-name">{label}</div>
+              <div className="sop-comp__role-pct" style={{ color: pctColor(weekRate(key)) }}>{weekRate(key)}%</div>
+              <div className="sop-comp__role-sub">7-day average · today {todayPct}%</div>
+            </button>
+          )
+        })}
+      </div>
+
+      <DashboardCard title="Last 7 Days">
+        <p className="sop-comp__note">Click a day to see which items were done or missed.</p>
+        <div className="sop-comp__grid-wrap">
+          <table className="sop-comp__grid">
+            <thead>
+              <tr>
+                <th>Role</th>
+                {days.map((d) => <th key={d}>{formatDay(d)}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(SOP_ROLES).map(([key, label]) => (
+                <tr key={key}>
+                  <td>{label}</td>
+                  {days.map((d) => {
+                    const pct = rate(key, d)
+                    return (
+                      <td key={d}>
+                        <button
+                          type="button"
+                          className={`sop-comp__cell ${selectedRole === key && selectedDay === d ? 'sop-comp__cell--active' : ''}`}
+                          style={{ color: pctColor(pct), background: `${pctColor(pct)}14` }}
+                          onClick={() => { setSelectedRole(key); setSelectedDay(d) }}
+                        >
+                          {pct}%
+                        </button>
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </DashboardCard>
+
+      <div style={{ marginTop: '1.25rem' }}>
+        <DashboardCard title={`${SOP_ROLES[selectedRole]} — ${formatDay(selectedDay)}`}>
+          <div className="sop-comp__items">
+            {items.map((item) => {
+              const done = completions[`${selectedDay}|${item.id}`]
+              return (
+                <div key={item.id} className="sop-comp__item">
+                  <span><span className="sop-comp__shift">{item.shift}</span>{item.text}</span>
+                  {done
+                    ? <span className="sop-comp__done">✓ {done.by} · {formatTime(done.at)}</span>
+                    : <span className="sop-comp__missed">{selectedDay === isoDay(0) ? 'Not yet' : 'Missed'}</span>}
+                </div>
+              )
+            })}
+          </div>
+        </DashboardCard>
+      </div>
+    </>
+  )
+}
+
+export default SopCompliancePage

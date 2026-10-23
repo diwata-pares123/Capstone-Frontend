@@ -12,7 +12,6 @@ import ManagerPetProfilesPage from './ManagerPetProfilesPage.jsx'
 import ManagerPetProfilePage from './ManagerPetProfilePage.jsx'
 import PetTrackingPage from '../users_view/PetTrackingPage.jsx'
 import ManagerPromotionsPage from './ManagerPromotionsPage.jsx'
-import ManagerFeedbackPage from './ManagerFeedbackPage.jsx'
 import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import ManagerPaymentsPage from './ManagerPaymentsPage.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
@@ -29,6 +28,22 @@ import { listAllPets } from '../services/qrTrackingService.js'
 import { listAccounts } from '../services/accountsService.js'
 import { getAttendanceBulk } from '../services/staffService.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
+import { PetProfilesNavIcon } from '../utils/petIcons.jsx'
+import FrontdeskBookingsPage from '../frontdesk_view/FrontdeskBookingsPage.jsx'
+import FrontdeskTaskAssignmentPage from '../frontdesk_view/FrontdeskTaskAssignmentPage.jsx'
+import FrontdeskInquiriesPage from '../frontdesk_view/FrontdeskInquiriesPage.jsx'
+import FrontdeskFeedbackPage from '../frontdesk_view/FrontdeskFeedbackPage.jsx'
+import CashTallyPage from '../dashboard/CashTallyPage.jsx'
+import InventoryDeliveryTallyPage from '../dashboard/InventoryDeliveryTallyPage.jsx'
+import SopCompliancePage from '../dashboard/SopCompliancePage.jsx'
+import MarketingCalendarPage from '../dashboard/MarketingCalendarPage.jsx'
+import OwnerApprovalsPage from '../bussowner_view/OwnerApprovalsPage.jsx'
+import { useClientBookings, newCustomersInMonth } from '../hooks/useClientBookings.js'
+import { useLocalStore } from '../utils/localStore.js'
+import { staffAssignmentStore, promoApprovalStore, discountRequestStore, cashTallyStore } from '../utils/operationsStore.js'
+import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
+import { getFoodAlerts, subscribeToPetCare } from '../utils/petCareStore.js'
+import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck } from 'lucide-react'
 
 const STAFF_ROLE_LABEL = { 2: 'Front Desk', 3: 'Attendant/Groomer', 5: 'Manager' }
 
@@ -75,14 +90,7 @@ const MANAGER_TAB_ICONS = {
       <polyline points="16 11 18 13 22 9" />
     </svg>
   ),
-  'Pet Profiles': (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="4" r="2" />
-      <circle cx="18" cy="8" r="2" />
-      <circle cx="20" cy="16" r="2" />
-      <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
-    </svg>
-  ),
+  'Pet Profiles': <PetProfilesNavIcon />,
   Promotions: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
@@ -116,9 +124,48 @@ const MANAGER_TAB_ICONS = {
   ),
 }
 
-const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem, onUpdateProfile }) => {
+// Same purchase request / delivery slip mapping as Front Desk's inventory,
+// for the Requested vs Delivered tally
+const mapSlips = (item) => ({
+  purchaseRequest: item.purchase_request ? {
+    id: item.purchase_request.request_id,
+    quantityRequested: item.purchase_request.quantity_requested,
+    requestedBy: item.purchase_request.requested_by,
+    dateRequested: item.purchase_request.date_requested,
+    status: item.purchase_request.status,
+  } : null,
+  deliverySlip: item.delivery_slip ? {
+    id: item.delivery_slip.delivery_id,
+    quantityReceived: item.delivery_slip.quantity_received,
+    supplier: item.delivery_slip.supplier,
+    dateDelivered: item.delivery_slip.date_delivered,
+    status: item.delivery_slip.status,
+  } : null,
+})
+
+// isOwner: Business Owner reuses every Manager tab, with its own dashboard
+// (ownerDashboard) and the Approvals tab for promos and discounts.
+const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem, onUpdateProfile, isOwner = false, ownerDashboard = null }) => {
   const [activeAlerts] = useState(alerts)
   const [activeTab, setActiveTab] = useState('Dashboard')
+  const [inventorySection, setInventorySection] = useState('list')
+  const [paymentsSection, setPaymentsSection] = useState('history')
+  const clientBookings = useClientBookings(token)
+  const staffAssignments = useLocalStore(staffAssignmentStore)
+  const promoApprovals = useLocalStore(promoApprovalStore)
+  const discountRequests = useLocalStore(discountRequestStore)
+  const [foodAlerts, setFoodAlerts] = useState(getFoodAlerts)
+  useEffect(() => subscribeToPetCare(() => setFoodAlerts(getFoodAlerts())), [])
+  const thisMonth = new Date().toISOString().slice(0, 7)
+  const newCustomers = newCustomersInMonth(clientBookings, thisMonth)
+  // Every promo approval is stored under its heading key ('h:…'), so count those once
+  const pendingPromos = Object.keys(promoApprovals).filter((k) => k.startsWith('h:') && promoApprovals[k].status === 'pending').length
+  const pendingApprovals = discountRequests.filter((d) => d.status === 'pending').length + pendingPromos
+  // Sidebar badges
+  const cashTallies = useLocalStore(cashTallyStore)
+  const cashToReview = cashTallies.filter((t) => !t.reviewed && t.countedCash !== t.expectedCash).length
+  const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
+  useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
   const [pets, setPets] = useState(demoPets)
   const [selectedPet, setSelectedPet] = useState(null)
   const [selectedStaff, setSelectedStaff] = useState(null)
@@ -146,6 +193,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
             barcode: item.barcode_id,
             price: item.price,
             is_active: item.is_active,
+            ...mapSlips(item),
           })))
         }
       })
@@ -281,6 +329,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
             barcode: item.barcode_id,
             price: item.price,
             is_active: item.is_active,
+            ...mapSlips(item),
           })))
         }
       })
@@ -288,18 +337,27 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
     return () => { cancelled = true }
   }, [token, activeTab])
 
+  // Grouped by what Manager / Business Owner check most: the overview (and
+  // the owner's approvals) first, then money and clients, then operations,
+  // team, marketing, and admin last.
   const navItems = [
-    { label: 'Dashboard', icon: MANAGER_TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
-    { label: 'Inventory', icon: MANAGER_TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
-    { label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts') },
-    { label: 'Staff', icon: MANAGER_TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
-    { label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
-    { label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
-    { label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions') },
-    { label: 'Feedback', icon: MANAGER_TAB_ICONS.Feedback, onClick: () => setActiveTab('Feedback') },
-    { label: 'Payments', icon: MANAGER_TAB_ICONS.Payments, onClick: () => setActiveTab('Payments') },
-    { label: 'Audit Trail', icon: MANAGER_TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
-    { label: 'Settings', icon: MANAGER_TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
+    { section: 'Overview', label: 'Dashboard', icon: MANAGER_TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
+    ...(isOwner ? [{ section: 'Overview', label: 'Approvals', icon: <BadgeCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Approvals'), badge: pendingApprovals }] : []),
+    { section: 'Clients & Sales', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: clientBookings.filter((b) => b.status === 'Pending').length },
+    { section: 'Clients & Sales', label: 'Client Payments', icon: MANAGER_TAB_ICONS.Payments, onClick: () => setActiveTab('Client Payments'), badge: cashToReview },
+    { section: 'Clients & Sales', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: unansweredInquiries },
+    { section: 'Clients & Sales', label: 'Client Feedback', icon: <MessageSquareHeart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Feedback') },
+    { section: 'Operations', label: 'Inventory', icon: MANAGER_TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
+    { section: 'Operations', label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments') },
+    { section: 'Operations', label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
+    { section: 'Operations', label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
+    { section: 'Team', label: 'Staff', icon: MANAGER_TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
+    { section: 'Team', label: 'SOP Compliance', icon: <ListChecks size={20} strokeWidth={2} />, onClick: () => setActiveTab('SOP Compliance') },
+    { section: 'Team', label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts') },
+    { section: 'Marketing', label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions') },
+    { section: 'Marketing', label: 'Marketing Calendar', icon: <Megaphone size={20} strokeWidth={2} />, onClick: () => setActiveTab('Marketing Calendar') },
+    { section: 'System', label: 'Audit Trail', icon: MANAGER_TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
+    { section: 'System', label: 'Settings', icon: MANAGER_TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
   ]
 
   const activeNav = activeTab === 'Pet Profile' || activeTab === 'Pet Tracking'
@@ -387,16 +445,35 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         .manager-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
         .manager-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
         .manager-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
+        .manager-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; align-items: start; }
+        .manager-extras__list { display: flex; flex-direction: column; }
+        .manager-extras__row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem .2rem; border-bottom: 1px solid var(--border); font-size: .9rem; color: var(--text); }
+        .manager-extras__row:last-child { border-bottom: none; }
+        .manager-extras__row div { display: flex; flex-direction: column; }
+        .manager-extras__row div span { font-size: .78rem; color: var(--text-muted); }
+        .manager-extras__row--btn { background: none; border: none; border-bottom: 1px solid var(--border); width: 100%; text-align: left; font: inherit; cursor: pointer; }
+        .manager-extras__row--btn:disabled { cursor: default; }
+        .manager-extras__row--btn:not(:disabled):hover { background: rgba(11,60,63,0.04); }
+        .manager-extras__row strong { color: var(--teal); }
+        .manager-extras__count--warn { color: #ef6c00 !important; }
+        .manager-extras__date { font-size: .78rem; color: var(--text-muted); white-space: nowrap; }
+        .manager-extras__empty { color: var(--text-muted); font-size: .88rem; margin: 0; }
+        .manager-subtabs { display: flex; gap: .5rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+        .manager-subtab { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: .45rem 1rem; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+        .manager-subtab--active { background: var(--teal); border-color: var(--teal); color: #fff; }
         @media (max-width: 1024px) {
           .manager-metrics { grid-template-columns: repeat(2, 1fr); }
         }
         @media (max-width: 768px) {
           .manager-metrics { grid-template-columns: 1fr; }
           .manager-grid { grid-template-columns: 1fr; }
+          .manager-extras { grid-template-columns: 1fr; }
         }
       `}</style>
 
-      {activeTab === 'Dashboard' && (
+      {activeTab === 'Dashboard' && isOwner && ownerDashboard}
+
+      {activeTab === 'Dashboard' && !isOwner && (
         <>
           <div className="manager-metrics">
             <MetricCard label="Today's Bookings" value={todayBookings} iconColor="blue" icon={<path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />} />
@@ -570,16 +647,98 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         </>
       )}
 
+      {/* ── Shared dashboard extras: what needs attention + new customers ── */}
+      {activeTab === 'Dashboard' && (
+        <div className="manager-extras">
+          <DashboardCard title={`New Customers This Month (${newCustomers.length})`} className="dashboard-card--fixed-list">
+            {newCustomers.length === 0 ? (
+              <p className="manager-extras__empty">No first-time customers booked this month yet.</p>
+            ) : (
+              <div className="manager-extras__list">
+                {newCustomers.map((c) => (
+                  <div key={c.customer} className="manager-extras__row">
+                    <div>
+                      <strong>{c.customer}</strong>
+                      <span>{c.pet} · {getServiceInfo(c.type, c.service).label}</span>
+                    </div>
+                    <span className="manager-extras__date">
+                      First booking {new Date(`${c.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </DashboardCard>
+          <DashboardCard title="Needs Attention">
+            <div className="manager-extras__list">
+              {[
+                { label: 'Bookings waiting for confirmation', value: clientBookings.filter((b) => b.status === 'Pending').length, tab: 'Client Bookings' },
+                { label: 'Confirmed bookings with no staff', value: clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length, tab: 'Staff Assignments' },
+                { label: 'Pets low on owner-supplied food', value: foodAlerts.filter((a) => !a.customerNotifiedAt).length, tab: null },
+                ...(isOwner ? [{ label: 'Promos & discounts to approve', value: pendingApprovals, tab: 'Approvals' }] : [
+                  { label: 'Promos waiting for owner approval', value: pendingPromos, tab: 'Promotions' },
+                ]),
+              ].map((item) => (
+                <button key={item.label} type="button" className="manager-extras__row manager-extras__row--btn" disabled={!item.tab} onClick={() => item.tab && setActiveTab(item.tab)}>
+                  <span>{item.label}</span>
+                  <strong className={item.value > 0 ? 'manager-extras__count--warn' : ''}>{item.value}</strong>
+                </button>
+              ))}
+            </div>
+          </DashboardCard>
+        </div>
+      )}
+
+      {activeTab === 'Client Bookings' && (
+        <FrontdeskBookingsPage bookings={clientBookings} assignments={staffAssignments} readOnly />
+      )}
+
+      {activeTab === 'Client Payments' && (
+        <>
+          <div className="manager-subtabs">
+            <button type="button" className={`manager-subtab ${paymentsSection === 'history' ? 'manager-subtab--active' : ''}`} onClick={() => setPaymentsSection('history')}>Payment History</button>
+            <button type="button" className={`manager-subtab ${paymentsSection === 'cash' ? 'manager-subtab--active' : ''}`} onClick={() => setPaymentsSection('cash')}>Cash Tally</button>
+          </div>
+          {paymentsSection === 'history'
+            ? <ManagerPaymentsPage token={token} />
+            : <CashTallyPage canReview userName={userName} role={role} />}
+        </>
+      )}
+
+      {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} readOnly />}
+
+      {activeTab === 'Client Feedback' && <FrontdeskFeedbackPage token={token} userName={userName} reviewer />}
+
+      {activeTab === 'Staff Assignments' && (
+        <FrontdeskTaskAssignmentPage token={token} bookings={clientBookings} assignments={staffAssignments} readOnly />
+      )}
+
+      {activeTab === 'SOP Compliance' && <SopCompliancePage />}
+
+      {activeTab === 'Marketing Calendar' && <MarketingCalendarPage canEdit userName={userName} role={role} />}
+
+      {activeTab === 'Approvals' && isOwner && <OwnerApprovalsPage userName={userName} role={role} />}
+
       {activeTab === 'Inventory' && (
-        <ManagerInventoryPage
-          token={token}
-          userEmail={userEmail}
-          inventory={apiInventory || inventory}
-          onAddItem={onAddInventoryItem}
-          onAdjustStock={onAdjustInventoryStock}
-          onUpdateItem={onUpdateInventoryItem}
-          onRefresh={refreshInventory}
-        />
+        <>
+          <div className="manager-subtabs">
+            <button type="button" className={`manager-subtab ${inventorySection === 'list' ? 'manager-subtab--active' : ''}`} onClick={() => setInventorySection('list')}>Inventory List</button>
+            <button type="button" className={`manager-subtab ${inventorySection === 'tally' ? 'manager-subtab--active' : ''}`} onClick={() => setInventorySection('tally')}>Requested vs Delivered</button>
+          </div>
+          {inventorySection === 'list' ? (
+            <ManagerInventoryPage
+              token={token}
+              userEmail={userEmail}
+              inventory={apiInventory || inventory}
+              onAddItem={onAddInventoryItem}
+              onAdjustStock={onAdjustInventoryStock}
+              onUpdateItem={onUpdateInventoryItem}
+              onRefresh={refreshInventory}
+            />
+          ) : (
+            <InventoryDeliveryTallyPage inventory={apiInventory || inventory} />
+          )}
+        </>
       )}
 
       {activeTab === 'Accounts' && (
@@ -641,15 +800,11 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
 
-      {activeTab === 'Promotions' && <ManagerPromotionsPage token={token} />}
-
-      {activeTab === 'Feedback' && <ManagerFeedbackPage token={token} />}
-
-      {activeTab === 'Payments' && <ManagerPaymentsPage token={token} />}
+      {activeTab === 'Promotions' && <ManagerPromotionsPage token={token} userName={userName} />}
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear token={token} />}
 
-      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
+      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} showBusinessTab={isOwner} />}
     </SidebarLayout>
   )
 }

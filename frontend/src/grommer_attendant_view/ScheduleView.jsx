@@ -6,7 +6,7 @@ import {
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { bookings } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
-import { PetIcon, getPetTypeStyle } from '../utils/petIcons.jsx'
+import { PetIcon, getPetTypeStyle, getPetAge } from '../utils/petIcons.jsx'
 import {
   CARE_TYPES, careDoneEntry, completionsToMap, describeFrequency, formatClock, occursOn, taskFromApi,
 } from '../utils/facilityCareStore.js'
@@ -1028,7 +1028,7 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
           <PetAvatar pet={pet} size={64} />
           <div>
             <h2>{booking.pet}</h2>
-            <p>{pet?.id ? `${pet.id} · ` : ''}{pet?.breed} · {pet?.sex} · {pet?.age}</p>
+            <p>{pet?.id ? `${pet.id} · ` : ''}{pet?.breed} · {pet?.sex} · {pet ? getPetAge(pet) : ''}</p>
             <p>Owner: {booking.customer}{pet?.contactNo ? ` · ${pet.contactNo}` : ''}</p>
           </div>
           <div className="gs-hero-right">

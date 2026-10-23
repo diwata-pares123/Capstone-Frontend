@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import '../styles/pawbot.css'
+import { addInquiry, getInquiries, inquiryClientKey, markInquiriesNotified, subscribeToInquiries } from '../utils/inquiryStore.js'
 
 // Answers mirror the FAQs on the About Us page so PawBot never contradicts it.
 const ANSWERS = {
@@ -35,9 +36,9 @@ const KEYWORD_ANSWERS = [
 
 const FALLBACK_ANSWER = 'Thanks for your message! A staff member will assist you soon.'
 
-const replyFor = (text) => KEYWORD_ANSWERS.find(({ pattern }) => pattern.test(text))?.answer || FALLBACK_ANSWER
+const matchAnswer = (text) => KEYWORD_ANSWERS.find(({ pattern }) => pattern.test(text))?.answer
 
-export default function PawBotWidget({ userName }) {
+export default function PawBotWidget({ userName, userEmail }) {
   const displayName = userName && userName.trim() ? userName.trim() : 'Pawrent'
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([
@@ -64,6 +65,26 @@ export default function PawBotWidget({ userName }) {
     if (open && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
   }, [messages, open])
 
+  // Front Desk replies to this client's forwarded questions, shown in the
+  // chat the next time it's open and then marked as delivered.
+  useEffect(() => {
+    if (!open) return undefined
+    const clientKey = inquiryClientKey(displayName, userEmail)
+    const deliverReplies = () => {
+      const replies = getInquiries().filter((inq) => (
+        inq.clientKey === clientKey && inq.status === 'answered' && !inq.clientNotified
+      ))
+      if (!replies.length) return
+      setMessages((prev) => [
+        ...prev,
+        ...replies.map((inq) => ({ sender: 'bot', text: `Front Desk replied to "${inq.text}": ${inq.reply}` })),
+      ])
+      markInquiriesNotified(replies.map((inq) => inq.id))
+    }
+    deliverReplies()
+    return subscribeToInquiries(deliverReplies)
+  }, [open, displayName, userEmail])
+
   const toggle = () => setOpen((prev) => !prev)
 
   const ask = (text, answer) => {
@@ -77,7 +98,10 @@ export default function PawBotWidget({ userName }) {
     const text = input.trim()
     if (!text) return
     setInput('')
-    ask(text, replyFor(text))
+    const answer = matchAnswer(text)
+    // Anything PawBot can't answer is forwarded to Front Desk's Client Inquiries
+    if (!answer) addInquiry({ name: displayName, email: userEmail, text })
+    ask(text, answer || FALLBACK_ANSWER)
   }
 
   const handleKeyDown = (e) => {

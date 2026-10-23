@@ -1,0 +1,232 @@
+import { useState, useEffect } from 'react'
+import {
+  getPetWeight, setPetWeight, getLatestWeight, parseWeightKg, petAgeInYears, computeFeedingGuide,
+  getOwnerFood, setOwnerFood, effectiveFeeding,
+  getFoodSupply, setFoodSupply, projectedFoodLeft, projectedDaysLeft, subscribeToPetCare, FOOD_ALERT_DAYS,
+} from '../utils/petCareStore.js'
+import { logAuditEvent } from '../utils/auditLog.js'
+
+const STAGE_LABEL = { young: 'puppy/kitten (under 1 yr)', adult: 'adult', senior: 'senior (7+ yrs)' }
+
+const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+// Pet Attendant's weigh-in, the owner's own food + serving instructions
+// (falling back to a standard weight-based guide), and a count of the
+// owner-supplied food left. Food projected to run out in FOOD_ALERT_DAYS
+// days or fewer shows up on Front Desk's dashboard so they can ask the
+// owner to bring more.
+const FeedingGuidePanel = ({ pet, userName, role }) => {
+  const petKey = String(pet.id)
+  const [weightRecord, setWeightRecord] = useState(() => getPetWeight(petKey))
+  const [ownerFood, setOwnerFoodState] = useState(() => getOwnerFood(petKey))
+  const [supply, setSupply] = useState(() => getFoodSupply(petKey))
+  const [weightDraft, setWeightDraft] = useState('')
+  const [foodForm, setFoodForm] = useState(() => ({
+    foodName: ownerFood?.foodName || '',
+    gramsPerMeal: ownerFood?.gramsPerMeal ? String(ownerFood.gramsPerMeal) : '',
+    mealsPerDay: ownerFood?.mealsPerDay ? String(ownerFood.mealsPerDay) : '2',
+  }))
+  const [foodDraft, setFoodDraft] = useState('')
+
+  useEffect(() => subscribeToPetCare(() => {
+    setWeightRecord(getPetWeight(petKey))
+    setOwnerFoodState(getOwnerFood(petKey))
+    setSupply(getFoodSupply(petKey))
+  }), [petKey])
+
+  // Newest of the staff weigh-in and the owner's own update (weightRecord
+  // keeps this panel re-rendering when a weigh-in is saved)
+  const weightKg = getLatestWeight(pet)?.weightKg ?? weightRecord?.weightKg ?? null
+  const guide = computeFeedingGuide({ type: pet.type, weightKg, ageYears: petAgeInYears(pet) })
+  const feeding = effectiveFeeding(ownerFood, guide)
+  const ownerName = pet.ownerName || (pet.owner || '').replace('Pet Owner: ', '')
+  // Flag owner instructions far off the standard guide so the attendant can double-check
+  const offGuide = feeding?.source === 'owner' && guide
+    && Math.abs(feeding.gramsPerDay - guide.gramsPerDay) / guide.gramsPerDay > 0.3
+
+  const saveWeight = () => {
+    const value = parseWeightKg(weightDraft)
+    if (!value) return
+    setPetWeight(petKey, { weightKg: value, recordedBy: userName })
+    setWeightDraft('')
+    logAuditEvent({ role, actor: userName, module: 'Pet Profiles', action: 'Recorded pet weight', details: `${pet.name} — ${value} kg` })
+  }
+
+  const saveOwnerFood = () => {
+    const gramsPerMeal = Number.parseFloat(foodForm.gramsPerMeal)
+    const mealsPerDay = Number.parseInt(foodForm.mealsPerDay, 10)
+    if (!foodForm.foodName.trim() && !gramsPerMeal) return
+    setOwnerFood(petKey, {
+      foodName: foodForm.foodName,
+      gramsPerMeal: Number.isFinite(gramsPerMeal) && gramsPerMeal > 0 ? gramsPerMeal : null,
+      mealsPerDay: Number.isFinite(mealsPerDay) && mealsPerDay > 0 ? mealsPerDay : null,
+      recordedBy: userName,
+    })
+    logAuditEvent({
+      role,
+      actor: userName,
+      module: 'Pet Profiles',
+      action: "Recorded owner's food instructions",
+      details: `${pet.name} — ${foodForm.foodName.trim() || 'owner food'}${gramsPerMeal ? `, ${gramsPerMeal} g × ${mealsPerDay}/day` : ''}`,
+    })
+  }
+
+  const saveFoodCount = () => {
+    const grams = Number.parseFloat(foodDraft)
+    if (!Number.isFinite(grams) || grams < 0 || !feeding) return
+    setFoodSupply(petKey, {
+      petName: pet.name,
+      ownerName,
+      contactNo: pet.contactNo || '',
+      foodName: ownerFood?.foodName || '',
+      foodLeftGrams: grams,
+      gramsPerDay: feeding.gramsPerDay,
+      recordedBy: userName,
+    })
+    setFoodDraft('')
+    logAuditEvent({ role, actor: userName, module: 'Pet Profiles', action: 'Recorded food supply', details: `${pet.name} — ${grams} g left` })
+  }
+
+  const daysLeft = supply ? projectedDaysLeft(supply) : null
+  const isLow = daysLeft != null && daysLeft <= FOOD_ALERT_DAYS
+
+  return (
+    <>
+      <style>{`
+        .feeding-panel { display: flex; flex-direction: column; gap: .85rem; margin-bottom: 1.25rem; }
+        .feeding-panel__row { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; }
+        .feeding-panel__field { display: flex; flex-direction: column; gap: .3rem; flex: 1; min-width: 130px; }
+        .feeding-panel__field label { font-size: .75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .3px; }
+        .feeding-panel__field input, .feeding-panel__field select { border: 1px solid var(--border, #e5e5e5); border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .9rem; background: #fff; }
+        .feeding-panel__field input:focus, .feeding-panel__field select:focus { outline: none; border-color: var(--gold); }
+        .feeding-panel__btn { border: 0; border-radius: 999px; background: var(--teal); color: #fff; padding: .6rem 1rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .feeding-panel__btn:disabled { opacity: .45; cursor: not-allowed; }
+        .feeding-panel__hint { font-size: .78rem; color: var(--text-muted); margin: 0; line-height: 1.5; }
+        .feeding-panel__subhead { font-size: .78rem; font-weight: 700; color: var(--teal); margin: .25rem 0 0; }
+        .feeding-panel__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+        .feeding-panel__stat { background: #f2f8f8; border-radius: 10px; padding: .7rem .8rem; }
+        .feeding-panel__stat strong { display: block; font-size: 1.2rem; color: var(--teal); }
+        .feeding-panel__stat span { font-size: .75rem; color: var(--text-light); font-weight: 600; }
+        .feeding-panel__source { display: inline-block; font-size: .72rem; font-weight: 700; border-radius: 999px; padding: .2rem .6rem; background: #e8f3f3; color: var(--teal); }
+        .feeding-panel__warn { font-size: .8rem; color: #8a4a00; background: #fff3e0; border-radius: 10px; padding: .5rem .7rem; }
+        .feeding-panel__supply { border-radius: 10px; padding: .7rem .85rem; font-size: .88rem; background: #f2f8f8; color: var(--text); line-height: 1.5; }
+        .feeding-panel__supply--low { background: #fff3e0; color: #8a4a00; }
+        @media (max-width: 520px) { .feeding-panel__stats { grid-template-columns: 1fr; } }
+      `}</style>
+
+      <h4 className="pet-modal-section-title">WEIGHT &amp; FEEDING</h4>
+      <div className="feeding-panel">
+        <div className="feeding-panel__row">
+          <div className="feeding-panel__field">
+            <label htmlFor={`fp-weight-${petKey}`}>Current Weight: {weightKg ? `${weightKg} kg` : 'not recorded'}</label>
+            <input
+              id={`fp-weight-${petKey}`}
+              type="number"
+              min="0"
+              step="0.1"
+              placeholder="New weigh-in (kg)"
+              value={weightDraft}
+              onChange={(e) => setWeightDraft(e.target.value)}
+            />
+          </div>
+          <button type="button" className="feeding-panel__btn" disabled={!parseWeightKg(weightDraft)} onClick={saveWeight}>Save Weight</button>
+        </div>
+        {weightRecord && <p className="feeding-panel__hint">Last weighed {formatWhen(weightRecord.recordedAt)} by {weightRecord.recordedBy || 'staff'}.</p>}
+
+        <p className="feeding-panel__subhead">Owner's Food &amp; Instructions</p>
+        <div className="feeding-panel__row">
+          <div className="feeding-panel__field" style={{ flex: 2 }}>
+            <label htmlFor={`fp-food-name-${petKey}`}>Food from Owner</label>
+            <input
+              id={`fp-food-name-${petKey}`}
+              type="text"
+              placeholder="e.g. Royal Canin Mini Adult"
+              value={foodForm.foodName}
+              onChange={(e) => setFoodForm((f) => ({ ...f, foodName: e.target.value }))}
+            />
+          </div>
+          <div className="feeding-panel__field">
+            <label htmlFor={`fp-gpm-${petKey}`}>Grams per Meal</label>
+            <input
+              id={`fp-gpm-${petKey}`}
+              type="number"
+              min="0"
+              step="5"
+              placeholder="Owner's amount"
+              value={foodForm.gramsPerMeal}
+              onChange={(e) => setFoodForm((f) => ({ ...f, gramsPerMeal: e.target.value }))}
+            />
+          </div>
+          <div className="feeding-panel__field">
+            <label htmlFor={`fp-meals-${petKey}`}>Meals / Day</label>
+            <select
+              id={`fp-meals-${petKey}`}
+              value={foodForm.mealsPerDay}
+              onChange={(e) => setFoodForm((f) => ({ ...f, mealsPerDay: e.target.value }))}
+            >
+              {['1', '2', '3', '4'].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </div>
+          <button type="button" className="feeding-panel__btn" onClick={saveOwnerFood}>Save</button>
+        </div>
+        <p className="feeding-panel__hint">Leave Grams per Meal blank if the owner didn't give an amount — the standard guide below will be used.</p>
+
+        {feeding ? (
+          <>
+            <div>
+              <span className="feeding-panel__source">
+                {feeding.source === 'owner' ? `Serving: owner's instructions${ownerFood?.foodName ? ` · ${ownerFood.foodName}` : ''}` : 'Serving: standard guide (based on weight)'}
+              </span>
+            </div>
+            <div className="feeding-panel__stats">
+              <div className="feeding-panel__stat"><strong>{feeding.gramsPerServing} g</strong><span>Per serving</span></div>
+              <div className="feeding-panel__stat"><strong>{feeding.mealsPerDay}×</strong><span>Meals per day</span></div>
+              <div className="feeding-panel__stat"><strong>{feeding.gramsPerDay} g</strong><span>Food per day</span></div>
+            </div>
+            {guide && (
+              <p className="feeding-panel__hint">
+                Standard guide for a {weightKg} kg {STAGE_LABEL[guide.stage]} {guide.species}: about {guide.gramsPerServing} g × {guide.mealsPerDay} meals ({guide.gramsPerDay} g dry food/day, ~{guide.kcalPerDay} kcal).
+              </p>
+            )}
+            {offGuide && (
+              <div className="feeding-panel__warn">
+                The owner's amount is quite different from the standard guide for this weight — double-check with the owner or Front Desk.
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="feeding-panel__hint">Record the pet's weight or the owner's serving amount to see how much to serve.</p>
+        )}
+
+        <div className="feeding-panel__row">
+          <div className="feeding-panel__field">
+            <label htmlFor={`fp-left-${petKey}`}>Owner's Food Left (grams)</label>
+            <input
+              id={`fp-left-${petKey}`}
+              type="number"
+              min="0"
+              step="10"
+              placeholder="e.g. 1500"
+              value={foodDraft}
+              onChange={(e) => setFoodDraft(e.target.value)}
+              disabled={!feeding}
+            />
+          </div>
+          <button type="button" className="feeding-panel__btn" disabled={!feeding || foodDraft === ''} onClick={saveFoodCount}>Update Food Count</button>
+        </div>
+
+        {supply && (
+          <div className={`feeding-panel__supply ${isLow ? 'feeding-panel__supply--low' : ''}`}>
+            About <strong>{Math.round(projectedFoodLeft(supply))} g</strong> left — enough for <strong>{daysLeft.toFixed(1)} day(s)</strong> at {supply.gramsPerDay} g/day
+            {' '}(counted {formatWhen(supply.recordedAt)}).
+            {isLow && (supply.customerNotifiedAt
+              ? ` Front Desk notified the owner on ${formatWhen(supply.customerNotifiedAt)}.`
+              : ' Front Desk has been alerted to ask the owner to bring more food.')}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
+export default FeedingGuidePanel

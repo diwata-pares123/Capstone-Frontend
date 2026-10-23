@@ -3,7 +3,8 @@ import { PawPrint } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { petTransactions } from '../data/petData.js'
-import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
+import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, formatPetWeight } from '../utils/petIcons.jsx'
+import { getLatestWeight } from '../utils/petCareStore.js'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 
 const IconHeart = () => (
@@ -127,7 +128,7 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
           <div className="pet-profile-hero__chips">
             <span className="pet-profile-chip">{pet.type}</span>
             <span className="pet-profile-chip">{pet.sex}</span>
-            <span className="pet-profile-chip">{formatPetAge(pet.age)}</span>
+            <span className="pet-profile-chip">{getPetAge(pet)}</span>
           </div>
         </div>
         <div className="pet-profile-hero__qr">
@@ -163,9 +164,9 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
               <div className="pet-profile-field"><span className="pet-profile-field__label">Type</span><span className="pet-profile-field__value">{pet.type}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Breed</span><span className="pet-profile-field__value">{pet.breed}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Birthdate</span><span className="pet-profile-field__value">{pet.birthdate}</span></div>
-              <div className="pet-profile-field"><span className="pet-profile-field__label">Age</span><span className="pet-profile-field__value">{formatPetAge(pet.age)}</span></div>
+              <div className="pet-profile-field"><span className="pet-profile-field__label">Age</span><span className="pet-profile-field__value">{getPetAge(pet)}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Sex</span><span className="pet-profile-field__value">{pet.sex}</span></div>
-              <div className="pet-profile-field"><span className="pet-profile-field__label">Weight</span><span className="pet-profile-field__value">{pet.weight}</span></div>
+              <div className="pet-profile-field"><span className="pet-profile-field__label">Weight</span><span className="pet-profile-field__value">{formatPetWeight(getLatestWeight(pet)?.weightKg ?? pet.weight)}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Vaccination</span><span className="pet-profile-field__value">{pet.vaccinationRecords}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Social Preference</span><span className="pet-profile-field__value">{pet.socialPreference}</span></div>
             </div>

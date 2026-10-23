@@ -1,13 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
-import InlineSettings from '../dashboard/InlineSettings.jsx'
-import ManagerInventoryPage from '../manager_view/ManagerInventoryPage.jsx'
-import ManagerPaymentsPage from '../manager_view/ManagerPaymentsPage.jsx'
+import ManagerView from '../manager_view/ManagerView.jsx'
 import { getExecutiveStats } from '../services/dashboardService.js'
-import { getCatalog } from '../services/inventoryService.js'
 import { monthlyRevenue, revenueBreakdown, topProductsByPeriod, bookings } from '../data/dashboardData.js'
 import { products as shopProducts } from '../data/shopData.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
@@ -54,32 +50,9 @@ const PeriodDropdown = ({ value, options, onChange }) => {
 }
 
 const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, onUpdateProfile, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem }) => {
-  const [activeTab, setActiveTab] = useState('Dashboard')
-  const [apiInventory, setApiInventory] = useState(null)
-  const refreshInventory = () => {
-    if (!token) return
-    getCatalog({ token })
-      .then((res) => {
-        if (res?.success && Array.isArray(res.data)) {
-          setApiInventory(res.data.map((item) => ({
-            id: item.item_id,
-            name: item.name,
-            category: item.type,
-            stock: item.stock_quantity,
-            unit: 'pcs',
-            lowStockThreshold: item.low_stock_threshold,
-            barcode: item.barcode_id,
-            price: item.price,
-            is_active: item.is_active,
-          })))
-        }
-      })
-      .catch(() => {})
-  }
-  useEffect(() => {
-    refreshInventory()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
+  // Every other tab comes from ManagerView (isOwner); this file only builds
+  // the Business Owner's revenue dashboard.
+  const activeTab = 'Dashboard'
   const [topProductsPeriod, setTopProductsPeriod] = useState('thisMonth')
   const [revenueRange, setRevenueRange] = useState('last6')
   const [execStats, setExecStats] = useState(null)
@@ -155,65 +128,8 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
         return { id: productId, name: product.name, sold, revenue: sold * product.price }
       })
 
-  const dashboardIcon = (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
-    </svg>
-  )
-
-  const settingsIcon = (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.18a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.18a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.82V3a2 2 0 0 1 4 0v.18a1.65 1.65 0 0 0 1 1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.82 1H21a2 2 0 0 1 0 4h-.18a1.65 1.65 0 0 0-1.82 1.82z" />
-    </svg>
-  )
-
-  return (
-    <SidebarLayout
-      title={activeTab}
-      userName={userName}
-      role={role}
-      onLogout={onLogout}
-      onSettings={() => setActiveTab('Settings')}
-      activeNav={activeTab}
-      navItems={[
-        {
-          label: 'Dashboard',
-          icon: dashboardIcon,
-          onClick: () => setActiveTab('Dashboard'),
-        },
-        {
-          label: 'Inventory',
-          icon: (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-              <path d="M3.27 6.96 12 12.01l8.73-5.05" />
-              <path d="M12 22.08V12" />
-            </svg>
-          ),
-          onClick: () => setActiveTab('Inventory'),
-        },
-        {
-          label: 'Payments',
-          icon: (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="2" />
-              <line x1="2" y1="10" x2="22" y2="10" />
-              <circle cx="12" cy="15" r="2" />
-            </svg>
-          ),
-          onClick: () => setActiveTab('Payments'),
-        },
-        {
-          label: 'Settings',
-          icon: settingsIcon,
-          onClick: () => setActiveTab('Settings'),
-        },
-      ]}
-    >
+  const ownerDashboard = (
+    <>
       <style>{`
         .owner-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
         .owner-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
@@ -587,24 +503,26 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
         </>
       )}
 
-      {activeTab === 'Inventory' && (
-        <ManagerInventoryPage
-          token={token}
-          userEmail={userEmail}
-          inventory={apiInventory || inventory}
-          onAddItem={onAddInventoryItem}
-          onAdjustStock={onAdjustInventoryStock}
-          onUpdateItem={onUpdateInventoryItem}
-          onRefresh={refreshInventory}
-        />
-      )}
+    </>
+  )
 
-      {activeTab === 'Payments' && <ManagerPaymentsPage token={token} />}
-
-      {activeTab === 'Settings' && (
-        <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} showBusinessTab />
-      )}
-    </SidebarLayout>
+  return (
+    <ManagerView
+      isOwner
+      ownerDashboard={ownerDashboard}
+      token={token}
+      userName={userName}
+      userEmail={userEmail}
+      userPhone={userPhone}
+      userCountry={userCountry}
+      role={role}
+      onLogout={onLogout}
+      onUpdateProfile={onUpdateProfile}
+      inventory={inventory}
+      onAddInventoryItem={onAddInventoryItem}
+      onAdjustInventoryStock={onAdjustInventoryStock}
+      onUpdateInventoryItem={onUpdateInventoryItem}
+    />
   )
 }
 

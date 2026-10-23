@@ -1,27 +1,129 @@
 import { useState, useEffect, useRef } from 'react'
 import { PawPrint } from 'lucide-react'
 import { defaultPromotions } from '../hooks/usePromotions.js'
-import { listPromotions } from '../services/promotionsService.js'
+import { promoApprovalStore } from '../utils/operationsStore.js'
+import { fetchPromotions, isPromoVisibleToCustomers, localPromotionsStore, promoArchiveStore } from '../utils/promotionsStore.js'
 import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
 import { getLandingHighlights } from '../services/landingService.js'
+import { getLocalFeedbacks, subscribeToFeedback } from '../utils/feedbackStore.js'
+import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+import { SERVICE_COLORS } from '../utils/serviceTypes.js'
+import { bookings as demoBookings } from '../data/dashboardData.js'
 import Lightbox from '../components/Lightbox'
+
+// Pawrents and pets the app knows about locally (bookings + every account's
+// registered pets), so the landing stats move as that data changes even
+// before the backend's own totals are wired in.
+const getLocalCounts = () => {
+  const pawrents = new Set()
+  const pets = new Set()
+  const add = (owner, pet) => {
+    const o = String(owner || '').trim().toLowerCase()
+    if (!o) return
+    pawrents.add(o)
+    if (pet) pets.add(`${o}|${String(pet).trim().toLowerCase()}`)
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem('pawsitive_bookings') || 'null')
+    ;(Array.isArray(saved) ? saved : demoBookings).forEach((b) => add(b.customer, b.pet))
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!key || !key.startsWith('pawsitive_pets_')) continue
+      const list = JSON.parse(localStorage.getItem(key) || '[]')
+      if (Array.isArray(list)) list.forEach((p) => add(key.slice('pawsitive_pets_'.length), p?.name))
+    }
+  } catch {
+    demoBookings.forEach((b) => add(b.customer, b.pet))
+  }
+  return { pawrents: pawrents.size, pets: pets.size }
+}
+
+const SERVICE_COUNT = Object.keys(SERVICE_COLORS).length
+const LANDING_REFRESH_MS = 30000
+
+// Counts from the old value to the new one whenever it changes, so an
+// update to the stats is visible instead of the number silently swapping
+const AnimatedNumber = ({ value, decimals = 0 }) => {
+  const [shown, setShown] = useState(value)
+  const shownRef = useRef(value)
+  useEffect(() => {
+    const from = shownRef.current
+    if (from === value) return undefined
+    const start = performance.now()
+    let frame
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / 700)
+      const next = from + (value - from) * (1 - (1 - t) ** 3)
+      shownRef.current = t === 1 ? value : next
+      setShown(shownRef.current)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+  return decimals > 0 ? Number(shown).toFixed(decimals) : Math.round(shown)
+}
 
 const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToAbout, onGoToService, onBookVisit, onGoToGallery, scrollTarget }) => {
   // Local defaults only while loading or if the fetch fails, same pattern
   // as promotions below — never render against empty/missing data.
-  const [feedbacks, setFeedbacks] = useState(defaultFeedbacks)
-  const [totalPets, setTotalPets] = useState(500)
-  const [averageRating, setAverageRating] = useState(4.9)
-  useEffect(() => {
+  const [remoteFeedbacks, setRemoteFeedbacks] = useState(defaultFeedbacks)
+  const [localFeedbacks, setLocalFeedbacks] = useState(getLocalFeedbacks)
+  const [localCounts, setLocalCounts] = useState(getLocalCounts)
+  const [remoteStats, setRemoteStats] = useState({ totalPets: null, totalPawrents: null, averageRating: null })
+
+  const loadHighlights = () => {
     getLandingHighlights()
       .then((res) => {
         if (!res?.success) return
-        if (Array.isArray(res.testimonials) && res.testimonials.length > 0) setFeedbacks(res.testimonials)
-        if (typeof res.total_pets === 'number') setTotalPets(res.total_pets)
-        if (typeof res.average_rating === 'number') setAverageRating(res.average_rating)
+        if (Array.isArray(res.testimonials) && res.testimonials.length > 0) setRemoteFeedbacks(res.testimonials)
+        const pawrents = [res.total_pawrents, res.total_clients, res.total_customers, res.total_owners].find((n) => typeof n === 'number')
+        setRemoteStats({
+          totalPets: typeof res.total_pets === 'number' ? res.total_pets : null,
+          totalPawrents: pawrents ?? null,
+          averageRating: typeof res.average_rating === 'number' ? res.average_rating : null,
+        })
       })
       .catch(() => {})
+  }
+  const refreshAll = () => {
+    setLocalFeedbacks(getLocalFeedbacks())
+    setLocalCounts(getLocalCounts())
+    loadHighlights()
+  }
+
+  useEffect(() => {
+    loadHighlights()
+    // Pick up new reviews/bookings/pets the moment they change — another
+    // tab, a review submitted here, or coming back to this window
+    const onFocus = () => refreshAll()
+    const onStorage = (e) => { if (!e.key || e.key.startsWith('pawsitive_')) refreshAll() }
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('storage', onStorage)
+    const unsubscribe = subscribeToFeedback(refreshAll)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('storage', onStorage)
+      unsubscribe()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // ...and keep checking in the background while the page is open, so
+  // changes made by other people (new reviews, new pets) show up too
+  useVisiblePolling(refreshAll, LANDING_REFRESH_MS)
+
+  // Newest local reviews first, then the backend's (or the defaults)
+  const allFeedbacks = [...localFeedbacks, ...remoteFeedbacks]
+  const feedbacks = allFeedbacks.slice(0, 6)
+  const totalPets = remoteStats.totalPets ?? localCounts.pets
+  const totalPawrents = remoteStats.totalPawrents ?? localCounts.pawrents
+  const ratedFeedbacks = allFeedbacks.filter((fb) => Number(fb.stars) > 0)
+  const averageRating = remoteStats.averageRating != null && localFeedbacks.length === 0
+    ? remoteStats.averageRating
+    : ratedFeedbacks.length > 0
+      ? ratedFeedbacks.reduce((sum, fb) => sum + Number(fb.stars), 0) / ratedFeedbacks.length
+      : 0
   const gallerySectionRef = useRef(null)
   const [activeImage, setActiveImage] = useState(null)
 
@@ -65,11 +167,15 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
   // never renders against an empty array.
   const [promotions, setPromotions] = useState(defaultPromotions)
   useEffect(() => {
-    listPromotions()
-      .then((res) => {
-        if (res?.success && Array.isArray(res.data) && res.data.length > 0) setPromotions(res.data)
-      })
-      .catch(() => {})
+    // Same list staff manage on the Promotions page; only promos the Business
+    // Owner approved and that aren't archived are shown to customers
+    const load = () => fetchPromotions().then(({ promotions: all }) => {
+      setPromotions(all.filter((p) => isPromoVisibleToCustomers(p)))
+      setDisplayIndex(0)
+    })
+    load()
+    const unsubscribers = [localPromotionsStore, promoArchiveStore, promoApprovalStore].map((store) => store.subscribe(load))
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe())
   }, [])
 
   const promoServiceViewMap = { daycare: 'pawtect' }
@@ -109,7 +215,8 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
     },
   ]
 
-  const slides = [...promotions, promotions[0]]
+  // Extra copy of the first slide makes the loop seamless; none when every promo is archived
+  const slides = promotions.length > 0 ? [...promotions, promotions[0]] : []
 
   const goNext = () => {
     setDisplayIndex((prev) => {
@@ -1672,7 +1779,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                 </svg>
-                Trusted by 500+ Pawrents in Makati
+                Trusted by <AnimatedNumber value={totalPawrents} />+ Pawrents in Makati
               </div>
               <h1 className="landing-hero__title">
                 Where Pets are <span>Treasured</span> Like Family
@@ -1687,7 +1794,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: '#c9a96e' }}>
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                 </svg>
-                4.9 Rating
+                <AnimatedNumber value={averageRating} decimals={1} /> Rating
               </div>
               <div className="hero-float-card hero-float-card--2">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: '#c9a96e' }}>
@@ -1725,15 +1832,15 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         <div className="trust-bar">
           <div className="trust-bar__container">
             <div className="trust-bar__item">
-              <div className="trust-bar__number">{totalPets}<span>+</span></div>
+              <div className="trust-bar__number"><AnimatedNumber value={totalPets} /><span>+</span></div>
               <div className="trust-bar__label">Happy Pets</div>
             </div>
             <div className="trust-bar__item">
-              <div className="trust-bar__number">5</div>
+              <div className="trust-bar__number">{SERVICE_COUNT}</div>
               <div className="trust-bar__label">Expert Services</div>
             </div>
             <div className="trust-bar__item">
-              <div className="trust-bar__number">{averageRating}<span>%</span></div>
+              <div className="trust-bar__number"><AnimatedNumber value={averageRating} decimals={1} /><span>/5</span></div>
               <div className="trust-bar__label">Average Rating</div>
             </div>
             <div className="trust-bar__item">
@@ -1744,6 +1851,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         </div>
 
         {/* ========== PROMOTIONS ========== */}
+        {promotions.length > 0 && (
         <section className="landing-promo">
           <div className="section-header">
             <div className="section-label">Special Offers</div>
@@ -1803,6 +1911,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             </div>
           </div>
         </section>
+        )}
 
         {/* ========== COMFORT ========== */}
         <section className="landing-about" ref={addToRefs}>

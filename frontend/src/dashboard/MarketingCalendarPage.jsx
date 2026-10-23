@@ -1,0 +1,212 @@
+import { useState } from 'react'
+import DashboardCard from './DashboardCard.jsx'
+import StatusBadge from './StatusBadge.jsx'
+import { useLocalStore, isoDay } from '../utils/localStore.js'
+import { marketingStore, MARKETING_PLATFORMS, MARKETING_TYPES, MARKETING_STATUSES } from '../utils/operationsStore.js'
+import { logAuditEvent } from '../utils/auditLog.js'
+
+const PLATFORM_COLORS = {
+  Facebook: '#1877f2',
+  Instagram: '#c13584',
+  TikTok: '#111111',
+  Website: '#0b3c3f',
+  Email: '#c9a96e',
+  'In-store': '#6a1b9a',
+}
+const STATUS_COLORS = {
+  Idea: { bg: 'rgba(200,200,200,0.2)', color: '#777' },
+  Drafting: { bg: '#fff3e0', color: '#ef6c00' },
+  Scheduled: { bg: '#e3f2fd', color: '#1565c0' },
+  Posted: { bg: '#e6f6e8', color: '#2e7d32' },
+}
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+const toISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const formatDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+
+const emptyForm = () => ({ id: null, date: isoDay(0), title: '', platform: 'Facebook', type: 'Promo', status: 'Idea', notes: '' })
+
+// Marketing & digital content calendar. Manager plans and updates posts;
+// Business Owner can view (canEdit = false) or edit too.
+const MarketingCalendarPage = ({ canEdit = false, userName, role }) => {
+  const posts = useLocalStore(marketingStore)
+  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
+  const [form, setForm] = useState(null)
+  const [platformFilter, setPlatformFilter] = useState('All')
+
+  const visible = posts.filter((p) => platformFilter === 'All' || p.platform === platformFilter)
+  const firstWeekday = month.getDay()
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  const cells = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => toISO(new Date(month.getFullYear(), month.getMonth(), i + 1))),
+  ]
+  const today = isoDay(0)
+  const upcoming = visible.filter((p) => p.date >= today && p.status !== 'Posted').sort((a, b) => a.date.localeCompare(b.date))
+  const counts = MARKETING_STATUSES.reduce((acc, s) => ({ ...acc, [s]: posts.filter((p) => p.status === s).length }), {})
+
+  const save = (e) => {
+    e.preventDefault()
+    if (!form.title.trim()) return
+    const entry = { ...form, title: form.title.trim(), notes: form.notes.trim(), owner: form.owner || userName || 'Manager' }
+    marketingStore.update((all) => (form.id
+      ? all.map((p) => (p.id === form.id ? entry : p))
+      : [...all, { ...entry, id: `mk-${Date.now()}` }]))
+    logAuditEvent({ role, actor: userName, module: 'Marketing Calendar', action: form.id ? 'Updated content plan' : 'Added content plan', details: `${entry.title} (${entry.platform}, ${entry.date})` })
+    setForm(null)
+  }
+
+  const remove = (post) => {
+    marketingStore.update((all) => all.filter((p) => p.id !== post.id))
+    setForm(null)
+  }
+
+  return (
+    <>
+      <style>{`
+        .mk-cal__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin-bottom: 1.25rem; }
+        .mk-cal__stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .85rem 1rem; }
+        .mk-cal__stat-value { font-size: 1.4rem; font-weight: 800; color: var(--teal); }
+        .mk-cal__stat-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
+        .mk-cal__toolbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .mk-cal__nav { display: flex; align-items: center; gap: .5rem; }
+        .mk-cal__nav strong { min-width: 150px; text-align: center; color: var(--teal); }
+        .mk-cal__icon-btn { width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; font-weight: 700; }
+        .mk-cal__select, .mk-cal__form input, .mk-cal__form select, .mk-cal__form textarea { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .65rem; font: inherit; font-size: .86rem; background: #fff; color: var(--text); }
+        .mk-cal__btn { border: 0; border-radius: 999px; background: var(--teal); color: #fff; padding: .55rem 1.05rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+        .mk-cal__btn--ghost { background: var(--cream, #faf8f5); color: var(--text); }
+        .mk-cal__btn--danger { background: #ffebee; color: #c62828; }
+        .mk-cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .mk-cal__weekday { font-size: .7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; text-align: center; padding: .3rem 0; }
+        .mk-cal__day { min-height: 92px; border: 1px solid var(--border); border-radius: 8px; padding: .3rem; background: var(--white); display: flex; flex-direction: column; gap: 3px; }
+        .mk-cal__day--today { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+        .mk-cal__day--empty { background: transparent; border: none; }
+        .mk-cal__day-num { font-size: .72rem; font-weight: 700; color: var(--text-muted); }
+        .mk-cal__chip { border: 0; text-align: left; font: inherit; font-size: .7rem; font-weight: 600; color: #fff; border-radius: 5px; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+        .mk-cal__chip:disabled { cursor: default; }
+        .mk-cal__chip--posted { opacity: .55; }
+        .mk-cal__layout { display: grid; grid-template-columns: 1fr 320px; gap: 1.25rem; align-items: start; }
+        .mk-cal__list { display: flex; flex-direction: column; gap: .55rem; }
+        .mk-cal__list-item { border: 1px solid var(--border); border-radius: 10px; padding: .6rem .75rem; }
+        .mk-cal__list-item strong { display: block; font-size: .88rem; color: var(--text); }
+        .mk-cal__list-item span { font-size: .76rem; color: var(--text-muted); }
+        .mk-cal__form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+        .mk-cal__form label { display: flex; flex-direction: column; gap: .25rem; font-size: .72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+        .mk-cal__form .mk-cal__full { grid-column: 1 / -1; }
+        .mk-cal__form textarea { min-height: 56px; resize: vertical; }
+        .mk-cal__form-actions { grid-column: 1 / -1; display: flex; gap: .4rem; justify-content: flex-end; flex-wrap: wrap; }
+        .mk-cal__empty { color: var(--text-muted); font-size: .85rem; margin: 0; }
+        @media (max-width: 1100px) { .mk-cal__layout { grid-template-columns: 1fr; } }
+        @media (max-width: 700px) {
+          .mk-cal__stats { grid-template-columns: repeat(2, 1fr); }
+          .mk-cal__day { min-height: 60px; }
+          .mk-cal__chip { font-size: 0; height: 8px; padding: 0; }
+        }
+      `}</style>
+
+      <div className="mk-cal__stats">
+        {MARKETING_STATUSES.map((s) => (
+          <div key={s} className="mk-cal__stat">
+            <div className="mk-cal__stat-value">{counts[s]}</div>
+            <div className="mk-cal__stat-label">{s}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mk-cal__layout">
+        <DashboardCard title="Content Calendar">
+          <div className="mk-cal__toolbar">
+            <div className="mk-cal__nav">
+              <button type="button" className="mk-cal__icon-btn" aria-label="Previous month" onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}>‹</button>
+              <strong>{month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</strong>
+              <button type="button" className="mk-cal__icon-btn" aria-label="Next month" onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}>›</button>
+            </div>
+            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+              <select className="mk-cal__select" value={platformFilter} onChange={(e) => setPlatformFilter(e.target.value)} aria-label="Filter by platform">
+                {['All', ...MARKETING_PLATFORMS].map((p) => <option key={p}>{p}</option>)}
+              </select>
+              {canEdit && <button type="button" className="mk-cal__btn" onClick={() => setForm(emptyForm())}>+ Plan Content</button>}
+            </div>
+          </div>
+          <div className="mk-cal__grid">
+            {WEEKDAYS.map((d) => <div key={d} className="mk-cal__weekday">{d}</div>)}
+            {cells.map((day, i) => (day ? (
+              <div key={day} className={`mk-cal__day ${day === today ? 'mk-cal__day--today' : ''}`}>
+                <span className="mk-cal__day-num">{Number(day.slice(8))}</span>
+                {visible.filter((p) => p.date === day).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`mk-cal__chip ${p.status === 'Posted' ? 'mk-cal__chip--posted' : ''}`}
+                    style={{ background: PLATFORM_COLORS[p.platform] || 'var(--teal)' }}
+                    title={`${p.title} — ${p.platform} (${p.status})`}
+                    disabled={!canEdit}
+                    onClick={() => setForm({ ...p })}
+                  >
+                    {p.title}
+                  </button>
+                ))}
+              </div>
+            ) : <div key={`empty-${i}`} className="mk-cal__day mk-cal__day--empty" />))}
+          </div>
+        </DashboardCard>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          {form && canEdit && (
+            <DashboardCard title={form.id ? 'Edit Content' : 'Plan Content'}>
+              <form className="mk-cal__form" onSubmit={save}>
+                <label className="mk-cal__full">Title
+                  <input type="text" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
+                </label>
+                <label>Date
+                  <input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+                </label>
+                <label>Platform
+                  <select value={form.platform} onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value }))}>
+                    {MARKETING_PLATFORMS.map((p) => <option key={p}>{p}</option>)}
+                  </select>
+                </label>
+                <label>Content Type
+                  <select value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}>
+                    {MARKETING_TYPES.map((t) => <option key={t}>{t}</option>)}
+                  </select>
+                </label>
+                <label>Status
+                  <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+                    {MARKETING_STATUSES.map((s) => <option key={s}>{s}</option>)}
+                  </select>
+                </label>
+                <label className="mk-cal__full">Notes
+                  <textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+                </label>
+                <div className="mk-cal__form-actions">
+                  {form.id && <button type="button" className="mk-cal__btn mk-cal__btn--danger" onClick={() => remove(form)}>Delete</button>}
+                  <button type="button" className="mk-cal__btn mk-cal__btn--ghost" onClick={() => setForm(null)}>Cancel</button>
+                  <button type="submit" className="mk-cal__btn" disabled={!form.title.trim()}>Save</button>
+                </div>
+              </form>
+            </DashboardCard>
+          )}
+
+          <DashboardCard title="Coming Up">
+            {upcoming.length === 0 ? (
+              <p className="mk-cal__empty">Nothing planned yet.</p>
+            ) : (
+              <div className="mk-cal__list">
+                {upcoming.map((p) => (
+                  <div key={p.id} className="mk-cal__list-item">
+                    <strong>{p.title}</strong>
+                    <span>{formatDate(p.date)} · {p.platform} · {p.type}</span>
+                    <div style={{ marginTop: '.35rem' }}><StatusBadge status={p.status} colorOverride={STATUS_COLORS[p.status]} /></div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </DashboardCard>
+        </div>
+      </div>
+    </>
+  )
+}
+
+export default MarketingCalendarPage

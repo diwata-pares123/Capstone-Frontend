@@ -31,6 +31,16 @@ export const getPetColor = (identifier) => {
 
 export const PawIcon = (props) => <PawPrint {...props} />
 
+// Sidebar icon for every staff view's Pet Profiles tab, so it looks the same everywhere
+export const PetProfilesNavIcon = ({ size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="4" r="2" />
+    <circle cx="18" cy="8" r="2" />
+    <circle cx="20" cy="16" r="2" />
+    <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
+  </svg>
+)
+
 export const PetIcon = ({ type, breed, size = 24, className, style, ...props }) => {
   const t = (type || '').toLowerCase()
 
@@ -77,6 +87,46 @@ export const formatPetAge = (age) => {
   }
 
   return trimmed
+}
+
+// Whole years/months/weeks between a YYYY-MM-DD birthdate and today, or null
+// when there's no usable birthdate.
+export const ageFromBirthdate = (birthdate, today = new Date()) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthdate || '')
+  if (!m) return null
+  const born = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  if (Number.isNaN(born.getTime()) || born > today) return null
+  let months = (today.getFullYear() - born.getFullYear()) * 12 + (today.getMonth() - born.getMonth())
+  if (today.getDate() < born.getDate()) months -= 1
+  const days = Math.floor((today - born) / 86400000)
+  return { years: Math.floor(months / 12), months: months % 12, totalMonths: months, weeks: Math.floor(days / 7) }
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+// Age text that stays current on its own: worked out from the birthdate every
+// time it's shown, falling back to the stored age only when there's no birthdate.
+export const getPetAge = (pet) => {
+  const age = ageFromBirthdate(pet?.birthdate)
+  if (!age) return formatPetAge(pet?.age)
+  if (age.years >= 1) {
+    return age.months > 0 ? `${plural(age.years, 'year')}, ${plural(age.months, 'month')} old` : `${plural(age.years, 'year')} old`
+  }
+  if (age.totalMonths >= 1) return `${plural(age.totalMonths, 'month')} old`
+  return age.weeks >= 1 ? `${plural(age.weeks, 'week')} old` : 'Less than a week old'
+}
+
+// Age in decimal years (one decimal place) for APIs that take a number
+export const getPetAgeYears = (birthdate) => {
+  const age = ageFromBirthdate(birthdate)
+  return age ? Math.round((age.totalMonths / 12) * 10) / 10 : null
+}
+
+// Weight with a unit, whether it was stored as "25 kg" or just 8.5
+export const formatPetWeight = (weight) => {
+  if (weight === null || weight === undefined || weight === '') return ''
+  const text = String(weight).trim()
+  return /^\d+(\.\d+)?$/.test(text) ? `${text} kg` : text
 }
 
 export default PetIcon

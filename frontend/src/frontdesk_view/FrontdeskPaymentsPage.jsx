@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import ManagerPaymentsPage from '../manager_view/ManagerPaymentsPage.jsx'
+import CashTallyPage from '../dashboard/CashTallyPage.jsx'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { getPaymentsQueue, approvePaymentProof, rejectPaymentProof } from '../services/paymentsService.js'
 
@@ -23,7 +24,7 @@ const REFERENCE_FILTERS = [
   { key: 'order', label: 'Orders' },
 ]
 
-const FrontdeskPaymentsPage = ({ token }) => {
+const FrontdeskPaymentsPage = ({ token, userName }) => {
   const [activeTab, setActiveTab] = useState('queue')
   const [queue, setQueue] = useState([])
   const [loading, setLoading] = useState(false)
@@ -271,9 +272,18 @@ const FrontdeskPaymentsPage = ({ token }) => {
           >
             Payment History
           </button>
+          <button
+            type="button"
+            className={`fd-payments-page__filter ${activeTab === 'cash' ? 'fd-payments-page__filter--active' : ''}`}
+            onClick={() => setActiveTab('cash')}
+          >
+            Cash Tally
+          </button>
         </div>
 
-        {activeTab === 'history' ? (
+        {activeTab === 'cash' ? (
+          <CashTallyPage canRecord userName={userName} role="frontdesk" />
+        ) : activeTab === 'history' ? (
           <ManagerPaymentsPage token={token} />
         ) : (
           <>

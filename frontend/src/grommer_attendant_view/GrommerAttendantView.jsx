@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
-import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, formatPetWeight } from '../utils/petIcons.jsx'
-import { QrCode, CalendarClock, Package, SprayCan } from 'lucide-react'
+import { PetIcon, PetProfilesNavIcon, getPetColor, getPetTypeStyle, getPetAge, formatPetWeight } from '../utils/petIcons.jsx'
+import { QrCode, CalendarClock, Package, SprayCan, ListChecks } from 'lucide-react'
+import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
@@ -12,6 +13,11 @@ import InlineSettings from '../dashboard/InlineSettings.jsx'
 import ScheduleView from './ScheduleView.jsx'
 import AttendantInventoryView from './AttendantInventoryView.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
+import FeedingGuidePanel from './FeedingGuidePanel.jsx'
+import GroomingNotesPanel from './GroomingNotesPanel.jsx'
+import GroomerInventoryView from './GroomerInventoryView.jsx'
+import { getGroomerSupplies, subscribeToGrooming } from '../utils/groomingStore.js'
+import { getLatestWeight } from '../utils/petCareStore.js'
 import { bookings, tasks as initialTasks, attendantTasks } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
@@ -122,6 +128,7 @@ const TAB_ICONS = {
   Scanner: <QrCode size={20} strokeWidth={2} />,
   Inventory: <Package size={20} strokeWidth={2} />,
   'Facility Care': <SprayCan size={20} strokeWidth={2} />,
+  'SOP Checklist': <ListChecks size={20} strokeWidth={2} />,
   Records: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -129,25 +136,7 @@ const TAB_ICONS = {
       <line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="16" y2="17" />
     </svg>
   ),
-  'Pet Profiles': (
-    <span
-      aria-hidden="true"
-      style={{
-        display: 'block',
-        width: '22px',
-        height: '22px',
-        backgroundColor: 'currentColor',
-        WebkitMaskImage: 'url(/pet-logo.png)',
-        maskImage: 'url(/pet-logo.png)',
-        WebkitMaskSize: 'contain',
-        maskSize: 'contain',
-        WebkitMaskRepeat: 'no-repeat',
-        maskRepeat: 'no-repeat',
-        WebkitMaskPosition: 'center',
-        maskPosition: 'center',
-      }}
-    />
-  ),
+  'Pet Profiles': <PetProfilesNavIcon />,
   Settings: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="3" />
@@ -631,7 +620,7 @@ const RecordsView = ({ token }) => {
 }
 
 /* ─── Pet Profiles tab ─── */
-const PetProfilesView = ({ pets }) => {
+const PetProfilesView = ({ pets, isGroomer, userName, role }) => {
   const [search, setSearch] = useState('')
   const [selectedPet, setSelectedPet] = useState(null)
 
@@ -904,6 +893,15 @@ const PetProfilesView = ({ pets }) => {
               </div>
             </div>
             <div className="pet-modal-body">
+              {isGroomer ? (
+                <>
+                  <h4 className="pet-modal-section-title">GROOMING NOTES</h4>
+                  <GroomingNotesPanel pet={selectedPet} userName={userName} role={role} />
+                </>
+              ) : (
+                <FeedingGuidePanel pet={selectedPet} userName={userName} role={role} />
+              )}
+
               <h4 className="pet-modal-section-title">PHYSICAL &amp; HEALTH RECORDS</h4>
               <div className="pet-modal-grid">
                 <div className="pet-modal-field">
@@ -932,7 +930,7 @@ const PetProfilesView = ({ pets }) => {
                 </div>
                 <div className="pet-modal-field">
                   <label htmlFor="pm-weight">Weight</label>
-                  <input id="pm-weight" type="text" readOnly value={formatPetWeight(selectedPet.weight) || '—'} />
+                  <input id="pm-weight" type="text" readOnly value={formatPetWeight(getLatestWeight(selectedPet)?.weightKg ?? selectedPet.weight) || '—'} />
                 </div>
                 <div className="pet-modal-field">
                   <label htmlFor="pm-vax">Vaccination Records</label>
@@ -1038,6 +1036,8 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
         if (res?.success && Array.isArray(res.bookings)) {
           setApiMyBookings(res.bookings.map((b) => ({
             id: b.booking_id,
+            petId: b.pet_id,
+            date: b.booking_date,
             time: formatApptTime(b.appointment_time),
             service: SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
             type: SERVICE_TYPE_KEY[b.service_type] || b.service_type,
@@ -1135,9 +1135,13 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
   // Groomer's schedule pulls grooming supplies (Shampoo/Soap); the Pet
   // Attendant's job is boarding/daycare care, so they see feeding &
   // sanitation supplies (Pet Food/Essentials) instead.
-  const suppliesInventory = (apiInventory || inventory).filter(i =>
-    isGroomer ? (i.category === 'Shampoo' || i.category === 'Soap') : (i.category === 'Pet Food' || i.category === 'Essentials')
-  )
+  // Groomer's own not-for-sale consumables (Grooming Inventory tab)
+  const [groomerSupplies, setGroomerSupplies] = useState(getGroomerSupplies)
+  useEffect(() => subscribeToGrooming(() => setGroomerSupplies(getGroomerSupplies())), [])
+
+  const suppliesInventory = isGroomer
+    ? groomerSupplies.filter((i) => i.kind === 'consumable')
+    : (apiInventory || inventory).filter(i => i.category === 'Pet Food' || i.category === 'Essentials')
   const suppliesPerPage = 5
   const totalSuppliesPages = Math.max(1, Math.ceil(suppliesInventory.length / suppliesPerPage))
   const clampedSuppliesPage = Math.min(suppliesPage, totalSuppliesPages)
@@ -1435,12 +1439,36 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
     setTaskList(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t))
   }
 
-  // Inventory is only for the Pet Attendant (Pawtel/Pawtect supplies and guest items).
-  const tabs = ['Dashboard', 'Schedule', 'Scanner', ...(isGroomer ? [] : ['Inventory']), 'Facility Care', 'Records', 'Pet Profiles', 'Settings']
+  // Inventory: Pet Attendant sees Pawtel/Pawtect supplies and guest items;
+  // Pet Groomer sees their own not-for-sale grooming supplies.
+  // Grouped by use: the day's pets first, then supplies and upkeep, then records
+  const TAB_SECTIONS = {
+    Dashboard: 'Daily', Schedule: 'Daily', Scanner: 'Daily', 'Pet Profiles': 'Daily', 'SOP Checklist': 'Daily',
+    Inventory: 'Supplies & Facility', 'Facility Care': 'Supplies & Facility',
+    Records: 'Records', Settings: 'Records',
+  }
+  const tabs = ['Dashboard', 'Schedule', 'Scanner', 'Pet Profiles', 'SOP Checklist', 'Inventory', 'Facility Care', 'Records', 'Settings']
+
+  // Groomer booking details: the pet's profile (for conditions) and any
+  // other grooming appointments for the same pet.
+  const findPetForBooking = (booking) => {
+    const profiles = apiPetProfiles || []
+    const byId = booking.petId && profiles.find((p) => p.id === booking.petId)
+    if (byId) return byId
+    const name = (booking.pet || '').toLowerCase()
+    return profiles.find((p) => p.name?.toLowerCase() === name) || demoPets.find((p) => p.name.toLowerCase() === name) || null
+  }
+  const groomingScheduleFor = (booking) => myBookings
+    .filter((b) => b.id !== booking.id && b.pet === booking.pet && b.status !== 'Completed' && b.status !== 'Checked Out')
+    .map((b) => ({ ...b, dateLabel: b.date ? new Date(`${String(b.date).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '' }))
+  // Badge on Inventory: supplies running low or out
+  const lowSupplies = suppliesInventory.filter((i) => getInventoryStatus(i) !== 'In Stock').length
   const navItems = tabs.map(tab => ({
+    section: TAB_SECTIONS[tab],
     label: tab,
     icon: TAB_ICONS[tab],
     onClick: () => setActiveTab(tab),
+    badge: tab === 'Inventory' ? lowSupplies : 0,
   }))
 
   const titleMap = {
@@ -1825,7 +1853,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       {/* ── Booking Details Modal ── */}
       {detailsBooking && (
         <div className="pet-modal-overlay" onClick={() => setDetailsBooking(null)}>
-          <div className="pet-modal-content" style={{ maxWidth: '460px' }} onClick={e => e.stopPropagation()}>
+          <div className="pet-modal-content" style={{ maxWidth: isGroomer && detailsBooking.type === 'grooming' ? '640px' : '460px' }} onClick={e => e.stopPropagation()}>
             <button className="pet-modal-close" onClick={() => setDetailsBooking(null)}>✕</button>
             <div className="pet-modal-header">
               <div>
@@ -1858,6 +1886,18 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
                   <p className="ga-booking-modal-empty">No add-ons availed for this booking.</p>
                 )}
               </div>
+
+              {isGroomer && detailsBooking.type === 'grooming' && (
+                <div className="ga-booking-modal-addons">
+                  <GroomingNotesPanel
+                    pet={findPetForBooking(detailsBooking)}
+                    booking={detailsBooking}
+                    upcoming={groomingScheduleFor(detailsBooking)}
+                    userName={userName}
+                    role={role}
+                  />
+                </div>
+              )}
 
               {detailsBooking.type === 'hotel' && (
                 <div className="ga-booking-modal-addons">
@@ -2008,10 +2048,12 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
         </div>
       )}
 
-      {/* ── Inventory Tab (Pet Attendant only) ── */}
-      {activeTab === 'Inventory' && !isGroomer && (
+      {/* ── Inventory Tab ── */}
+      {activeTab === 'Inventory' && (
         <div className="ga-section">
-          <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} />
+          {isGroomer
+            ? <GroomerInventoryView userName={userName} role={role} />
+            : <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} />}
         </div>
       )}
 
@@ -2190,7 +2232,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
                       { label: 'Birthdate',            value: scannedPet.birthdate },
                       { label: 'Age',                  value: getPetAge(scannedPet) },
                       { label: 'Sex',                  value: scannedPet.sex },
-                      { label: 'Weight',               value: formatPetWeight(scannedPet.weight) },
+                      { label: 'Weight',               value: formatPetWeight(getLatestWeight(scannedPet)?.weightKg ?? scannedPet.weight) },
                       { label: 'Vaccination Records',  value: scannedPet.vaccinationRecords },
                       { label: 'Dietary Restrictions', value: scannedPet.dietaryRestrictions },
                       { label: 'Allergies',            value: scannedPet.allergies },
@@ -2245,6 +2287,13 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
         </div>
       )}
 
+      {/* ── SOP Checklist Tab ── */}
+      {activeTab === 'SOP Checklist' && (
+        <div className="ga-section">
+          <SopChecklistPage sopRole={isGroomer ? 'pet_groomer' : 'pet_attendant'} userName={userName} role={role} />
+        </div>
+      )}
+
       {/* ── Records Tab ── */}
       {activeTab === 'Records' && (
         <div className="ga-section">
@@ -2255,7 +2304,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       {/* ── Pet Profiles Tab ── */}
       {activeTab === 'Pet Profiles' && (
         <div className="ga-section">
-          <PetProfilesView pets={apiPetProfiles || petProfiles} />
+          <PetProfilesView pets={apiPetProfiles || petProfiles} isGroomer={isGroomer} userName={userName} role={role} />
         </div>
       )}
 

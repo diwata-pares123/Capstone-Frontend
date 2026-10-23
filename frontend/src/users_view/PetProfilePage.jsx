@@ -1,5 +1,12 @@
-import { useState } from 'react'
-import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
+import { useState, useEffect } from 'react'
+import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, getPetAgeYears, formatPetWeight } from '../utils/petIcons.jsx'
+import { getLatestWeight, subscribeToPetCare } from '../utils/petCareStore.js'
+
+// "2026-10-11" -> "Oct 11, 2026"
+const formatShortDate = (iso) => {
+  const d = new Date(`${iso}T00:00:00`)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
 import { findPetBooking } from '../utils/bookingStatus.js'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 import BackButton from '../components/BackButton.jsx'
@@ -12,15 +19,21 @@ import {
   BirthdatePicker,
 } from '../components/PetFormFields.jsx'
 
-const EDITABLE_REQUIRED_FIELDS = ['name', 'breed', 'birthdate', 'age', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
+const EDITABLE_REQUIRED_FIELDS = ['name', 'breed', 'birthdate', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
 
 const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isAuthenticated, userMenuItems, onTrackPet }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editData, setEditData] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
+  // Re-render when Pawsitive staff record a weigh-in, so the weight below
+  // updates on its own
+  const [, setWeighInVersion] = useState(0)
+  useEffect(() => subscribeToPetCare(() => setWeighInVersion((v) => v + 1)), [])
 
   if (!pet) return null
+
+  const latestWeight = getLatestWeight(pet)
 
   const matched = findPetBooking(pet.name, bookings)
   const hasActiveTracking = matched && (matched.status === 'In Progress' || matched.status === 'Completed')
@@ -62,7 +75,8 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
   }
 
   const handleStartEdit = () => {
-    setEditData({ ...pet })
+    // Weight may be stored as '25 kg' — the number input needs just 25
+    setEditData({ ...pet, weight: latestWeight?.weightKg ?? '' })
     setFieldErrors({})
     setIsEditing(true)
   }
@@ -107,8 +121,13 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
       setFieldErrors((prev) => ({ ...prev, contactNo: 'Contact number must be exactly 11 digits.' }))
       return
     }
+    const weightChanged = parseFloat(editData.weight) !== parseFloat(pet.weight)
     if (onUpdatePet) {
-      onUpdatePet(editData)
+      onUpdatePet({
+        ...editData,
+        age: getPetAgeYears(editData.birthdate) ?? editData.age,
+        ...(weightChanged ? { weightUpdatedAt: new Date().toISOString().slice(0, 10) } : {}),
+      })
     }
     setIsEditing(false)
     setEditData(null)
@@ -406,6 +425,12 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
         .petprofile-item__value {
           font-size: 1rem;
           color: var(--text);
+          font-weight: 500;
+        }
+
+        .petprofile-item__hint {
+          font-size: 0.8rem;
+          color: var(--text-light);
           font-weight: 500;
         }
 
@@ -1070,20 +1095,11 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
                   )}
                   <FieldError message={fieldErrors.birthdate} />
                 </div>
-                <div className={`petprofile-item${fieldErrors.age ? ' has-error' : ''}`}>
+                <div className="petprofile-item">
                   <span className="petprofile-item__label">Age</span>
-                  {isEditing ? (
-                    <input
-                      type="text"
-                      className="petprofile-item__input"
-                      value={display.age}
-                      onChange={(e) => handleEditFieldChange('age', e.target.value)}
-                      placeholder="e.g., 4 months"
-                    />
-                  ) : (
-                    <span className="petprofile-item__value">{formatPetAge(pet.age)}</span>
-                  )}
-                  <FieldError message={fieldErrors.age} />
+                  {/* Always worked out from the birthdate, so it never goes stale */}
+                  <span className="petprofile-item__value">{getPetAge(display)}</span>
+                  {isEditing && <span className="petprofile-item__hint">Updates automatically from the birthdate</span>}
                 </div>
                 <div className={`petprofile-item${fieldErrors.sex ? ' has-error' : ''}`}>
                   <span className="petprofile-item__label">Sex</span>
@@ -1112,7 +1128,15 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
                       placeholder="e.g., 8.5"
                     />
                   ) : (
-                    <span className="petprofile-item__value">{pet.weight}</span>
+                    <span className="petprofile-item__value">
+                      {latestWeight ? formatPetWeight(latestWeight.weightKg) : formatPetWeight(pet.weight)}
+                      {latestWeight?.recordedAt && (
+                        <span className="petprofile-item__hint">
+                          {' '}· as of {formatShortDate(String(latestWeight.recordedAt).slice(0, 10))}
+                          {latestWeight.source === 'staff' ? ' (weighed at Pawsitive)' : ''}
+                        </span>
+                      )}
+                    </span>
                   )}
                   <FieldError message={fieldErrors.weight} />
                 </div>

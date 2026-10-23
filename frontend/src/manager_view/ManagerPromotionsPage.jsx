@@ -1,6 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { listPromotions, createPromotion, updatePromotion, deletePromotion as deletePromotionApi } from '../services/promotionsService.js'
+import { createPromotion, updatePromotion } from '../services/promotionsService.js'
 import { FieldError } from '../components/PetFormFields.jsx'
+import { useLocalStore } from '../utils/localStore.js'
+import { promoApprovalStore, getPromoApproval, setPromoApproval } from '../utils/operationsStore.js'
+import {
+  fetchPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived, archivePromotion, restorePromotion,
+} from '../utils/promotionsStore.js'
 
 const serviceOptions = [
   { key: 'pawlor', label: 'Pet Grooming' },
@@ -20,22 +25,44 @@ const emptyPromotion = {
   services: [],
 }
 
-const ManagerPromotionsPage = ({ token }) => {
+const APPROVAL_BADGE = {
+  pending: { label: 'Pending Owner Approval', bg: '#fff4d6', color: '#8a5d00' },
+  approved: { label: 'Approved · Live', bg: '#e6f6e8', color: '#2e7d32' },
+  rejected: { label: 'Rejected by Owner', bg: '#ffebee', color: '#c62828' },
+}
+
+const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+// Manager and Business Owner manage the same promotions customers see on the
+// landing page. 'backend' when the API has promotions, otherwise the local
+// copy (see promotionsStore.js). Promos are archived, never deleted, so they
+// can be restored later.
+const ManagerPromotionsPage = ({ token, userName }) => {
   const [promotions, setPromotions] = useState([])
+  const [source, setSource] = useState('local')
+  const [section, setSection] = useState('active')
+  const approvals = useLocalStore(promoApprovalStore)
+  const archive = useLocalStore(promoArchiveStore)
   const [pageError, setPageError] = useState('')
 
   const refetchPromotions = () => {
-    listPromotions()
-      .then((res) => { if (res?.success) setPromotions(res.data) })
-      .catch(() => {})
+    fetchPromotions().then((result) => {
+      setSource(result.source)
+      setPromotions(result.promotions)
+    })
   }
   useEffect(() => {
     refetchPromotions()
+    return localPromotionsStore.subscribe(refetchPromotions)
   }, [])
+
+  const activePromotions = promotions.filter((p) => !isPromoArchived(p, archive))
+  const archivedPromotions = promotions.filter((p) => isPromoArchived(p, archive))
+  const visiblePromotions = section === 'archived' ? archivedPromotions : activePromotions
 
   const [showModal, setShowModal] = useState(false)
   const [modalMode, setModalMode] = useState('add')
-  const [editIndex, setEditIndex] = useState(null)
+  const [editId, setEditId] = useState(null)
   const [formData, setFormData] = useState({ ...emptyPromotion })
 
   const [confirm, setConfirm] = useState(null)
@@ -90,7 +117,7 @@ const ManagerPromotionsPage = ({ token }) => {
 
   const openAddModal = () => {
     setModalMode('add')
-    setEditIndex(null)
+    setEditId(null)
     setFormData({ ...emptyPromotion })
     setPageError('')
     setModalError('')
@@ -98,10 +125,10 @@ const ManagerPromotionsPage = ({ token }) => {
     setShowModal(true)
   }
 
-  const openEditModal = (index) => {
+  const openEditModal = (promo) => {
     setModalMode('edit')
-    setEditIndex(index)
-    setFormData({ ...promotions[index] })
+    setEditId(promo.promotion_id)
+    setFormData({ ...emptyPromotion, ...promo })
     setPageError('')
     setModalError('')
     setFieldErrors({})
@@ -138,18 +165,36 @@ const ManagerPromotionsPage = ({ token }) => {
       return
     }
     setFieldErrors({})
-    if (!token) {
+    if (source === 'backend' && !token) {
       setModalError('Could not save — you need an active session to manage promotions.')
       return
     }
+    const markPending = (promo) => setPromoApproval(promo, {
+      status: 'pending', submittedBy: userName || 'Manager', submittedAt: new Date().toISOString(),
+    })
     setConfirm({
       type: 'save',
       title: modalMode === 'add' ? 'Add promotion?' : 'Save changes?',
-      message: modalMode === 'add'
+      message: `${modalMode === 'add'
         ? 'Are you sure you want to add this promotion?'
-        : 'Are you sure you want to save these changes?',
+        : 'Are you sure you want to save these changes?'} It will show on the landing page once the Business Owner approves it.`,
       onConfirm: () => {
-        const editedId = promotions[editIndex]?.promotion_id
+        const editedId = editId
+        const submitted = { ...formData }
+        // Local copy (backend has no promotions yet): save straight to it
+        if (source === 'local') {
+          const saved = modalMode === 'add'
+            ? { ...submitted, promotion_id: `local-promo-${Date.now()}` }
+            : { ...submitted, promotion_id: editedId }
+          localPromotionsStore.update((all) => (modalMode === 'add'
+            ? [...all, saved]
+            : all.map((p) => (p.promotion_id === editedId ? saved : p))))
+          markPending(saved)
+          setConfirm(null)
+          setShowModal(false)
+          setFormData({ ...emptyPromotion })
+          return
+        }
         const request = modalMode === 'add'
           ? createPromotion({ token, ...formData })
           : updatePromotion({ token, promotion_id: editedId, ...formData })
@@ -172,6 +217,8 @@ const ManagerPromotionsPage = ({ token }) => {
               refetchPromotions()
               return
             }
+            // New and edited promos only go live once the Business Owner approves
+            markPending({ promotion_id: editedId || res?.data?.promotion_id || res?.promotion_id, heading: submitted.heading })
             refetchPromotions()
           })
           .catch((err) => {
@@ -182,16 +229,32 @@ const ManagerPromotionsPage = ({ token }) => {
     })
   }
 
-  const deletePromotion = (index) => {
-    if (!token) return
-    const promotion_id = promotions[index]?.promotion_id
-    if (!promotion_id) return
-    deletePromotionApi({ token, promotion_id })
-      .then((res) => {
-        if (res?.success) refetchPromotions()
-        else setPageError(res?.message || 'Could not delete this promotion. Please try again.')
-      })
-      .catch((err) => setPageError(err?.message || 'Could not delete this promotion. Please try again.'))
+  // Archived promos leave the landing page but stay here to restore later
+  const confirmArchive = (promo) => {
+    setConfirm({
+      type: 'archive',
+      title: 'Archive promotion?',
+      message: `"${promo.heading}" will be removed from the landing page. You can bring it back anytime from the Archived tab.`,
+      onConfirm: () => {
+        archivePromotion(promo, userName)
+        setConfirm(null)
+      },
+    })
+  }
+
+  const confirmRestore = (promo) => {
+    const approval = getPromoApproval(promo, approvals)
+    setConfirm({
+      type: 'restore',
+      title: 'Restore promotion?',
+      message: approval.status === 'approved'
+        ? `"${promo.heading}" will show on the landing page again.`
+        : `"${promo.heading}" will move back to Active Promotions. It shows on the landing page once the Business Owner approves it.`,
+      onConfirm: () => {
+        restorePromotion(promo)
+        setConfirm(null)
+      },
+    })
   }
 
   return (
@@ -292,8 +355,14 @@ const ManagerPromotionsPage = ({ token }) => {
         }
         .promo-card__edit { background: var(--teal); color: var(--white); }
         .promo-card__edit:hover { background: var(--teal-light); }
-        .promo-card__delete { background: #ffebee; color: #c62828; }
-        .promo-card__delete:hover { background: #c62828; color: var(--white); }
+        .promo-card__delete { background: #f3efe6; color: #8a6d3b; }
+        .promo-card__delete:hover { background: #8a6d3b; color: var(--white); }
+        .promo-page__tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .promo-page__tab { border: 1.5px solid #e3e3e3; background: var(--white); color: var(--text); border-radius: 999px; padding: 0.45rem 1rem; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+        .promo-page__tab--active { background: var(--teal); border-color: var(--teal); color: var(--white); }
+        .promo-page__empty { color: var(--text-light); font-size: 0.9rem; margin: 0; }
+        .promo-card--archived .promo-card__image-wrap { filter: grayscale(0.7); opacity: 0.8; }
+        .promo-card__archived-note { font-size: 0.78rem; color: var(--text-light); }
         .promo-form { display: flex; flex-direction: column; gap: 1rem; }
         .promo-form__field { display: flex; flex-direction: column; gap: 0.35rem; }
         .promo-form__label { font-size: 0.85rem; font-weight: 600; color: var(--text-light); }
@@ -493,14 +562,27 @@ const ManagerPromotionsPage = ({ token }) => {
 
       <div className="promo-page">
         <div className="promo-page__header">
-          <h2 className="promo-page__title">Latest Promotions</h2>
-          <button className="promo-page__add" onClick={openAddModal}><span>+</span> Add Promotion</button>
+          <h2 className="promo-page__title">{section === 'archived' ? 'Archived Promotions' : 'Latest Promotions'}</h2>
+          {section === 'active' && <button className="promo-page__add" onClick={openAddModal}><span>+</span> Add Promotion</button>}
+        </div>
+        <div className="promo-page__tabs">
+          <button type="button" className={`promo-page__tab ${section === 'active' ? 'promo-page__tab--active' : ''}`} onClick={() => setSection('active')}>
+            Active ({activePromotions.length})
+          </button>
+          <button type="button" className={`promo-page__tab ${section === 'archived' ? 'promo-page__tab--active' : ''}`} onClick={() => setSection('archived')}>
+            Archived ({archivedPromotions.length})
+          </button>
         </div>
         {pageError && <p style={{ color: '#c62828', fontSize: '0.9rem', margin: 0 }}>{pageError}</p>}
+        {visiblePromotions.length === 0 && (
+          <p className="promo-page__empty">
+            {section === 'archived' ? 'No archived promotions.' : 'No active promotions — the promotions section is hidden on the landing page until one is added or restored.'}
+          </p>
+        )}
 
         <div className="promo-grid">
-          {promotions.map((promo, idx) => (
-            <div key={promo.promotion_id || idx} className="promo-card">
+          {visiblePromotions.map((promo, idx) => (
+            <div key={promo.promotion_id || idx} className={`promo-card ${section === 'archived' ? 'promo-card--archived' : ''}`}>
               <div className="promo-card__image-wrap">
                 <img
                   key={promo.image}
@@ -511,6 +593,18 @@ const ManagerPromotionsPage = ({ token }) => {
                 />
               </div>
               <div className="promo-card__body">
+                {(() => {
+                  const approval = getPromoApproval(promo, approvals)
+                  const badge = APPROVAL_BADGE[approval.status]
+                  return (
+                    <span
+                      title={approval.reason ? `Reason: ${approval.reason}` : undefined}
+                      style={{ alignSelf: 'flex-start', background: badge.bg, color: badge.color, borderRadius: 999, padding: '.2rem .65rem', fontSize: '.72rem', fontWeight: 700 }}
+                    >
+                      {badge.label}{approval.reason ? ` — ${approval.reason}` : ''}
+                    </span>
+                  )
+                })()}
                 <h3 className="promo-card__heading">{promo.heading}</h3>
                 <p className="promo-card__text">{promo.text}</p>
                 <button type="button" className="promo-card__btn">{promo.btnText}</button>
@@ -524,9 +618,20 @@ const ManagerPromotionsPage = ({ token }) => {
                     <span className="promo-card__tag">All services</span>
                   )}
                 </div>
+                {section === 'archived' && archive[promo.promotion_id] && (
+                  <span className="promo-card__archived-note">
+                    Archived {formatDate(archive[promo.promotion_id].archivedAt)} by {archive[promo.promotion_id].archivedBy}
+                  </span>
+                )}
                 <div className="promo-card__actions">
-                  <button type="button" className="promo-card__edit" onClick={() => openEditModal(idx)}>Edit</button>
-                  <button type="button" className="promo-card__delete" onClick={() => deletePromotion(idx)}>Delete</button>
+                  {section === 'archived' ? (
+                    <button type="button" className="promo-card__edit" onClick={() => confirmRestore(promo)}>Restore</button>
+                  ) : (
+                    <>
+                      <button type="button" className="promo-card__edit" onClick={() => openEditModal(promo)}>Edit</button>
+                      <button type="button" className="promo-card__delete" onClick={() => confirmArchive(promo)}>Archive</button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

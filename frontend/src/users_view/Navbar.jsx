@@ -1,7 +1,9 @@
 import { useState } from 'react'
 
-const Navbar = ({ brandText, onBrandClick, links, rightLinks, rightAction, pets = [], userName = '', onSelectPet }) => {
+const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAction, pets = [], userName = '', onSelectPet }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  // About Us always sits last, after the pages people use day to day
+  const links = rawLinks && [...rawLinks.filter((l) => l.label !== 'About Us'), ...rawLinks.filter((l) => l.label === 'About Us')]
 
   return (
     <>

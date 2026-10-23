@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { Fragment, useState, useMemo, useEffect, useRef } from 'react'
 
 // Friendly labels for the profile subtitle, matching the display names
 // used for these roles' demo accounts (see utils/accounts.js).
@@ -30,6 +30,30 @@ const SidebarLayout = ({
     }
   })
   const mainRef = useRef(null)
+  const navRef = useRef(null)
+  // Which edges of the nav have more tabs past them — drives the soft fades
+  const [navFade, setNavFade] = useState({ top: false, bottom: false })
+
+  const updateNavFade = () => {
+    const nav = navRef.current
+    if (!nav) return
+    const top = nav.scrollTop > 4
+    const bottom = nav.scrollTop + nav.clientHeight < nav.scrollHeight - 4
+    setNavFade((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }))
+  }
+
+  useEffect(() => {
+    updateNavFade()
+    window.addEventListener('resize', updateNavFade)
+    return () => window.removeEventListener('resize', updateNavFade)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navItems.length, isCompact])
+
+  // Keep the active tab in view (e.g. opened from a dashboard shortcut)
+  useEffect(() => {
+    const active = navRef.current?.querySelector('.sidebar-nav__item--active')
+    if (active) active.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [activeNav])
 
   useEffect(() => {
     try {
@@ -143,13 +167,30 @@ const SidebarLayout = ({
           transform: rotate(180deg);
         }
 
+        /* Smooth, quiet scrolling: the thumb only shows while hovering the
+           nav, and the top/bottom edges fade out instead of cutting tabs off
+           hard — the fades only appear on a side that has more tabs. */
         .sidebar-nav {
           flex: 1;
           min-height: 0;
-          padding: 1rem 0;
+          padding: 0.75rem 0;
           overflow-y: auto;
+          overscroll-behavior: contain;
+          scroll-behavior: smooth;
           scrollbar-width: thin;
-          scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+          scrollbar-color: transparent transparent;
+          transition: scrollbar-color 0.3s;
+          --fade-top: 0px;
+          --fade-bottom: 0px;
+          -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+        }
+
+        .sidebar-nav--fade-top { --fade-top: 28px; }
+        .sidebar-nav--fade-bottom { --fade-bottom: 36px; }
+
+        .sidebar-nav:hover {
+          scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
         }
 
         .sidebar-nav::-webkit-scrollbar {
@@ -161,20 +202,54 @@ const SidebarLayout = ({
         }
 
         .sidebar-nav::-webkit-scrollbar-thumb {
-          background: rgba(255, 255, 255, 0.3);
+          background: transparent;
           border-radius: 999px;
+        }
+
+        .sidebar-nav:hover::-webkit-scrollbar-thumb {
+          background: rgba(255, 255, 255, 0.28);
         }
 
         .sidebar-nav::-webkit-scrollbar-thumb:hover {
           background: rgba(255, 255, 255, 0.5);
         }
 
+        .sidebar-nav__section {
+          padding: 0.9rem 1.5rem 0.35rem;
+          font-size: 0.68rem;
+          font-weight: 700;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          color: rgba(255, 255, 255, 0.45);
+        }
+
+        .sidebar-nav__section:first-child {
+          padding-top: 0.25rem;
+        }
+
+        .sidebar-nav__badge {
+          margin-left: auto;
+          min-width: 22px;
+          height: 22px;
+          padding: 0 0.4rem;
+          border-radius: 999px;
+          background: var(--gold, #c9a96e);
+          color: var(--teal-dark, #061d1e);
+          font-size: 0.72rem;
+          font-weight: 800;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
         .sidebar-nav__item {
+          position: relative;
           display: flex;
           align-items: center;
           gap: 0.75rem;
           width: 100%;
-          padding: 0.85rem 1.5rem;
+          padding: 0.7rem 1.5rem;
           background: transparent;
           border: none;
           color: rgba(255, 255, 255, 0.85);
@@ -518,8 +593,31 @@ const SidebarLayout = ({
 
         .sidebar--compact .sidebar-nav__item {
           justify-content: center;
-          padding: 0.85rem 0;
+          padding: 0.75rem 0;
           gap: 0;
+        }
+
+        /* Compact: section names become a thin divider, badges a small dot-count */
+        .sidebar--compact .sidebar-nav__section {
+          padding: 0;
+          margin: 0.5rem 1.25rem;
+          height: 1px;
+          background: rgba(255, 255, 255, 0.14);
+          font-size: 0;
+        }
+
+        .sidebar--compact .sidebar-nav__section:first-child {
+          display: none;
+        }
+
+        .sidebar--compact .sidebar-nav__badge {
+          position: absolute;
+          top: 0.35rem;
+          right: 1.1rem;
+          min-width: 17px;
+          height: 17px;
+          font-size: 0.62rem;
+          padding: 0 0.25rem;
         }
 
         .sidebar--compact .sidebar-nav__label {
@@ -667,23 +765,33 @@ const SidebarLayout = ({
             </div>
           </div>
 
-          <nav className="sidebar-nav">
+          <nav
+            ref={navRef}
+            onScroll={updateNavFade}
+            className={`sidebar-nav ${navFade.top ? 'sidebar-nav--fade-top' : ''} ${navFade.bottom ? 'sidebar-nav--fade-bottom' : ''}`}
+          >
             {navItems.map((item, idx) => (
-              <button
-                key={idx}
-                className={`sidebar-nav__item ${activeNav === item.label ? 'sidebar-nav__item--active' : ''}`}
-                onClick={() => {
-                  setIsOpen(false)
-                  if (mainRef.current) mainRef.current.scrollTop = 0
-                  if (item.onClick) item.onClick()
-                }}
-                title={isCompact ? item.label : undefined}
-              >
-                {item.icon && (
-                  <span className="sidebar-nav__icon">{item.icon}</span>
+              // `section` on an item starts a new labeled group; `badge` shows a count of things waiting
+              <Fragment key={item.label || idx}>
+                {item.section && item.section !== navItems[idx - 1]?.section && (
+                  <div className="sidebar-nav__section">{item.section}</div>
                 )}
-                <span className="sidebar-nav__label">{item.label}</span>
-              </button>
+                <button
+                  className={`sidebar-nav__item ${activeNav === item.label ? 'sidebar-nav__item--active' : ''}`}
+                  onClick={() => {
+                    setIsOpen(false)
+                    if (mainRef.current) mainRef.current.scrollTop = 0
+                    if (item.onClick) item.onClick()
+                  }}
+                  title={isCompact ? `${item.label}${item.badge ? ` (${item.badge})` : ''}` : undefined}
+                >
+                  {item.icon && (
+                    <span className="sidebar-nav__icon">{item.icon}</span>
+                  )}
+                  <span className="sidebar-nav__label">{item.label}</span>
+                  {item.badge > 0 && <span className="sidebar-nav__badge">{item.badge > 99 ? '99+' : item.badge}</span>}
+                </button>
+              </Fragment>
             ))}
           </nav>
 

@@ -1426,6 +1426,7 @@ function App() {
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
           <BookingDetailsPage
             token={token}
+            userName={userName}
             booking={selectedBooking}
             pets={pets}
             onBack={() => setView('bookings')}

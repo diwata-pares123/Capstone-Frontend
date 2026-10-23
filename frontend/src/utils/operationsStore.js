@@ -1,0 +1,139 @@
+// Demo data stores for Front Desk / Manager / Business Owner features that
+// have no backend endpoint yet: staff assignments, cash tally, SOP
+// checklists, the marketing calendar, and promo/discount approvals.
+import { createLocalStore, isoDay } from './localStore.js'
+
+const hoursAgo = (hours) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
+
+/* ─── Staff assignments (booking id → staff name) ─── */
+export const staffAssignmentStore = createLocalStore('pawsitive_staff_assignments', {})
+
+/* ─── Cash tally ───
+   Cash transactions are what the system expects in the drawer; Front Desk
+   counts the drawer at closing and the difference is over/short. */
+const DEMO_CASH_TRANSACTIONS = () => [
+  ...[-3, -2, -1, 0].flatMap((d, i) => [
+    { id: `cash-${d}-1`, date: isoDay(d), time: '09:40 AM', type: 'Booking balance', reference: `BK-00${12 + i}`, customer: 'Irene Kim', amount: 850 },
+    { id: `cash-${d}-2`, date: isoDay(d), time: '11:15 AM', type: 'Shop sale', reference: `OR-10${40 + i}`, customer: 'Walk-in', amount: 420 },
+    { id: `cash-${d}-3`, date: isoDay(d), time: '02:30 PM', type: 'Booking balance', reference: `BK-00${20 + i}`, customer: 'Kevin Sy', amount: 1200 },
+    { id: `cash-${d}-4`, date: isoDay(d), time: '04:05 PM', type: 'Shop sale', reference: `OR-10${50 + i}`, customer: 'Mei Huang', amount: 265 + i * 30 },
+  ]),
+]
+
+const DEMO_TALLIES = () => [
+  { id: 'tally-3', date: isoDay(-3), openingFloat: 2000, expectedCash: 4735, countedCash: 4735, countedBy: 'Jen', notes: '', reviewed: true, reviewedBy: 'Manager' },
+  { id: 'tally-2', date: isoDay(-2), openingFloat: 2000, expectedCash: 4765, countedCash: 4715, countedBy: 'Jen', notes: '₱50 short — possible change error on a shop sale.', reviewed: false },
+  { id: 'tally-1', date: isoDay(-1), openingFloat: 2000, expectedCash: 4795, countedCash: 4815, countedBy: 'Jen', notes: '₱20 over.', reviewed: false },
+]
+
+export const cashTransactionStore = createLocalStore('pawsitive_cash_transactions', DEMO_CASH_TRANSACTIONS)
+export const cashTallyStore = createLocalStore('pawsitive_cash_tallies', DEMO_TALLIES)
+
+/* ─── SOP checklists ─── */
+export const SOP_ROLES = {
+  frontdesk: 'Front Desk',
+  pet_attendant: 'Pet Attendant',
+  pet_groomer: 'Pet Groomer',
+}
+
+export const SOP_ITEMS = {
+  frontdesk: [
+    { id: 'fd-1', shift: 'Opening', text: 'Count opening cash float and record it' },
+    { id: 'fd-2', shift: 'Opening', text: "Review today's bookings and confirm pending ones" },
+    { id: 'fd-3', shift: 'Opening', text: 'Assign staff to confirmed bookings' },
+    { id: 'fd-4', shift: 'During shift', text: 'Check vaccination records and waivers at check-in' },
+    { id: 'fd-5', shift: 'During shift', text: "Record each pet's belongings and basket at check-in" },
+    { id: 'fd-6', shift: 'During shift', text: 'Answer all client inquiries from PawBot' },
+    { id: 'fd-7', shift: 'During shift', text: 'Call owners flagged for low pet food' },
+    { id: 'fd-8', shift: 'Closing', text: 'Review payment proofs in the queue' },
+    { id: 'fd-9', shift: 'Closing', text: 'Count cash drawer and submit cash tally' },
+  ],
+  pet_attendant: [
+    { id: 'pa-1', shift: 'Opening', text: 'Check every boarding pet and kennel condition' },
+    { id: 'pa-2', shift: 'Opening', text: "Weigh pets due for a weigh-in and confirm each pet's serving" },
+    { id: 'pa-3', shift: 'During shift', text: 'Serve meals per feeding guide or owner instructions' },
+    { id: 'pa-4', shift: 'During shift', text: 'Refill water and log distilled water use' },
+    { id: 'pa-5', shift: 'During shift', text: 'Potty breaks, playtime and enrichment logged' },
+    { id: 'pa-6', shift: 'During shift', text: "Update each owner's food count" },
+    { id: 'pa-7', shift: 'Closing', text: 'Sanitize kennels and feeding bowls' },
+    { id: 'pa-8', shift: 'Closing', text: 'Return guest items to their baskets' },
+  ],
+  pet_groomer: [
+    { id: 'pg-1', shift: 'Opening', text: 'Sanitize grooming table, tub and tools' },
+    { id: 'pg-2', shift: 'Opening', text: 'Check clippers, blades and dryers are working' },
+    { id: 'pg-3', shift: 'During shift', text: "Check each pet's conditions and allergies before grooming" },
+    { id: 'pg-4', shift: 'During shift', text: "Follow the client's style reference photo and notes" },
+    { id: 'pg-5', shift: 'During shift', text: 'Log grooming supplies used' },
+    { id: 'pg-6', shift: 'During shift', text: 'Leave a recommendation for each groomed pet' },
+    { id: 'pg-7', shift: 'Closing', text: 'Clean and disinfect all tools and the grooming area' },
+    { id: 'pg-8', shift: 'Closing', text: 'Request restock for low grooming supplies' },
+  ],
+}
+
+const DEMO_STAFF_BY_ROLE = { frontdesk: 'Jen', pet_attendant: 'Carlo', pet_groomer: 'Anna' }
+
+// Deterministic demo history for the past 6 days (mostly done, a few misses)
+const DEMO_SOP_COMPLETIONS = () => {
+  const done = {}
+  for (let d = -6; d <= -1; d++) {
+    Object.entries(SOP_ITEMS).forEach(([role, items]) => {
+      items.forEach((item, i) => {
+        if ((i * 7 + d * 3 + role.length) % 9 !== 0) {
+          done[`${isoDay(d)}|${item.id}`] = { by: DEMO_STAFF_BY_ROLE[role], at: hoursAgo(-d * 24 - 2) }
+        }
+      })
+    })
+  }
+  return done
+}
+
+export const sopCompletionStore = createLocalStore('pawsitive_sop_completions', DEMO_SOP_COMPLETIONS)
+
+/* ─── Marketing & digital content calendar ─── */
+export const MARKETING_PLATFORMS = ['Facebook', 'Instagram', 'TikTok', 'Website', 'Email', 'In-store']
+export const MARKETING_TYPES = ['Promo', 'Event', 'Educational', 'Pet Feature', 'Testimonial', 'Announcement']
+export const MARKETING_STATUSES = ['Idea', 'Drafting', 'Scheduled', 'Posted']
+
+const DEMO_MARKETING = () => [
+  { id: 'mk-1', date: isoDay(-5), title: 'Customer of the week: Bella', platform: 'Instagram', type: 'Pet Feature', status: 'Posted', owner: 'Manager', notes: '' },
+  { id: 'mk-2', date: isoDay(-2), title: '5 signs your dog needs grooming', platform: 'Facebook', type: 'Educational', status: 'Posted', owner: 'Manager', notes: '' },
+  { id: 'mk-3', date: isoDay(1), title: 'Weekend daycare promo — 10% off', platform: 'Facebook', type: 'Promo', status: 'Scheduled', owner: 'Manager', notes: 'Waiting for promo approval.' },
+  { id: 'mk-4', date: isoDay(3), title: 'Behind the scenes at Pawtel', platform: 'TikTok', type: 'Pet Feature', status: 'Drafting', owner: 'Front Desk', notes: 'Short video tour of the kennels.' },
+  { id: 'mk-5', date: isoDay(6), title: 'Client review highlight', platform: 'Instagram', type: 'Testimonial', status: 'Idea', owner: 'Manager', notes: '' },
+  { id: 'mk-6', date: isoDay(10), title: 'Training class schedule for next month', platform: 'Website', type: 'Announcement', status: 'Idea', owner: 'Manager', notes: '' },
+]
+
+export const marketingStore = createLocalStore('pawsitive_marketing_calendar', DEMO_MARKETING)
+
+/* ─── Promo & discount approvals (Business Owner) ───
+   Promotions live on the backend with no approval field, so approval is a
+   local layer keyed by promotion_id (or heading for ones without an id).
+   Promos with no record are treated as already approved (existing ones);
+   anything a Manager creates or edits waits for the Business Owner. */
+export const promoApprovalStore = createLocalStore('pawsitive_promo_approvals', {})
+
+export const promoApprovalKey = (promo) => (promo?.promotion_id ? `id:${promo.promotion_id}` : `h:${(promo?.heading || '').trim().toLowerCase()}`)
+
+export const getPromoApproval = (promo, approvals = promoApprovalStore.get()) => (
+  approvals[promoApprovalKey(promo)]
+  || approvals[`h:${(promo?.heading || '').trim().toLowerCase()}`]
+  || { status: 'approved', legacy: true }
+)
+
+export const setPromoApproval = (promo, record) => {
+  promoApprovalStore.update((all) => {
+    const next = { ...all, [`h:${(promo.heading || '').trim().toLowerCase()}`]: record }
+    if (promo.promotion_id) next[`id:${promo.promotion_id}`] = record
+    return next
+  })
+}
+
+export const isPromoLive = (promo, approvals) => getPromoApproval(promo, approvals).status === 'approved'
+
+const DEMO_DISCOUNTS = () => [
+  { id: 'disc-1', customer: 'Irene Kim', pet: 'Bella', booking: 'BK-0001', service: 'Pet Grooming', amount: 1200, percent: 10, reason: 'Loyal client — 10th grooming visit', requestedBy: 'Jen', requestedAt: hoursAgo(3), status: 'pending' },
+  { id: 'disc-2', customer: 'Kevin Sy', pet: 'Nala', booking: 'BK-0007', service: 'Pet Daycare', amount: 900, percent: 15, reason: 'Booked daycare for 2 dogs', requestedBy: 'Jen', requestedAt: hoursAgo(20), status: 'pending' },
+  { id: 'disc-3', customer: 'Mei Huang', pet: 'Tofu', booking: 'BK-0011', service: 'Pet Daycare', amount: 900, percent: 20, reason: 'Service delay last visit', requestedBy: 'Jen', requestedAt: hoursAgo(50), status: 'approved', decidedBy: 'Business Owner', decidedAt: hoursAgo(46) },
+]
+
+export const discountRequestStore = createLocalStore('pawsitive_discount_requests', DEMO_DISCOUNTS)

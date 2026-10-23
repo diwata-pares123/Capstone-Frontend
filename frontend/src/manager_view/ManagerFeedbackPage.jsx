@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
 import { getFeedback } from '../services/feedbackService.js'
+import { getLocalFeedbacks, subscribeToFeedback } from '../utils/feedbackStore.js'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 
 const avatarColor = (name) => {
@@ -32,7 +33,11 @@ const StarRating = ({ stars }) => {
 }
 
 const ManagerFeedbackPage = ({ token }) => {
-  const [feedbacks, setFeedbacks] = useState(defaultFeedbacks)
+  const [remoteFeedbacks, setFeedbacks] = useState(defaultFeedbacks)
+  // Reviews saved locally (backend offline / demo bookings), newest first
+  const [localFeedbacks, setLocalFeedbacks] = useState(getLocalFeedbacks)
+  useEffect(() => subscribeToFeedback(() => setLocalFeedbacks(getLocalFeedbacks())), [])
+  const feedbacks = useMemo(() => [...localFeedbacks, ...remoteFeedbacks], [localFeedbacks, remoteFeedbacks])
   // Distinguishes "the Manager role genuinely doesn't have access yet" from
   // an ordinary network hiccup — a 403 was silently falling back to fake
   // demo data before, making it look like real feedback when it wasn't.

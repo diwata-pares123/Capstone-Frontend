@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Calendar, Cat, ClipboardList, Dog, Download, FileText, Info, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
+import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 import { submitBooking as submitBookingApi, getBookingAvailability } from '../services/bookingService.js'
+import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
 
 const GROOMING_SIZES = [
   'Dog Small (7kg & Below)',
@@ -439,6 +440,11 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   const [selectedAddOns, setSelectedAddOns] = useState([])
   const [waiverAccepted, setWaiverAccepted] = useState(false)
   const [signedWaiverFile, setSignedWaiverFile] = useState(null)
+  // Grooming only: optional photo of the style the owner wants copied,
+  // shown to the groomer on this booking's details.
+  const [styleRefImage, setStyleRefImage] = useState('')
+  const [styleRefNotes, setStyleRefNotes] = useState('')
+  const [styleRefError, setStyleRefError] = useState('')
   const [showBookingConfirmed, setShowBookingConfirmed] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(10)
 
@@ -598,6 +604,23 @@ Date Signed: _______________________
     setSignedWaiverFile(e.target.files?.[0] || null)
   }
 
+  const handleStyleRefChange = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setStyleRefError('')
+    try {
+      setStyleRefImage(await imageFileToDataUrl(file))
+    } catch (err) {
+      setStyleRefError(err?.message || 'Could not use this image.')
+    }
+  }
+
+  const saveStyleReference = (bookingId) => {
+    if (config.type !== 'grooming' || (!styleRefImage && !styleRefNotes.trim())) return
+    saveGroomingReference({ bookingId, petName: selectedPet.name, date: dateKey, image: styleRefImage, notes: styleRefNotes })
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!selectedTime || !selectedPet || !waiverAccepted || !signedWaiverFile || !pricingComplete) return
@@ -626,6 +649,7 @@ Date Signed: _______________________
           total_price: total,
         })
         if (response?.success && response.booking_id) {
+          saveStyleReference(response.booking_id)
           if (onBookingSubmitted) onBookingSubmitted()
         } else {
           if (/already booked/i.test(response?.message || '')) {
@@ -643,6 +667,8 @@ Date Signed: _______________________
         alert(err?.message || 'Could not submit your booking. Please try again.')
         return
       }
+    } else {
+      saveStyleReference(null)
     }
 
     // GAP FIX: this used to also add a cart line (category: 'Service') and
@@ -1070,6 +1096,13 @@ Date Signed: _______________________
         }
         .waiver-upload-label:hover { border-color: var(--gold); color: var(--teal); }
         .waiver-upload-input { display: none; }
+        .style-ref-hint { margin: 0 0 0.85rem; font-size: 0.9rem; color: var(--text-light); }
+        .style-ref-preview { display: flex; align-items: flex-end; gap: 0.85rem; flex-wrap: wrap; }
+        .style-ref-preview img { width: 160px; height: 160px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+        .style-ref-remove { background: none; border: none; color: #c62828; font-weight: 600; cursor: pointer; font-size: 0.85rem; padding: 0; }
+        .style-ref-error { margin-top: 0.5rem; font-size: 0.85rem; color: #c62828; }
+        .style-ref-notes { width: 100%; box-sizing: border-box; margin-top: 0.85rem; min-height: 70px; resize: vertical; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.7rem 0.85rem; font: inherit; font-size: 0.9rem; }
+        .style-ref-notes:focus { outline: none; border-color: var(--gold); }
         .waiver-file-name {
           margin-top: 0.75rem;
           font-size: 0.9rem;
@@ -1413,6 +1446,32 @@ Date Signed: _______________________
                   </ul>
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* Style reference (grooming only) */}
+          {config.type === 'grooming' && (
+            <div className="booking-card">
+              <div className="booking-card__title"><ImagePlus size={20} /> Style Reference (Optional)</div>
+              <p className="style-ref-hint">Have a haircut style in mind? Upload a photo and our groomer will use it as a guide.</p>
+              {styleRefImage ? (
+                <div className="style-ref-preview">
+                  <img src={styleRefImage} alt="Requested grooming style" />
+                  <button type="button" className="style-ref-remove" onClick={() => setStyleRefImage('')}>Remove photo</button>
+                </div>
+              ) : (
+                <label className="waiver-upload-label">
+                  <ImagePlus size={18} /> Upload Style Photo
+                  <input type="file" className="waiver-upload-input" accept="image/*" onChange={handleStyleRefChange} />
+                </label>
+              )}
+              {styleRefError && <div className="style-ref-error">{styleRefError}</div>}
+              <textarea
+                className="style-ref-notes"
+                placeholder="Notes for the groomer (e.g. keep the ears long, short on the body)"
+                value={styleRefNotes}
+                onChange={(e) => setStyleRefNotes(e.target.value)}
+              />
             </div>
           )}
 

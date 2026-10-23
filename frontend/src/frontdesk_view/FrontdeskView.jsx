@@ -14,7 +14,14 @@ import FrontdeskTaskAssignmentPage from './FrontdeskTaskAssignmentPage.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import BelongingsModal from './BelongingsModal.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
-import { ClipboardCheck, SprayCan } from 'lucide-react'
+import FrontdeskBookingsPage, { toClientBooking, demoClientBookings } from './FrontdeskBookingsPage.jsx'
+import FrontdeskInquiriesPage from './FrontdeskInquiriesPage.jsx'
+import FrontdeskFeedbackPage from './FrontdeskFeedbackPage.jsx'
+import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
+import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks } from 'lucide-react'
+import { useLocalStore } from '../utils/localStore.js'
+import { staffAssignmentStore } from '../utils/operationsStore.js'
+import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { getBelongingsBulk, saveBelongings } from '../services/facilityService.js'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
@@ -23,6 +30,7 @@ import { checkIn } from '../services/qrTrackingService.js'
 import { checkOutKennel, getKennelList } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { getFoodAlerts, markFoodAlertNotified, projectedDaysLeft, projectedFoodLeft, subscribeToPetCare } from '../utils/petCareStore.js'
 import { SERVICE_COLORS, OTHERS_COLOR } from '../utils/serviceTypes.js'
 
 // Real booking.status is only ever 'pending' | 'confirmed' | 'cancelled'
@@ -164,6 +172,22 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     ))
   )
   const [apiInventory, setApiInventory] = useState(null)
+  // Every booking (past + upcoming) for Client Bookings and Staff
+  // Assignments. Front Desk confirms Pending ones first, then assigns staff.
+  const [clientBookings, setClientBookings] = useState(demoClientBookings)
+  // No staff-assignment endpoint exists yet, so assignments made here are
+  // kept in localStorage on top of the real assigned_staff_name (shared with
+  // the Manager / Business Owner views). Keyed by booking id.
+  const staffAssignments = useLocalStore(staffAssignmentStore)
+  const [assignFocusId, setAssignFocusId] = useState(null)
+  // Boarding pets whose owner-supplied food runs out in 2 days or less,
+  // recorded by Pet Attendants — Front Desk calls the owner to restock.
+  const [foodAlerts, setFoodAlerts] = useState(getFoodAlerts)
+  useEffect(() => subscribeToPetCare(() => setFoodAlerts(getFoodAlerts())), [])
+  const openFoodAlerts = foodAlerts.filter((a) => !a.customerNotifiedAt)
+  // Sidebar badge for PawBot questions still waiting on a reply
+  const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
+  useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
 
   useEffect(() => {
     if (!token) return
@@ -224,6 +248,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     listBookings({ token, page_size: 5000 })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
+          setClientBookings(res.bookings.map(toClientBooking))
           const todayISO = new Date().toISOString().slice(0, 10)
           const mapped = res.bookings
             .map((b) => ({
@@ -421,9 +446,14 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
   const handleConfirm = async (id) => {
     setConfirmingId(id)
-    const booking = schedule.find((b) => b.id === id)
+    // Confirm can come from the Dashboard (today onward) or Client Bookings
+    // (any date), so look in both and update both.
+    const booking = schedule.find((b) => b.id === id) || clientBookings.find((b) => b.id === id)
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, confirmed: true } : b))
+    )
+    setClientBookings((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, status: 'Confirmed' } : b))
     )
     if (booking) {
       logAuditEvent({
@@ -454,6 +484,24 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       }
     }
     setConfirmingId(null)
+    // Next step after confirming is giving the booking to a staff member
+    if (booking) setPendingAction({ type: 'assign', booking })
+  }
+
+  const handleAssignStaff = (booking, staffName) => {
+    staffAssignmentStore.update((prev) => ({ ...prev, [booking.id]: staffName || null }))
+    logAuditEvent({
+      role: 'frontdesk',
+      actor: userName,
+      module: 'Staff Assignments',
+      action: staffName ? 'Assigned staff to booking' : 'Unassigned staff from booking',
+      details: `${booking.pet} (${booking.customer})${staffName ? ` → ${staffName}` : ''}`,
+    })
+  }
+
+  const openAssignment = (booking) => {
+    setAssignFocusId(booking.id)
+    setActiveTab('Staff Assignments')
   }
 
   const filtered = schedule.filter(
@@ -485,6 +533,12 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       message: pendingAction ? `Check out ${pendingAction.booking.pet} (${pendingAction.booking.customer}) and release their kennel? Only do this once the pet has actually left.` : '',
       confirmText: 'Check Out',
     },
+    assign: {
+      title: 'Booking Confirmed',
+      message: pendingAction ? `${pendingAction.booking.pet} (${pendingAction.booking.customer})'s booking is confirmed. Assign a staff member to it now?` : '',
+      confirmText: 'Assign Staff',
+      cancelText: 'Later',
+    },
   }
 
   return (
@@ -497,14 +551,20 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       onSettings={() => setActiveTab('Settings')}
       activeNav={activeNav}
       navItems={[
-        { label: 'Dashboard', icon: TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
-        { label: 'Inventory', icon: TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
-        { label: 'Staff', icon: TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
-        { label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments') },
-        { label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
-        { label: 'Payments', icon: TAB_ICONS.Payments, onClick: () => setActiveTab('Payments') },
-        { label: 'Audit Trail', icon: TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
-        { label: 'Settings', icon: TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
+        // Grouped by how often Front Desk uses them: the daily client flow
+        // first (confirm → assign → collect payment → answer questions)
+        { section: 'Daily', label: 'Dashboard', icon: TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard'), badge: openFoodAlerts.length },
+        { section: 'Daily', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: clientBookings.filter((b) => b.status === 'Pending').length },
+        { section: 'Daily', label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments'), badge: clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length },
+        { section: 'Daily', label: 'Client Payments', icon: TAB_ICONS.Payments, onClick: () => setActiveTab('Client Payments') },
+        { section: 'Daily', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: unansweredInquiries },
+        { section: 'Daily', label: 'SOP Checklist', icon: <ListChecks size={20} strokeWidth={2} />, onClick: () => setActiveTab('SOP Checklist') },
+        { section: 'Clients & Facility', label: 'Client Feedback', icon: <MessageSquareHeart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Feedback') },
+        { section: 'Clients & Facility', label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
+        { section: 'Clients & Facility', label: 'Inventory', icon: TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
+        { section: 'Team & Records', label: 'Staff', icon: TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
+        { section: 'Team & Records', label: 'Audit Trail', icon: TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
+        { section: 'Team & Records', label: 'Settings', icon: TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
       ]}
     >
       <style>{`
@@ -519,6 +579,14 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         .frontdesk-btn--basket { background: #e1f3f3; color: #0b3c3f; border: 2px solid #b5dcdc; }
         .frontdesk-btn--done { background: #f0f0f0; color: #aaa; border: 2px solid #ddd; cursor: not-allowed; opacity: 0.65; }
         .frontdesk-service-tag { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; }
+
+        /* Pet food alerts */
+        .fd-food-alerts { display: flex; flex-direction: column; gap: .6rem; }
+        .fd-food-alert { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .7rem .85rem; border-radius: var(--radius-sm); background: #fff3e0; border-left: 4px solid #ef6c00; }
+        .fd-food-alert--done { background: var(--bg); border-left-color: #2e7d32; }
+        .fd-food-alert__info { flex: 1; min-width: 220px; font-size: .9rem; color: var(--text); }
+        .fd-food-alert__info span { display: block; font-size: .8rem; color: var(--text-light); margin-top: .15rem; }
+        .fd-food-alert__done { font-size: .8rem; font-weight: 700; color: #2e7d32; }
 
         /* Inventory alert styles */
         .inv-alert-list { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -590,6 +658,49 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Dashboard' && (
         <>
+          {/* ── Food supply alerts from Pet Attendants ── */}
+          {foodAlerts.length > 0 && (
+            <div style={{ marginBottom: '1.5rem' }}>
+              <DashboardCard title={`Pet Food Running Low${openFoodAlerts.length ? ` (${openFoodAlerts.length} to call)` : ''}`}>
+                <div className="fd-food-alerts">
+                  {foodAlerts.map((alert) => {
+                    const days = projectedDaysLeft(alert)
+                    return (
+                      <div key={alert.petKey} className={`fd-food-alert ${alert.customerNotifiedAt ? 'fd-food-alert--done' : ''}`}>
+                        <div className="fd-food-alert__info">
+                          <strong>{alert.petName}</strong> — owner {alert.ownerName || 'unknown'}{alert.contactNo ? ` · ${alert.contactNo}` : ''}
+                          <span>
+                            {alert.foodName ? `${alert.foodName}: ` : ''}~{Math.round(projectedFoodLeft(alert))} g left, {days <= 0 ? 'already out' : `about ${days.toFixed(1)} day(s)`} at {alert.gramsPerDay} g/day · counted by {alert.recordedBy || 'Pet Attendant'}
+                          </span>
+                        </div>
+                        {alert.customerNotifiedAt ? (
+                          <span className="fd-food-alert__done">Owner notified ✓</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="frontdesk-btn"
+                            onClick={() => {
+                              markFoodAlertNotified(alert.petKey, userName)
+                              logAuditEvent({
+                                role: 'frontdesk',
+                                actor: userName,
+                                module: 'Pet Food Alerts',
+                                action: 'Notified owner to restock pet food',
+                                details: `${alert.petName} (${alert.ownerName || 'owner'})`,
+                              })
+                            }}
+                          >
+                            Mark Owner Notified
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </DashboardCard>
+            </div>
+          )}
+
           {/* ── Metric cards ── */}
           <div className="frontdesk-metrics">
             {/* Checked In – checkbox check icon, green */}
@@ -911,11 +1022,38 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         />
       )}
 
-      {activeTab === 'Staff Assignments' && <FrontdeskTaskAssignmentPage />}
+      {activeTab === 'Staff Assignments' && (
+        <FrontdeskTaskAssignmentPage
+          token={token}
+          bookings={clientBookings}
+          assignments={staffAssignments}
+          onAssign={handleAssignStaff}
+          focusBookingId={assignFocusId}
+          onClearFocus={() => setAssignFocusId(null)}
+          onReviewPending={() => setActiveTab('Client Bookings')}
+        />
+      )}
 
       {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
 
-      {activeTab === 'Payments' && <FrontdeskPaymentsPage token={token} />}
+      {activeTab === 'Client Bookings' && (
+        <FrontdeskBookingsPage
+          bookings={clientBookings}
+          assignments={staffAssignments}
+          confirmingId={confirmingId}
+          onConfirm={(booking) => setPendingAction({ type: 'confirm', booking })}
+          onAssign={openAssignment}
+          userName={userName}
+        />
+      )}
+
+      {activeTab === 'Client Payments' && <FrontdeskPaymentsPage token={token} userName={userName} />}
+
+      {activeTab === 'SOP Checklist' && <SopChecklistPage sopRole="frontdesk" userName={userName} role="frontdesk" />}
+
+      {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} />}
+
+      {activeTab === 'Client Feedback' && <FrontdeskFeedbackPage token={token} userName={userName} />}
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 
@@ -959,12 +1097,14 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       title={pendingAction ? actionCopy[pendingAction.type].title : ''}
       message={pendingAction ? actionCopy[pendingAction.type].message : ''}
       confirmText={pendingAction ? actionCopy[pendingAction.type].confirmText : 'Confirm'}
+      cancelText={pendingAction?.type === 'assign' ? actionCopy.assign.cancelText : 'Cancel'}
       onConfirm={() => {
         if (!pendingAction) return
         const { type, booking } = pendingAction
         setPendingAction(null)
         if (type === 'confirm') handleConfirm(booking.id)
         if (type === 'checkout') handleCheckOut(booking.id)
+        if (type === 'assign') openAssignment(booking)
       }}
     />
     </>
