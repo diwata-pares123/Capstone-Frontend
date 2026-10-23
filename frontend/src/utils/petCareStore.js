@@ -2,6 +2,8 @@
 // from them, and the owner-supplied food left for boarding pets. Saved in
 // localStorage until the backend has endpoints for these, so Front Desk's
 // food supply alerts update as soon as an attendant records something.
+import { notify, userAudience } from './notificationStore.js'
+
 const WEIGHTS_KEY = 'pawsitive_pet_weights'
 const FOOD_KEY = 'pawsitive_pet_food_supply'
 export const PET_CARE_UPDATED_EVENT = 'pawsitive:pet-care-updated'
@@ -143,6 +145,11 @@ export const setFoodSupply = (petKey, { petName, ownerName, contactNo, foodName,
     customerNotifiedBy: null,
   }
   write(FOOD_KEY, supplies)
+  const days = gramsPerDay ? foodLeftGrams / gramsPerDay : null
+  if (days != null && days <= FOOD_ALERT_DAYS) {
+    notify({ audience: 'frontdesk', title: 'Pet food running low', body: `${petName}'s food from ${ownerName || 'the owner'} lasts about ${days.toFixed(1)} day(s) — ask the owner to restock.`, link: 'Dashboard' })
+    notify({ audience: userAudience(ownerName), title: `${petName}'s food is running low`, body: `The food you left lasts about ${days.toFixed(1)} more day(s). Please bring more on your next visit.`, link: null })
+  }
 }
 
 // Accounts for meals eaten since the attendant last counted the food

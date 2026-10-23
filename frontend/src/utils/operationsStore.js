@@ -137,3 +137,37 @@ const DEMO_DISCOUNTS = () => [
 ]
 
 export const discountRequestStore = createLocalStore('pawsitive_discount_requests', DEMO_DISCOUNTS)
+
+/* ─── Waivers ───
+   The signed waiver a client uploads when booking (no backend upload yet).
+   Front Desk verifies it at check-in; Manager can review. */
+const DEMO_WAIVERS = () => [
+  { id: 'wv-1', bookingId: 1, reference: 'BK-0001', customer: 'Irene Kim', pet: 'Bella', service: 'Pet Grooming', date: isoDay(0), fileName: 'Bella_signed_waiver.pdf', fileUrl: '', uploadedAt: hoursAgo(30), status: 'verified', reviewedBy: 'Jen', reviewedAt: hoursAgo(26), note: '' },
+  { id: 'wv-2', bookingId: 3, reference: 'BK-0003', customer: 'Sam Dela Cruz', pet: 'Luna', service: 'Pet Hotel', date: isoDay(0), fileName: 'waiver_luna.jpg', fileUrl: '', uploadedAt: hoursAgo(8), status: 'pending' },
+  { id: 'wv-3', bookingId: 5, reference: 'BK-0005', customer: 'Pedro Lim', pet: 'Bruno', service: 'Pet Hotel', date: isoDay(0), fileName: 'IMG_2231.png', fileUrl: '', uploadedAt: hoursAgo(5), status: 'pending' },
+  { id: 'wv-4', bookingId: 6, reference: 'BK-0006', customer: 'Grace Tan', pet: 'Mochi', service: 'Pet Daycare', date: isoDay(0), fileName: 'scan.pdf', fileUrl: '', uploadedAt: hoursAgo(20), status: 'rejected', reviewedBy: 'Jen', reviewedAt: hoursAgo(18), note: 'Signature missing on page 2 — please re-upload.' },
+]
+
+export const waiverStore = createLocalStore('pawsitive_waivers', DEMO_WAIVERS)
+
+/* ─── Booking availability ───
+   Closed dates (whole day, for one service or all) and individually
+   blocked time slots. The client booking calendar respects both. */
+const DEMO_AVAILABILITY = () => ({
+  closedDates: [
+    { id: 'cd-1', date: isoDay(5), service: 'all', reason: 'Facility deep cleaning' },
+    { id: 'cd-2', date: isoDay(9), service: 'training', reason: 'Trainer on leave' },
+  ],
+  blockedSlots: {
+    [`${isoDay(1)}|grooming`]: ['01:00 PM', '01:30 PM'],
+  },
+})
+
+export const availabilityStore = createLocalStore('pawsitive_booking_availability', DEMO_AVAILABILITY)
+
+// null when open, otherwise the closure (its reason is shown to clients)
+export const closureFor = (availability, date, service) => (availability.closedDates || [])
+  .find((c) => c.date === date && (c.service === 'all' || c.service === service)) || null
+
+export const isSlotBlocked = (availability, date, service, time) => Boolean(closureFor(availability, date, service))
+  || ((availability.blockedSlots || {})[`${date}|${service}`] || []).includes(time)

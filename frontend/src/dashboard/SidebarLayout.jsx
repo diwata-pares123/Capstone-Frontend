@@ -1,4 +1,5 @@
 import { Fragment, useState, useMemo, useEffect, useRef } from 'react'
+import NotificationBell from '../components/NotificationBell.jsx'
 
 // Friendly labels for the profile subtitle, matching the display names
 // used for these roles' demo accounts (see utils/accounts.js).
@@ -18,6 +19,10 @@ const SidebarLayout = ({
   activeNav,
   onLogout,
   onSettings,
+  // Roles that get in-app notifications pass their audience(s); the bell
+  // only shows when there's at least one
+  notificationAudiences = [],
+  onNotificationNavigate,
   children,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
@@ -451,6 +456,12 @@ const SidebarLayout = ({
           scrollbar-color: var(--cream-dark, #ded7cb) var(--cream, #faf8f5);
         }
 
+        .sidebar-topbar__actions {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+        }
+
         .sidebar-main::-webkit-scrollbar {
           width: 10px;
         }
@@ -830,13 +841,18 @@ const SidebarLayout = ({
                 <div>{today}</div>
               </div>
             </div>
-            <div className="sidebar-profile" onClick={onSettings}>
-              <div className="sidebar-profile__avatar">{displayName.charAt(0).toUpperCase()}</div>
-              <div className="sidebar-profile__info">
-                <span className="sidebar-profile__name">{displayName}</span>
-                {ROLE_LABELS[role] && (
-                  <span className="sidebar-profile__role">{ROLE_LABELS[role]}</span>
-                )}
+            <div className="sidebar-topbar__actions">
+              {notificationAudiences.length > 0 && (
+                <NotificationBell audiences={notificationAudiences} onNavigate={onNotificationNavigate} />
+              )}
+              <div className="sidebar-profile" onClick={onSettings}>
+                <div className="sidebar-profile__avatar">{displayName.charAt(0).toUpperCase()}</div>
+                <div className="sidebar-profile__info">
+                  <span className="sidebar-profile__name">{displayName}</span>
+                  {ROLE_LABELS[role] && (
+                    <span className="sidebar-profile__role">{ROLE_LABELS[role]}</span>
+                  )}
+                </div>
               </div>
             </div>
           </header>

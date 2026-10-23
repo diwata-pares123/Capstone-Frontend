@@ -31,6 +31,7 @@ import LoadingScreen from './users_view/LoadingScreen.jsx'
 import Navbar from './users_view/Navbar.jsx'
 import AuthGuard from './users_view/AuthGuard.jsx'
 import PawBotWidget from './components/PawBotWidget.jsx'
+import { userAudience } from './utils/notificationStore.js'
 import { defaultInventory, INVENTORY_DATA_VERSION } from './data/inventoryData.js'
 import { products as allProducts, REAL_ITEM_ID_BY_LOCAL_ID, LOCAL_ID_BY_REAL_ITEM_ID } from './data/shopData.js'
 
@@ -1200,6 +1201,10 @@ function App() {
           {...navbarProps}
           userName={userName}
           pets={pets}
+          notificationAudiences={isAuthenticated && ['pet_owner', 'user'].includes(role)
+            ? [...new Set([userName, userEmail].filter(Boolean).map(userAudience))]
+            : []}
+          onNotificationNavigate={(link) => { if (link) setView(link) }}
           onSelectPet={(pet) => {
             setSelectedPet(pet)
             setView('petprofile')

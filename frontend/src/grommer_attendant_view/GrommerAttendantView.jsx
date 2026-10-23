@@ -18,6 +18,7 @@ import GroomingNotesPanel from './GroomingNotesPanel.jsx'
 import GroomerInventoryView from './GroomerInventoryView.jsx'
 import { getGroomerSupplies, subscribeToGrooming } from '../utils/groomingStore.js'
 import { getLatestWeight } from '../utils/petCareStore.js'
+import { staffAudience } from '../utils/notificationStore.js'
 import { bookings, tasks as initialTasks, attendantTasks } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
@@ -1490,6 +1491,8 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       onLogout={onLogout}
       onSettings={() => setActiveTab('Settings')}
       activeNav={activeTab}
+      notificationAudiences={[staffAudience(role, isGroomer)]}
+      onNotificationNavigate={(tab) => tabs.includes(tab) && setActiveTab(tab)}
       navItems={navItems}
     >
       <style>{`

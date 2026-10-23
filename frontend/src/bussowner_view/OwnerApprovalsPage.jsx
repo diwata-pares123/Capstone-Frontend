@@ -6,6 +6,7 @@ import { fetchPromotions, localPromotionsStore, promoArchiveStore, isPromoArchiv
 import { useLocalStore } from '../utils/localStore.js'
 import { promoApprovalStore, getPromoApproval, setPromoApproval, discountRequestStore } from '../utils/operationsStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { notify } from '../utils/notificationStore.js'
 
 const STATUS_LABEL = { pending: 'Pending Approval', approved: 'Approved', rejected: 'Rejected' }
 const STATUS_COLORS = {
@@ -55,6 +56,12 @@ const OwnerApprovalsPage = ({ userName, role }) => {
       ...d, status, decisionNote: reason, decidedBy: userName || 'Business Owner', decidedAt: new Date().toISOString(),
     } : d)))
     logAuditEvent({ role, actor: userName, module: 'Approvals', action: status === 'approved' ? 'Approved discount' : 'Rejected discount', details: `${request.percent}% for ${request.customer} (${request.booking})` })
+    notify({
+      audience: 'frontdesk',
+      title: status === 'approved' ? 'Discount approved' : 'Discount rejected',
+      body: `${request.percent}% for ${request.customer} (${request.booking})${reason ? ` — ${reason}` : ''}`,
+      link: 'Client Bookings',
+    })
   }
 
   const sortedDiscounts = [...discounts].sort((a, b) => (a.status === 'pending') === (b.status === 'pending')

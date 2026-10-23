@@ -18,10 +18,13 @@ import FrontdeskBookingsPage, { toClientBooking, demoClientBookings } from './Fr
 import FrontdeskInquiriesPage from './FrontdeskInquiriesPage.jsx'
 import FrontdeskFeedbackPage from './FrontdeskFeedbackPage.jsx'
 import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
-import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks } from 'lucide-react'
+import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock } from 'lucide-react'
 import { useLocalStore } from '../utils/localStore.js'
-import { staffAssignmentStore } from '../utils/operationsStore.js'
+import { staffAssignmentStore, waiverStore } from '../utils/operationsStore.js'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
+import { notify, userAudience, audienceForService } from '../utils/notificationStore.js'
+import WaiversPage from '../dashboard/WaiversPage.jsx'
+import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
 import { getBelongingsBulk, saveBelongings } from '../services/facilityService.js'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
@@ -185,6 +188,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const [foodAlerts, setFoodAlerts] = useState(getFoodAlerts)
   useEffect(() => subscribeToPetCare(() => setFoodAlerts(getFoodAlerts())), [])
   const openFoodAlerts = foodAlerts.filter((a) => !a.customerNotifiedAt)
+  const pendingWaivers = useLocalStore(waiverStore).filter((w) => w.status === 'pending').length
   // Sidebar badge for PawBot questions still waiting on a reply
   const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
   useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
@@ -484,12 +488,28 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       }
     }
     setConfirmingId(null)
-    // Next step after confirming is giving the booking to a staff member
-    if (booking) setPendingAction({ type: 'assign', booking })
+    if (booking) {
+      notify({
+        audience: userAudience(booking.customer),
+        title: 'Booking confirmed',
+        body: `Your ${booking.service} booking for ${booking.pet} is confirmed. See you soon!`,
+        link: 'bookings',
+      })
+      // Next step after confirming is giving the booking to a staff member
+      setPendingAction({ type: 'assign', booking })
+    }
   }
 
   const handleAssignStaff = (booking, staffName) => {
     staffAssignmentStore.update((prev) => ({ ...prev, [booking.id]: staffName || null }))
+    if (staffName) {
+      notify({
+        audience: audienceForService(booking.type || booking.service),
+        title: 'New assignment',
+        body: `${staffName} was assigned to ${booking.pet} (${booking.service}) on ${booking.date} at ${booking.time}.`,
+        link: 'Schedule',
+      })
+    }
     logAuditEvent({
       role: 'frontdesk',
       actor: userName,
@@ -550,15 +570,19 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       onLogout={onLogout}
       onSettings={() => setActiveTab('Settings')}
       activeNav={activeNav}
+      notificationAudiences={['frontdesk']}
+      onNotificationNavigate={setActiveTab}
       navItems={[
         // Grouped by how often Front Desk uses them: the daily client flow
         // first (confirm → assign → collect payment → answer questions)
         { section: 'Daily', label: 'Dashboard', icon: TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard'), badge: openFoodAlerts.length },
         { section: 'Daily', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: clientBookings.filter((b) => b.status === 'Pending').length },
         { section: 'Daily', label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments'), badge: clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length },
+        { section: 'Daily', label: 'Waivers', icon: <FileSignature size={20} strokeWidth={2} />, onClick: () => setActiveTab('Waivers'), badge: pendingWaivers },
         { section: 'Daily', label: 'Client Payments', icon: TAB_ICONS.Payments, onClick: () => setActiveTab('Client Payments') },
         { section: 'Daily', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: unansweredInquiries },
         { section: 'Daily', label: 'SOP Checklist', icon: <ListChecks size={20} strokeWidth={2} />, onClick: () => setActiveTab('SOP Checklist') },
+        { section: 'Clients & Facility', label: 'Booking Availability', icon: <CalendarClock size={20} strokeWidth={2} />, onClick: () => setActiveTab('Booking Availability') },
         { section: 'Clients & Facility', label: 'Client Feedback', icon: <MessageSquareHeart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Feedback') },
         { section: 'Clients & Facility', label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
         { section: 'Clients & Facility', label: 'Inventory', icon: TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
@@ -1050,6 +1074,10 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       {activeTab === 'Client Payments' && <FrontdeskPaymentsPage token={token} userName={userName} />}
 
       {activeTab === 'SOP Checklist' && <SopChecklistPage sopRole="frontdesk" userName={userName} role="frontdesk" />}
+
+      {activeTab === 'Waivers' && <WaiversPage userName={userName} role="frontdesk" />}
+
+      {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role="frontdesk" />}
 
       {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} />}
 

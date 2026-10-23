@@ -1,0 +1,233 @@
+import { useState } from 'react'
+import DashboardCard from './DashboardCard.jsx'
+import { useLocalStore, isoDay } from '../utils/localStore.js'
+import {
+  cashTransactionStore, cashTallyStore, discountRequestStore, sopCompletionStore, waiverStore, SOP_ITEMS, SOP_ROLES,
+} from '../utils/operationsStore.js'
+import { getLocalFeedbacks } from '../utils/feedbackStore.js'
+import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
+import { getInquiries } from '../utils/inquiryStore.js'
+import { getInventoryStatus } from '../data/inventoryData.js'
+import { getServiceInfo } from '../utils/serviceTypes.js'
+import { newCustomersInMonth } from '../hooks/useClientBookings.js'
+
+const peso = (n) => `₱${Math.round(Number(n || 0)).toLocaleString()}`
+
+const startOfWeek = () => {
+  const d = new Date()
+  d.setDate(d.getDate() - d.getDay())
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// [from, to] inclusive, as YYYY-MM-DD
+const PERIODS = {
+  week: { label: 'This Week', range: () => [startOfWeek(), isoDay(0)] },
+  month: { label: 'This Month', range: () => [`${isoDay(0).slice(0, 7)}-01`, isoDay(0)] },
+  lastMonth: {
+    label: 'Last Month',
+    range: () => {
+      const d = new Date()
+      const first = new Date(d.getFullYear(), d.getMonth() - 1, 1)
+      const last = new Date(d.getFullYear(), d.getMonth(), 0)
+      const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+      return [iso(first), iso(last)]
+    },
+  },
+  all: { label: 'All Time', range: () => ['0000-01-01', '9999-12-31'] },
+}
+
+const inRange = (date, [from, to]) => {
+  const d = String(date || '').slice(0, 10)
+  return d >= from && d <= to
+}
+
+// One-page operations summary for Manager and Business Owner, built from
+// the data every role records. Exportable as CSV and printable.
+const SummaryReportsPage = ({ bookings = [], inventory = [] }) => {
+  const [period, setPeriod] = useState('month')
+  const cashTx = useLocalStore(cashTransactionStore)
+  const tallies = useLocalStore(cashTallyStore)
+  const discounts = useLocalStore(discountRequestStore)
+  const sop = useLocalStore(sopCompletionStore)
+  const waivers = useLocalStore(waiverStore)
+  const range = PERIODS[period].range()
+
+  // Bookings
+  const periodBookings = bookings.filter((b) => inRange(b.date, range))
+  const byStatus = periodBookings.reduce((acc, b) => ({ ...acc, [b.status]: (acc[b.status] || 0) + 1 }), {})
+  const byService = Object.entries(periodBookings.reduce((acc, b) => ({ ...acc, [b.type]: (acc[b.type] || 0) + 1 }), {}))
+    .map(([type, count]) => ({ ...getServiceInfo(type, type), count }))
+    .sort((a, b) => b.count - a.count)
+  const maxService = Math.max(1, ...byService.map((s) => s.count))
+  const completionRate = periodBookings.length ? Math.round(((byStatus.Completed || 0) / periodBookings.length) * 100) : 0
+  const cancelRate = periodBookings.length ? Math.round(((byStatus.Cancelled || 0) / periodBookings.length) * 100) : 0
+
+  // New customers (first-ever booking inside the period)
+  const months = new Set(periodBookings.map((b) => String(b.date).slice(0, 7)))
+  const newCustomers = [...months].flatMap((m) => newCustomersInMonth(bookings, m)).filter((c) => inRange(c.date, range))
+
+  // Money
+  const cashIn = cashTx.filter((t) => inRange(t.date, range)).reduce((s, t) => s + Number(t.amount || 0), 0)
+  const periodTallies = tallies.filter((t) => inRange(t.date, range))
+  const variance = periodTallies.reduce((s, t) => s + (t.countedCash - t.expectedCash), 0)
+  const approvedDiscounts = discounts.filter((d) => d.status === 'approved' && inRange(d.decidedAt || d.requestedAt, range))
+  const discountTotal = approvedDiscounts.reduce((s, d) => s + (d.amount * d.percent) / 100, 0)
+
+  // Client satisfaction
+  const reviews = [...getLocalFeedbacks(), ...defaultFeedbacks]
+  const avgRating = reviews.length ? reviews.reduce((s, r) => s + Number(r.stars || 0), 0) / reviews.length : 0
+  const inquiries = getInquiries().filter((i) => inRange(i.createdAt, range))
+  const answeredRate = inquiries.length ? Math.round((inquiries.filter((i) => i.status === 'answered').length / inquiries.length) * 100) : 100
+
+  // Operations
+  const sopDays = Array.from({ length: 7 }, (_, i) => isoDay(i - 6))
+  const sopRate = (roleKey) => {
+    const items = SOP_ITEMS[roleKey]
+    const done = sopDays.reduce((s, d) => s + items.filter((it) => sop[`${d}|${it.id}`]).length, 0)
+    return Math.round((done / (items.length * sopDays.length)) * 100)
+  }
+  const lowStock = inventory.filter((i) => getInventoryStatus(i) !== 'In Stock')
+  const awaitingDelivery = inventory.filter((i) => i.purchaseRequest && !i.deliverySlip && i.purchaseRequest.status !== 'Rejected').length
+  const pendingWaivers = waivers.filter((w) => w.status === 'pending').length
+
+  const rows = [
+    ['Report period', `${PERIODS[period].label} (${range[0] === '0000-01-01' ? 'all' : `${range[0]} to ${range[1]}`})`],
+    ['Total bookings', periodBookings.length],
+    ...['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map((s) => [`Bookings — ${s}`, byStatus[s] || 0]),
+    ...byService.map((s) => [`Bookings — ${s.label}`, s.count]),
+    ['Completion rate (%)', completionRate],
+    ['Cancellation rate (%)', cancelRate],
+    ['New customers', newCustomers.length],
+    ['Cash collected (PHP)', Math.round(cashIn)],
+    ['Cash over/short (PHP)', Math.round(variance)],
+    ['Discounts approved', approvedDiscounts.length],
+    ['Discount value (PHP)', Math.round(discountTotal)],
+    ['Average rating', avgRating.toFixed(1)],
+    ['Inquiries answered (%)', answeredRate],
+    ...Object.entries(SOP_ROLES).map(([k, label]) => [`SOP compliance, last 7 days — ${label} (%)`, sopRate(k)]),
+    ['Items low or out of stock', lowStock.length],
+    ['Purchase requests awaiting delivery', awaitingDelivery],
+    ['Waivers pending review', pendingWaivers],
+  ]
+
+  const exportCsv = () => {
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `pawsitive-summary-${period}-${isoDay(0)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  }
+
+  const Tile = ({ label, value, tone }) => (
+    <div className="reports__tile">
+      <div className={`reports__tile-value ${tone ? `reports__tile-value--${tone}` : ''}`}>{value}</div>
+      <div className="reports__tile-label">{label}</div>
+    </div>
+  )
+
+  return (
+    <div className="reports">
+      <style>{`
+        .reports { display: flex; flex-direction: column; gap: 1.25rem; }
+        .reports__toolbar { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+        .reports__periods { display: flex; gap: .4rem; flex-wrap: wrap; }
+        .reports__period { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: .4rem .9rem; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+        .reports__period--active { background: var(--teal); border-color: var(--teal); color: #fff; }
+        .reports__actions { display: flex; gap: .4rem; }
+        .reports__btn { border: 0; border-radius: 999px; background: var(--teal); color: #fff; padding: .5rem 1rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+        .reports__btn--ghost { background: #e8f3f3; color: var(--teal); }
+        .reports__tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+        .reports__tile { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .9rem 1rem; }
+        .reports__tile-value { font-size: 1.45rem; font-weight: 800; color: var(--teal); }
+        .reports__tile-value--bad { color: #c62828; }
+        .reports__tile-value--warn { color: #ef6c00; }
+        .reports__tile-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
+        .reports__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+        .reports__bar-row { display: flex; align-items: center; gap: .65rem; margin-bottom: .7rem; font-size: .86rem; }
+        .reports__bar-label { width: 130px; flex-shrink: 0; font-weight: 600; color: var(--text); }
+        .reports__bar-track { flex: 1; height: 14px; background: #eef2f2; border-radius: 999px; overflow: hidden; }
+        .reports__bar-fill { height: 100%; border-radius: 999px; }
+        .reports__bar-value { width: 34px; text-align: right; font-weight: 700; color: var(--text); }
+        .reports__list { display: flex; flex-direction: column; }
+        .reports__list-row { display: flex; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--border); font-size: .88rem; }
+        .reports__list-row:last-child { border-bottom: none; }
+        .reports__list-row strong { color: var(--teal); white-space: nowrap; }
+        .reports__empty { color: var(--text-muted); font-size: .85rem; margin: 0; }
+        @media (max-width: 1000px) { .reports__tiles { grid-template-columns: repeat(2, 1fr); } .reports__grid { grid-template-columns: 1fr; } }
+        @media print {
+          .sidebar, .sidebar-topbar, .reports__toolbar .reports__actions { display: none !important; }
+          .sidebar-main { margin-left: 0 !important; height: auto !important; overflow: visible !important; }
+        }
+      `}</style>
+
+      <div className="reports__toolbar">
+        <div className="reports__periods">
+          {Object.entries(PERIODS).map(([key, p]) => (
+            <button key={key} type="button" className={`reports__period ${period === key ? 'reports__period--active' : ''}`} onClick={() => setPeriod(key)}>{p.label}</button>
+          ))}
+        </div>
+        <div className="reports__actions">
+          <button type="button" className="reports__btn reports__btn--ghost" onClick={() => window.print()}>Print</button>
+          <button type="button" className="reports__btn" onClick={exportCsv}>Export CSV</button>
+        </div>
+      </div>
+
+      <div className="reports__tiles">
+        <Tile label="Bookings" value={periodBookings.length} />
+        <Tile label="New Customers" value={newCustomers.length} />
+        <Tile label="Cash Collected" value={peso(cashIn)} />
+        <Tile label="Average Rating" value={`${avgRating.toFixed(1)}/5`} />
+        <Tile label="Completion Rate" value={`${completionRate}%`} />
+        <Tile label="Cancellation Rate" value={`${cancelRate}%`} tone={cancelRate > 15 ? 'warn' : ''} />
+        <Tile label="Cash Over/Short" value={`${variance > 0 ? '+' : ''}${peso(variance)}`} tone={variance < 0 ? 'bad' : ''} />
+        <Tile label="Inquiries Answered" value={`${answeredRate}%`} tone={answeredRate < 90 ? 'warn' : ''} />
+      </div>
+
+      <div className="reports__grid">
+        <DashboardCard title="Bookings by Service">
+          {byService.length === 0 ? <p className="reports__empty">No bookings in this period.</p> : byService.map((s) => (
+            <div key={s.label} className="reports__bar-row">
+              <span className="reports__bar-label">{s.label}</span>
+              <div className="reports__bar-track"><div className="reports__bar-fill" style={{ width: `${(s.count / maxService) * 100}%`, background: s.color }} /></div>
+              <span className="reports__bar-value">{s.count}</span>
+            </div>
+          ))}
+        </DashboardCard>
+
+        <DashboardCard title="Bookings by Status">
+          <div className="reports__list">
+            {['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map((s) => (
+              <div key={s} className="reports__list-row"><span>{s}</span><strong>{byStatus[s] || 0}</strong></div>
+            ))}
+          </div>
+        </DashboardCard>
+
+        <DashboardCard title="Money">
+          <div className="reports__list">
+            <div className="reports__list-row"><span>Cash collected at the counter</span><strong>{peso(cashIn)}</strong></div>
+            <div className="reports__list-row"><span>Drawer counts submitted</span><strong>{periodTallies.length}</strong></div>
+            <div className="reports__list-row"><span>Cash over/short</span><strong>{variance > 0 ? '+' : ''}{peso(variance)}</strong></div>
+            <div className="reports__list-row"><span>Discounts approved</span><strong>{approvedDiscounts.length} · {peso(discountTotal)}</strong></div>
+          </div>
+        </DashboardCard>
+
+        <DashboardCard title="Team & Operations">
+          <div className="reports__list">
+            {Object.entries(SOP_ROLES).map(([k, label]) => (
+              <div key={k} className="reports__list-row"><span>SOP compliance (7 days) — {label}</span><strong>{sopRate(k)}%</strong></div>
+            ))}
+            <div className="reports__list-row"><span>Items low or out of stock</span><strong>{lowStock.length}</strong></div>
+            <div className="reports__list-row"><span>Purchase requests awaiting delivery</span><strong>{awaitingDelivery}</strong></div>
+            <div className="reports__list-row"><span>Waivers pending review</span><strong>{pendingWaivers}</strong></div>
+          </div>
+        </DashboardCard>
+      </div>
+    </div>
+  )
+}
+
+export default SummaryReportsPage

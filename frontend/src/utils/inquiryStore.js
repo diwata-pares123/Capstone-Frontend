@@ -2,6 +2,8 @@
 // assist you soon" fallback). Saved in localStorage until a real inquiries
 // endpoint exists, so Front Desk's Client Inquiries page can track which ones
 // are still unanswered and PawBot can show the staff reply back to the client.
+import { notify } from './notificationStore.js'
+
 const STORAGE_KEY = 'pawsitive_client_inquiries'
 export const INQUIRIES_UPDATED_EVENT = 'pawsitive:inquiries-updated'
 
@@ -52,10 +54,15 @@ export const addInquiry = ({ name, email, text }) => {
     source: 'PawBot',
   }
   write([entry, ...getInquiries()])
+  notify({ audience: 'frontdesk', title: 'New client inquiry', body: `${entry.name} asked: "${entry.text.slice(0, 80)}"`, link: 'Client Inquiries' })
   return entry
 }
 
 export const answerInquiry = (id, { reply, answeredBy }) => {
+  const inquiry = getInquiries().find((inq) => inq.id === id)
+  if (inquiry) {
+    notify({ audience: `user:${inquiry.clientKey}`, title: 'Front Desk replied to your question', body: reply.trim(), link: null })
+  }
   write(getInquiries().map((inq) => (inq.id === id ? {
     ...inq,
     status: 'answered',

@@ -3,6 +3,9 @@ import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info,
 import BackButton from '../components/BackButton.jsx'
 import { submitBooking as submitBookingApi, getBookingAvailability } from '../services/bookingService.js'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
+import { waiverStore, availabilityStore, closureFor, isSlotBlocked } from '../utils/operationsStore.js'
+import { useLocalStore } from '../utils/localStore.js'
+import { notify } from '../utils/notificationStore.js'
 
 const GROOMING_SIZES = [
   'Dog Small (7kg & Below)',
@@ -510,8 +513,13 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
     return () => { cancelled = true }
   }, [token, dateKey, backendServiceType])
 
+  // Closed days / blocked slots set by Front Desk or Manager
+  const availability = useLocalStore(availabilityStore)
+  const closure = closureFor(availability, dateKey, config.type)
+
   const isSlotAvailable = (time) => {
     const slotKey = `${dateKey}__${time}__${config.type}`
+    if (isSlotBlocked(availability, dateKey, config.type, time)) return false
     if (bookedTimesByDate.get(slotKey)) return false
     if (rejectedSlots.has(slotKey)) return false
     if (availableSlots && !availableSlots.has(to24Hour(selectedDate, time))) return false
@@ -621,6 +629,40 @@ Date Signed: _______________________
     saveGroomingReference({ bookingId, petName: selectedPet.name, date: dateKey, image: styleRefImage, notes: styleRefNotes })
   }
 
+  // The signed waiver isn't uploaded to the backend yet — keep it (small
+  // files as a data URL so staff can open it) for Front Desk to verify, and
+  // let Front Desk know a new booking is waiting for confirmation.
+  const recordBookingExtras = (bookingId) => {
+    const reference = bookingId ? `BK-${String(bookingId).slice(0, 8).toUpperCase()}` : `BK-${Date.now().toString().slice(-6)}`
+    const save = (fileUrl) => waiverStore.update((all) => [{
+      id: `wv-${Date.now()}`,
+      bookingId,
+      reference,
+      customer: customerName,
+      pet: selectedPet.name,
+      service: config.service,
+      date: dateKey,
+      fileName: signedWaiverFile?.name || 'signed-waiver',
+      fileUrl,
+      uploadedAt: new Date().toISOString(),
+      status: 'pending',
+    }, ...all])
+    if (signedWaiverFile && signedWaiverFile.size <= 1.5 * 1024 * 1024 && /^(image\/|application\/pdf)/.test(signedWaiverFile.type)) {
+      const reader = new FileReader()
+      reader.onload = () => save(reader.result)
+      reader.onerror = () => save('')
+      reader.readAsDataURL(signedWaiverFile)
+    } else {
+      save('')
+    }
+    notify({
+      audience: 'frontdesk',
+      title: 'New booking request',
+      body: `${customerName} booked ${config.service} for ${selectedPet.name} on ${dateKey} at ${selectedTime} — waiting for confirmation.`,
+      link: 'Client Bookings',
+    })
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!selectedTime || !selectedPet || !waiverAccepted || !signedWaiverFile || !pricingComplete) return
@@ -650,6 +692,7 @@ Date Signed: _______________________
         })
         if (response?.success && response.booking_id) {
           saveStyleReference(response.booking_id)
+          recordBookingExtras(response.booking_id)
           if (onBookingSubmitted) onBookingSubmitted()
         } else {
           if (/already booked/i.test(response?.message || '')) {
@@ -669,6 +712,7 @@ Date Signed: _______________________
       }
     } else {
       saveStyleReference(null)
+      recordBookingExtras(null)
     }
 
     // GAP FIX: this used to also add a cart line (category: 'Service') and
@@ -1096,6 +1140,7 @@ Date Signed: _______________________
         }
         .waiver-upload-label:hover { border-color: var(--gold); color: var(--teal); }
         .waiver-upload-input { display: none; }
+        .slots-closed { margin: 0 0 0.75rem; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); background: #fff3e0; color: #8a4a00; font-size: 0.88rem; font-weight: 600; }
         .style-ref-hint { margin: 0 0 0.85rem; font-size: 0.9rem; color: var(--text-light); }
         .style-ref-preview { display: flex; align-items: flex-end; gap: 0.85rem; flex-wrap: wrap; }
         .style-ref-preview img { width: 160px; height: 160px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border); }
@@ -1223,7 +1268,7 @@ Date Signed: _______________________
                     if (!date) {
                       return <div key={`empty-${idx}`} className="calendar-cell calendar-day--empty" />
                     }
-                    const disabled = isBeforeToday(date)
+                    const disabled = isBeforeToday(date) || Boolean(closureFor(availability, formatDateKey(date), config.type))
                     const selected = isSameDay(date, selectedDate)
                     return (
                       <div key={date.toISOString()} className="calendar-cell">
@@ -1244,6 +1289,9 @@ Date Signed: _______________________
                 <div className="slots-section__title">
                   {weekDays[selectedDate.getDay()]}, {months[selectedDate.getMonth()]} {selectedDate.getDate()}, {selectedDate.getFullYear()}
                 </div>
+                {closure && (
+                  <p className="slots-closed">Closed on this day{closure.reason ? ` — ${closure.reason}` : ''}. Please pick another date.</p>
+                )}
                 <div className="slots-grid">
                   {timeSlots.map((time) => {
                     const available = isSlotAvailable(time)

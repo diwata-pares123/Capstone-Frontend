@@ -40,7 +40,12 @@ import MarketingCalendarPage from '../dashboard/MarketingCalendarPage.jsx'
 import OwnerApprovalsPage from '../bussowner_view/OwnerApprovalsPage.jsx'
 import { useClientBookings, newCustomersInMonth } from '../hooks/useClientBookings.js'
 import { useLocalStore } from '../utils/localStore.js'
-import { staffAssignmentStore, promoApprovalStore, discountRequestStore, cashTallyStore } from '../utils/operationsStore.js'
+import { staffAssignmentStore, promoApprovalStore, discountRequestStore, cashTallyStore, waiverStore } from '../utils/operationsStore.js'
+import { notify, audienceForService } from '../utils/notificationStore.js'
+import WaiversPage from '../dashboard/WaiversPage.jsx'
+import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
+import SummaryReportsPage from '../dashboard/SummaryReportsPage.jsx'
+import { FileBarChart, FileSignature, CalendarClock } from 'lucide-react'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { getFoodAlerts, subscribeToPetCare } from '../utils/petCareStore.js'
 import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck } from 'lucide-react'
@@ -162,6 +167,8 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const pendingPromos = Object.keys(promoApprovals).filter((k) => k.startsWith('h:') && promoApprovals[k].status === 'pending').length
   const pendingApprovals = discountRequests.filter((d) => d.status === 'pending').length + pendingPromos
   // Sidebar badges
+  const pendingWaivers = useLocalStore(waiverStore).filter((w) => w.status === 'pending').length
+  const unassignedConfirmed = clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length
   const cashTallies = useLocalStore(cashTallyStore)
   const cashToReview = cashTallies.filter((t) => !t.reviewed && t.countedCash !== t.expectedCash).length
   const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
@@ -340,25 +347,33 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   // Grouped by what Manager / Business Owner check most: the overview (and
   // the owner's approvals) first, then money and clients, then operations,
   // team, marketing, and admin last.
-  const navItems = [
+  // Per the role matrix, the Business Owner oversees (reports, inventory,
+  // approvals, view-only client pages) but doesn't do the Manager's hands-on
+  // work: pet profiles, tasks, staff assignment, accounts, promo editing
+  // (promos are approved in Approvals instead). `managerOnly` hides those.
+  const allNavItems = [
     { section: 'Overview', label: 'Dashboard', icon: MANAGER_TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
     ...(isOwner ? [{ section: 'Overview', label: 'Approvals', icon: <BadgeCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Approvals'), badge: pendingApprovals }] : []),
-    { section: 'Clients & Sales', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: clientBookings.filter((b) => b.status === 'Pending').length },
+    { section: 'Overview', label: 'Summary Reports', icon: <FileBarChart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Summary Reports') },
+    { section: 'Clients & Sales', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: isOwner ? 0 : clientBookings.filter((b) => b.status === 'Pending').length },
     { section: 'Clients & Sales', label: 'Client Payments', icon: MANAGER_TAB_ICONS.Payments, onClick: () => setActiveTab('Client Payments'), badge: cashToReview },
-    { section: 'Clients & Sales', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: unansweredInquiries },
+    { section: 'Clients & Sales', label: 'Waivers', icon: <FileSignature size={20} strokeWidth={2} />, onClick: () => setActiveTab('Waivers'), badge: pendingWaivers, managerOnly: true },
+    { section: 'Clients & Sales', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: isOwner ? 0 : unansweredInquiries },
     { section: 'Clients & Sales', label: 'Client Feedback', icon: <MessageSquareHeart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Feedback') },
     { section: 'Operations', label: 'Inventory', icon: MANAGER_TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
-    { section: 'Operations', label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments') },
-    { section: 'Operations', label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
-    { section: 'Operations', label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
+    { section: 'Operations', label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments'), badge: unassignedConfirmed, managerOnly: true },
+    { section: 'Operations', label: 'Booking Availability', icon: <CalendarClock size={20} strokeWidth={2} />, onClick: () => setActiveTab('Booking Availability'), managerOnly: true },
+    { section: 'Operations', label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') }, managerOnly: true },
+    { section: 'Operations', label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care'), managerOnly: true },
     { section: 'Team', label: 'Staff', icon: MANAGER_TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
     { section: 'Team', label: 'SOP Compliance', icon: <ListChecks size={20} strokeWidth={2} />, onClick: () => setActiveTab('SOP Compliance') },
-    { section: 'Team', label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts') },
-    { section: 'Marketing', label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions') },
+    { section: 'Team', label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts'), managerOnly: true },
+    { section: 'Marketing', label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions'), managerOnly: true },
     { section: 'Marketing', label: 'Marketing Calendar', icon: <Megaphone size={20} strokeWidth={2} />, onClick: () => setActiveTab('Marketing Calendar') },
     { section: 'System', label: 'Audit Trail', icon: MANAGER_TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
     { section: 'System', label: 'Settings', icon: MANAGER_TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
   ]
+  const navItems = isOwner ? allNavItems.filter((item) => !item.managerOnly) : allNavItems
 
   const activeNav = activeTab === 'Pet Profile' || activeTab === 'Pet Tracking'
     ? 'Pet Profiles'
@@ -673,7 +688,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
             <div className="manager-extras__list">
               {[
                 { label: 'Bookings waiting for confirmation', value: clientBookings.filter((b) => b.status === 'Pending').length, tab: 'Client Bookings' },
-                { label: 'Confirmed bookings with no staff', value: clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length, tab: 'Staff Assignments' },
+                { label: 'Confirmed bookings with no staff', value: clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length, tab: isOwner ? null : 'Staff Assignments' },
                 { label: 'Pets low on owner-supplied food', value: foodAlerts.filter((a) => !a.customerNotifiedAt).length, tab: null },
                 ...(isOwner ? [{ label: 'Promos & discounts to approve', value: pendingApprovals, tab: 'Approvals' }] : [
                   { label: 'Promos waiting for owner approval', value: pendingPromos, tab: 'Promotions' },
@@ -709,13 +724,36 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Client Feedback' && <FrontdeskFeedbackPage token={token} userName={userName} reviewer />}
 
-      {activeTab === 'Staff Assignments' && (
-        <FrontdeskTaskAssignmentPage token={token} bookings={clientBookings} assignments={staffAssignments} readOnly />
+      {/* Manager assigns staff too (role matrix: Task Assignation) */}
+      {activeTab === 'Staff Assignments' && !isOwner && (
+        <FrontdeskTaskAssignmentPage
+          token={token}
+          bookings={clientBookings}
+          assignments={staffAssignments}
+          onAssign={(booking, staffName) => {
+            staffAssignmentStore.update((prev) => ({ ...prev, [booking.id]: staffName || null }))
+            if (staffName) {
+              notify({
+                audience: audienceForService(booking.type || booking.service),
+                title: 'New assignment',
+                body: `${staffName} was assigned to ${booking.pet} (${booking.service}) on ${booking.date} at ${booking.time}.`,
+                link: 'Schedule',
+              })
+            }
+          }}
+          onReviewPending={() => setActiveTab('Client Bookings')}
+        />
       )}
+
+      {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={apiInventory || inventory} />}
+
+      {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} />}
+
+      {activeTab === 'Booking Availability' && !isOwner && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role={role} />}
 
       {activeTab === 'SOP Compliance' && <SopCompliancePage />}
 
-      {activeTab === 'Marketing Calendar' && <MarketingCalendarPage canEdit userName={userName} role={role} />}
+      {activeTab === 'Marketing Calendar' && <MarketingCalendarPage canEdit={!isOwner} userName={userName} role={role} />}
 
       {activeTab === 'Approvals' && isOwner && <OwnerApprovalsPage userName={userName} role={role} />}
 
@@ -741,7 +779,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         </>
       )}
 
-      {activeTab === 'Accounts' && (
+      {activeTab === 'Accounts' && !isOwner && (
         <ManagerAccountsPage
           token={token}
           currentUserEmail={userEmail}
@@ -769,7 +807,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         />
       )}
 
-      {activeTab === 'Pet Profiles' && (
+      {activeTab === 'Pet Profiles' && !isOwner && (
         <ManagerPetProfilesPage
           pets={pets}
           onViewPet={(pet) => {
@@ -798,9 +836,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         />
       )}
 
-      {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
+      {activeTab === 'Facility Care' && !isOwner && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
 
-      {activeTab === 'Promotions' && <ManagerPromotionsPage token={token} userName={userName} />}
+      {activeTab === 'Promotions' && !isOwner && <ManagerPromotionsPage token={token} userName={userName} />}
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear token={token} />}
 
