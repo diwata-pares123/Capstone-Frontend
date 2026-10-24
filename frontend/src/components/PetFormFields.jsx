@@ -141,16 +141,32 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
           box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);
           border: 1px solid rgba(11, 60, 63, 0.08);
           animation: customSelectOpen 0.15s ease-out;
-          scrollbar-width: thin;
-          scrollbar-color: var(--gold, #c9a96e) transparent;
+        }
+        /* Firefox only: Chrome ignores the ::-webkit-scrollbar styling below
+           whenever these standard properties are set, and falls back to a
+           plain bar with arrow buttons that runs into the rounded corners. */
+        @supports not selector(::-webkit-scrollbar) {
+          .custom-select__menu {
+            scrollbar-width: thin;
+            scrollbar-color: var(--gold, #c9a96e) transparent;
+          }
         }
         @keyframes customSelectOpen {
           from { opacity: 0; transform: translateY(-6px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        .custom-select__menu::-webkit-scrollbar { width: 7px; }
-        .custom-select__menu::-webkit-scrollbar-track { background: transparent; }
-        .custom-select__menu::-webkit-scrollbar-thumb { background-color: var(--gold, #c9a96e); border-radius: 999px; }
+        /* Slim rounded thumb that stays clear of the menu's rounded corners */
+        .custom-select__menu::-webkit-scrollbar { width: 12px; }
+        .custom-select__menu::-webkit-scrollbar-button { display: none; height: 0; }
+        .custom-select__menu::-webkit-scrollbar-track { background: transparent; margin: 12px 0; }
+        .custom-select__menu::-webkit-scrollbar-thumb {
+          background-color: var(--gold, #c9a96e);
+          border-radius: 999px;
+          border: 4px solid transparent;
+          background-clip: padding-box;
+          min-height: 36px;
+        }
+        .custom-select__menu::-webkit-scrollbar-thumb:hover { background-color: #b8955a; }
         .custom-select__option {
           display: flex;
           align-items: center;

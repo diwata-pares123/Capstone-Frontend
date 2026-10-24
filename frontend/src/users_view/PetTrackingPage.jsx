@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
 import { getCustomerPetFeed } from '../services/trackingService.js'
+import { useLocalStore } from '../utils/localStore.js'
+import { trackingUpdateStore, updatesForPet } from '../utils/trackingUpdateStore.js'
 import BackButton from '../components/BackButton.jsx'
 
 const CheckIcon = () => (
@@ -46,6 +48,8 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
 
   const [selectedMedia, setSelectedMedia] = useState(null)
   const [feed, setFeed] = useState([])
+  // Photos/videos Pawsitive staff sent from their Live Updates tab
+  const staffUpdates = updatesForPet(useLocalStore(trackingUpdateStore), pet)
 
   useEffect(() => {
     if (!token || !pet?.id) return
@@ -842,6 +846,70 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
           box-shadow: 0 4px 12px rgba(11, 60, 63, 0.2);
         }
 
+        .tracking-staff-updates {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+          gap: 1rem;
+        }
+
+        .tracking-staff-update {
+          display: flex;
+          flex-direction: column;
+          text-align: left;
+          padding: 0;
+          border: 1px solid rgba(11, 60, 63, 0.08);
+          border-radius: 14px;
+          background: #fff;
+          overflow: hidden;
+          cursor: pointer;
+          font: inherit;
+          transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .tracking-staff-update:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 6px 16px rgba(11, 60, 63, 0.14);
+        }
+
+        .tracking-staff-update__media {
+          position: relative;
+          height: 160px;
+          background: #0b3c3f;
+        }
+
+        .tracking-staff-update__media img,
+        .tracking-staff-update__media video {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+
+        .tracking-staff-update__type {
+          position: absolute;
+          top: 8px;
+          right: 8px;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          background: rgba(0, 0, 0, 0.55);
+          color: #fff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .tracking-staff-update__text {
+          display: flex;
+          flex-direction: column;
+          gap: 0.2rem;
+          padding: 0.75rem 0.9rem 0.85rem;
+        }
+
+        .tracking-staff-update__text strong { color: #0b3c3f; font-size: 0.92rem; }
+        .tracking-staff-update__text span { color: #555; font-size: 0.85rem; line-height: 1.45; }
+        .tracking-staff-update__text small { color: #999; font-size: 0.74rem; }
+
         .tracking-modal-overlay {
           position: fixed;
           inset: 0;
@@ -1081,10 +1149,40 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
           </div>
           )}
 
+          {staffUpdates.length > 0 && (
+            <div className="tracking-stay-card" style={{ marginTop: '2rem' }}>
+              <div className="tracking-stay__header">
+                <h2 className="tracking-stay__title">Live updates — photos &amp; videos from our team</h2>
+              </div>
+              <div className="tracking-staff-updates">
+                {staffUpdates.map((u) => {
+                  const item = { media: u.mediaUrl, mediaType: u.mediaType, mime: u.mime, title: u.title, note: u.caption }
+                  return (
+                    <button key={u.id} type="button" className="tracking-staff-update" onClick={() => setSelectedMedia(item)}>
+                      <div className="tracking-staff-update__media">
+                        {u.mediaType === 'video'
+                          ? <video src={u.mediaUrl} muted playsInline preload="metadata" />
+                          : <img src={u.mediaUrl} alt={u.title} />}
+                        <span className="tracking-staff-update__type">{u.mediaType === 'video' ? <VideoIcon /> : <PhotoIcon />}</span>
+                      </div>
+                      <div className="tracking-staff-update__text">
+                        <strong>{u.title}</strong>
+                        {u.caption && <span>{u.caption}</span>}
+                        <small>
+                          {new Date(u.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {u.sentBy}
+                        </small>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {feed.length > 0 && (
             <div className="tracking-stay-card" style={{ marginTop: '2rem' }}>
               <div className="tracking-stay__header">
-                <h2 className="tracking-stay__title">Live updates</h2>
+                <h2 className="tracking-stay__title">Activity log</h2>
               </div>
               <div className="tracking-activities">
                 {feed.map((item, idx) => (
@@ -1125,7 +1223,7 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
             <div className="tracking-modal__content">
               {selectedMedia.mediaType === 'video' ? (
                 <video className="tracking-modal__media" controls autoPlay>
-                  <source src={selectedMedia.media} type="video/mp4" />
+                  <source src={selectedMedia.media} type={selectedMedia.mime || 'video/mp4'} />
                   Your browser does not support the video tag.
                 </video>
               ) : (

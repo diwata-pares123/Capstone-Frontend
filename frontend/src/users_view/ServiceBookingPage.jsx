@@ -1,9 +1,9 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
+import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info, MessageSquareText, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability } from '../services/bookingService.js'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
-import { availabilityStore, closureFor, isSlotBlocked } from '../utils/operationsStore.js'
+import { availabilityStore, closureFor, isSlotBlocked, saveBookingRequest } from '../utils/operationsStore.js'
 import { useLocalStore } from '../utils/localStore.js'
 import { notify } from '../utils/notificationStore.js'
 
@@ -455,6 +455,8 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   const [styleRefImage, setStyleRefImage] = useState('')
   const [styleRefNotes, setStyleRefNotes] = useState('')
   const [styleRefError, setStyleRefError] = useState('')
+  // Any service: instructions the assigned attendant/groomer reads in their Appointments tab
+  const [specialRequests, setSpecialRequests] = useState('')
   const [showBookingConfirmed, setShowBookingConfirmed] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(10)
 
@@ -667,6 +669,9 @@ Date Signed: _______________________
       } catch (err) {
         setWaiverSubmitError(err?.message || 'Your booking was saved, but the waiver upload failed — you can sign it manually at check-in instead.')
       }
+    }
+    if (specialRequests.trim()) {
+      saveBookingRequest({ bookingId, petName: selectedPet.name, date: dateKey, text: specialRequests })
     }
     notify({
       audience: 'frontdesk',
@@ -1511,6 +1516,20 @@ Date Signed: _______________________
               ))}
             </div>
           )}
+
+          {/* Special requests (any service) */}
+          <div className="booking-card">
+            <div className="booking-card__title"><MessageSquareText size={20} /> Special Requests (Optional)</div>
+            <p className="style-ref-hint">Anything our team should know? Your assigned {config.type === 'grooming' ? 'groomer' : 'pet attendant'} will read this before your appointment.</p>
+            <textarea
+              className="style-ref-notes"
+              style={{ marginTop: 0 }}
+              maxLength={800}
+              placeholder="e.g. Only use the treats I packed, she's scared of loud dryers, please send a photo after lunch"
+              value={specialRequests}
+              onChange={(e) => setSpecialRequests(e.target.value)}
+            />
+          </div>
 
           {/* Style reference (grooming only) */}
           {config.type === 'grooming' && (

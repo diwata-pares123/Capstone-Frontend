@@ -2,7 +2,9 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
 import { PetIcon, PetProfilesNavIcon, getPetColor, getPetTypeStyle, getPetAge, formatPetWeight } from '../utils/petIcons.jsx'
-import { QrCode, CalendarClock, Package, SprayCan, ListChecks } from 'lucide-react'
+import { QrCode, CalendarClock, Package, SprayCan, ListChecks, Camera, ClipboardList } from 'lucide-react'
+import AppointmentsView from './AppointmentsView.jsx'
+import LiveUpdatesView from './LiveUpdatesView.jsx'
 import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
@@ -19,7 +21,10 @@ import GroomerInventoryView from './GroomerInventoryView.jsx'
 import { getGroomerSupplies, subscribeToGrooming } from '../utils/groomingStore.js'
 import { getLatestWeight } from '../utils/petCareStore.js'
 import { staffAudience } from '../utils/notificationStore.js'
-import { bookings, tasks as initialTasks, attendantTasks } from '../data/dashboardData.js'
+import { isoDay } from '../utils/localStore.js'
+import { useStaffDemoBookings, demoStaffName } from '../hooks/useStaffBookings.js'
+import { useLiveUpdateReminders } from '../hooks/useLiveUpdateReminders.js'
+import { bookings } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
@@ -27,8 +32,6 @@ import { scanKennel, logActivity } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { listBookings } from '../services/bookingService.js'
 import { listAllPets, lookupQrCode } from '../services/qrTrackingService.js'
-import { listCareTasks, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
-import { occursOn, taskFromApi, completionsToMap, careDoneEntry, toISO } from '../utils/facilityCareStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 // Real booking/manage/list returns the backend's lowercase service_type
@@ -49,6 +52,21 @@ const formatApptTime = (time) => {
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12
   return `${h12}:${match[2]} ${period}`
 }
+
+const mapStaffBooking = (b) => ({
+  id: b.booking_id,
+  petId: b.pet_id,
+  date: b.booking_date,
+  time: formatApptTime(b.appointment_time),
+  service: SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
+  type: SERVICE_TYPE_KEY[b.service_type] || b.service_type,
+  pet: b.pet_name,
+  customer: b.owner_name || 'Customer',
+  // Not yet confirmed by Front Desk → 'Pending' (filtered out of staff lists)
+  status: b.status === 'cancelled'
+    ? 'Cancelled'
+    : SERVICE_REQUEST_STATUS_LABEL[b.service_request_status] || (b.status === 'confirmed' ? 'Upcoming' : 'Pending'),
+})
 
 /* ─── Pet Hotel reference info (for Pet Attendant's booking details) ─── */
 const HOTEL_INCLUSIONS = [
@@ -130,6 +148,8 @@ const TAB_ICONS = {
   Inventory: <Package size={20} strokeWidth={2} />,
   'Facility Care': <SprayCan size={20} strokeWidth={2} />,
   'SOP Checklist': <ListChecks size={20} strokeWidth={2} />,
+  Appointments: <ClipboardList size={20} strokeWidth={2} />,
+  'Live Updates': <Camera size={20} strokeWidth={2} />,
   Records: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -1005,10 +1025,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
 
   const [activeTab, setActiveTab]     = useState('Dashboard')
   const [scanMode, setScanMode]       = useState('pet') // 'pet', 'product', or 'kennel'
-  const [taskList, setTaskList]       = useState(isGroomer ? initialTasks : attendantTasks)
-  const [apiCareTasks, setApiCareTasks] = useState(null)
   const [apiPetProfiles, setApiPetProfiles] = useState(null)
-  const [apiCareDone, setApiCareDone]   = useState({})
   const [scannedPet, setScannedPet]   = useState(null)   // pet data after successful scan
   const [scanError, setScanError]     = useState('')      // failure message for the result panel
   const [successMessage, setSuccessMessage] = useState('') // success message for non-pet scans (product/kennel)
@@ -1022,6 +1039,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
   const [detailsBooking, setDetailsBooking] = useState(null)
   const [apiInventory, setApiInventory] = useState(null)
   const [apiMyBookings, setApiMyBookings] = useState(null)
+  const [apiMyAllBookings, setApiMyAllBookings] = useState(null)
   const [suppliesPage, setSuppliesPage] = useState(1)
 
   // Real booking/manage/list, now open to role 3 — for Attendant/Groomer it
@@ -1034,32 +1052,18 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
     listBookings({ token, date: todayISO, page_size: 100 })
       .then((res) => {
         if (cancelled) return
-        if (res?.success && Array.isArray(res.bookings)) {
-          setApiMyBookings(res.bookings.map((b) => ({
-            id: b.booking_id,
-            petId: b.pet_id,
-            date: b.booking_date,
-            time: formatApptTime(b.appointment_time),
-            service: SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
-            type: SERVICE_TYPE_KEY[b.service_type] || b.service_type,
-            pet: b.pet_name,
-            customer: b.owner_name || 'Customer',
-            status: SERVICE_REQUEST_STATUS_LABEL[b.service_request_status] || (b.status === 'cancelled' ? 'Cancelled' : 'Upcoming'),
-          })))
-        }
+        if (res?.success && Array.isArray(res.bookings)) setApiMyBookings(res.bookings.map(mapStaffBooking))
+      })
+      .catch(() => {})
+    // Every date (same server-side scoping) for the Appointments / Live
+    // Updates tabs' "Previous days" view
+    listBookings({ token, page_size: 2000 })
+      .then((res) => {
+        if (cancelled) return
+        if (res?.success && Array.isArray(res.bookings)) setApiMyAllBookings(res.bookings.map(mapStaffBooking))
       })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [token])
-
-  // Real "My Tasks" — reuses Facility Care's task system (now also
-  // accepting feeding/potty_break/cctv_checkin, not just the original
-  // facility-maintenance 3 types), filtered to this role's own duties.
-  useEffect(() => {
-    if (!token) return
-    listCareTasks({ token })
-      .then((res) => { if (res?.success) setApiCareTasks(res.data.map(taskFromApi)) })
-      .catch(() => {})
   }, [token])
 
   // Real Pet Profiles — same staff-wide endpoint Manager's Pet Profiles tab
@@ -1098,14 +1102,6 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
           })))
         }
       })
-      .catch(() => {})
-  }, [token])
-
-  useEffect(() => {
-    if (!token) return
-    const todayISO = toISO(new Date())
-    listCareCompletions({ token, from: todayISO, to: todayISO })
-      .then((res) => { if (res?.success) setApiCareDone(completionsToMap(res.data)) })
       .catch(() => {})
   }, [token])
 
@@ -1166,12 +1162,24 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
     return h * 60 + Number.parseInt(m, 10)
   }
 
-  const myBookings = apiMyBookings
-    ? apiMyBookings.slice().sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
-    : bookings
-      .filter(b => b.staff === (isGroomer ? 'Anna' : 'Carlo'))
-      .slice()
-      .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
+  // Follows the Front Desk flow: staff only get bookings Front Desk has
+  // confirmed and assigned to them, and statuses move with Front Desk's
+  // check-in (In Progress) and check-out (Completed). Backend lists are
+  // already scoped to this staff member; Pending ones are dropped.
+  const staffDemoBookings = useStaffDemoBookings([userName, demoStaffName(isGroomer)])
+  const byTime = (a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time)
+  const todayISOStaff = isoDay(0)
+  const myBookings = (apiMyBookings
+    ? apiMyBookings.filter((b) => b.status !== 'Pending')
+    : staffDemoBookings.filter((b) => String(b.date).slice(0, 10) === todayISOStaff)
+  ).slice().sort(byTime)
+  // All dates, for the Appointments / Live Updates tabs (today is their default)
+  const myAllBookings = (apiMyAllBookings ? apiMyAllBookings.filter((b) => b.status !== 'Pending') : staffDemoBookings)
+    .slice()
+    .sort(byTime)
+  // Bell reminders to send a live photo/clip for every pet checked in now
+  const liveSessions = myAllBookings.filter((b) => ['In Progress', 'Checked In'].includes(b.status))
+  useLiveUpdateReminders({ liveSessions, audience: staffAudience(role, isGroomer) })
   const inProgress = myBookings.filter(b => b.status === 'In Progress').length
   const pending    = myBookings.filter(b => b.status === 'Upcoming').length
   const completed  = myBookings.filter(b => b.status === 'Completed' || b.status === 'Checked Out').length
@@ -1407,48 +1415,15 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
     }
   }
 
-  const myAssignee = isGroomer ? 'Pet Groomer' : 'Pet Attendant'
-  const todayISO = toISO(new Date())
-  const myTasksToday = apiCareTasks
-    ? apiCareTasks
-        .filter((t) => (t.assignee === myAssignee || t.assignee === 'All Staff') && occursOn(t, new Date()))
-        .map((t) => ({ id: t.id, label: t.title, completed: Boolean(careDoneEntry(apiCareDone, t.id, todayISO)) }))
-    : taskList
-
-  const refetchCareDone = () => {
-    if (!token) return
-    listCareCompletions({ token, from: todayISO, to: todayISO })
-      .then((res) => { if (res?.success) setApiCareDone(completionsToMap(res.data)) })
-      .catch(() => {})
-  }
-
-  const toggleTask = (id) => {
-    if (apiCareTasks) {
-      if (!token) return
-      const task = myTasksToday.find((t) => t.id === id)
-      if (!task) return
-      const next = !task.completed
-      // Optimistic flip, reconciled with the real resolved value (actor
-      // name, etc.) once the refetch below lands — same pattern used for
-      // Facility Care everywhere else, regardless of success or failure.
-      setApiCareDone((prev) => ({ ...prev, [`${id}@${todayISO}`]: next ? { by: userName, at: new Date().toISOString() } : null }))
-      setCareCompletion({ token, task_id: id, date: todayISO, done: next })
-        .then(refetchCareDone)
-        .catch(refetchCareDone)
-      return
-    }
-    setTaskList(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t))
-  }
-
   // Inventory: Pet Attendant sees Pawtel/Pawtect supplies and guest items;
   // Pet Groomer sees their own not-for-sale grooming supplies.
   // Grouped by use: the day's pets first, then supplies and upkeep, then records
   const TAB_SECTIONS = {
-    Dashboard: 'Daily', Schedule: 'Daily', Scanner: 'Daily', 'Pet Profiles': 'Daily', 'SOP Checklist': 'Daily',
+    Dashboard: 'Daily', Schedule: 'Daily', Appointments: 'Daily', 'Live Updates': 'Daily', Scanner: 'Daily', 'Pet Profiles': 'Daily', 'SOP Checklist': 'Daily',
     Inventory: 'Supplies & Facility', 'Facility Care': 'Supplies & Facility',
     Records: 'Records', Settings: 'Records',
   }
-  const tabs = ['Dashboard', 'Schedule', 'Scanner', 'Pet Profiles', 'SOP Checklist', 'Inventory', 'Facility Care', 'Records', 'Settings']
+  const tabs = ['Dashboard', 'Schedule', 'Appointments', 'Live Updates', 'Scanner', 'Pet Profiles', 'SOP Checklist', 'Inventory', 'Facility Care', 'Records', 'Settings']
 
   // Groomer booking details: the pet's profile (for conditions) and any
   // other grooming appointments for the same pet.
@@ -1550,12 +1525,11 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
         .ga-booking-modal-inclusions { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .75rem; }
         .ga-booking-modal-inclusions li { font-size: .8rem; color: var(--text); padding-left: 1.2rem; position: relative; }
         .ga-booking-modal-inclusions li::before { content: '✔'; position: absolute; left: 0; color: #2e7d32; font-weight: 700; font-size: .75rem; }
-        .grommer-task { display: flex; align-items: center; gap: .75rem; padding: .75rem; border-bottom: 1px solid var(--border); }
-        .grommer-task:last-child { border-bottom: none; }
-        .grommer-task input { width: 18px; height: 18px; accent-color: var(--teal); cursor: pointer; }
-        .grommer-task label { font-size: .9rem; color: var(--text); cursor: pointer; transition: color .2s ease; }
-        .grommer-task.completed input { accent-color: #0f5e4d; }
-        .grommer-task.completed label { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: #0f5e4d; color: #0f5e4d; font-weight: 600; }
+        .ga-live-task { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; border-bottom: 1px solid var(--border); }
+        .ga-live-task:last-child { border-bottom: none; }
+        .ga-live-task__pet { display: block; font-size: .9rem; color: var(--text); font-weight: 700; }
+        .ga-live-task__meta { display: block; margin-top: .15rem; font-size: .76rem; color: var(--text-muted); }
+        .ga-live-task__button { flex-shrink: 0; border: 0; border-radius: 999px; background: #e8f3f3; color: var(--teal); padding: .45rem .75rem; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; }
         .ga-inventory-list { display: flex; flex-direction: column; }
         .ga-inventory-item { display: flex; align-items: center; gap: .85rem; padding: .65rem .25rem; border-bottom: 1px solid var(--border); }
         .ga-inventory-item:last-child { border-bottom: none; }
@@ -1973,19 +1947,20 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
           </DashboardCard>
 
           <div className="grommer-grid" style={{ marginTop: '1.5rem' }}>
-            <DashboardCard title="My Tasks" className="dashboard-card--fixed-list">
-              {myTasksToday.length === 0 && <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1rem' }}>No tasks for today.</p>}
-              {myTasksToday.map((task) => (
-                <div key={task.id} className={`grommer-task ${task.completed ? 'completed' : ''}`}>
-                  <input
-                    id={`task-${task.id}`}
-                    type="checkbox"
-                    checked={task.completed}
-                    onChange={() => toggleTask(task.id)}
-                  />
-                  <label htmlFor={`task-${task.id}`}>{task.label}</label>
-                </div>
-              ))}
+            <DashboardCard title="Live Update Tasks" className="dashboard-card--fixed-list">
+              {liveSessions.length === 0
+                ? <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1rem' }}>No pets are checked in right now.</p>
+                : liveSessions.map((booking) => (
+                  <div key={booking.id} className="ga-live-task">
+                    <div>
+                      <span className="ga-live-task__pet">{booking.pet}</span>
+                      <span className="ga-live-task__meta">{booking.service} · {booking.customer}</span>
+                    </div>
+                    <button type="button" className="ga-live-task__button" onClick={() => setActiveTab('Live Updates')}>
+                      Open
+                    </button>
+                  </div>
+                ))}
             </DashboardCard>
 
             <DashboardCard title={isGroomer ? 'Grooming Supplies' : 'Pet Care Supplies'} className="dashboard-card--fixed-list">
@@ -2287,6 +2262,20 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* ── Appointments Tab: read-only details & client requests, one at a time ── */}
+      {activeTab === 'Appointments' && (
+        <div className="ga-section">
+          <AppointmentsView appointments={myAllBookings} isGroomer={isGroomer} findPet={findPetForBooking} />
+        </div>
+      )}
+
+      {/* ── Live Updates Tab: photos/videos of currently checked-in pets ── */}
+      {activeTab === 'Live Updates' && (
+        <div className="ga-section">
+          <LiveUpdatesView appointments={myAllBookings} isGroomer={isGroomer} userName={userName} role={role} />
         </div>
       )}
 

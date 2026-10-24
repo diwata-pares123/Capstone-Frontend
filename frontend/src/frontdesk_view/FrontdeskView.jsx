@@ -20,7 +20,7 @@ import FrontdeskFeedbackPage from './FrontdeskFeedbackPage.jsx'
 import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
 import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock } from 'lucide-react'
 import { useLocalStore } from '../utils/localStore.js'
-import { staffAssignmentStore } from '../utils/operationsStore.js'
+import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } from '../utils/operationsStore.js'
 import { listWaivers } from '../services/bookingService.js'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { notify, userAudience, audienceForService } from '../utils/notificationStore.js'
@@ -170,15 +170,21 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   // the modal both have real data without a separate request per interaction.
   const [belongingsMap, setBelongingsMap] = useState({})
   const [selectedStaff, setSelectedStaff] = useState(null)
+  // Demo schedule picks up any confirm/check-in/check-out already recorded
+  // (Dashboard uses 'Upcoming' + confirmed flag and 'Checked Out' wording)
   const [schedule, setSchedule] = useState(() =>
-    bookings.map((booking) => (
-      booking.status === 'Checked In' ? { ...booking, status: 'In Progress' } : booking
-    ))
+    bookings.map((booking) => {
+      const base = booking.status === 'Checked In' ? { ...booking, status: 'In Progress' } : booking
+      const progressed = applyBookingProgress(base)
+      if (progressed.status === 'Completed') return { ...progressed, status: 'Checked Out' }
+      if (progressed.status === 'Confirmed') return { ...progressed, status: 'Upcoming', confirmed: true }
+      return progressed
+    })
   )
   const [apiInventory, setApiInventory] = useState(null)
   // Every booking (past + upcoming) for Client Bookings and Staff
   // Assignments. Front Desk confirms Pending ones first, then assigns staff.
-  const [clientBookings, setClientBookings] = useState(demoClientBookings)
+  const [clientBookings, setClientBookings] = useState(() => demoClientBookings.map((b) => applyBookingProgress(b)))
   // No staff-assignment endpoint exists yet, so assignments made here are
   // kept in localStorage on top of the real assigned_staff_name (shared with
   // the Manager / Business Owner views). Keyed by booking id.
@@ -261,7 +267,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     listBookings({ token, page_size: 5000 })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
-          setClientBookings(res.bookings.map(toClientBooking))
+          setClientBookings(res.bookings.map(toClientBooking).map((b) => applyBookingProgress(b)))
           const todayISO = new Date().toISOString().slice(0, 10)
           const mapped = res.bookings
             .map((b) => ({
@@ -381,6 +387,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         setSchedule((prev) =>
           prev.map((b) => (b.id === id ? { ...b, status: 'In Progress', serviceRequestStatus: 'checked_in' } : b))
         )
+        markProgress(id, 'In Progress')
         logAuditEvent({
           role: 'frontdesk',
           actor: userName,
@@ -398,6 +405,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'In Progress' } : b))
     )
+    markProgress(id, 'In Progress')
     logAuditEvent({
       role: 'frontdesk',
       actor: userName,
@@ -405,6 +413,27 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       action: 'Checked in booking',
       details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
     })
+  }
+
+  // Every Front Desk step (confirm → check in → check out) is recorded so the
+  // Attendant/Groomer and Manager views follow the same booking flow
+  const markProgress = (id, status) => {
+    recordBookingProgress(id, status)
+    setClientBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)))
+    // Check-in starts the live session: prompt the assigned staff to send
+    // the owner a live photo/clip right away
+    if (status === 'In Progress') {
+      const booking = clientBookings.find((b) => b.id === id) || schedule.find((b) => b.id === id)
+      if (booking) {
+        const staff = staffAssignments[id] || booking.staff
+        notify({
+          audience: audienceForService(booking.type || booking.service),
+          title: `${booking.pet} is checked in`,
+          body: `${staff ? `${staff}, ` : ''}${booking.pet} (${booking.service}) just arrived. Send ${booking.customer} a live photo or clip from Live Updates.`,
+          link: 'Live Updates',
+        })
+      }
+    }
   }
 
   // No data needs to be persisted from check-in for this step: look up the
@@ -431,6 +460,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         setSchedule((prev) =>
           prev.map((b) => (b.id === id ? { ...b, status: 'Checked Out', serviceRequestStatus: 'checked_out' } : b))
         )
+        markProgress(id, 'Completed')
         logAuditEvent({
           role: 'frontdesk',
           actor: userName,
@@ -448,6 +478,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'Checked Out' } : b))
     )
+    markProgress(id, 'Completed')
     logAuditEvent({
       role: 'frontdesk',
       actor: userName,
@@ -465,9 +496,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     setSchedule((prev) =>
       prev.map((b) => (b.id === id ? { ...b, confirmed: true } : b))
     )
-    setClientBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, status: 'Confirmed' } : b))
-    )
+    markProgress(id, 'Confirmed')
     if (booking) {
       logAuditEvent({
         role: 'frontdesk',
