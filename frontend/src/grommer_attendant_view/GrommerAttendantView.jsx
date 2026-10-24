@@ -1957,7 +1957,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
                       <span className="ga-live-task__meta">{booking.service} · {booking.customer}</span>
                     </div>
                     <button type="button" className="ga-live-task__button" onClick={() => setActiveTab('Live Updates')}>
-                      Send Update
+                      Open
                     </button>
                   </div>
                 ))}
