@@ -1,60 +1,126 @@
-import { useState } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import DashboardTable from './DashboardTable.jsx'
 import StatusBadge from './StatusBadge.jsx'
-import { useLocalStore } from '../utils/localStore.js'
-import { waiverStore } from '../utils/operationsStore.js'
+import { listWaivers, reviewWaiver, listBookings } from '../services/bookingService.js'
 import { notify, userAudience } from '../utils/notificationStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
+// GAP FIX: this used to read/write a local-only waiverStore. The backend
+// now has the real review workflow (GET /booking/waivers, PATCH
+// /booking/waiver/:id/review) -- switched over to that. Rejecting no longer
+// means "please re-upload": confirmed live, a rejected waiver falls back to
+// manual signing at check-in automatically and never blocks it, so the
+// wording throughout is "proceeding manually" rather than re-upload.
 const STATUS = {
-  pending: { label: 'Pending Review', style: { bg: 'rgba(230, 168, 23, 0.15)', color: '#b8860b' } },
+  pending_review: { label: 'Pending Review', style: { bg: 'rgba(230, 168, 23, 0.15)', color: '#b8860b' } },
   verified: { label: 'Verified', style: { bg: '#e6f6e8', color: '#2e7d32' } },
-  rejected: { label: 'Re-upload Needed', style: { bg: '#ffebee', color: '#c62828' } },
+  rejected: { label: 'Proceeding Manually', style: { bg: '#ffebee', color: '#c62828' } },
 }
 const FILTERS = [
-  { key: 'pending', label: 'Pending' },
+  { key: 'pending_review', label: 'Pending' },
   { key: 'verified', label: 'Verified' },
-  { key: 'rejected', label: 'Re-upload Needed' },
+  { key: 'rejected', label: 'Proceeding Manually' },
   { key: 'all', label: 'All' },
 ]
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—')
 const formatDate = (d) => (d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
 
-// Signed waivers clients upload when booking. Front Desk / Manager open the
-// file, then verify it or ask the client to re-upload (the client is notified).
-const WaiversPage = ({ userName, role }) => {
-  const waivers = useLocalStore(waiverStore)
-  const [filter, setFilter] = useState('pending')
+// Real waivers (GET /booking/waivers) carry booking_id/pet_id/owner_id but
+// not the human-readable pet/owner/service/date -- same join pattern
+// already used elsewhere in this app (e.g. ManagerStaffPage) rather than
+// inventing display data.
+const toRow = (w, bookingsById) => {
+  const booking = bookingsById.get(w.booking_id)
+  return {
+    id: w.waiver_id,
+    bookingId: w.booking_id,
+    reference: `BK-${String(w.booking_id || '').slice(0, 8).toUpperCase()}`,
+    customer: booking?.owner_name || '—',
+    pet: booking?.pet_name || '—',
+    service: booking?.service_type || '—',
+    date: booking?.booking_date || null,
+    fileUrl: w.scan_url || '',
+    uploadedAt: w.signed_at,
+    status: w.status,
+    note: w.reject_reason,
+    reviewedBy: w.reviewed_by,
+    reviewedAt: w.reviewed_at,
+  }
+}
+
+const WaiversPage = ({ userName, role, token }) => {
+  const [rows, setRows] = useState([])
+  const [loadError, setLoadError] = useState('')
+  const [filter, setFilter] = useState('pending_review')
   const [rejecting, setRejecting] = useState(null)
   const [note, setNote] = useState('')
   const [preview, setPreview] = useState(null)
+  const [decidingId, setDecidingId] = useState(null)
 
-  const counts = waivers.reduce((acc, w) => ({ ...acc, [w.status]: (acc[w.status] || 0) + 1 }), {})
-  const visible = (filter === 'all' ? waivers : waivers.filter((w) => w.status === filter))
+  const refetch = useCallback(() => {
+    if (!token) return
+    setLoadError('')
+    Promise.all([
+      listWaivers({ token, pageSize: 200 }),
+      listBookings({ token, page_size: 5000 }),
+    ])
+      .then(([waiversRes, bookingsRes]) => {
+        if (!waiversRes?.success) {
+          setLoadError(waiversRes?.message || 'Could not load waivers.')
+          return
+        }
+        const bookingsById = new Map((bookingsRes?.bookings || []).map((b) => [b.booking_id, b]))
+        setRows((waiversRes.data || []).map((w) => toRow(w, bookingsById)))
+      })
+      .catch((err) => setLoadError(err?.message || 'Could not load waivers.'))
+  }, [token])
+
+  useEffect(() => { refetch() }, [refetch])
+
+  const counts = rows.reduce((acc, w) => ({ ...acc, [w.status]: (acc[w.status] || 0) + 1 }), {})
+  const visible = (filter === 'all' ? rows : rows.filter((w) => w.status === filter))
     .slice()
     .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)))
 
-  const decide = (waiver, status, reason = '') => {
-    waiverStore.update((all) => all.map((w) => (w.id === waiver.id ? {
-      ...w, status, note: reason, reviewedBy: userName || 'Front Desk', reviewedAt: new Date().toISOString(),
-    } : w)))
-    notify({
-      audience: userAudience(waiver.customer),
-      title: status === 'verified' ? 'Waiver verified' : 'Please re-upload your waiver',
-      body: status === 'verified'
-        ? `Your signed waiver for ${waiver.pet}'s ${waiver.service} is verified. See you soon!`
-        : `Your waiver for ${waiver.pet}'s ${waiver.service} needs to be re-uploaded: ${reason}`,
-      link: 'bookings',
-    })
-    logAuditEvent({
-      role,
-      actor: userName,
-      module: 'Waivers',
-      action: status === 'verified' ? 'Verified waiver' : 'Requested waiver re-upload',
-      details: `${waiver.pet} (${waiver.customer}) — ${waiver.reference}`,
-    })
+  const decide = async (waiver, decision, reason = '') => {
+    setDecidingId(waiver.id)
+    try {
+      const res = await reviewWaiver({ token, waiver_id: waiver.id, decision, reject_reason: reason || undefined })
+      if (!res?.success) {
+        alert(res?.message || 'Could not record this decision. Please try again.')
+        return
+      }
+      notify({
+        audience: userAudience(waiver.customer),
+        title: decision === 'verified' ? 'Waiver verified' : 'Waiver will be handled at check-in',
+        body: decision === 'verified'
+          ? `Your signed waiver for ${waiver.pet}'s ${waiver.service} is verified. See you soon!`
+          : `We couldn't verify your uploaded waiver for ${waiver.pet}'s ${waiver.service} (${reason}) — no action needed, you'll sign it in person at check-in instead.`,
+        link: 'bookings',
+      })
+      if (decision === 'rejected') {
+        notify({
+          audience: 'frontdesk',
+          title: 'Reminder',
+          body: `Remember to let ${waiver.customer} know ${waiver.pet}'s waiver will be handled in person at check-in.`,
+          link: 'Waivers',
+        })
+      }
+      logAuditEvent({
+        role,
+        actor: userName,
+        module: 'Waivers',
+        action: decision === 'verified' ? 'Verified waiver' : 'Rejected waiver (proceeds manually)',
+        details: `${waiver.pet} (${waiver.customer}) — ${waiver.reference}`,
+      })
+      refetch()
+    } catch (err) {
+      alert(err?.message || 'Could not record this decision. Please try again.')
+    } finally {
+      setDecidingId(null)
+    }
   }
 
   return (
@@ -72,6 +138,7 @@ const WaiversPage = ({ userName, role }) => {
         .waivers__sub { display: block; font-size: .75rem; color: var(--text-muted); }
         .waivers__actions { display: flex; gap: .35rem; flex-wrap: wrap; }
         .waivers__btn { border: 0; border-radius: 999px; padding: .35rem .8rem; font: inherit; font-size: .75rem; font-weight: 700; cursor: pointer; }
+        .waivers__btn:disabled { opacity: .55; cursor: not-allowed; }
         .waivers__btn--ok { background: #2e7d32; color: #fff; }
         .waivers__btn--no { background: #ffebee; color: #c62828; }
         .waivers__modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 1rem; }
@@ -82,16 +149,18 @@ const WaiversPage = ({ userName, role }) => {
         .waivers__preview { max-width: min(900px, 100%); max-height: 88vh; background: #fff; border-radius: 12px; overflow: hidden; }
         .waivers__preview img, .waivers__preview iframe { display: block; max-width: 100%; max-height: 88vh; width: 100%; border: 0; }
         .waivers__preview iframe { height: 80vh; width: min(900px, 90vw); }
+        .waivers__error { color: #c62828; font-size: .85rem; margin: 0 0 1rem; }
         @media (max-width: 640px) { .waivers__stats { grid-template-columns: 1fr; } }
       `}</style>
 
       <div className="waivers__stats">
-        <div className="waivers__stat"><div className="waivers__stat-value">{counts.pending || 0}</div><div className="waivers__stat-label">Pending Review</div></div>
+        <div className="waivers__stat"><div className="waivers__stat-value">{counts.pending_review || 0}</div><div className="waivers__stat-label">Pending Review</div></div>
         <div className="waivers__stat"><div className="waivers__stat-value">{counts.verified || 0}</div><div className="waivers__stat-label">Verified</div></div>
-        <div className="waivers__stat"><div className="waivers__stat-value">{counts.rejected || 0}</div><div className="waivers__stat-label">Waiting for Re-upload</div></div>
+        <div className="waivers__stat"><div className="waivers__stat-value">{counts.rejected || 0}</div><div className="waivers__stat-label">Proceeding Manually</div></div>
       </div>
 
       <DashboardCard title="Signed Waivers">
+        {loadError && <p className="waivers__error">{loadError}</p>}
         <div className="waivers__filters">
           {FILTERS.map((f) => (
             <button key={f.key} type="button" className={`waivers__filter ${filter === f.key ? 'waivers__filter--active' : ''}`} onClick={() => setFilter(f.key)}>
@@ -107,21 +176,21 @@ const WaiversPage = ({ userName, role }) => {
               <td>{w.reference}<span className="waivers__sub">{w.service} · {formatDate(w.date)}</span></td>
               <td>{w.customer}<span className="waivers__sub">{w.pet}</span></td>
               <td>
-                <button type="button" className="waivers__file" disabled={!w.fileUrl} onClick={() => setPreview(w)} title={w.fileUrl ? 'Open file' : 'Demo record — no file attached'}>
-                  {w.fileName}
+                <button type="button" className="waivers__file" disabled={!w.fileUrl} onClick={() => setPreview(w)} title={w.fileUrl ? 'Open file' : 'No scan attached'}>
+                  Signed Waiver
                 </button>
-                <span className="waivers__sub">Uploaded {formatWhen(w.uploadedAt)}</span>
+                <span className="waivers__sub">Signed {formatWhen(w.uploadedAt)}</span>
               </td>
               <td>
-                <StatusBadge status={STATUS[w.status].label} colorOverride={STATUS[w.status].style} />
+                <StatusBadge status={STATUS[w.status]?.label || w.status} colorOverride={STATUS[w.status]?.style} />
                 {w.reviewedBy && <span className="waivers__sub">by {w.reviewedBy} · {formatWhen(w.reviewedAt)}</span>}
                 {w.note && <span className="waivers__sub">"{w.note}"</span>}
               </td>
               <td>
-                {w.status === 'pending' ? (
+                {w.status === 'pending_review' ? (
                   <div className="waivers__actions">
-                    <button type="button" className="waivers__btn waivers__btn--ok" onClick={() => decide(w, 'verified')}>Verify</button>
-                    <button type="button" className="waivers__btn waivers__btn--no" onClick={() => { setRejecting(w); setNote('') }}>Request Re-upload</button>
+                    <button type="button" className="waivers__btn waivers__btn--ok" disabled={decidingId === w.id} onClick={() => decide(w, 'verified')}>Verify</button>
+                    <button type="button" className="waivers__btn waivers__btn--no" disabled={decidingId === w.id} onClick={() => { setRejecting(w); setNote('') }}>Reject</button>
                   </div>
                 ) : <span className="waivers__sub">—</span>}
               </td>
@@ -133,12 +202,14 @@ const WaiversPage = ({ userName, role }) => {
       {rejecting && (
         <div className="waivers__modal" onClick={() => setRejecting(null)}>
           <div className="waivers__modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3>Request Re-upload</h3>
-            <p style={{ margin: 0, color: 'var(--text-light)', fontSize: '.88rem' }}>{rejecting.customer} will be notified with your reason.</p>
-            <textarea placeholder="e.g. Signature missing on page 2" value={note} onChange={(e) => setNote(e.target.value)} />
+            <h3>Reject Waiver</h3>
+            <p style={{ margin: 0, color: 'var(--text-light)', fontSize: '.88rem' }}>
+              This booking will proceed with manual signing at check-in instead — {rejecting.customer} will be notified with your reason.
+            </p>
+            <textarea placeholder="e.g. Signature illegible" value={note} onChange={(e) => setNote(e.target.value)} />
             <div className="waivers__modal-actions">
               <button type="button" className="waivers__btn" style={{ background: 'var(--cream)' }} onClick={() => setRejecting(null)}>Cancel</button>
-              <button type="button" className="waivers__btn waivers__btn--no" disabled={!note.trim()} onClick={() => { decide(rejecting, 'rejected', note.trim()); setRejecting(null) }}>Send Request</button>
+              <button type="button" className="waivers__btn waivers__btn--no" disabled={!note.trim()} onClick={() => { decide(rejecting, 'rejected', note.trim()); setRejecting(null) }}>Send</button>
             </div>
           </div>
         </div>
@@ -147,9 +218,14 @@ const WaiversPage = ({ userName, role }) => {
       {preview && (
         <div className="waivers__modal" onClick={() => setPreview(null)}>
           <div className="waivers__preview" onClick={(e) => e.stopPropagation()}>
-            {String(preview.fileUrl).startsWith('data:application/pdf')
-              ? <iframe src={preview.fileUrl} title={preview.fileName} />
-              : <img src={preview.fileUrl} alt={preview.fileName} />}
+            {/* scan_url's real file type isn't returned by the backend --
+                try rendering as an image (the common case for a phone photo
+                of a signed waiver); a PDF scan still opens fine via the
+                link below even if the inline preview fails. */}
+            <img src={preview.fileUrl} alt="Signed waiver" onError={(e) => { e.target.style.display = 'none' }} />
+            <p style={{ margin: '0.75rem', fontSize: '.85rem' }}>
+              <a href={preview.fileUrl} target="_blank" rel="noreferrer">Open file in a new tab</a>
+            </p>
           </div>
         </div>
       )}

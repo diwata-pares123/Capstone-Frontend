@@ -4,11 +4,40 @@ import { apiClient } from './apiClient';
  * Booking service
  */
 
-export async function submitWaiver({ token, booking_id, pet_id, waiver_content, signature_data }) {
+// GAP FIX: the backend redesigned this -- a waiver is now a real scanned/
+// photographed signed document (scan_base64 + mime_type), not a text
+// signature_data blob. Uploading one is the Pet Owner's "sign now" choice;
+// skipping it entirely means "I'll sign manually at check-in" -- both are
+// valid, this call is only made for the former.
+export async function submitWaiver({ token, booking_id, pet_id, waiver_content, scan_base64, mime_type }) {
   return apiClient('booking/waiver', {
     method: 'POST',
     token,
-    body: { booking_id, pet_id, waiver_content, signature_data },
+    body: { booking_id, pet_id, waiver_content, scan_base64, mime_type },
+  });
+}
+
+// Staff-only (Front Desk/Manager/Business Owner) review queue. scan_url on
+// each record is a signed URL, valid 10 minutes.
+export async function listWaivers({ token, status, page, pageSize }) {
+  const query = {};
+  if (status) query.status = status;
+  if (page) query.page = page;
+  if (pageSize) query.pageSize = pageSize;
+  return apiClient('booking/waivers', {
+    method: 'GET',
+    token,
+    query: Object.keys(query).length ? query : undefined,
+  });
+}
+
+// decision: 'verified' | 'rejected'. reject_reason required when rejecting.
+// Rejecting does NOT block check-in -- it falls back to manual signing.
+export async function reviewWaiver({ token, waiver_id, decision, reject_reason }) {
+  return apiClient(`booking/waiver/${waiver_id}/review`, {
+    method: 'PATCH',
+    token,
+    body: { decision, reject_reason, confirmed: true },
   });
 }
 

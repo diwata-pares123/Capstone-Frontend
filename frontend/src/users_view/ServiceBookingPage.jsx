@@ -1,9 +1,9 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
-import { submitBooking as submitBookingApi, getBookingAvailability } from '../services/bookingService.js'
+import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability } from '../services/bookingService.js'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
-import { waiverStore, availabilityStore, closureFor, isSlotBlocked } from '../utils/operationsStore.js'
+import { availabilityStore, closureFor, isSlotBlocked } from '../utils/operationsStore.js'
 import { useLocalStore } from '../utils/localStore.js'
 import { notify } from '../utils/notificationStore.js'
 
@@ -442,7 +442,14 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   const [selectedTrainingType, setSelectedTrainingType] = useState('')
   const [selectedAddOns, setSelectedAddOns] = useState([])
   const [waiverAccepted, setWaiverAccepted] = useState(false)
+  // GAP FIX: the backend now supports both paths for real -- upload a real
+  // scanned/photographed signed waiver now, or sign manually at check-in
+  // (no waiver row submitted at all; confirmed live, a rejected upload also
+  // falls back to this same manual path automatically, check-in is never
+  // blocked by it). Previously uploading was the only option offered.
+  const [waiverMode, setWaiverMode] = useState('upload')
   const [signedWaiverFile, setSignedWaiverFile] = useState(null)
+  const [waiverSubmitError, setWaiverSubmitError] = useState('')
   // Grooming only: optional photo of the style the owner wants copied,
   // shown to the groomer on this booking's details.
   const [styleRefImage, setStyleRefImage] = useState('')
@@ -629,31 +636,37 @@ Date Signed: _______________________
     saveGroomingReference({ bookingId, petName: selectedPet.name, date: dateKey, image: styleRefImage, notes: styleRefNotes })
   }
 
-  // The signed waiver isn't uploaded to the backend yet — keep it (small
-  // files as a data URL so staff can open it) for Front Desk to verify, and
-  // let Front Desk know a new booking is waiting for confirmation.
-  const recordBookingExtras = (bookingId) => {
-    const reference = bookingId ? `BK-${String(bookingId).slice(0, 8).toUpperCase()}` : `BK-${Date.now().toString().slice(-6)}`
-    const save = (fileUrl) => waiverStore.update((all) => [{
-      id: `wv-${Date.now()}`,
-      bookingId,
-      reference,
-      customer: customerName,
-      pet: selectedPet.name,
-      service: config.service,
-      date: dateKey,
-      fileName: signedWaiverFile?.name || 'signed-waiver',
-      fileUrl,
-      uploadedAt: new Date().toISOString(),
-      status: 'pending',
-    }, ...all])
-    if (signedWaiverFile && signedWaiverFile.size <= 1.5 * 1024 * 1024 && /^(image\/|application\/pdf)/.test(signedWaiverFile.type)) {
-      const reader = new FileReader()
-      reader.onload = () => save(reader.result)
-      reader.onerror = () => save('')
-      reader.readAsDataURL(signedWaiverFile)
-    } else {
-      save('')
+  // GAP FIX: the signed waiver is now really uploaded to the backend
+  // (POST /booking/waiver, scan_base64 + mime_type) when the owner chose
+  // "upload now" -- only reachable with a real session/booking, same as
+  // every other real call in this form. Choosing "sign manually at
+  // check-in" submits no waiver at all, which is exactly what manual means
+  // server-side. Either way the Front Desk "new booking" notice still fires.
+  const recordBookingExtras = async (bookingId) => {
+    if (token && waiverMode === 'upload' && signedWaiverFile) {
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result)
+          reader.onerror = () => reject(new Error('Could not read the waiver file.'))
+          reader.readAsDataURL(signedWaiverFile)
+        })
+        const [header, base64] = dataUrl.split(',')
+        const mime_type = header?.match(/data:(.*?);base64/)?.[1] || signedWaiverFile.type
+        const res = await submitWaiver({
+          token,
+          booking_id: bookingId,
+          pet_id: selectedPet.id,
+          waiver_content: generateWaiverText(),
+          scan_base64: base64,
+          mime_type,
+        })
+        if (!res?.success) {
+          setWaiverSubmitError(res?.message || 'Your booking was saved, but the waiver upload failed — you can sign it manually at check-in instead.')
+        }
+      } catch (err) {
+        setWaiverSubmitError(err?.message || 'Your booking was saved, but the waiver upload failed — you can sign it manually at check-in instead.')
+      }
     }
     notify({
       audience: 'frontdesk',
@@ -665,7 +678,9 @@ Date Signed: _______________________
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!selectedTime || !selectedPet || !waiverAccepted || !signedWaiverFile || !pricingComplete) return
+    setWaiverSubmitError('')
+    if (!selectedTime || !selectedPet || !waiverAccepted || !pricingComplete) return
+    if (waiverMode === 'upload' && !signedWaiverFile) return
 
     const isRealPetId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedPet.id)
     if (token && !isRealPetId) {
@@ -692,7 +707,7 @@ Date Signed: _______________________
         })
         if (response?.success && response.booking_id) {
           saveStyleReference(response.booking_id)
-          recordBookingExtras(response.booking_id)
+          await recordBookingExtras(response.booking_id)
           if (onBookingSubmitted) onBookingSubmitted()
         } else {
           if (/already booked/i.test(response?.message || '')) {
@@ -712,7 +727,7 @@ Date Signed: _______________________
       }
     } else {
       saveStyleReference(null)
-      recordBookingExtras(null)
+      await recordBookingExtras(null)
     }
 
     // GAP FIX: this used to also add a cart line (category: 'Service') and
@@ -1537,22 +1552,46 @@ Date Signed: _______________________
               </span>
             </label>
 
-            <button type="button" className="waiver-download-btn" onClick={handleDownloadWaiver}>
-              <Download size={18} /> Download Temporary Waiver
-            </button>
-
-            <label className="waiver-upload-label">
-              {signedWaiverFile ? <><FileText size={18} /> Replace Signed Waiver</> : <><Paperclip size={18} /> Upload Signed Waiver</>}
+            <label className="waiver-box">
               <input
-                type="file"
-                className="waiver-upload-input"
-                accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                onChange={handleFileChange}
+                type="radio"
+                name="waiverMode"
+                checked={waiverMode === 'upload'}
+                onChange={() => setWaiverMode('upload')}
               />
+              <span className="waiver-box__text">Upload my signed waiver now</span>
             </label>
-            {signedWaiverFile && (
-              <div className="waiver-file-name">Selected file: {signedWaiverFile.name}</div>
+            <label className="waiver-box">
+              <input
+                type="radio"
+                name="waiverMode"
+                checked={waiverMode === 'manual'}
+                onChange={() => setWaiverMode('manual')}
+              />
+              <span className="waiver-box__text">I'll sign it manually at check-in instead</span>
+            </label>
+
+            {waiverMode === 'upload' && (
+              <>
+                <button type="button" className="waiver-download-btn" onClick={handleDownloadWaiver}>
+                  <Download size={18} /> Download Temporary Waiver
+                </button>
+
+                <label className="waiver-upload-label">
+                  {signedWaiverFile ? <><FileText size={18} /> Replace Signed Waiver</> : <><Paperclip size={18} /> Upload Signed Waiver</>}
+                  <input
+                    type="file"
+                    className="waiver-upload-input"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    onChange={handleFileChange}
+                  />
+                </label>
+                {signedWaiverFile && (
+                  <div className="waiver-file-name">Selected file: {signedWaiverFile.name}</div>
+                )}
+              </>
             )}
+            {waiverSubmitError && <div className="style-ref-error">{waiverSubmitError}</div>}
           </div>
 
           {/* Summary & submit */}
@@ -1632,7 +1671,7 @@ Date Signed: _______________________
             <button
               type="submit"
               className="submit-btn"
-              disabled={!selectedTime || !selectedPet || !waiverAccepted || !signedWaiverFile || !pricingComplete}
+              disabled={!selectedTime || !selectedPet || !waiverAccepted || (waiverMode === 'upload' && !signedWaiverFile) || !pricingComplete}
             >
               Confirm Booking
             </button>

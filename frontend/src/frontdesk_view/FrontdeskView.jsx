@@ -20,7 +20,8 @@ import FrontdeskFeedbackPage from './FrontdeskFeedbackPage.jsx'
 import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
 import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock } from 'lucide-react'
 import { useLocalStore } from '../utils/localStore.js'
-import { staffAssignmentStore, waiverStore } from '../utils/operationsStore.js'
+import { staffAssignmentStore } from '../utils/operationsStore.js'
+import { listWaivers } from '../services/bookingService.js'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { notify, userAudience, audienceForService } from '../utils/notificationStore.js'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
@@ -188,7 +189,15 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const [foodAlerts, setFoodAlerts] = useState(getFoodAlerts)
   useEffect(() => subscribeToPetCare(() => setFoodAlerts(getFoodAlerts())), [])
   const openFoodAlerts = foodAlerts.filter((a) => !a.customerNotifiedAt)
-  const pendingWaivers = useLocalStore(waiverStore).filter((w) => w.status === 'pending').length
+  // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
+  // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
+  const [pendingWaivers, setPendingWaivers] = useState(0)
+  useEffect(() => {
+    if (!token) return
+    listWaivers({ token, status: 'pending_review', pageSize: 1 })
+      .then((res) => { if (res?.success) setPendingWaivers(res.pagination?.total ?? (res.data || []).length) })
+      .catch(() => {})
+  }, [token])
   // Sidebar badge for PawBot questions still waiting on a reply
   const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
   useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
@@ -1075,7 +1084,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'SOP Checklist' && <SopChecklistPage sopRole="frontdesk" userName={userName} role="frontdesk" />}
 
-      {activeTab === 'Waivers' && <WaiversPage userName={userName} role="frontdesk" />}
+      {activeTab === 'Waivers' && <WaiversPage userName={userName} role="frontdesk" token={token} />}
 
       {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role="frontdesk" />}
 

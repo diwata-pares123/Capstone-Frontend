@@ -285,6 +285,12 @@ function App() {
             serviceRequestId: b.service_request_id || null,
             totalPrice: b.total_price ?? null,
             amountDueNow: b.amount_due_now ?? null,
+            // GAP FIX: a rejected waiver no longer blocks check-in -- it
+            // falls back to manual signing automatically (confirmed live).
+            // Surfaced here so the owner knows that's what's happening,
+            // never framed as something they need to act on.
+            waiverStatus: b.waiver_status || null,
+            waiverRejectReason: b.waiver_reject_reason || null,
           })))
         }
       })

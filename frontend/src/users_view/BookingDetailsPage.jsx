@@ -396,6 +396,13 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
               </div>
             )}
 
+            {booking.waiverStatus === 'rejected' && (
+              <div className="booking-details__row">
+                <span className="booking-details__label">Waiver</span>
+                <span className="booking-details__value">Signing manually at check-in{booking.waiverRejectReason ? ` — ${booking.waiverRejectReason}` : ''}</span>
+              </div>
+            )}
+
             {booking.addOns && booking.addOns.length > 0 && (
               <div className="booking-details__row">
                 <span className="booking-details__label">Add-ons</span>

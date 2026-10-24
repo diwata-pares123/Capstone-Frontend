@@ -22,7 +22,7 @@ import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
-import { listBookings } from '../services/bookingService.js'
+import { listBookings, listWaivers } from '../services/bookingService.js'
 import { getExecutiveStats } from '../services/dashboardService.js'
 import { listAllPets } from '../services/qrTrackingService.js'
 import { listAccounts } from '../services/accountsService.js'
@@ -40,7 +40,7 @@ import MarketingCalendarPage from '../dashboard/MarketingCalendarPage.jsx'
 import OwnerApprovalsPage from '../bussowner_view/OwnerApprovalsPage.jsx'
 import { useClientBookings, newCustomersInMonth } from '../hooks/useClientBookings.js'
 import { useLocalStore } from '../utils/localStore.js'
-import { staffAssignmentStore, promoApprovalStore, discountRequestStore, cashTallyStore, waiverStore } from '../utils/operationsStore.js'
+import { staffAssignmentStore, promoApprovalStore, discountRequestStore, cashTallyStore } from '../utils/operationsStore.js'
 import { notify, audienceForService } from '../utils/notificationStore.js'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
 import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
@@ -167,7 +167,15 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const pendingPromos = Object.keys(promoApprovals).filter((k) => k.startsWith('h:') && promoApprovals[k].status === 'pending').length
   const pendingApprovals = discountRequests.filter((d) => d.status === 'pending').length + pendingPromos
   // Sidebar badges
-  const pendingWaivers = useLocalStore(waiverStore).filter((w) => w.status === 'pending').length
+  // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
+  // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
+  const [pendingWaivers, setPendingWaivers] = useState(0)
+  useEffect(() => {
+    if (!token) return
+    listWaivers({ token, status: 'pending_review', pageSize: 1 })
+      .then((res) => { if (res?.success) setPendingWaivers(res.pagination?.total ?? (res.data || []).length) })
+      .catch(() => {})
+  }, [token])
   const unassignedConfirmed = clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length
   const cashTallies = useLocalStore(cashTallyStore)
   const cashToReview = cashTallies.filter((t) => !t.reviewed && t.countedCash !== t.expectedCash).length
@@ -745,9 +753,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         />
       )}
 
-      {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={apiInventory || inventory} />}
+      {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={apiInventory || inventory} token={token} />}
 
-      {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} />}
+      {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} token={token} />}
 
       {activeTab === 'Booking Availability' && !isOwner && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role={role} />}
 

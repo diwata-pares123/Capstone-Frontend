@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import { useLocalStore, isoDay } from '../utils/localStore.js'
 import {
-  cashTransactionStore, cashTallyStore, discountRequestStore, sopCompletionStore, waiverStore, SOP_ITEMS, SOP_ROLES,
+  cashTransactionStore, cashTallyStore, discountRequestStore, sopCompletionStore, SOP_ITEMS, SOP_ROLES,
 } from '../utils/operationsStore.js'
+import { listWaivers } from '../services/bookingService.js'
 import { getLocalFeedbacks } from '../utils/feedbackStore.js'
 import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
 import { getInquiries } from '../utils/inquiryStore.js'
@@ -43,13 +44,21 @@ const inRange = (date, [from, to]) => {
 
 // One-page operations summary for Manager and Business Owner, built from
 // the data every role records. Exportable as CSV and printable.
-const SummaryReportsPage = ({ bookings = [], inventory = [] }) => {
+const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
   const [period, setPeriod] = useState('month')
   const cashTx = useLocalStore(cashTransactionStore)
   const tallies = useLocalStore(cashTallyStore)
   const discounts = useLocalStore(discountRequestStore)
   const sop = useLocalStore(sopCompletionStore)
-  const waivers = useLocalStore(waiverStore)
+  // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
+  // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
+  const [pendingWaivers, setPendingWaivers] = useState(0)
+  useEffect(() => {
+    if (!token) return
+    listWaivers({ token, status: 'pending_review', pageSize: 1 })
+      .then((res) => { if (res?.success) setPendingWaivers(res.pagination?.total ?? (res.data || []).length) })
+      .catch(() => {})
+  }, [token])
   const range = PERIODS[period].range()
 
   // Bookings
@@ -88,7 +97,6 @@ const SummaryReportsPage = ({ bookings = [], inventory = [] }) => {
   }
   const lowStock = inventory.filter((i) => getInventoryStatus(i) !== 'In Stock')
   const awaitingDelivery = inventory.filter((i) => i.purchaseRequest && !i.deliverySlip && i.purchaseRequest.status !== 'Rejected').length
-  const pendingWaivers = waivers.filter((w) => w.status === 'pending').length
 
   const rows = [
     ['Report period', `${PERIODS[period].label} (${range[0] === '0000-01-01' ? 'all' : `${range[0]} to ${range[1]}`})`],

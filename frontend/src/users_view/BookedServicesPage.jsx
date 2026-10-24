@@ -542,6 +542,13 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
                         </div>
                       )}
 
+                      {booking.waiverStatus === 'rejected' && (
+                        <div className="booked-card__row">
+                          <span className="booked-card__payment-badge booked-card__payment-badge--pending">Signing Waiver Manually at Check-In</span>
+                          {booking.waiverRejectReason && <span className="booked-card__payment-reason">{booking.waiverRejectReason}</span>}
+                        </div>
+                      )}
+
                       <div className="booked-card__actions">
                         <button
                           className="booked-card__btn booked-card__btn--primary"
