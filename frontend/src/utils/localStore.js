@@ -16,16 +16,20 @@ export const createLocalStore = (key, defaults) => {
     }
   }
 
+  // Returns false when the browser refused to save (e.g. storage full)
   const set = (value) => {
+    let saved = true
     try {
       localStorage.setItem(key, JSON.stringify(value))
     } catch {
-      // Storage unavailable — subscribers still re-read below
+      saved = false
     }
     window.dispatchEvent(new Event(eventName))
+    return saved
   }
 
   const update = (fn) => set(fn(get()))
+
 
   const subscribe = (callback) => {
     const onStorage = (e) => { if (e.key === key) callback() }

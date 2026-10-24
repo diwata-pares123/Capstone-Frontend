@@ -171,3 +171,54 @@ export const closureFor = (availability, date, service) => (availability.closedD
 
 export const isSlotBlocked = (availability, date, service, time) => Boolean(closureFor(availability, date, service))
   || ((availability.blockedSlots || {})[`${date}|${service}`] || []).includes(time)
+
+/* ─── Client special requests ───
+   Free-text instructions the client writes when booking (no backend field
+   yet). Keyed by booking id, and by pet + date for bookings made without
+   one, same as grooming style references. */
+const requestDateKey = (petName, date) => `pet:${String(petName || '').trim().toLowerCase()}|${String(date || '').slice(0, 10)}`
+
+const DEMO_REQUESTS = () => ({
+  'booking:1': { text: 'Please keep her ears long and fluffy — only trim the paws and sanitary area. She gets nervous with the dryer, so low heat and breaks please.', savedAt: hoursAgo(28) },
+  'booking:4': { text: 'Coco has a small hot spot on her left hind leg. Please avoid shaving or scrubbing that area.', savedAt: hoursAgo(20) },
+  'booking:2': { text: 'Max can only have the treats I packed (grain-free). He pulls on the leash, so please use the harness in his bag.', savedAt: hoursAgo(26) },
+  'booking:9': { text: 'Scout gets separation anxiety for the first hour — his blanket helps. Please send me a photo once he has settled in.', savedAt: hoursAgo(6) },
+})
+
+export const bookingRequestStore = createLocalStore('pawsitive_booking_requests', DEMO_REQUESTS)
+
+export const saveBookingRequest = ({ bookingId, petName, date, text }) => {
+  const entry = { text: text.trim(), savedAt: new Date().toISOString() }
+  bookingRequestStore.update((all) => ({
+    ...all,
+    ...(bookingId ? { [`booking:${bookingId}`]: entry } : {}),
+    [requestDateKey(petName, date)]: entry,
+  }))
+}
+
+export const findBookingRequest = (requests, booking) => (
+  (booking?.id != null && requests[`booking:${booking.id}`]) || requests[requestDateKey(booking?.pet, booking?.date)] || null
+)
+
+/* ─── Booking progress (Front Desk flow) ───
+   Pending → Confirmed (Front Desk confirms) → In Progress (checked in) →
+   Completed (checked out). Front Desk records each step here so every
+   other view (Attendant/Groomer, Manager) follows the same flow even
+   before the backend is connected. A recorded step only ever moves a
+   booking forward, never back to an earlier status. */
+export const bookingProgressStore = createLocalStore('pawsitive_booking_progress', {})
+
+const PROGRESS_RANK = { Pending: 0, Upcoming: 0, Confirmed: 1, 'In Progress': 2, 'Checked In': 2, Completed: 3, 'Checked Out': 3 }
+
+export const recordBookingProgress = (bookingId, status) => {
+  bookingProgressStore.update((all) => ({ ...all, [bookingId]: { status, at: new Date().toISOString() } }))
+}
+
+// The later of the booking's own status and what Front Desk recorded
+export const applyBookingProgress = (booking, progress = bookingProgressStore.get()) => {
+  const recorded = progress[booking.id]
+  if (!recorded || booking.status === 'Cancelled') return booking
+  return (PROGRESS_RANK[recorded.status] ?? -1) > (PROGRESS_RANK[booking.status] ?? -1)
+    ? { ...booking, status: recorded.status }
+    : booking
+}

@@ -1,12 +1,16 @@
 import { useState, useEffect } from 'react'
 import { listBookings } from '../services/bookingService.js'
 import { toClientBooking, demoClientBookings } from '../frontdesk_view/FrontdeskBookingsPage.jsx'
+import { useLocalStore } from '../utils/localStore.js'
+import { bookingProgressStore, applyBookingProgress } from '../utils/operationsStore.js'
 
 // Every client booking (past + upcoming) in Client Bookings' shape — for
 // the Manager / Business Owner views. Falls back to demo bookings until the
-// backend responds.
+// backend responds. Front Desk's recorded confirm/check-in/check-out steps
+// are applied so these views follow the same flow.
 export const useClientBookings = (token) => {
   const [bookings, setBookings] = useState(demoClientBookings)
+  const progress = useLocalStore(bookingProgressStore)
 
   useEffect(() => {
     if (!token) return
@@ -19,7 +23,7 @@ export const useClientBookings = (token) => {
     return () => { cancelled = true }
   }, [token])
 
-  return bookings
+  return bookings.map((b) => applyBookingProgress(b, progress))
 }
 
 // Customers whose first-ever booking falls in the given month (YYYY-MM)

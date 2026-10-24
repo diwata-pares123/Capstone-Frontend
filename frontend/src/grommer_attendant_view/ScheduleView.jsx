@@ -4,7 +4,7 @@ import {
   HeartPulse, LogIn, LogOut, MapPin, MessageSquareText, Pill, Scissors, Search, ShieldCheck, ShoppingBasket, SprayCan, UserRound, Utensils, X,
 } from 'lucide-react'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { bookings } from '../data/dashboardData.js'
+import { useStaffDemoBookings, demoStaffName } from '../hooks/useStaffBookings.js'
 import { demoPets } from '../data/petData.js'
 import { PetIcon, getPetTypeStyle, getPetAge } from '../utils/petIcons.jsx'
 import {
@@ -308,7 +308,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   }, [token])
 
   const myCareTasks = careTasks.filter((t) => t.assignee === myAssignee || t.assignee === 'All Staff')
-  const staffName = isGroomer ? 'Anna' : 'Carlo'
+  const staffDemoBookings = useStaffDemoBookings([userName, demoStaffName(isGroomer)])
 
   // Real booking/manage/list, scoped server-side (RLS) to this staff
   // member's own assigned bookings for role 3 — same endpoint/scoping the
@@ -329,7 +329,10 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
             service: API_SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
             pet: b.pet_name,
             customer: b.owner_name || 'Customer',
-            status: API_STATUS_LABEL[b.service_request_status] || (b.status === 'cancelled' ? 'Cancelled' : 'Upcoming'),
+            // Not yet confirmed by Front Desk → 'Pending' (filtered out below)
+            status: b.status === 'cancelled'
+              ? 'Cancelled'
+              : API_STATUS_LABEL[b.service_request_status] || (b.status === 'confirmed' ? 'Upcoming' : 'Pending'),
             addOns: [], // no real equivalent — routine builders below expect this array to exist
           })))
         }
@@ -338,7 +341,9 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   }, [token])
 
   const schedule = useMemo(() => (
-    (apiBookings || bookings.filter((b) => b.staff === staffName))
+    // Same Front Desk flow as the Dashboard: only confirmed bookings
+    // assigned to this staff member, with check-in/check-out applied
+    (apiBookings ? apiBookings.filter((b) => b.status !== 'Pending') : staffDemoBookings)
       .slice()
       .sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
       .map((booking) => {
@@ -346,7 +351,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
         const routine = buildRoutine(booking, pet)
         return { booking, pet, routine, span: entrySpan(routine) }
       })
-  ), [staffName, apiBookings])
+  ), [apiBookings, staffDemoBookings])
 
   // Open on today, or on the latest booking's date if this week is empty.
   const [anchorDate, setAnchorDate] = useState(() => {
