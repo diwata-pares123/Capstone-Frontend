@@ -1113,7 +1113,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'SOP Checklist' && <SopChecklistPage sopRole="frontdesk" userName={userName} role="frontdesk" />}
 
-      {activeTab === 'Waivers' && <WaiversPage userName={userName} role="frontdesk" token={token} />}
+      {activeTab === 'Waivers' && <WaiversPage userName={userName} role="frontdesk" token={token} bookings={clientBookings} />}
 
       {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role="frontdesk" />}
 

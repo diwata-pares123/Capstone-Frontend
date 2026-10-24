@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import DashboardTable from './DashboardTable.jsx'
 import StatusBadge from './StatusBadge.jsx'
-import { listWaivers, reviewWaiver, listBookings } from '../services/bookingService.js'
+import { listWaivers, reviewWaiver } from '../services/bookingService.js'
 import { notify, userAudience } from '../utils/notificationStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
@@ -28,19 +28,23 @@ const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { month
 const formatDate = (d) => (d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
 
 // Real waivers (GET /booking/waivers) carry booking_id/pet_id/owner_id but
-// not the human-readable pet/owner/service/date -- same join pattern
-// already used elsewhere in this app (e.g. ManagerStaffPage) rather than
-// inventing display data.
+// not the human-readable pet/owner/service/date -- joined against the
+// already-fetched `bookings` prop (the same clientBookings/toClientBooking
+// list FrontdeskView/ManagerView already loaded for Client Bookings) rather
+// than this page re-fetching all 2,000+ real bookings itself, which is a
+// genuinely slow call (confirmed live: 4.5-8s for booking/manage/list at
+// page_size 5000) -- doing that twice on one page load was the real bug a
+// first version of this page had.
 const toRow = (w, bookingsById) => {
   const booking = bookingsById.get(w.booking_id)
   return {
     id: w.waiver_id,
     bookingId: w.booking_id,
-    reference: `BK-${String(w.booking_id || '').slice(0, 8).toUpperCase()}`,
-    customer: booking?.owner_name || '—',
-    pet: booking?.pet_name || '—',
-    service: booking?.service_type || '—',
-    date: booking?.booking_date || null,
+    reference: booking?.reference || `BK-${String(w.booking_id || '').slice(0, 8).toUpperCase()}`,
+    customer: booking?.customer || '—',
+    pet: booking?.pet || '—',
+    service: booking?.service || '—',
+    date: booking?.date || null,
     fileUrl: w.scan_url || '',
     uploadedAt: w.signed_at,
     status: w.status,
@@ -50,8 +54,8 @@ const toRow = (w, bookingsById) => {
   }
 }
 
-const WaiversPage = ({ userName, role, token }) => {
-  const [rows, setRows] = useState([])
+const WaiversPage = ({ userName, role, token, bookings = [] }) => {
+  const [waivers, setWaivers] = useState([])
   const [loadError, setLoadError] = useState('')
   const [filter, setFilter] = useState('pending_review')
   const [rejecting, setRejecting] = useState(null)
@@ -62,22 +66,23 @@ const WaiversPage = ({ userName, role, token }) => {
   const refetch = useCallback(() => {
     if (!token) return
     setLoadError('')
-    Promise.all([
-      listWaivers({ token, pageSize: 200 }),
-      listBookings({ token, page_size: 5000 }),
-    ])
-      .then(([waiversRes, bookingsRes]) => {
-        if (!waiversRes?.success) {
-          setLoadError(waiversRes?.message || 'Could not load waivers.')
+    listWaivers({ token, pageSize: 200 })
+      .then((res) => {
+        if (!res?.success) {
+          setLoadError(res?.message || 'Could not load waivers.')
           return
         }
-        const bookingsById = new Map((bookingsRes?.bookings || []).map((b) => [b.booking_id, b]))
-        setRows((waiversRes.data || []).map((w) => toRow(w, bookingsById)))
+        setWaivers(res.data || [])
       })
       .catch((err) => setLoadError(err?.message || 'Could not load waivers.'))
   }, [token])
 
   useEffect(() => { refetch() }, [refetch])
+
+  const rows = useMemo(() => {
+    const bookingsById = new Map(bookings.map((b) => [b.id, b]))
+    return waivers.map((w) => toRow(w, bookingsById))
+  }, [waivers, bookings])
 
   const counts = rows.reduce((acc, w) => ({ ...acc, [w.status]: (acc[w.status] || 0) + 1 }), {})
   const visible = (filter === 'all' ? rows : rows.filter((w) => w.status === filter))

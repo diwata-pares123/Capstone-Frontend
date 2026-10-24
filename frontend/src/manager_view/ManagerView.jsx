@@ -755,7 +755,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={apiInventory || inventory} token={token} />}
 
-      {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} token={token} />}
+      {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} token={token} bookings={clientBookings} />}
 
       {activeTab === 'Booking Availability' && !isOwner && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role={role} />}
 
@@ -808,6 +808,10 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         <ManagerStaffProfilePage
           staff={selectedStaff}
           token={token}
+          // Reached by both Manager and Business Owner (BussOwnerView
+          // renders this same ManagerView with isOwner) -- backend allows
+          // both to write a schedule, so this isn't gated on isOwner.
+          canEdit
           onBack={() => {
             setSelectedStaff(null)
             setActiveTab('Staff')

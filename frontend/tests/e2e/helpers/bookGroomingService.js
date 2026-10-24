@@ -83,7 +83,10 @@ export async function fillOutGroomingBookingForm(page, petNamePrefix) {
   await page.getByRole('button', { name: /Bath & Blow-Dry/ }).click();
 
   await page.locator('.waiver-box input[type="checkbox"]').check();
-  await page.locator('.waiver-upload-input').setInputFiles(path.join(__dirname, '..', 'fixtures', 'dummy-waiver.png'));
+  // GAP: the grooming-only "Style Reference" photo upload reuses the exact
+  // same .waiver-upload-input class, so an unscoped selector now matches 2
+  // inputs -- scope by the real accessible label text instead.
+  await page.getByLabel('Upload Signed Waiver').setInputFiles(path.join(__dirname, '..', 'fixtures', 'dummy-waiver.png'));
 
   return { token, petId, petName };
 }

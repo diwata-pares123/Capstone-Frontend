@@ -2,7 +2,11 @@ import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { getSchedule, getAttendance, getAssignments } from '../services/staffService.js'
+import { Pencil } from 'lucide-react'
+// Aliased -- this file already has its own `schedule` state setter named
+// setSchedule; importing the real service function under that same name
+// would silently shadow it.
+import { getSchedule, getAttendance, getAssignments, setSchedule as saveScheduleDay } from '../services/staffService.js'
 
 const IconCalendar = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -40,12 +44,18 @@ const formatTime = (hhmm) => {
   return `${hour12}:${String(m).padStart(2, '0')} ${period}`
 }
 
-const ManagerStaffProfilePage = ({ staff, token, onBack }) => {
+const ManagerStaffProfilePage = ({ staff, token, onBack, canEdit = false }) => {
   const [schedule, setSchedule] = useState([])
   const [attendance, setAttendance] = useState([])
   const [assignments, setAssignments] = useState([])
+  const [editingDay, setEditingDay] = useState(null)
+  const [draftDayOff, setDraftDayOff] = useState(false)
+  const [draftStart, setDraftStart] = useState('09:00')
+  const [draftEnd, setDraftEnd] = useState('17:00')
+  const [savingDay, setSavingDay] = useState(null)
+  const [saveError, setSaveError] = useState('')
 
-  useEffect(() => {
+  const refetchSchedule = () => {
     if (!token || !staff?.id) return
     getSchedule({ token, staff_id: staff.id })
       .then((res) => {
@@ -55,13 +65,24 @@ const ManagerStaffProfilePage = ({ staff, token, onBack }) => {
           const row = byDay.get(idx)
           return {
             day: name,
+            dayIndex: idx,
             dayOff: !row || row.is_day_off,
             shiftStart: row ? formatTime(row.shift_start) : '',
             shiftEnd: row ? formatTime(row.shift_end) : '',
+            // Raw 24h "HH:mm" -- what the real setSchedule() call and a
+            // native <input type="time"> both expect directly, unlike the
+            // 12-hour display strings above.
+            rawStart: row?.shift_start || '',
+            rawEnd: row?.shift_end || '',
           }
         }))
       })
       .catch(() => {})
+  }
+
+  useEffect(() => {
+    if (!token || !staff?.id) return
+    refetchSchedule()
 
     getAttendance({ token, staff_id: staff.id })
       .then((res) => {
@@ -75,6 +96,45 @@ const ManagerStaffProfilePage = ({ staff, token, onBack }) => {
       })
       .catch(() => {})
   }, [token, staff?.id])
+
+  const startEditingDay = (row) => {
+    setEditingDay(row.dayIndex)
+    setDraftDayOff(row.dayOff)
+    setDraftStart(row.rawStart || '09:00')
+    setDraftEnd(row.rawEnd || '17:00')
+    setSaveError('')
+  }
+
+  const cancelEditingDay = () => {
+    setEditingDay(null)
+    setSaveError('')
+  }
+
+  const saveDay = async (dayIndex) => {
+    setSavingDay(dayIndex)
+    setSaveError('')
+    try {
+      const res = await saveScheduleDay({
+        token,
+        staff_id: staff.id,
+        day_of_week: dayIndex,
+        is_day_off: draftDayOff,
+        // Omitted entirely when it's a day off -- matches the real
+        // contract (SetScheduleDto: "Omit when is_day_off is true").
+        ...(draftDayOff ? {} : { shift_start: draftStart, shift_end: draftEnd }),
+      })
+      if (!res?.success) {
+        setSaveError(res?.message || 'Could not save this day. Please try again.')
+        return
+      }
+      refetchSchedule()
+      setEditingDay(null)
+    } catch (err) {
+      setSaveError(err?.message || 'Could not save this day. Please try again.')
+    } finally {
+      setSavingDay(null)
+    }
+  }
 
   if (!staff) return null
 
@@ -103,6 +163,17 @@ const ManagerStaffProfilePage = ({ staff, token, onBack }) => {
         .staff-profile-table .dashboard-table__head th { text-align: center; }
         .staff-profile-table .dashboard-table__body td { text-align: center; }
         .staff-profile-dayoff { color: var(--text-muted); font-style: italic; }
+        .staff-profile-shift-edit { display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+        .staff-profile-shift-edit label { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; white-space: nowrap; }
+        .staff-profile-shift-edit input[type="time"] { padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 0.85rem; }
+        .staff-profile-edit-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 0.5rem; border: none; border-radius: 50%; background: #e8f3f3; color: var(--teal); cursor: pointer; }
+        .staff-profile-edit-btn:hover { background: var(--teal); color: #fff; }
+        .staff-profile-row-actions { display: flex; align-items: center; justify-content: center; gap: 0.35rem; }
+        .staff-profile-action { border: 0; border-radius: 999px; padding: 0.4rem 0.75rem; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+        .staff-profile-action:disabled { opacity: 0.5; cursor: not-allowed; }
+        .staff-profile-action--save { color: #fff; background: var(--teal); }
+        .staff-profile-action--cancel { color: var(--text); background: var(--cream); }
+        .staff-profile-schedule-error { color: #c62828; font-size: 0.82rem; margin: 0 0 0.5rem; text-align: center; }
         @media (max-width: 900px) {
           .staff-profile-grid { grid-template-columns: 1fr; }
         }
@@ -129,22 +200,74 @@ const ManagerStaffProfilePage = ({ staff, token, onBack }) => {
 
       <div className="staff-profile-grid">
         <DashboardCard title={<span className="staff-profile-card-title"><IconCalendar /> Weekly Schedule</span>}>
+          {canEdit && saveError && <p className="staff-profile-schedule-error">{saveError}</p>}
           <div className="staff-profile-table">
             <DashboardTable
-              columns={['Day', 'Shift']}
+              columns={canEdit ? ['Day', 'Shift', 'Actions'] : ['Day', 'Shift']}
               data={schedule}
-              renderRow={(row) => (
-                <>
-                  <td>{row.day}</td>
-                  <td>
-                    {row.dayOff ? (
-                      <span className="staff-profile-dayoff">Day Off</span>
-                    ) : (
-                      `${row.shiftStart} – ${row.shiftEnd}`
+              renderRow={(row) => {
+                const isEditing = canEdit && editingDay === row.dayIndex
+                return (
+                  <>
+                    <td>{row.day}</td>
+                    <td>
+                      {isEditing ? (
+                        <div className="staff-profile-shift-edit">
+                          <label>
+                            <input type="checkbox" checked={draftDayOff} onChange={(e) => setDraftDayOff(e.target.checked)} />
+                            Day Off
+                          </label>
+                          {!draftDayOff && (
+                            <>
+                              <input type="time" value={draftStart} onChange={(e) => setDraftStart(e.target.value)} />
+                              <span>–</span>
+                              <input type="time" value={draftEnd} onChange={(e) => setDraftEnd(e.target.value)} />
+                            </>
+                          )}
+                        </div>
+                      ) : row.dayOff ? (
+                        <span className="staff-profile-dayoff">Day Off</span>
+                      ) : (
+                        `${row.shiftStart} – ${row.shiftEnd}`
+                      )}
+                    </td>
+                    {canEdit && (
+                      <td>
+                        {isEditing ? (
+                          <div className="staff-profile-row-actions">
+                            <button
+                              type="button"
+                              className="staff-profile-action staff-profile-action--save"
+                              disabled={savingDay === row.dayIndex}
+                              onClick={() => saveDay(row.dayIndex)}
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              className="staff-profile-action staff-profile-action--cancel"
+                              disabled={savingDay === row.dayIndex}
+                              onClick={cancelEditingDay}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="staff-profile-edit-btn"
+                            onClick={() => startEditingDay(row)}
+                            aria-label={`Edit ${row.day}'s shift`}
+                            title="Edit shift"
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </td>
                     )}
-                  </td>
-                </>
-              )}
+                  </>
+                )
+              }}
             />
           </div>
         </DashboardCard>
