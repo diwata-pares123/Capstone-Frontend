@@ -4,9 +4,15 @@
 // The backend's list is used whenever it has promotions. Otherwise (offline,
 // or nothing added there yet) a local copy seeded with the same defaults the
 // landing page shows is used — so staff can edit exactly what customers see.
-// Archiving is a local layer for both, since the backend only has delete.
+//
+// GAP FIX: archiving used to be a local-only layer for both sources, since
+// the backend only had delete. Real PATCH .../archive and .../restore now
+// exist (confirmed live: archive sets is_active: false and the promotion
+// drops out of the public /promotions list immediately; restore reverses
+// it) -- promoArchiveStore stays only as the fallback for the local-seeded
+// source, which has no backend row to carry an is_active flag at all.
 import { createLocalStore } from './localStore.js'
-import { listPromotions } from '../services/promotionsService.js'
+import { listPromotions, listAllPromotions } from '../services/promotionsService.js'
 import { defaultPromotions } from '../hooks/usePromotions.js'
 import { isPromoLive } from './operationsStore.js'
 
@@ -15,23 +21,42 @@ export const localPromotionsStore = createLocalStore(
   () => defaultPromotions.map((p, i) => ({ ...p, promotion_id: `local-promo-${i + 1}` })),
 )
 
-// promotion_id → { archivedAt, archivedBy }
+// promotion_id → { archivedAt, archivedBy } -- local-source fallback only
 export const promoArchiveStore = createLocalStore('pawsitive_promotions_archived', {})
 
 export const isLocalPromotion = (promo) => String(promo?.promotion_id || '').startsWith('local-')
 
-export const isPromoArchived = (promo, archive = promoArchiveStore.get()) => Boolean(archive[promo?.promotion_id])
+// Backend-sourced promos carry their own is_active; local-sourced ones have
+// no such field at all, so they fall back to the local archive layer.
+export const isPromoArchived = (promo, archive = promoArchiveStore.get()) =>
+  (typeof promo?.is_active === 'boolean' ? !promo.is_active : false) || Boolean(archive[promo?.promotion_id])
 
-// Resolves to { source: 'backend' | 'local', promotions } — never rejects
+// Resolves to { source: 'backend' | 'local', promotions } — never rejects.
+// Public list only (excludes archived) -- used by the landing page.
 export const fetchPromotions = () => listPromotions()
   .then((res) => (res?.success && Array.isArray(res.data) && res.data.length > 0
     ? { source: 'backend', promotions: res.data }
     : { source: 'local', promotions: localPromotionsStore.get() }))
   .catch(() => ({ source: 'local', promotions: localPromotionsStore.get() }))
 
+// Staff-only variant (includes archived) -- used by the Promotions management
+// page so the Archived tab actually has something to show for backend-sourced
+// promos. Falls back the same way fetchPromotions does when there's no token
+// or the backend has nothing yet.
+export const fetchStaffPromotions = ({ token }) => {
+  if (!token) return fetchPromotions()
+  return listAllPromotions({ token })
+    .then((res) => (res?.success && Array.isArray(res.data) && res.data.length > 0
+      ? { source: 'backend', promotions: res.data }
+      : { source: 'local', promotions: localPromotionsStore.get() }))
+    .catch(() => ({ source: 'local', promotions: localPromotionsStore.get() }))
+}
+
 // What customers see: approved by the Business Owner and not archived
 export const isPromoVisibleToCustomers = (promo, approvals, archive) => isPromoLive(promo, approvals) && !isPromoArchived(promo, archive)
 
+// Local-source fallback only -- backend-sourced promos archive/restore via
+// the real API directly (see ManagerPromotionsPage.jsx).
 export const archivePromotion = (promo, archivedBy) => {
   promoArchiveStore.update((all) => ({ ...all, [promo.promotion_id]: { archivedAt: new Date().toISOString(), archivedBy: archivedBy || 'Manager' } }))
 }

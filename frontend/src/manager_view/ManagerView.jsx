@@ -757,7 +757,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} token={token} bookings={clientBookings} />}
 
-      {activeTab === 'Booking Availability' && !isOwner && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role={role} />}
+      {activeTab === 'Booking Availability' && !isOwner && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role={role} token={token} />}
 
       {activeTab === 'SOP Compliance' && <SopCompliancePage />}
 

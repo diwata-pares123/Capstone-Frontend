@@ -34,7 +34,9 @@ test('a Pet Owner can fill out and submit a real grooming booking', async ({ pag
   // Ground truth: ask the real backend whether the booking actually exists,
   // rather than trusting only the local confirmation popup.
   await expect(async () => {
-    const res = await fetch('http://localhost:3000/api/booking/my-bookings?page_size=50', {
+    // page_size=500 -- backend caps /booking/my-bookings at 500 server-side
+    // regardless of what's asked for, so this is the real max, not a guess.
+    const res = await fetch('http://localhost:3000/api/booking/my-bookings?page_size=500', {
       headers: { Authorization: `Bearer ${token}` },
     }).then((r) => r.json());
     expect(res.success).toBe(true);

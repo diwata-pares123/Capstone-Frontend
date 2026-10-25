@@ -3,8 +3,7 @@ import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info,
 import BackButton from '../components/BackButton.jsx'
 import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability } from '../services/bookingService.js'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
-import { availabilityStore, closureFor, isSlotBlocked, saveBookingRequest } from '../utils/operationsStore.js'
-import { useLocalStore } from '../utils/localStore.js'
+import { saveBookingRequest } from '../utils/operationsStore.js'
 import { notify } from '../utils/notificationStore.js'
 
 const GROOMING_SIZES = [
@@ -506,29 +505,29 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   // signals it already had (this owner's own bookings, past-time cutoff)
   // instead of wrongly blocking every slot on a slow network or an error.
   const [availableSlots, setAvailableSlots] = useState(null)
+  // Whole-day closure for the selected date, set by Front Desk/Manager --
+  // comes from the same real availability call, no extra request needed.
+  const [closure, setClosure] = useState(null)
   useEffect(() => {
-    if (!token) { setAvailableSlots(null); return }
+    if (!token) { setAvailableSlots(null); setClosure(null); return }
     let cancelled = false
     getBookingAvailability({ token, date: dateKey, service_type: backendServiceType })
       .then((res) => {
         if (cancelled) return
         if (res?.success && Array.isArray(res.available_slots)) {
           setAvailableSlots(new Set(res.available_slots))
+          setClosure(res.closed ? { reason: res.closure_reason } : null)
         } else {
           setAvailableSlots(null)
+          setClosure(null)
         }
       })
-      .catch(() => { if (!cancelled) setAvailableSlots(null) })
+      .catch(() => { if (!cancelled) { setAvailableSlots(null); setClosure(null) } })
     return () => { cancelled = true }
   }, [token, dateKey, backendServiceType])
 
-  // Closed days / blocked slots set by Front Desk or Manager
-  const availability = useLocalStore(availabilityStore)
-  const closure = closureFor(availability, dateKey, config.type)
-
   const isSlotAvailable = (time) => {
     const slotKey = `${dateKey}__${time}__${config.type}`
-    if (isSlotBlocked(availability, dateKey, config.type, time)) return false
     if (bookedTimesByDate.get(slotKey)) return false
     if (rejectedSlots.has(slotKey)) return false
     if (availableSlots && !availableSlots.has(to24Hour(selectedDate, time))) return false
@@ -1288,7 +1287,11 @@ Date Signed: _______________________
                     if (!date) {
                       return <div key={`empty-${idx}`} className="calendar-cell calendar-day--empty" />
                     }
-                    const disabled = isBeforeToday(date) || Boolean(closureFor(availability, formatDateKey(date), config.type))
+                    // Only the selected date's closure is known up front (one real
+                    // API call per selection) -- other calendar days aren't
+                    // pre-greyed-out for a closure; picking one still shows the
+                    // "Closed on this day" message and blocks every slot.
+                    const disabled = isBeforeToday(date)
                     const selected = isSameDay(date, selectedDate)
                     return (
                       <div key={date.toISOString()} className="calendar-cell">

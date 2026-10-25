@@ -41,7 +41,8 @@ import { defaultPets } from './data/defaultPets.js'
 import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
 import { googleSync } from './services/authService.js'
-import { listMyPets, deactivatePet } from './services/qrTrackingService.js'
+import { listMyPets, deactivatePet, updatePet } from './services/qrTrackingService.js'
+import { getPetAgeYears } from './utils/petIcons.jsx'
 import { cancelBooking, getMyBookings } from './services/bookingService.js'
 import { getMyOrders, getCart, addToCart as addToCartApi, updateCartItem as updateCartItemApi, removeCartItem as removeCartItemApi } from './services/shopService.js'
 import { getMyPaymentProofs } from './services/paymentsService.js'
@@ -254,7 +255,15 @@ function App() {
     // confirmed live) -- skip the call entirely for staff instead of firing
     // a guaranteed-to-fail request on every load.
     if (!token || !isAuthenticated || role !== 'pet_owner') return
-    getMyBookings({ token, page_size: 100 })
+    // GAP FIX: this sorts newest-booking_date-first server-side, with no
+    // date filter -- at 100 rows, an owner with more history (e.g. the
+    // shared test account's 200+ real bookings) can have a just-made
+    // booking pushed off the end entirely if its date isn't among the
+    // furthest-future ones. Backend is working on a real fix (upcoming-
+    // first ordering + a cap on this endpoint specifically); 500 is the
+    // agreed future cap, raised now so nothing is silently missing from
+    // the list in the meantime.
+    getMyBookings({ token, page_size: 500 })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
           setApiMyBookings(res.data.map((b) => ({
@@ -1359,7 +1368,42 @@ function App() {
               setPets(prev => prev.filter(p => p.id !== petToDelete.id))
               setSelectedPet(null)
             }}
-            onUpdatePet={(updatedPet) => {
+            onUpdatePet={async (updatedPet) => {
+              // GAP FIX: this used to only update local React state -- the
+              // edit was never sent to the backend at all, so it silently
+              // vanished on the next refetch/reload. PATCH
+              // /qr-tracking/core/pets/{id} now exists; only persist the
+              // fields its real DTO actually supports (confirmed live --
+              // triggers/compatibility/disability/ownerName/contactNo have
+              // no backend field yet, so those stay local-only for now,
+              // same as disability already was).
+              const isRealPet = token && typeof updatedPet.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(updatedPet.id)
+              if (isRealPet) {
+                try {
+                  const response = await updatePet({
+                    token,
+                    pet_id: updatedPet.id,
+                    name: updatedPet.name,
+                    breed: updatedPet.breed,
+                    age: getPetAgeYears(updatedPet.birthdate) ?? updatedPet.age,
+                    weight: parseFloat(updatedPet.weight) || undefined,
+                    sex: updatedPet.sex,
+                    vaccination_status: updatedPet.vaccinationRecords,
+                    allergies: updatedPet.allergies,
+                    medications: updatedPet.medications,
+                    dietary_restrictions: updatedPet.dietaryRestrictions,
+                    temperament: updatedPet.temperament,
+                    social_preference: updatedPet.socialPreference,
+                  })
+                  if (!response?.success) {
+                    alert(response?.message || 'Could not save your changes. Please try again.')
+                    return
+                  }
+                } catch (err) {
+                  alert(err?.message || 'Could not save your changes. Please try again.')
+                  return
+                }
+              }
               setPets(prev => prev.map(p => (p.id === updatedPet.id ? updatedPet : p)))
               setSelectedPet(updatedPet)
             }}

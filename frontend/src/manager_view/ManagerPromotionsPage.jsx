@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
-import { createPromotion, updatePromotion } from '../services/promotionsService.js'
+import { createPromotion, updatePromotion, archivePromotion as archivePromotionApi, restorePromotion as restorePromotionApi } from '../services/promotionsService.js'
 import { FieldError } from '../components/PetFormFields.jsx'
 import { useLocalStore } from '../utils/localStore.js'
 import { promoApprovalStore, getPromoApproval, setPromoApproval } from '../utils/operationsStore.js'
 import {
-  fetchPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived, archivePromotion, restorePromotion,
+  fetchStaffPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived, archivePromotion, restorePromotion,
 } from '../utils/promotionsStore.js'
 
 const serviceOptions = [
@@ -46,7 +46,7 @@ const ManagerPromotionsPage = ({ token, userName }) => {
   const [pageError, setPageError] = useState('')
 
   const refetchPromotions = () => {
-    fetchPromotions().then((result) => {
+    fetchStaffPromotions({ token }).then((result) => {
       setSource(result.source)
       setPromotions(result.promotions)
     })
@@ -229,15 +229,33 @@ const ManagerPromotionsPage = ({ token, userName }) => {
     })
   }
 
-  // Archived promos leave the landing page but stay here to restore later
+  // Archived promos leave the landing page but stay here to restore later.
+  // Backend-sourced promos archive/restore via the real API (is_active
+  // flag); local-sourced ones (no backend row to carry that flag) keep
+  // using the local archive layer, same as before.
   const confirmArchive = (promo) => {
     setConfirm({
       type: 'archive',
       title: 'Archive promotion?',
       message: `"${promo.heading}" will be removed from the landing page. You can bring it back anytime from the Archived tab.`,
       onConfirm: () => {
-        archivePromotion(promo, userName)
         setConfirm(null)
+        if (source === 'backend' && token) {
+          setPromotions((prev) => prev.map((p) => (p.promotion_id === promo.promotion_id ? { ...p, is_active: false } : p)))
+          archivePromotionApi({ token, promotion_id: promo.promotion_id })
+            .then((res) => {
+              if (!res?.success) setPageError(res?.message || 'Could not archive this promotion.')
+              // GAP FIX: refetch on success too, not just failure -- an
+              // earlier save's own refetch can still be in flight and
+              // resolve AFTER this optimistic update, silently reverting it
+              // back to "active" with stale data. Refetching here too means
+              // the latest real state always wins the race.
+              refetchPromotions()
+            })
+            .catch((err) => { setPageError(err?.message || 'Could not archive this promotion.'); refetchPromotions() })
+          return
+        }
+        archivePromotion(promo, userName)
       },
     })
   }
@@ -251,8 +269,18 @@ const ManagerPromotionsPage = ({ token, userName }) => {
         ? `"${promo.heading}" will show on the landing page again.`
         : `"${promo.heading}" will move back to Active Promotions. It shows on the landing page once the Business Owner approves it.`,
       onConfirm: () => {
-        restorePromotion(promo)
         setConfirm(null)
+        if (source === 'backend' && token) {
+          setPromotions((prev) => prev.map((p) => (p.promotion_id === promo.promotion_id ? { ...p, is_active: true } : p)))
+          restorePromotionApi({ token, promotion_id: promo.promotion_id })
+            .then((res) => {
+              if (!res?.success) setPageError(res?.message || 'Could not restore this promotion.')
+              refetchPromotions()
+            })
+            .catch((err) => { setPageError(err?.message || 'Could not restore this promotion.'); refetchPromotions() })
+          return
+        }
+        restorePromotion(promo)
       },
     })
   }
@@ -618,10 +646,15 @@ const ManagerPromotionsPage = ({ token, userName }) => {
                     <span className="promo-card__tag">All services</span>
                   )}
                 </div>
-                {section === 'archived' && archive[promo.promotion_id] && (
-                  <span className="promo-card__archived-note">
-                    Archived {formatDate(archive[promo.promotion_id].archivedAt)} by {archive[promo.promotion_id].archivedBy}
-                  </span>
+                {section === 'archived' && (
+                  archive[promo.promotion_id] ? (
+                    <span className="promo-card__archived-note">
+                      Archived {formatDate(archive[promo.promotion_id].archivedAt)} by {archive[promo.promotion_id].archivedBy}
+                    </span>
+                  ) : promo.updated_at ? (
+                    // Backend-sourced: is_active flips but no archived-by is tracked server-side.
+                    <span className="promo-card__archived-note">Archived {formatDate(promo.updated_at)}</span>
+                  ) : null
                 )}
                 <div className="promo-card__actions">
                   {section === 'archived' ? (

@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import DashboardCard from './DashboardCard.jsx'
-import { useLocalStore, isoDay } from '../utils/localStore.js'
-import { availabilityStore, closureFor } from '../utils/operationsStore.js'
+import { isoDay } from '../utils/localStore.js'
 import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { createAvailabilityBlock, listAvailabilityBlocks, removeAvailabilityBlock } from '../services/bookingService.js'
 
 // Same slots the client booking calendar offers (ServiceBookingPage.jsx)
 const TIME_SLOTS = [
@@ -15,6 +15,22 @@ const TIME_SLOTS = [
 // Bookable services (Pet Essentials is the shop, not a booking)
 const SERVICES = ['grooming', 'hotel', 'daycare', 'training', 'vet']
 
+// The FE's internal service keys ('hotel', 'vet', ...) are used everywhere
+// locally (same convention as ServiceBookingPage.jsx) -- the backend's
+// CreateAvailabilityBlockDto only accepts a fixed lowercase enum, so
+// translate only at the API call boundary.
+const BACKEND_SERVICE_TYPE = {
+  hotel: 'boarding',
+  vet: 'vet_consultations',
+}
+
+// GET /booking/availability/blocks returns a numeric service_type_id, not
+// the enum string -- there's no lookup endpoint for it, so this mapping was
+// confirmed live by creating one probe block per service and reading back
+// what id each one got (1=grooming, 2=boarding, 3=daycare, 4=training,
+// 5=vet_consultations -- matches the enum's declared order exactly).
+const SERVICE_ID_TO_LOCAL = { 1: 'grooming', 2: 'hotel', 3: 'daycare', 4: 'training', 5: 'vet' }
+
 // Real appointment_time is "HH:MM:SS"; demo times are already "09:00 AM"
 const toSlotLabel = (time) => {
   const match = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i.exec(String(time || '').trim())
@@ -25,55 +41,94 @@ const toSlotLabel = (time) => {
   return `${String(hours).padStart(2, '0')}:${match[2]} ${period}`
 }
 
+// Inverse of toSlotLabel -- "09:00 AM" -> "09:00" for the backend's "HH:MM"
+const toBackendTime = (label) => {
+  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(String(label || '').trim())
+  if (!match) return label
+  let hours = Number(match[1]) % 12
+  if (match[3].toUpperCase() === 'PM') hours += 12
+  return `${String(hours).padStart(2, '0')}:${match[2]}`
+}
+
 const formatDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 
 // Front Desk / Manager control what clients can book: block single time
 // slots or close a whole day (for one service or everything). The client
-// booking calendar reads the same store and greys these out.
-const BookingAvailabilityPage = ({ bookings = [], userName, role }) => {
-  const availability = useLocalStore(availabilityStore)
+// booking calendar reads the same real backend blocks and greys these out.
+const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
+  const [blocks, setBlocks] = useState([])
+  const [error, setError] = useState('')
   const [service, setService] = useState('grooming')
   const [date, setDate] = useState(isoDay(0))
   const [closeForm, setCloseForm] = useState({ date: isoDay(1), service: 'all', reason: '' })
 
-  const key = `${date}|${service}`
-  const blocked = (availability.blockedSlots || {})[key] || []
-  const closure = closureFor(availability, date, service)
+  const refetchBlocks = useCallback(async () => {
+    if (!token) return
+    try {
+      const res = await listAvailabilityBlocks({ token })
+      setBlocks(res?.data || [])
+    } catch (err) {
+      setError(err?.message || 'Could not load booking availability.')
+    }
+  }, [token])
+
+  useEffect(() => { refetchBlocks() }, [refetchBlocks])
+
+  const log = (action, details) => logAuditEvent({ role, actor: userName, module: 'Booking Availability', action, details })
+
+  const dayBlocksForService = blocks.filter((b) => b.block_date === date && (b.service_type_id == null || SERVICE_ID_TO_LOCAL[b.service_type_id] === service))
+  const closureBlock = dayBlocksForService.find((b) => b.time_slot == null)
+  const closure = closureBlock ? { service: closureBlock.service_type_id == null ? 'all' : service, reason: closureBlock.reason } : null
+  const blockedMap = new Map(dayBlocksForService.filter((b) => b.time_slot != null).map((b) => [toSlotLabel(b.time_slot), b.block_id]))
+  const blocked = [...blockedMap.keys()]
   const booked = bookings
     .filter((b) => String(b.date || '').slice(0, 10) === date && b.type === service && b.status !== 'Cancelled')
     .reduce((acc, b) => ({ ...acc, [toSlotLabel(b.time)]: [...(acc[toSlotLabel(b.time)] || []), b] }), {})
   const openCount = closure ? 0 : TIME_SLOTS.filter((t) => !blocked.includes(t) && !booked[t]).length
 
-  const log = (action, details) => logAuditEvent({ role, actor: userName, module: 'Booking Availability', action, details })
-
-  const toggleSlot = (time) => {
-    const isBlocked = blocked.includes(time)
-    availabilityStore.update((a) => {
-      const current = (a.blockedSlots || {})[key] || []
-      const next = isBlocked ? current.filter((t) => t !== time) : [...current, time]
-      return { ...a, blockedSlots: { ...(a.blockedSlots || {}), [key]: next } }
-    })
-    log(isBlocked ? 'Opened time slot' : 'Blocked time slot', `${SERVICE_COLORS[service].label} · ${date} ${time}`)
+  const toggleSlot = async (time) => {
+    const existingId = blockedMap.get(time)
+    try {
+      if (existingId) {
+        await removeAvailabilityBlock({ token, block_id: existingId })
+        log('Opened time slot', `${SERVICE_COLORS[service].label} · ${date} ${time}`)
+      } else {
+        await createAvailabilityBlock({ token, date, service: BACKEND_SERVICE_TYPE[service] || service, time: toBackendTime(time), reason: 'Blocked by staff' })
+        log('Blocked time slot', `${SERVICE_COLORS[service].label} · ${date} ${time}`)
+      }
+      await refetchBlocks()
+    } catch (err) {
+      setError(err?.message || 'Could not update that time slot.')
+    }
   }
 
-  const closeDay = (e) => {
+  const closeDay = async (e) => {
     e.preventDefault()
     if (!closeForm.date) return
-    availabilityStore.update((a) => ({
-      ...a,
-      closedDates: [...(a.closedDates || []), { id: `cd-${Date.now()}`, ...closeForm, reason: closeForm.reason.trim() }],
-    }))
-    log('Closed booking day', `${closeForm.date} · ${closeForm.service === 'all' ? 'All services' : SERVICE_COLORS[closeForm.service].label}`)
-    setCloseForm((f) => ({ ...f, reason: '' }))
+    const backendService = closeForm.service === 'all' ? undefined : (BACKEND_SERVICE_TYPE[closeForm.service] || closeForm.service)
+    try {
+      await createAvailabilityBlock({ token, date: closeForm.date, service: backendService, reason: closeForm.reason.trim() || undefined })
+      log('Closed booking day', `${closeForm.date} · ${closeForm.service === 'all' ? 'All services' : SERVICE_COLORS[closeForm.service].label}`)
+      setCloseForm((f) => ({ ...f, reason: '' }))
+      await refetchBlocks()
+    } catch (err) {
+      setError(err?.message || 'Could not close that day.')
+    }
   }
 
-  const reopen = (c) => {
-    availabilityStore.update((a) => ({ ...a, closedDates: (a.closedDates || []).filter((x) => x.id !== c.id) }))
-    log('Reopened booking day', `${c.date} · ${c.service === 'all' ? 'All services' : SERVICE_COLORS[c.service]?.label}`)
+  const reopen = async (c) => {
+    try {
+      await removeAvailabilityBlock({ token, block_id: c.id })
+      log('Reopened booking day', `${c.date} · ${c.service === 'all' ? 'All services' : SERVICE_COLORS[c.service]?.label}`)
+      await refetchBlocks()
+    } catch (err) {
+      setError(err?.message || 'Could not reopen that day.')
+    }
   }
 
-  const upcomingClosures = (availability.closedDates || [])
-    .filter((c) => c.date >= isoDay(0))
+  const upcomingClosures = blocks
+    .filter((b) => b.time_slot == null && b.block_date >= isoDay(0))
+    .map((b) => ({ id: b.block_id, date: b.block_date, service: b.service_type_id == null ? 'all' : (SERVICE_ID_TO_LOCAL[b.service_type_id] || 'all'), reason: b.reason }))
     .sort((a, b) => a.date.localeCompare(b.date))
 
   return (
@@ -84,6 +139,7 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role }) => {
         .avail__controls select, .avail__controls input, .avail__form input, .avail__form select { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .65rem; font: inherit; font-size: .88rem; background: #fff; color: var(--text); }
         .avail__summary { font-size: .85rem; color: var(--text-light); margin: 0 0 .85rem; }
         .avail__closed { padding: .7rem .9rem; border-radius: var(--radius-sm); background: #fff3e0; color: #8a4a00; font-weight: 600; font-size: .88rem; margin-bottom: .85rem; }
+        .avail__error { padding: .7rem .9rem; border-radius: var(--radius-sm); background: #fdecea; color: #b3261e; font-weight: 600; font-size: .85rem; margin-bottom: .85rem; }
         .avail__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .5rem; }
         .avail__slot { border-radius: 10px; padding: .55rem .5rem; text-align: center; font: inherit; font-size: .84rem; font-weight: 700; border: 1.5px solid; cursor: pointer; }
         .avail__slot small { display: block; font-size: .68rem; font-weight: 600; margin-top: .1rem; }
@@ -106,6 +162,8 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role }) => {
         .avail__empty { color: var(--text-muted); font-size: .85rem; margin: 0; }
         @media (max-width: 1000px) { .avail__layout { grid-template-columns: 1fr; } }
       `}</style>
+
+      {error && <div className="avail__error">{error}</div>}
 
       <div className="avail__layout">
         <DashboardCard title="Time Slots">

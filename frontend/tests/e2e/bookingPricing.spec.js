@@ -133,7 +133,9 @@ test.describe('Booking submit requires a real total_price', () => {
     expect(submitRes.success).toBe(true);
 
     await expect(async () => {
-      const res = await fetch(`${BASE}/booking/my-bookings?page_size=100`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+      // page_size=500 -- backend caps /booking/my-bookings at 500 server-side
+      // regardless of what's asked for, so this is the real max, not a guess.
+      const res = await fetch(`${BASE}/booking/my-bookings?page_size=500`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
       const booking = res.data.find((b) => b.booking_id === submitRes.booking_id);
       expect(booking).toBeTruthy();
       expect(booking.total_price).toBe(850);
@@ -153,7 +155,7 @@ test('the real booking form submits a price-bearing booking end to end, and it s
   // computed total actually reached the backend.
   let totalPrice;
   await expect(async () => {
-    const res = await fetch(`${BASE}/booking/my-bookings?page_size=100`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+    const res = await fetch(`${BASE}/booking/my-bookings?page_size=500`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
     const booking = res.data.find((b) => b.pet_name === petName);
     expect(booking).toBeTruthy();
     expect(typeof booking.total_price).toBe('number');

@@ -22,6 +22,19 @@ export async function listMyPets({ token }) {
   });
 }
 
+// GAP FIX: this didn't exist until now -- editing a pet only ever updated
+// local React state (App.jsx's onUpdatePet), never the real backend, so
+// edits silently vanished on the next refetch/reload. Partial update --
+// only send the fields that actually changed is fine too, backend only
+// applies whatever's present on the body.
+export async function updatePet({ token, pet_id, ...petData }) {
+  return apiClient(`qr-tracking/core/pets/${pet_id}`, {
+    method: 'PATCH',
+    token,
+    body: petData,
+  });
+}
+
 // Soft-delete: Pet-Owner-only (403 on another owner's pet), 404 on a bad
 // id, idempotent on a pet already deactivated. GET already excludes
 // is_active: false pets, so no FE-side filtering is needed after this.

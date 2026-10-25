@@ -180,18 +180,20 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
     }
 
     if (onAddPet) {
-      // Normalize the validated 11-digit local number (e.g. "09171234567")
-      // to PH international format for storage/display — strip the leading
-      // "0" first, then prepend "+63", so it becomes "+639171234567"
-      // (10 digits after the country code), not a malformed 14-digit value.
-      const normalizedContactNo = `+63${formData.contactNo.slice(1)}`
+      // GAP FIX: this used to normalize to "+639171234567" for storage, but
+      // PetProfilePage's edit validation (and the seed/default pets) both
+      // expect the raw local 11-digit form ("09171234567") -- the mismatch
+      // meant Save on the pet's profile always failed with a bogus "Contact
+      // number must be exactly 11 digits" error, even when contactNo itself
+      // was never touched. Nothing downstream needs the +63 form (neither
+      // registerPet's nor updatePet's payload even sends contactNo -- it's
+      // FE-local only), so just keep the already-validated raw digits.
       onAddPet({
         ...formData,
         age: ageYears,
         weight: parseFloat(formData.weight),
         // When the weight was last recorded, shown next to it on the profile
         weightUpdatedAt: new Date().toISOString().slice(0, 10),
-        contactNo: normalizedContactNo,
         id: realPetId || petId,
         qrCode: qrCodeUrl,
         type: selectedPetType

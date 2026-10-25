@@ -79,6 +79,33 @@ export async function getBookingAvailability({ token, date, service_type }) {
   });
 }
 
+// Staff-only. Closes a whole day (omit `time`), one specific "HH:MM" slot
+// (pass `time`), for one service (pass `service`) or all of them (omit it).
+// Never touches a booking already confirmed in a blocked slot.
+export async function createAvailabilityBlock({ token, date, service, time, reason }) {
+  return apiClient('booking/availability/block', {
+    method: 'POST',
+    token,
+    body: { date, service, time, reason },
+  });
+}
+
+// Staff-only: every current/future block, across all services/dates.
+export async function listAvailabilityBlocks({ token }) {
+  return apiClient('booking/availability/blocks', {
+    method: 'GET',
+    token,
+  });
+}
+
+// Reopens a day or time slot by removing its block.
+export async function removeAvailabilityBlock({ token, block_id }) {
+  return apiClient(`booking/availability/block/${block_id}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
 export async function submitBooking({
   token,
   pet_id,

@@ -18,9 +18,19 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
+import { REAL_ITEM_ID_BY_LOCAL_ID } from '../../src/data/shopData.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
+// The Shop is a deliberately curated 16-product catalog (shopData.js), each
+// hand-mapped to one specific real backend item_id -- cart sync in App.jsx
+// only recognizes those 16 by design (LOCAL_ID_BY_REAL_ITEM_ID), since the
+// Shop was never meant to dynamically browse the whole live inventory. This
+// test used to grab the first in-stock/priced item from the ENTIRE catalog,
+// which can land on an unrelated test-seeded SKU (e.g. "FE Integration POS
+// Item") that was never meant to appear in the Shop at all -- the cart page
+// then correctly shows it as empty, which looked like a bug but wasn't one.
+const REAL_CATALOG_ITEM_IDS = new Set(Object.values(REAL_ITEM_ID_BY_LOCAL_ID));
 
 test.use({ storageState: path.join(__dirname, '.auth', 'petOwner.json') });
 
@@ -56,7 +66,7 @@ test.describe('The complete real shop order journey: order, pay, approve, revenu
 
     // ── 1. Pet Owner places a real order through the real checkout UI ──
     const catalogRes = await fetch(`${BASE}/shop/products?page_size=2000`).then((r) => r.json());
-    const item = catalogRes.data.find((i) => i.stock_quantity > 0 && i.price > 0);
+    const item = catalogRes.data.find((i) => REAL_CATALOG_ITEM_IDS.has(i.item_id) && i.stock_quantity > 0 && i.price > 0);
     await fetch(`${BASE}/shop/cart`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
       body: JSON.stringify({ item_id: item.item_id, quantity: 1 }),
