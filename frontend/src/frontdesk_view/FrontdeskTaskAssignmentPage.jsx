@@ -42,6 +42,12 @@ const DATE_FILTERS = ['Upcoming', 'Past 7 days', 'Past 30 days', 'All Dates']
 // readOnly: Manager / Business Owner oversight — assignments are Front Desk's job
 const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, focusBookingId, onClearFocus, onReviewPending, readOnly = false }) => {
   const [staffOptions, setStaffOptions] = useState(DEMO_STAFF)
+  // GAP FIX: this used to only track staff NAMES -- fine for pure display,
+  // but the real assign-staff endpoint needs a real staff_id (a UUID), which
+  // the name alone can't give it. Kept alongside staffOptions (unchanged)
+  // instead of changing CustomSelect, which only ever works with plain
+  // string options/values.
+  const [staffIdByName, setStaffIdByName] = useState({})
   const [dateFilter, setDateFilter] = useState('All Dates')
   const [editingTaskId, setEditingTaskId] = useState(null)
   const [draftStaff, setDraftStaff] = useState('')
@@ -53,12 +59,17 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
     listAccounts({ token })
       .then((res) => {
         if (cancelled || !res?.success || !Array.isArray(res.data)) return
-        const names = res.data.filter((acc) => acc.role_id === 3 && acc.is_active).map((acc) => acc.name)
-        if (names.length) setStaffOptions(names)
+        const staff = res.data.filter((acc) => acc.role_id === 3 && acc.is_active)
+        if (staff.length) {
+          setStaffOptions(staff.map((acc) => acc.name))
+          setStaffIdByName(Object.fromEntries(staff.map((acc) => [acc.name, acc.user_id])))
+        }
       })
       .catch(() => {})
     return () => { cancelled = true }
   }, [token])
+
+  const assign = (task, name) => onAssign(task, name, staffIdByName[name] ?? null)
 
   const staffFor = (task) => assignments[task.id] || task.staff || ''
   const pendingCount = bookings.filter((b) => b.status === 'Pending').length
@@ -96,7 +107,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
     setDraftStaff(staffFor(task))
   }
   const saveEditing = (task) => {
-    onAssign(task, draftStaff)
+    assign(task, draftStaff)
     setEditingTaskId(null)
   }
 
@@ -158,7 +169,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
                 type="button"
                 className="task-assignment-action task-assignment-action--save"
                 disabled={!focusDraft}
-                onClick={() => { onAssign(focusBooking, focusDraft); onClearFocus() }}
+                onClick={() => { assign(focusBooking, focusDraft); onClearFocus() }}
               >
                 Assign
               </button>
@@ -244,7 +255,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
                       <CustomSelect
                         value=""
                         options={staffOptions}
-                        onChange={(name) => onAssign(task, name)}
+                        onChange={(name) => assign(task, name)}
                         placeholder="Assign staff"
                         hidePlaceholderOption
                       />

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Bell } from 'lucide-react'
 import { useLocalStore } from '../utils/localStore.js'
 import { notificationStore, markNotificationsRead } from '../utils/notificationStore.js'
+import { listNotifications, markRemoteNotificationsRead } from '../services/notificationsService.js'
 
 const timeAgo = (iso) => {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
@@ -14,11 +15,38 @@ const timeAgo = (iso) => {
 
 // Bell + dropdown for one or more notification audiences (see
 // notificationStore.js). onNavigate(link) opens the related page.
-const NotificationBell = ({ audiences = [], onNavigate }) => {
-  const all = useLocalStore(notificationStore)
+//
+// GAP FIX: this only ever read a local, per-browser store -- a
+// notification generated on one device/browser (confirming a booking,
+// approving a discount, etc.) was invisible everywhere else. The real
+// GET /notifications endpoint now exists and already resolves "whose
+// notifications are these" server-side from the token (no audience param
+// needed for it). It doesn't replace the local store, though -- backend
+// only auto-generates notifications for actions that already go through
+// its own endpoints (confirmed live: discount approval, waiver rejection);
+// features still local-only (e.g. food-supply alerts) have no backend
+// equivalent yet, so both sources are merged here rather than one
+// replacing the other.
+const NotificationBell = ({ audiences = [], token, onNavigate }) => {
+  const localAll = useLocalStore(notificationStore)
+  const [remote, setRemote] = useState([])
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
-  const mine = all.filter((n) => audiences.includes(n.audience))
+
+  const refetchRemote = () => {
+    if (!token) return
+    listNotifications({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setRemote(res.data) })
+      .catch(() => {})
+  }
+  useEffect(() => { refetchRemote() }, [token])
+  useEffect(() => { if (open) refetchRemote() }, [open])
+
+  const local = localAll.filter((n) => audiences.includes(n.audience))
+  const mine = [
+    ...remote.map((n) => ({ key: n.notification_id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.created_at, remote: true })),
+    ...local.map((n) => ({ key: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt, remote: false })),
+  ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   const unread = mine.filter((n) => !n.read).length
 
   useEffect(() => {
@@ -29,6 +57,22 @@ const NotificationBell = ({ audiences = [], onNavigate }) => {
   }, [open])
 
   if (audiences.length === 0) return null
+
+  const markAllRead = () => {
+    markNotificationsRead(audiences)
+    if (token) {
+      markRemoteNotificationsRead({ token }).then(() => refetchRemote()).catch(() => {})
+    }
+  }
+
+  const markOneRead = (n) => {
+    if (n.remote) {
+      setRemote((prev) => prev.map((r) => (r.notification_id === n.key ? { ...r, read: true } : r)))
+      if (token) markRemoteNotificationsRead({ token, notification_ids: [n.key] }).catch(() => {})
+    } else {
+      markNotificationsRead(audiences, [n.key])
+    }
+  }
 
   return (
     <div className="notif-bell" ref={ref}>
@@ -59,17 +103,17 @@ const NotificationBell = ({ audiences = [], onNavigate }) => {
         <div className="notif-bell__panel">
           <div className="notif-bell__head">
             <strong>Notifications</strong>
-            {unread > 0 && <button type="button" className="notif-bell__mark" onClick={() => markNotificationsRead(audiences)}>Mark all as read</button>}
+            {unread > 0 && <button type="button" className="notif-bell__mark" onClick={markAllRead}>Mark all as read</button>}
           </div>
           <div className="notif-bell__list">
             {mine.length === 0 && <div className="notif-bell__empty">You're all caught up.</div>}
             {mine.slice(0, 30).map((n) => (
               <button
-                key={n.id}
+                key={n.key}
                 type="button"
                 className={`notif-bell__item ${n.read ? '' : 'notif-bell__item--unread'}`}
                 onClick={() => {
-                  markNotificationsRead(audiences, [n.id])
+                  markOneRead(n)
                   setOpen(false)
                   if (n.link && onNavigate) onNavigate(n.link)
                 }}

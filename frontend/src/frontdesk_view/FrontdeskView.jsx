@@ -21,7 +21,7 @@ import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
 import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock } from 'lucide-react'
 import { useLocalStore } from '../utils/localStore.js'
 import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } from '../utils/operationsStore.js'
-import { listWaivers } from '../services/bookingService.js'
+import { listWaivers, reassignStaff } from '../services/bookingService.js'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { notify, userAudience, audienceForService } from '../utils/notificationStore.js'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
@@ -538,8 +538,21 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     }
   }
 
-  const handleAssignStaff = (booking, staffName) => {
+  // GAP FIX: this used to only write to a local, per-browser store -- the
+  // real assigned_staff_name on the booking never changed, so the
+  // reassignment was invisible to anyone else (another Front Desk session,
+  // Manager, or the actual attendant/groomer). Real PATCH
+  // booking/manage/:id/assign-staff is now wired in; the optimistic local
+  // update still gives instant feedback, and refetchBookings() catches the
+  // real assigned_staff_name up with server truth right after.
+  const handleAssignStaff = (booking, staffName, staffId) => {
     staffAssignmentStore.update((prev) => ({ ...prev, [booking.id]: staffName || null }))
+    reassignStaff({ token, booking_id: booking.id, staff_id: staffId || null })
+      .then((res) => {
+        if (!res?.success) { alert(res?.message || 'Could not update this assignment. Please try again.'); return }
+        refetchBookings()
+      })
+      .catch((err) => alert(err?.message || 'Could not update this assignment. Please try again.'))
     if (staffName) {
       notify({
         audience: audienceForService(booking.type || booking.service),
@@ -609,6 +622,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       onSettings={() => setActiveTab('Settings')}
       activeNav={activeNav}
       notificationAudiences={['frontdesk']}
+      token={token}
       onNotificationNavigate={setActiveTab}
       navItems={[
         // Grouped by how often Front Desk uses them: the daily client flow
@@ -1106,6 +1120,8 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           onConfirm={(booking) => setPendingAction({ type: 'confirm', booking })}
           onAssign={openAssignment}
           userName={userName}
+          token={token}
+          onBookingChanged={refetchBookings}
         />
       )}
 

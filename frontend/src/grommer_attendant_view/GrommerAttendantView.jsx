@@ -1467,6 +1467,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       onSettings={() => setActiveTab('Settings')}
       activeNav={activeTab}
       notificationAudiences={[staffAudience(role, isGroomer)]}
+      token={token}
       onNotificationNavigate={(tab) => tabs.includes(tab) && setActiveTab(tab)}
       navItems={navItems}
     >

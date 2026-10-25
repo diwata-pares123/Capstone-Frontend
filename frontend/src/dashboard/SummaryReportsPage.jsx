@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import { useLocalStore, isoDay } from '../utils/localStore.js'
 import {
-  cashTransactionStore, cashTallyStore, discountRequestStore, sopCompletionStore, SOP_ITEMS, SOP_ROLES,
+  cashTransactionStore, cashTallyStore, sopCompletionStore, SOP_ITEMS, SOP_ROLES,
 } from '../utils/operationsStore.js'
 import { listWaivers } from '../services/bookingService.js'
 import { getLocalFeedbacks } from '../utils/feedbackStore.js'
@@ -48,7 +48,6 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
   const [period, setPeriod] = useState('month')
   const cashTx = useLocalStore(cashTransactionStore)
   const tallies = useLocalStore(cashTallyStore)
-  const discounts = useLocalStore(discountRequestStore)
   const sop = useLocalStore(sopCompletionStore)
   // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
   // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
@@ -79,8 +78,10 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
   const cashIn = cashTx.filter((t) => inRange(t.date, range)).reduce((s, t) => s + Number(t.amount || 0), 0)
   const periodTallies = tallies.filter((t) => inRange(t.date, range))
   const variance = periodTallies.reduce((s, t) => s + (t.countedCash - t.expectedCash), 0)
-  const approvedDiscounts = discounts.filter((d) => d.status === 'approved' && inRange(d.decidedAt || d.requestedAt, range))
-  const discountTotal = approvedDiscounts.reduce((s, d) => s + (d.amount * d.percent) / 100, 0)
+  // GAP FIX: discount data now lives directly on the real booking record
+  // (discountStatus/discountAmount from toClientBooking), not a local store.
+  const approvedDiscounts = bookings.filter((b) => b.discountStatus === 'approved' && inRange(b.discountReviewedAt, range))
+  const discountTotal = approvedDiscounts.reduce((s, b) => s + Number(b.discountAmount || 0), 0)
 
   // Client satisfaction
   const reviews = [...getLocalFeedbacks(), ...defaultFeedbacks]

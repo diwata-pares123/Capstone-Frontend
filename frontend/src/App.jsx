@@ -1219,6 +1219,7 @@ function App() {
           notificationAudiences={isAuthenticated && ['pet_owner', 'user'].includes(role)
             ? [...new Set([userName, userEmail].filter(Boolean).map(userAudience))]
             : []}
+          token={token}
           onNotificationNavigate={(link) => { if (link) setView(link) }}
           onSelectPet={(pet) => {
             setSelectedPet(pet)

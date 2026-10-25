@@ -4,9 +4,12 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { defaultPromotions } from '../hooks/usePromotions.js'
 import { fetchPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived } from '../utils/promotionsStore.js'
 import { useLocalStore } from '../utils/localStore.js'
-import { promoApprovalStore, getPromoApproval, setPromoApproval, discountRequestStore } from '../utils/operationsStore.js'
+import { promoApprovalStore, getPromoApproval, setPromoApproval } from '../utils/operationsStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { notify } from '../utils/notificationStore.js'
+import { reviewDiscount } from '../services/bookingService.js'
+import { listAccounts } from '../services/accountsService.js'
+import { getServiceInfo } from '../utils/serviceTypes.js'
 
 const STATUS_LABEL = { pending: 'Pending Approval', approved: 'Approved', rejected: 'Rejected' }
 const STATUS_COLORS = {
@@ -21,12 +24,21 @@ const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { month
 // Business Owner's approval queue: promotions the Manager created/edited
 // (they only show on the landing page once approved) and discount requests
 // Front Desk raised on client bookings.
-const OwnerApprovalsPage = ({ userName, role }) => {
+//
+// GAP FIX: discount request/review used to be entirely local (a
+// discountRequestStore written by Front Desk and read here) -- real
+// PATCH .../discount/request and .../discount/review are now wired in, and
+// the discount data itself lives directly on the real booking record (no
+// separate list endpoint), so the "discount requests" are just this role's
+// own clientBookings filtered to ones with a discount on them.
+const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsChanged }) => {
   const [section, setSection] = useState('promos')
   const [promotions, setPromotions] = useState(defaultPromotions)
   const approvals = useLocalStore(promoApprovalStore)
-  const discounts = useLocalStore(discountRequestStore)
   const [reasons, setReasons] = useState({})
+  const [nameById, setNameById] = useState({})
+  const [decidingId, setDecidingId] = useState(null)
+  const [discountError, setDiscountError] = useState('')
 
   const archive = useLocalStore(promoArchiveStore)
 
@@ -37,12 +49,26 @@ const OwnerApprovalsPage = ({ userName, role }) => {
     return localPromotionsStore.subscribe(load)
   }, [])
 
+  // discount_requested_by/discount_reviewed_by on the real booking are raw
+  // account ids, not names -- resolve them once against the real directory.
+  useEffect(() => {
+    if (!token) return
+    listAccounts({ token })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name])))
+        }
+      })
+      .catch(() => {})
+  }, [token])
+
   // Archived promos are off the landing page, so nothing to approve there
   const promoRows = promotions
     .filter((p) => !isPromoArchived(p, archive))
     .map((p) => ({ promo: p, approval: getPromoApproval(p, approvals) }))
   const pendingPromos = promoRows.filter((r) => r.approval.status === 'pending').length
-  const pendingDiscounts = discounts.filter((d) => d.status === 'pending').length
+  const discountRows = bookings.filter((b) => b.discountStatus)
+  const pendingDiscounts = discountRows.filter((b) => b.discountStatus === 'pending').length
 
   const decidePromo = (promo, status) => {
     const reason = (reasons[promo.heading] || '').trim()
@@ -50,23 +76,35 @@ const OwnerApprovalsPage = ({ userName, role }) => {
     logAuditEvent({ role, actor: userName, module: 'Approvals', action: status === 'approved' ? 'Approved promotion' : 'Rejected promotion', details: promo.heading })
   }
 
-  const decideDiscount = (request, status) => {
-    const reason = (reasons[request.id] || '').trim()
-    discountRequestStore.update((all) => all.map((d) => (d.id === request.id ? {
-      ...d, status, decisionNote: reason, decidedBy: userName || 'Business Owner', decidedAt: new Date().toISOString(),
-    } : d)))
-    logAuditEvent({ role, actor: userName, module: 'Approvals', action: status === 'approved' ? 'Approved discount' : 'Rejected discount', details: `${request.percent}% for ${request.customer} (${request.booking})` })
-    notify({
-      audience: 'frontdesk',
-      title: status === 'approved' ? 'Discount approved' : 'Discount rejected',
-      body: `${request.percent}% for ${request.customer} (${request.booking})${reason ? ` — ${reason}` : ''}`,
-      link: 'Client Bookings',
-    })
+  const decideDiscount = (booking, decision) => {
+    const note = (reasons[booking.id] || '').trim()
+    setDiscountError('')
+    setDecidingId(booking.id)
+    reviewDiscount({ token, booking_id: booking.id, decision, note: note || undefined })
+      .then((res) => {
+        setDecidingId(null)
+        if (!res?.success) { setDiscountError(res?.message || 'Could not record this decision.'); return }
+        logAuditEvent({ role, actor: userName, module: 'Approvals', action: decision === 'approved' ? 'Approved discount' : 'Rejected discount', details: `${booking.discountPercent}% for ${booking.customer} (${booking.reference})` })
+        notify({
+          audience: 'frontdesk',
+          title: decision === 'approved' ? 'Discount approved' : 'Discount rejected',
+          body: `${booking.discountPercent}% for ${booking.customer} (${booking.reference})${note ? ` — ${note}` : ''}`,
+          link: 'Client Bookings',
+        })
+        onBookingsChanged?.()
+      })
+      .catch((err) => {
+        setDecidingId(null)
+        setDiscountError(err?.message || 'Could not record this decision.')
+      })
   }
 
-  const sortedDiscounts = [...discounts].sort((a, b) => (a.status === 'pending') === (b.status === 'pending')
-    ? String(b.requestedAt).localeCompare(String(a.requestedAt))
-    : a.status === 'pending' ? -1 : 1)
+  // No discount_requested_at exists on the real record -- pending ones
+  // (nothing to compare yet) come first, decided ones sort by how recently
+  // they were reviewed.
+  const sortedDiscounts = [...discountRows].sort((a, b) => ((a.discountStatus === 'pending') === (b.discountStatus === 'pending')
+    ? String(b.discountReviewedAt || '').localeCompare(String(a.discountReviewedAt || ''))
+    : (a.discountStatus === 'pending' ? -1 : 1)))
 
   return (
     <>
@@ -89,6 +127,7 @@ const OwnerApprovalsPage = ({ userName, role }) => {
         .approvals__btn--approve { background: #2e7d32; color: #fff; }
         .approvals__btn--reject { background: #ffebee; color: #c62828; }
         .approvals__empty { color: var(--text-muted); text-align: center; padding: 1.5rem; }
+        .approvals__error { color: #c62828; font-size: .85rem; margin: 0 0 .75rem; }
       `}</style>
 
       <div className="approvals__tabs">
@@ -136,32 +175,35 @@ const OwnerApprovalsPage = ({ userName, role }) => {
 
       {section === 'discounts' && (
         <DashboardCard title="Discount Requests from Front Desk">
+          {discountError && <p className="approvals__error">{discountError}</p>}
           {sortedDiscounts.length === 0 ? (
             <p className="approvals__empty">No discount requests.</p>
           ) : (
             <div className="approvals__list">
               {sortedDiscounts.map((d) => {
-                const label = STATUS_LABEL[d.status]
-                const discountAmount = Math.round((d.amount * d.percent) / 100)
+                const label = STATUS_LABEL[d.discountStatus]
+                const finalTotal = d.discountedTotal ?? (d.totalPrice != null ? d.totalPrice - d.discountAmount : null)
                 return (
-                  <div key={d.id} className={`approvals__item ${d.status === 'pending' ? 'approvals__item--pending' : ''}`}>
+                  <div key={d.id} className={`approvals__item ${d.discountStatus === 'pending' ? 'approvals__item--pending' : ''}`}>
                     <div className="approvals__body">
-                      <span className="approvals__title">{d.percent}% off — {d.customer} ({d.pet})</span>
+                      <span className="approvals__title">{d.discountPercent}% off — {d.customer} ({d.pet})</span>
                       <p className="approvals__text">
-                        {d.service} · {d.booking} · {peso(d.amount)} → <strong>{peso(d.amount - discountAmount)}</strong> (−{peso(discountAmount)})
+                        {getServiceInfo(d.type, d.service).label} · {d.reference} · {peso(d.totalPrice)}{finalTotal != null && (
+                          <> → <strong>{peso(finalTotal)}</strong> (−{peso(d.discountAmount)})</>
+                        )}
                       </p>
-                      <p className="approvals__text">Reason: {d.reason}</p>
+                      <p className="approvals__text">Reason: {d.discountReason}</p>
                       <div><StatusBadge status={label} colorOverride={STATUS_COLORS[label]} /></div>
                       <span className="approvals__meta">
-                        Requested by {d.requestedBy} · {formatWhen(d.requestedAt)}
-                        {d.decidedBy ? ` · ${label} by ${d.decidedBy} ${formatWhen(d.decidedAt)}` : ''}
-                        {d.decisionNote ? ` · Note: ${d.decisionNote}` : ''}
+                        Requested by {nameById[d.discountRequestedBy] || 'Front Desk'}
+                        {d.discountReviewedBy ? ` · ${label} by ${nameById[d.discountReviewedBy] || 'Business Owner'} ${formatWhen(d.discountReviewedAt)}` : ''}
+                        {d.discountDecisionNote ? ` · Note: ${d.discountDecisionNote}` : ''}
                       </span>
-                      {d.status === 'pending' && (
+                      {d.discountStatus === 'pending' && (
                         <div className="approvals__actions">
                           <input placeholder="Note (optional)" value={reasons[d.id] || ''} onChange={(e) => setReasons((r) => ({ ...r, [d.id]: e.target.value }))} />
-                          <button type="button" className="approvals__btn approvals__btn--approve" onClick={() => decideDiscount(d, 'approved')}>Approve</button>
-                          <button type="button" className="approvals__btn approvals__btn--reject" onClick={() => decideDiscount(d, 'rejected')}>Reject</button>
+                          <button type="button" className="approvals__btn approvals__btn--approve" disabled={decidingId === d.id} onClick={() => decideDiscount(d, 'approved')}>Approve</button>
+                          <button type="button" className="approvals__btn approvals__btn--reject" disabled={decidingId === d.id} onClick={() => decideDiscount(d, 'rejected')}>Reject</button>
                         </div>
                       )}
                     </div>

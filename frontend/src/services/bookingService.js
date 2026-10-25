@@ -79,6 +79,37 @@ export async function getBookingAvailability({ token, date, service_type }) {
   });
 }
 
+// Front Desk-only: request a discretionary discount on a pending/confirmed
+// booking, for Business Owner approval. The discount amount is resolved
+// server-side from the booking's real total_price -- never self-reported.
+export async function requestDiscount({ token, booking_id, percent, reason }) {
+  return apiClient(`booking/manage/${booking_id}/discount/request`, {
+    method: 'PATCH',
+    token,
+    body: { percent, reason },
+  });
+}
+
+// Business Owner-only: approve or reject a pending discount request.
+export async function reviewDiscount({ token, booking_id, decision, note }) {
+  return apiClient(`booking/manage/${booking_id}/discount/review`, {
+    method: 'PATCH',
+    token,
+    body: { confirmed: true, decision, note },
+  });
+}
+
+// Staff-only. Manually assign/reassign/unassign the Attendant/Groomer
+// handling a confirmed booking, overriding the auto-balanced pick. Pass
+// staff_id: null (or omit) to unassign. Locked once the booking is completed.
+export async function reassignStaff({ token, booking_id, staff_id }) {
+  return apiClient(`booking/manage/${booking_id}/assign-staff`, {
+    method: 'PATCH',
+    token,
+    body: { staff_id },
+  });
+}
+
 // Staff-only. Closes a whole day (omit `time`), one specific "HH:MM" slot
 // (pass `time`), for one service (pass `service`) or all of them (omit it).
 // Never touches a booking already confirmed in a blocked slot.

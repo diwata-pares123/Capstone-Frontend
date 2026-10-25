@@ -22,6 +22,7 @@ const SidebarLayout = ({
   // Roles that get in-app notifications pass their audience(s); the bell
   // only shows when there's at least one
   notificationAudiences = [],
+  token,
   onNotificationNavigate,
   children,
 }) => {
@@ -843,7 +844,7 @@ const SidebarLayout = ({
             </div>
             <div className="sidebar-topbar__actions">
               {notificationAudiences.length > 0 && (
-                <NotificationBell audiences={notificationAudiences} onNavigate={onNotificationNavigate} />
+                <NotificationBell audiences={notificationAudiences} token={token} onNavigate={onNotificationNavigate} />
               )}
               <div className="sidebar-profile" onClick={onSettings}>
                 <div className="sidebar-profile__avatar">{displayName.charAt(0).toUpperCase()}</div>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import NotificationBell from '../components/NotificationBell.jsx'
 
 // notificationAudiences: set for a signed-in pet owner to show the bell
-const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAction, pets = [], userName = '', onSelectPet, notificationAudiences = [], onNotificationNavigate }) => {
+const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAction, pets = [], userName = '', onSelectPet, notificationAudiences = [], token, onNotificationNavigate }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   // About Us always sits last, after the pages people use day to day
   const links = rawLinks && [...rawLinks.filter((l) => l.label !== 'About Us'), ...rawLinks.filter((l) => l.label === 'About Us')]
@@ -409,7 +409,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           ))}
           {notificationAudiences.length > 0 && (
             <li className="navbar__item navbar__item--bell">
-              <NotificationBell audiences={notificationAudiences} onNavigate={(link) => { setMobileMenuOpen(false); if (onNotificationNavigate) onNotificationNavigate(link) }} />
+              <NotificationBell audiences={notificationAudiences} token={token} onNavigate={(link) => { setMobileMenuOpen(false); if (onNotificationNavigate) onNotificationNavigate(link) }} />
             </li>
           )}
           {rightAction && (

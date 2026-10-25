@@ -5,8 +5,7 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { bookings as demoBookings } from '../data/dashboardData.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
-import { useLocalStore } from '../utils/localStore.js'
-import { discountRequestStore } from '../utils/operationsStore.js'
+import { requestDiscount } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 const DISCOUNT_BADGE = {
@@ -59,6 +58,19 @@ export const toClientBooking = (b) => {
     customer: b.owner_name || 'Customer',
     staff: status === 'Pending' ? null : (b.assigned_staff_name || null),
     status,
+    // GAP FIX: discount request/review now lives on the real booking record
+    // itself (no separate list endpoint) -- amount is resolved server-side
+    // from the real total_price, never self-reported.
+    discountStatus: b.discount_status || null,
+    discountPercent: b.discount_percent ?? null,
+    discountAmount: b.discount_amount ?? null,
+    discountReason: b.discount_reason || null,
+    discountRequestedBy: b.discount_requested_by || null,
+    discountReviewedBy: b.discount_reviewed_by || null,
+    discountReviewedAt: b.discount_reviewed_at || null,
+    discountDecisionNote: b.discount_decision_note || null,
+    totalPrice: b.total_price ?? null,
+    discountedTotal: b.discounted_total ?? null,
   }
 }
 
@@ -94,44 +106,42 @@ const formatDate = (date) => {
 const PER_PAGE = 10
 
 // readOnly: Manager / Business Owner oversight (no confirm/assign/discount actions)
-const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm, onAssign, readOnly = false, userName }) => {
+const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm, onAssign, readOnly = false, userName, token, onBookingChanged }) => {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All Statuses')
   const [dateFilter, setDateFilter] = useState('All Dates')
   const [page, setPage] = useState(1)
-  const discounts = useLocalStore(discountRequestStore)
   const [discountFor, setDiscountFor] = useState(null)
-  const [discountForm, setDiscountForm] = useState({ percent: '10', amount: '', reason: '' })
-
-  const latestDiscount = (b) => [...discounts].reverse().find((d) => d.booking === b.reference)
+  const [discountForm, setDiscountForm] = useState({ percent: '10', reason: '' })
+  const [discountError, setDiscountError] = useState('')
+  const [submittingDiscount, setSubmittingDiscount] = useState(false)
 
   const submitDiscount = (e) => {
     e.preventDefault()
     const percent = Number.parseFloat(discountForm.percent)
-    const amount = Number.parseFloat(discountForm.amount)
-    if (!discountFor || !(percent > 0 && percent <= 100) || !(amount > 0) || !discountForm.reason.trim()) return
-    discountRequestStore.update((all) => [...all, {
-      id: `disc-${Date.now()}`,
-      customer: discountFor.customer,
-      pet: discountFor.pet,
-      booking: discountFor.reference,
-      service: getServiceInfo(discountFor.type, discountFor.service).label,
-      amount,
-      percent,
-      reason: discountForm.reason.trim(),
-      requestedBy: userName || 'Front Desk',
-      requestedAt: new Date().toISOString(),
-      status: 'pending',
-    }])
-    logAuditEvent({
-      role: 'frontdesk',
-      actor: userName,
-      module: 'Client Bookings',
-      action: 'Requested discount approval',
-      details: `${percent}% for ${discountFor.customer} (${discountFor.reference})`,
-    })
-    setDiscountFor(null)
-    setDiscountForm({ percent: '10', amount: '', reason: '' })
+    const reason = discountForm.reason.trim()
+    if (!discountFor || !(percent > 0 && percent <= 100) || !reason) return
+    setDiscountError('')
+    setSubmittingDiscount(true)
+    requestDiscount({ token, booking_id: discountFor.id, percent, reason })
+      .then((res) => {
+        setSubmittingDiscount(false)
+        if (!res?.success) { setDiscountError(res?.message || 'Could not submit this discount request.'); return }
+        logAuditEvent({
+          role: 'frontdesk',
+          actor: userName,
+          module: 'Client Bookings',
+          action: 'Requested discount approval',
+          details: `${percent}% for ${discountFor.customer} (${discountFor.reference})`,
+        })
+        setDiscountFor(null)
+        setDiscountForm({ percent: '10', reason: '' })
+        onBookingChanged?.()
+      })
+      .catch((err) => {
+        setSubmittingDiscount(false)
+        setDiscountError(err?.message || 'Could not submit this discount request.')
+      })
   }
 
   const staffFor = (b) => assignments[b.id] || b.staff
@@ -208,6 +218,7 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
         .client-bookings__modal-card { background: var(--white); border-radius: var(--radius-md); padding: 1.4rem; width: 100%; max-width: 420px; box-shadow: var(--shadow-md); }
         .client-bookings__modal-card h3 { margin: 0 0 .25rem; color: var(--teal); font-size: 1.1rem; }
         .client-bookings__modal-card p { margin: 0 0 1rem; color: var(--text-light); font-size: .88rem; }
+        .client-bookings__discount-error { color: #c62828; font-size: .85rem; margin: 0 0 .5rem; }
         .client-bookings__form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
         .client-bookings__form label { display: flex; flex-direction: column; gap: .25rem; font-size: .72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
         .client-bookings__form input, .client-bookings__form textarea { border: 1px solid var(--border); border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .88rem; }
@@ -270,15 +281,14 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
           renderRow={(b) => {
             const svc = getServiceInfo(b.type, b.service)
             const staff = staffFor(b)
-            const discount = latestDiscount(b)
-            const badge = discount && DISCOUNT_BADGE[discount.status]
+            const badge = b.discountStatus && DISCOUNT_BADGE[b.discountStatus]
             return (
               <>
                 <td className="client-bookings__ref">
                   {b.reference}
                   {badge && (
                     <span className="client-bookings__discount" style={{ background: badge.bg, color: badge.color }}>
-                      {badge.label} · {discount.percent}%
+                      {badge.label} · {b.discountPercent}%
                     </span>
                   )}
                 </td>
@@ -303,7 +313,7 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
                           {staff ? 'Reassign' : 'Assign Staff'}
                         </button>
                       )}
-                      {['Pending', 'Confirmed'].includes(b.status) && discount?.status !== 'pending' && discount?.status !== 'approved' && (
+                      {['Pending', 'Confirmed'].includes(b.status) && b.discountStatus !== 'pending' && b.discountStatus !== 'approved' && (
                         <button type="button" className="client-bookings__btn client-bookings__btn--discount" onClick={() => setDiscountFor(b)}>
                           Request Discount
                         </button>
@@ -334,11 +344,9 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
         <div className="client-bookings__modal" onClick={() => setDiscountFor(null)}>
           <div className="client-bookings__modal-card" onClick={(e) => e.stopPropagation()}>
             <h3>Request Discount</h3>
-            <p>{discountFor.pet} ({discountFor.customer}) · {discountFor.reference}. The Business Owner approves or rejects this.</p>
+            <p>{discountFor.pet} ({discountFor.customer}) · {discountFor.reference}. The Business Owner approves or rejects this. The discount amount is calculated automatically from the booking's real total.</p>
+            {discountError && <p className="client-bookings__discount-error">{discountError}</p>}
             <form className="client-bookings__form" onSubmit={submitDiscount}>
-              <label>Booking Total (₱)
-                <input type="number" min="0" step="0.01" value={discountForm.amount} onChange={(e) => setDiscountForm((f) => ({ ...f, amount: e.target.value }))} />
-              </label>
               <label>Discount (%)
                 <input type="number" min="1" max="100" value={discountForm.percent} onChange={(e) => setDiscountForm((f) => ({ ...f, percent: e.target.value }))} />
               </label>
@@ -347,7 +355,9 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
               </label>
               <div className="client-bookings__form-actions">
                 <button type="button" className="client-bookings__btn client-bookings__btn--assign" onClick={() => setDiscountFor(null)}>Cancel</button>
-                <button type="submit" className="client-bookings__btn" disabled={!discountForm.amount || !discountForm.reason.trim()}>Send for Approval</button>
+                <button type="submit" className="client-bookings__btn" disabled={submittingDiscount || !discountForm.reason.trim()}>
+                  {submittingDiscount ? 'Sending…' : 'Send for Approval'}
+                </button>
               </div>
             </form>
           </div>

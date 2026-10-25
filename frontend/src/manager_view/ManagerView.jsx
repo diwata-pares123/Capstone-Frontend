@@ -22,7 +22,7 @@ import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
-import { listBookings, listWaivers } from '../services/bookingService.js'
+import { listBookings, listWaivers, reassignStaff } from '../services/bookingService.js'
 import { getExecutiveStats } from '../services/dashboardService.js'
 import { listAllPets } from '../services/qrTrackingService.js'
 import { listAccounts } from '../services/accountsService.js'
@@ -40,7 +40,7 @@ import MarketingCalendarPage from '../dashboard/MarketingCalendarPage.jsx'
 import OwnerApprovalsPage from '../bussowner_view/OwnerApprovalsPage.jsx'
 import { useClientBookings, newCustomersInMonth } from '../hooks/useClientBookings.js'
 import { useLocalStore } from '../utils/localStore.js'
-import { staffAssignmentStore, promoApprovalStore, discountRequestStore, cashTallyStore } from '../utils/operationsStore.js'
+import { staffAssignmentStore, promoApprovalStore, cashTallyStore } from '../utils/operationsStore.js'
 import { notify, audienceForService } from '../utils/notificationStore.js'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
 import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
@@ -155,17 +155,18 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [inventorySection, setInventorySection] = useState('list')
   const [paymentsSection, setPaymentsSection] = useState('history')
-  const clientBookings = useClientBookings(token)
+  const [clientBookings, refetchClientBookings] = useClientBookings(token)
   const staffAssignments = useLocalStore(staffAssignmentStore)
   const promoApprovals = useLocalStore(promoApprovalStore)
-  const discountRequests = useLocalStore(discountRequestStore)
   const [foodAlerts, setFoodAlerts] = useState(getFoodAlerts)
   useEffect(() => subscribeToPetCare(() => setFoodAlerts(getFoodAlerts())), [])
   const thisMonth = new Date().toISOString().slice(0, 7)
   const newCustomers = newCustomersInMonth(clientBookings, thisMonth)
   // Every promo approval is stored under its heading key ('h:…'), so count those once
   const pendingPromos = Object.keys(promoApprovals).filter((k) => k.startsWith('h:') && promoApprovals[k].status === 'pending').length
-  const pendingApprovals = discountRequests.filter((d) => d.status === 'pending').length + pendingPromos
+  // GAP FIX: discount requests now live on the real booking record itself
+  // (discountStatus from toClientBooking), not a local store.
+  const pendingApprovals = clientBookings.filter((b) => b.discountStatus === 'pending').length + pendingPromos
   // Sidebar badges
   // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
   // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
@@ -738,8 +739,14 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
           token={token}
           bookings={clientBookings}
           assignments={staffAssignments}
-          onAssign={(booking, staffName) => {
+          onAssign={(booking, staffName, staffId) => {
             staffAssignmentStore.update((prev) => ({ ...prev, [booking.id]: staffName || null }))
+            reassignStaff({ token, booking_id: booking.id, staff_id: staffId || null })
+              .then((res) => {
+                if (!res?.success) { alert(res?.message || 'Could not update this assignment. Please try again.'); return }
+                refetchClientBookings()
+              })
+              .catch((err) => alert(err?.message || 'Could not update this assignment. Please try again.'))
             if (staffName) {
               notify({
                 audience: audienceForService(booking.type || booking.service),
@@ -763,7 +770,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Marketing Calendar' && <MarketingCalendarPage canEdit={!isOwner} userName={userName} role={role} />}
 
-      {activeTab === 'Approvals' && isOwner && <OwnerApprovalsPage userName={userName} role={role} />}
+      {activeTab === 'Approvals' && isOwner && <OwnerApprovalsPage userName={userName} role={role} token={token} bookings={clientBookings} onBookingsChanged={refetchClientBookings} />}
 
       {activeTab === 'Inventory' && (
         <>

@@ -8,22 +8,28 @@ import { bookingProgressStore, applyBookingProgress } from '../utils/operationsS
 // the Manager / Business Owner views. Falls back to demo bookings until the
 // backend responds. Front Desk's recorded confirm/check-in/check-out steps
 // are applied so these views follow the same flow.
+// Returns [bookings, refetch] -- refetch lets a caller catch up with server
+// truth right after a mutation (e.g. reassigning staff) instead of waiting
+// for a remount.
 export const useClientBookings = (token) => {
   const [bookings, setBookings] = useState(demoClientBookings)
   const progress = useLocalStore(bookingProgressStore)
 
-  useEffect(() => {
+  const refetch = () => {
     if (!token) return
-    let cancelled = false
     listBookings({ token, page_size: 5000 })
       .then((res) => {
-        if (!cancelled && res?.success && Array.isArray(res.bookings)) setBookings(res.bookings.map(toClientBooking))
+        if (res?.success && Array.isArray(res.bookings)) setBookings(res.bookings.map(toClientBooking))
       })
       .catch(() => {})
-    return () => { cancelled = true }
+  }
+
+  useEffect(() => {
+    refetch()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  return bookings.map((b) => applyBookingProgress(b, progress))
+  return [bookings.map((b) => applyBookingProgress(b, progress)), refetch]
 }
 
 // Customers whose first-ever booking falls in the given month (YYYY-MM)
