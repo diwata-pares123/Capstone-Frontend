@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import StatusBadge from './StatusBadge.jsx'
-import { useLocalStore, isoDay } from '../utils/localStore.js'
-import { marketingStore, MARKETING_PLATFORMS, MARKETING_TYPES, MARKETING_STATUSES } from '../utils/operationsStore.js'
+import { isoDay } from '../utils/localStore.js'
+import { MARKETING_PLATFORMS, MARKETING_TYPES, MARKETING_STATUSES } from '../utils/operationsStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { listMarketingCalendar, createMarketingEntry, updateMarketingEntry, deleteMarketingEntry } from '../services/marketingService.js'
 
 const PLATFORM_COLORS = {
   Facebook: '#1877f2',
@@ -26,13 +27,40 @@ const formatDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-U
 
 const emptyForm = () => ({ id: null, date: isoDay(0), title: '', platform: 'Facebook', type: 'Promo', status: 'Idea', notes: '' })
 
+const toClientEntry = (e) => ({
+  id: e.entry_id,
+  date: e.entry_date,
+  title: e.title,
+  platform: e.platform,
+  type: e.type,
+  status: e.status,
+  notes: e.notes || '',
+})
+
+// GAP FIX: this used to be entirely local (marketingStore) -- a plan made
+// on one browser was invisible to anyone else. Real
+// POST/PATCH/DELETE /marketing/calendar(/:entry_id) + GET /marketing/calendar
+// are now wired in. Confirmed live: Manager can write, Business Owner gets
+// a real 403 on create/update/delete (matches the existing canEdit prop
+// exactly), both can read.
+//
 // Marketing & digital content calendar. Manager plans and updates posts;
 // Business Owner can view (canEdit = false) or edit too.
-const MarketingCalendarPage = ({ canEdit = false, userName, role }) => {
-  const posts = useLocalStore(marketingStore)
+const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
+  const [posts, setPosts] = useState([])
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [form, setForm] = useState(null)
   const [platformFilter, setPlatformFilter] = useState('All')
+
+  const refetch = () => {
+    if (!token) return
+    listMarketingCalendar({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setPosts(res.data.map(toClientEntry)) })
+      .catch(() => {})
+  }
+  useEffect(() => { refetch() }, [token])
 
   const visible = posts.filter((p) => platformFilter === 'All' || p.platform === platformFilter)
   const firstWeekday = month.getDay()
@@ -45,20 +73,37 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role }) => {
   const upcoming = visible.filter((p) => p.date >= today && p.status !== 'Posted').sort((a, b) => a.date.localeCompare(b.date))
   const counts = MARKETING_STATUSES.reduce((acc, s) => ({ ...acc, [s]: posts.filter((p) => p.status === s).length }), {})
 
-  const save = (e) => {
+  const save = async (e) => {
     e.preventDefault()
     if (!form.title.trim()) return
-    const entry = { ...form, title: form.title.trim(), notes: form.notes.trim(), owner: form.owner || userName || 'Manager' }
-    marketingStore.update((all) => (form.id
-      ? all.map((p) => (p.id === form.id ? entry : p))
-      : [...all, { ...entry, id: `mk-${Date.now()}` }]))
-    logAuditEvent({ role, actor: userName, module: 'Marketing Calendar', action: form.id ? 'Updated content plan' : 'Added content plan', details: `${entry.title} (${entry.platform}, ${entry.date})` })
-    setForm(null)
+    const payload = { date: form.date, title: form.title.trim(), platform: form.platform, type: form.type, status: form.status, notes: form.notes.trim() }
+    setSaving(true)
+    setError('')
+    try {
+      if (form.id) await updateMarketingEntry({ token, entry_id: form.id, ...payload })
+      else await createMarketingEntry({ token, ...payload })
+      refetch()
+      logAuditEvent({ role, actor: userName, module: 'Marketing Calendar', action: form.id ? 'Updated content plan' : 'Added content plan', details: `${payload.title} (${payload.platform}, ${payload.date})` })
+      setForm(null)
+    } catch (err) {
+      setError(err?.message || 'Failed to save this entry.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const remove = (post) => {
-    marketingStore.update((all) => all.filter((p) => p.id !== post.id))
-    setForm(null)
+  const remove = async (post) => {
+    setSaving(true)
+    setError('')
+    try {
+      await deleteMarketingEntry({ token, entry_id: post.id })
+      refetch()
+      setForm(null)
+    } catch (err) {
+      setError(err?.message || 'Failed to delete this entry.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -179,10 +224,11 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role }) => {
                 <label className="mk-cal__full">Notes
                   <textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
                 </label>
+                {error && <p className="mk-cal__full" style={{ color: '#c62828', fontSize: '.78rem', margin: 0 }}>{error}</p>}
                 <div className="mk-cal__form-actions">
-                  {form.id && <button type="button" className="mk-cal__btn mk-cal__btn--danger" onClick={() => remove(form)}>Delete</button>}
-                  <button type="button" className="mk-cal__btn mk-cal__btn--ghost" onClick={() => setForm(null)}>Cancel</button>
-                  <button type="submit" className="mk-cal__btn" disabled={!form.title.trim()}>Save</button>
+                  {form.id && <button type="button" className="mk-cal__btn mk-cal__btn--danger" disabled={saving} onClick={() => remove(form)}>Delete</button>}
+                  <button type="button" className="mk-cal__btn mk-cal__btn--ghost" disabled={saving} onClick={() => setForm(null)}>Cancel</button>
+                  <button type="submit" className="mk-cal__btn" disabled={saving || !form.title.trim()}>Save</button>
                 </div>
               </form>
             </DashboardCard>

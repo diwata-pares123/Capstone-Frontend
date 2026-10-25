@@ -1,44 +1,72 @@
 import { useState, useEffect } from 'react'
 import {
-  getPetWeight, setPetWeight, getLatestWeight, parseWeightKg, petAgeInYears, computeFeedingGuide,
-  getOwnerFood, setOwnerFood, effectiveFeeding,
-  getFoodSupply, setFoodSupply, projectedFoodLeft, projectedDaysLeft, subscribeToPetCare, FOOD_ALERT_DAYS,
+  parseWeightKg, petAgeInYears, computeFeedingGuide,
+  effectiveFeeding, projectedFoodLeft, projectedDaysLeft, FOOD_ALERT_DAYS,
 } from '../utils/petCareStore.js'
+import {
+  recordWeighIn, getLatestWeighIn, setFeedingInstructions, getFeedingInstructions,
+  setFoodSupply, getFoodSupply, resolveLatestWeight,
+} from '../services/petCareService.js'
+import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 const STAGE_LABEL = { young: 'puppy/kitten (under 1 yr)', adult: 'adult', senior: 'senior (7+ yrs)' }
 
 const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
+// GAP FIX: this used to be entirely local (petCareStore's WEIGHTS_KEY/
+// OWNER_FOOD_KEY/FOOD_KEY) -- a weigh-in or food count recorded on one
+// browser was invisible everywhere else, including the owner's own pet
+// profile and Front Desk's low-food alerts. Real POST/GET
+// /pet-care/:pet_id/weigh-in, /feeding-instructions and /food-supply are
+// now wired in. Confirmed live: Attendant/Groomer gets a real 201 on all
+// three writes; the feeding-guide math itself (computeFeedingGuide,
+// effectiveFeeding) has no backend equivalent and stays local -- it's a
+// deterministic formula, not data to persist.
+//
 // Pet Attendant's weigh-in, the owner's own food + serving instructions
 // (falling back to a standard weight-based guide), and a count of the
 // owner-supplied food left. Food projected to run out in FOOD_ALERT_DAYS
 // days or fewer shows up on Front Desk's dashboard so they can ask the
 // owner to bring more.
-const FeedingGuidePanel = ({ pet, userName, role }) => {
-  const petKey = String(pet.id)
-  const [weightRecord, setWeightRecord] = useState(() => getPetWeight(petKey))
-  const [ownerFood, setOwnerFoodState] = useState(() => getOwnerFood(petKey))
-  const [supply, setSupply] = useState(() => getFoodSupply(petKey))
+const FeedingGuidePanel = ({ pet, userName, role, token }) => {
+  const petId = pet.id
+  const [weightRecord, setWeightRecord] = useState(null)
+  const [ownerFood, setOwnerFoodState] = useState(null)
+  const [supply, setSupply] = useState(null)
+  const [nameById, setNameById] = useState({})
   const [weightDraft, setWeightDraft] = useState('')
-  const [foodForm, setFoodForm] = useState(() => ({
-    foodName: ownerFood?.foodName || '',
-    gramsPerMeal: ownerFood?.gramsPerMeal ? String(ownerFood.gramsPerMeal) : '',
-    mealsPerDay: ownerFood?.mealsPerDay ? String(ownerFood.mealsPerDay) : '2',
-  }))
+  const [foodForm, setFoodForm] = useState({ foodName: '', gramsPerMeal: '', mealsPerDay: '2' })
   const [foodDraft, setFoodDraft] = useState('')
 
-  useEffect(() => subscribeToPetCare(() => {
-    setWeightRecord(getPetWeight(petKey))
-    setOwnerFoodState(getOwnerFood(petKey))
-    setSupply(getFoodSupply(petKey))
-  }), [petKey])
+  const refetch = () => {
+    if (!token || !petId) return
+    getLatestWeighIn({ token, pet_id: petId }).then((res) => setWeightRecord(res?.success ? res.data : null)).catch(() => {})
+    getFeedingInstructions({ token, pet_id: petId }).then((res) => {
+      const d = res?.success ? res.data : null
+      setOwnerFoodState(d)
+      setFoodForm({
+        foodName: d?.food_name || '',
+        gramsPerMeal: d?.grams_per_meal ? String(d.grams_per_meal) : '',
+        mealsPerDay: d?.meals_per_day ? String(d.meals_per_day) : '2',
+      })
+    }).catch(() => {})
+    getFoodSupply({ token, pet_id: petId }).then((res) => setSupply(res?.success ? res.data : null)).catch(() => {})
+  }
+  useEffect(() => { refetch() }, [token, petId])
 
-  // Newest of the staff weigh-in and the owner's own update (weightRecord
-  // keeps this panel re-rendering when a weigh-in is saved)
-  const weightKg = getLatestWeight(pet)?.weightKg ?? weightRecord?.weightKg ?? null
+  useEffect(() => {
+    if (!token) return
+    listAccounts({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name]))) })
+      .catch(() => {})
+  }, [token])
+
+  const latest = resolveLatestWeight(weightRecord, pet)
+  const weightKg = latest?.weightKg ?? null
   const guide = computeFeedingGuide({ type: pet.type, weightKg, ageYears: petAgeInYears(pet) })
-  const feeding = effectiveFeeding(ownerFood, guide)
+  const ownerFoodClient = ownerFood ? { foodName: ownerFood.food_name, gramsPerMeal: ownerFood.grams_per_meal, mealsPerDay: ownerFood.meals_per_day } : null
+  const feeding = effectiveFeeding(ownerFoodClient, guide)
   const ownerName = pet.ownerName || (pet.owner || '').replace('Pet Owner: ', '')
   // Flag owner instructions far off the standard guide so the attendant can double-check
   const offGuide = feeding?.source === 'owner' && guide
@@ -47,47 +75,59 @@ const FeedingGuidePanel = ({ pet, userName, role }) => {
   const saveWeight = () => {
     const value = parseWeightKg(weightDraft)
     if (!value) return
-    setPetWeight(petKey, { weightKg: value, recordedBy: userName })
-    setWeightDraft('')
-    logAuditEvent({ role, actor: userName, module: 'Pet Profiles', action: 'Recorded pet weight', details: `${pet.name} — ${value} kg` })
+    recordWeighIn({ token, pet_id: petId, weight_kg: value })
+      .then(() => {
+        refetch()
+        setWeightDraft('')
+        logAuditEvent({ role, actor: userName, module: 'Pet Profiles', action: 'Recorded pet weight', details: `${pet.name} — ${value} kg` })
+      })
+      .catch(() => {})
   }
 
   const saveOwnerFood = () => {
     const gramsPerMeal = Number.parseFloat(foodForm.gramsPerMeal)
     const mealsPerDay = Number.parseInt(foodForm.mealsPerDay, 10)
     if (!foodForm.foodName.trim() && !gramsPerMeal) return
-    setOwnerFood(petKey, {
-      foodName: foodForm.foodName,
-      gramsPerMeal: Number.isFinite(gramsPerMeal) && gramsPerMeal > 0 ? gramsPerMeal : null,
-      mealsPerDay: Number.isFinite(mealsPerDay) && mealsPerDay > 0 ? mealsPerDay : null,
-      recordedBy: userName,
+    setFeedingInstructions({
+      token,
+      pet_id: petId,
+      food_name: foodForm.foodName.trim() || undefined,
+      grams_per_meal: Number.isFinite(gramsPerMeal) && gramsPerMeal > 0 ? gramsPerMeal : undefined,
+      meals_per_day: Number.isFinite(mealsPerDay) && mealsPerDay > 0 ? mealsPerDay : undefined,
     })
-    logAuditEvent({
-      role,
-      actor: userName,
-      module: 'Pet Profiles',
-      action: "Recorded owner's food instructions",
-      details: `${pet.name} — ${foodForm.foodName.trim() || 'owner food'}${gramsPerMeal ? `, ${gramsPerMeal} g × ${mealsPerDay}/day` : ''}`,
-    })
+      .then(() => {
+        refetch()
+        logAuditEvent({
+          role,
+          actor: userName,
+          module: 'Pet Profiles',
+          action: "Recorded owner's food instructions",
+          details: `${pet.name} — ${foodForm.foodName.trim() || 'owner food'}${gramsPerMeal ? `, ${gramsPerMeal} g × ${mealsPerDay}/day` : ''}`,
+        })
+      })
+      .catch(() => {})
   }
 
   const saveFoodCount = () => {
     const grams = Number.parseFloat(foodDraft)
     if (!Number.isFinite(grams) || grams < 0 || !feeding) return
-    setFoodSupply(petKey, {
-      petName: pet.name,
-      ownerName,
-      contactNo: pet.contactNo || '',
-      foodName: ownerFood?.foodName || '',
-      foodLeftGrams: grams,
-      gramsPerDay: feeding.gramsPerDay,
-      recordedBy: userName,
+    setFoodSupply({
+      token,
+      pet_id: petId,
+      food_name: ownerFood?.food_name || undefined,
+      food_left_grams: grams,
+      grams_per_day: feeding.gramsPerDay,
     })
-    setFoodDraft('')
-    logAuditEvent({ role, actor: userName, module: 'Pet Profiles', action: 'Recorded food supply', details: `${pet.name} — ${grams} g left` })
+      .then(() => {
+        refetch()
+        setFoodDraft('')
+        logAuditEvent({ role, actor: userName, module: 'Pet Profiles', action: 'Recorded food supply', details: `${pet.name} — ${grams} g left` })
+      })
+      .catch(() => {})
   }
 
-  const daysLeft = supply ? projectedDaysLeft(supply) : null
+  const supplyClient = supply ? { foodLeftGrams: supply.food_left_grams, gramsPerDay: supply.grams_per_day, recordedAt: supply.recorded_at } : null
+  const daysLeft = supplyClient ? projectedDaysLeft(supplyClient) : null
   const isLow = daysLeft != null && daysLeft <= FOOD_ALERT_DAYS
 
   return (
@@ -118,9 +158,9 @@ const FeedingGuidePanel = ({ pet, userName, role }) => {
       <div className="feeding-panel">
         <div className="feeding-panel__row">
           <div className="feeding-panel__field">
-            <label htmlFor={`fp-weight-${petKey}`}>Current Weight: {weightKg ? `${weightKg} kg` : 'not recorded'}</label>
+            <label htmlFor={`fp-weight-${petId}`}>Current Weight: {weightKg ? `${weightKg} kg` : 'not recorded'}</label>
             <input
-              id={`fp-weight-${petKey}`}
+              id={`fp-weight-${petId}`}
               type="number"
               min="0"
               step="0.1"
@@ -131,14 +171,14 @@ const FeedingGuidePanel = ({ pet, userName, role }) => {
           </div>
           <button type="button" className="feeding-panel__btn" disabled={!parseWeightKg(weightDraft)} onClick={saveWeight}>Save Weight</button>
         </div>
-        {weightRecord && <p className="feeding-panel__hint">Last weighed {formatWhen(weightRecord.recordedAt)} by {weightRecord.recordedBy || 'staff'}.</p>}
+        {weightRecord && <p className="feeding-panel__hint">Last weighed {formatWhen(weightRecord.recorded_at)} by {nameById[weightRecord.recorded_by] || weightRecord.recorded_by || 'staff'}.</p>}
 
         <p className="feeding-panel__subhead">Owner's Food &amp; Instructions</p>
         <div className="feeding-panel__row">
           <div className="feeding-panel__field" style={{ flex: 2 }}>
-            <label htmlFor={`fp-food-name-${petKey}`}>Food from Owner</label>
+            <label htmlFor={`fp-food-name-${petId}`}>Food from Owner</label>
             <input
-              id={`fp-food-name-${petKey}`}
+              id={`fp-food-name-${petId}`}
               type="text"
               placeholder="e.g. Royal Canin Mini Adult"
               value={foodForm.foodName}
@@ -146,9 +186,9 @@ const FeedingGuidePanel = ({ pet, userName, role }) => {
             />
           </div>
           <div className="feeding-panel__field">
-            <label htmlFor={`fp-gpm-${petKey}`}>Grams per Meal</label>
+            <label htmlFor={`fp-gpm-${petId}`}>Grams per Meal</label>
             <input
-              id={`fp-gpm-${petKey}`}
+              id={`fp-gpm-${petId}`}
               type="number"
               min="0"
               step="5"
@@ -158,9 +198,9 @@ const FeedingGuidePanel = ({ pet, userName, role }) => {
             />
           </div>
           <div className="feeding-panel__field">
-            <label htmlFor={`fp-meals-${petKey}`}>Meals / Day</label>
+            <label htmlFor={`fp-meals-${petId}`}>Meals / Day</label>
             <select
-              id={`fp-meals-${petKey}`}
+              id={`fp-meals-${petId}`}
               value={foodForm.mealsPerDay}
               onChange={(e) => setFoodForm((f) => ({ ...f, mealsPerDay: e.target.value }))}
             >
@@ -175,7 +215,7 @@ const FeedingGuidePanel = ({ pet, userName, role }) => {
           <>
             <div>
               <span className="feeding-panel__source">
-                {feeding.source === 'owner' ? `Serving: owner's instructions${ownerFood?.foodName ? ` · ${ownerFood.foodName}` : ''}` : 'Serving: standard guide (based on weight)'}
+                {feeding.source === 'owner' ? `Serving: owner's instructions${ownerFood?.food_name ? ` · ${ownerFood.food_name}` : ''}` : 'Serving: standard guide (based on weight)'}
               </span>
             </div>
             <div className="feeding-panel__stats">
@@ -200,9 +240,9 @@ const FeedingGuidePanel = ({ pet, userName, role }) => {
 
         <div className="feeding-panel__row">
           <div className="feeding-panel__field">
-            <label htmlFor={`fp-left-${petKey}`}>Owner's Food Left (grams)</label>
+            <label htmlFor={`fp-left-${petId}`}>Owner's Food Left (grams)</label>
             <input
-              id={`fp-left-${petKey}`}
+              id={`fp-left-${petId}`}
               type="number"
               min="0"
               step="10"
@@ -217,10 +257,10 @@ const FeedingGuidePanel = ({ pet, userName, role }) => {
 
         {supply && (
           <div className={`feeding-panel__supply ${isLow ? 'feeding-panel__supply--low' : ''}`}>
-            About <strong>{Math.round(projectedFoodLeft(supply))} g</strong> left — enough for <strong>{daysLeft.toFixed(1)} day(s)</strong> at {supply.gramsPerDay} g/day
-            {' '}(counted {formatWhen(supply.recordedAt)}).
-            {isLow && (supply.customerNotifiedAt
-              ? ` Front Desk notified the owner on ${formatWhen(supply.customerNotifiedAt)}.`
+            About <strong>{Math.round(projectedFoodLeft(supplyClient))} g</strong> left — enough for <strong>{daysLeft.toFixed(1)} day(s)</strong> at {supply.grams_per_day} g/day
+            {' '}(counted {formatWhen(supply.recorded_at)}).
+            {isLow && (supply.customer_notified_at
+              ? ` Front Desk notified the owner on ${formatWhen(supply.customer_notified_at)}.`
               : ' Front Desk has been alerted to ask the owner to bring more food.')}
           </div>
         )}

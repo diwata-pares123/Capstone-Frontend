@@ -1,29 +1,60 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
-import { useLocalStore, isoDay } from '../utils/localStore.js'
-import { sopCompletionStore, SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
+import { isoDay } from '../utils/localStore.js'
+import { SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
+import { listSopCompletions } from '../services/sopService.js'
+import { listAccounts } from '../services/accountsService.js'
 
 const formatDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
 const pctColor = (pct) => (pct >= 90 ? '#2e7d32' : pct >= 70 ? '#ef6c00' : '#c62828')
 
+// GAP FIX: this used to be entirely local (sopCompletionStore) -- now reads
+// the real GET /sop/completions, which already returns every role's
+// completions for a date, not scoped to any one caller (confirmed live),
+// so the same call that serves a staff member's own checklist also serves
+// this cross-role oversight view. There's no date-range endpoint, so the
+// 7-day history is built from 7 separate per-day calls.
+//
 // Manager / Business Owner view of whether each role followed its SOP:
 // today's per-item status, plus a 7-day completion history per role.
-const SopCompliancePage = () => {
-  const completions = useLocalStore(sopCompletionStore)
+const SopCompliancePage = ({ token }) => {
   const [selectedRole, setSelectedRole] = useState('frontdesk')
   const [selectedDay, setSelectedDay] = useState(isoDay(0))
   const days = Array.from({ length: 7 }, (_, i) => isoDay(i - 6))
+  // { [day]: { [item_id]: { by, at } } }
+  const [completionsByDay, setCompletionsByDay] = useState({})
+  const [nameById, setNameById] = useState({})
 
+  useEffect(() => {
+    if (!token) return
+    Promise.all(days.map((d) => listSopCompletions({ token, date: d }).then((res) => [d, res]).catch(() => [d, null])))
+      .then((results) => {
+        setCompletionsByDay(Object.fromEntries(results.map(([d, res]) => [
+          d,
+          res?.success && Array.isArray(res.data) ? Object.fromEntries(res.data.map((c) => [c.item_id, { by: c.completed_by, at: c.completed_at }])) : {},
+        ])))
+      })
+    listAccounts({ token })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) setNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name])))
+      })
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
+  const completionsFor = (day) => completionsByDay[day] || {}
   const rate = (roleKey, day) => {
     const items = SOP_ITEMS[roleKey]
-    const done = items.filter((item) => completions[`${day}|${item.id}`]).length
+    const completions = completionsFor(day)
+    const done = items.filter((item) => completions[item.id]).length
     return Math.round((done / items.length) * 100)
   }
   const weekRate = (roleKey) => Math.round(days.reduce((sum, d) => sum + rate(roleKey, d), 0) / days.length)
 
   const items = SOP_ITEMS[selectedRole]
+  const selectedCompletions = completionsFor(selectedDay)
 
   return (
     <>
@@ -104,12 +135,12 @@ const SopCompliancePage = () => {
         <DashboardCard title={`${SOP_ROLES[selectedRole]} — ${formatDay(selectedDay)}`}>
           <div className="sop-comp__items">
             {items.map((item) => {
-              const done = completions[`${selectedDay}|${item.id}`]
+              const done = selectedCompletions[item.id]
               return (
                 <div key={item.id} className="sop-comp__item">
                   <span><span className="sop-comp__shift">{item.shift}</span>{item.text}</span>
                   {done
-                    ? <span className="sop-comp__done">✓ {done.by} · {formatTime(done.at)}</span>
+                    ? <span className="sop-comp__done">✓ {nameById[done.by] || done.by} · {formatTime(done.at)}</span>
                     : <span className="sop-comp__missed">{selectedDay === isoDay(0) ? 'Not yet' : 'Missed'}</span>}
                 </div>
               )

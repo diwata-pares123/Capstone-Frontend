@@ -18,8 +18,8 @@ import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
 import FeedingGuidePanel from './FeedingGuidePanel.jsx'
 import GroomingNotesPanel from './GroomingNotesPanel.jsx'
 import GroomerInventoryView from './GroomerInventoryView.jsx'
-import { getGroomerSupplies, subscribeToGrooming } from '../utils/groomingStore.js'
-import { getLatestWeight } from '../utils/petCareStore.js'
+import { listGroomingSupplies, toClientGroomingSupply } from '../services/groomingSupplyService.js'
+import { getLatestWeighIn, resolveLatestWeight } from '../services/petCareService.js'
 import { staffAudience } from '../utils/notificationStore.js'
 import { isoDay } from '../utils/localStore.js'
 import { useStaffDemoBookings, demoStaffName } from '../hooks/useStaffBookings.js'
@@ -641,9 +641,18 @@ const RecordsView = ({ token }) => {
 }
 
 /* ─── Pet Profiles tab ─── */
-const PetProfilesView = ({ pets, isGroomer, userName, role }) => {
+const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
   const [search, setSearch] = useState('')
   const [selectedPet, setSelectedPet] = useState(null)
+  // GAP FIX: pulled from the real backend now (GET /pet-care/:pet_id/
+  // weigh-in), not the local-only petCareStore -- backs the read-only
+  // Weight field in this modal (FeedingGuidePanel below fetches its own
+  // copy for its own write/display needs).
+  const [selectedPetWeighIn, setSelectedPetWeighIn] = useState(null)
+  useEffect(() => {
+    if (!token || !selectedPet?.id) { setSelectedPetWeighIn(null); return }
+    getLatestWeighIn({ token, pet_id: selectedPet.id }).then((res) => setSelectedPetWeighIn(res?.success ? res.data : null)).catch(() => {})
+  }, [token, selectedPet?.id])
 
   const [filterOpen, setFilterOpen] = useState(false)
   const dropdownRef = useRef(null)
@@ -920,7 +929,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role }) => {
                   <GroomingNotesPanel pet={selectedPet} userName={userName} role={role} />
                 </>
               ) : (
-                <FeedingGuidePanel pet={selectedPet} userName={userName} role={role} />
+                <FeedingGuidePanel pet={selectedPet} userName={userName} role={role} token={token} />
               )}
 
               <h4 className="pet-modal-section-title">PHYSICAL &amp; HEALTH RECORDS</h4>
@@ -951,7 +960,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role }) => {
                 </div>
                 <div className="pet-modal-field">
                   <label htmlFor="pm-weight">Weight</label>
-                  <input id="pm-weight" type="text" readOnly value={formatPetWeight(getLatestWeight(selectedPet)?.weightKg ?? selectedPet.weight) || '—'} />
+                  <input id="pm-weight" type="text" readOnly value={formatPetWeight(resolveLatestWeight(selectedPetWeighIn, selectedPet)?.weightKg ?? selectedPet.weight) || '—'} />
                 </div>
                 <div className="pet-modal-field">
                   <label htmlFor="pm-vax">Vaccination Records</label>
@@ -1041,6 +1050,14 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
   const [apiMyBookings, setApiMyBookings] = useState(null)
   const [apiMyAllBookings, setApiMyAllBookings] = useState(null)
   const [suppliesPage, setSuppliesPage] = useState(1)
+  // GAP FIX: pulled from the real backend now (GET /pet-care/:pet_id/
+  // weigh-in), not the local-only petCareStore -- backs the read-only
+  // Weight field on a freshly QR-scanned pet's detail view.
+  const [scannedPetWeighIn, setScannedPetWeighIn] = useState(null)
+  useEffect(() => {
+    if (!token || !scannedPet?.id) { setScannedPetWeighIn(null); return }
+    getLatestWeighIn({ token, pet_id: scannedPet.id }).then((res) => setScannedPetWeighIn(res?.success ? res.data : null)).catch(() => {})
+  }, [token, scannedPet?.id])
 
   // Real booking/manage/list, now open to role 3 — for Attendant/Groomer it
   // comes back pre-scoped server-side (RLS) to only their own assigned
@@ -1133,8 +1150,16 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
   // Attendant's job is boarding/daycare care, so they see feeding &
   // sanitation supplies (Pet Food/Essentials) instead.
   // Groomer's own not-for-sale consumables (Grooming Inventory tab)
-  const [groomerSupplies, setGroomerSupplies] = useState(getGroomerSupplies)
-  useEffect(() => subscribeToGrooming(() => setGroomerSupplies(getGroomerSupplies())), [])
+  const [groomerSupplies, setGroomerSupplies] = useState([])
+  useEffect(() => {
+    // Refetches on mount (so the Inventory tab's low-stock badge is accurate
+    // from the start) and again whenever the Dashboard tab becomes active
+    // (to pick up anything changed on the Inventory tab meanwhile).
+    if (!isGroomer || !token) return
+    listGroomingSupplies({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setGroomerSupplies(res.data.map(toClientGroomingSupply)) })
+      .catch(() => {})
+  }, [isGroomer, token, activeTab === 'Dashboard'])
 
   const suppliesInventory = isGroomer
     ? groomerSupplies.filter((i) => i.kind === 'consumable')
@@ -2031,7 +2056,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       {activeTab === 'Inventory' && (
         <div className="ga-section">
           {isGroomer
-            ? <GroomerInventoryView userName={userName} role={role} />
+            ? <GroomerInventoryView userName={userName} role={role} token={token} />
             : <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} />}
         </div>
       )}
@@ -2211,7 +2236,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
                       { label: 'Birthdate',            value: scannedPet.birthdate },
                       { label: 'Age',                  value: getPetAge(scannedPet) },
                       { label: 'Sex',                  value: scannedPet.sex },
-                      { label: 'Weight',               value: formatPetWeight(getLatestWeight(scannedPet)?.weightKg ?? scannedPet.weight) },
+                      { label: 'Weight',               value: formatPetWeight(resolveLatestWeight(scannedPetWeighIn, scannedPet)?.weightKg ?? scannedPet.weight) },
                       { label: 'Vaccination Records',  value: scannedPet.vaccinationRecords },
                       { label: 'Dietary Restrictions', value: scannedPet.dietaryRestrictions },
                       { label: 'Allergies',            value: scannedPet.allergies },
@@ -2269,7 +2294,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       {/* ── Appointments Tab: read-only details & client requests, one at a time ── */}
       {activeTab === 'Appointments' && (
         <div className="ga-section">
-          <AppointmentsView appointments={myAllBookings} isGroomer={isGroomer} findPet={findPetForBooking} />
+          <AppointmentsView appointments={myAllBookings} isGroomer={isGroomer} findPet={findPetForBooking} token={token} />
         </div>
       )}
 
@@ -2283,7 +2308,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       {/* ── SOP Checklist Tab ── */}
       {activeTab === 'SOP Checklist' && (
         <div className="ga-section">
-          <SopChecklistPage sopRole={isGroomer ? 'pet_groomer' : 'pet_attendant'} userName={userName} role={role} />
+          <SopChecklistPage sopRole={isGroomer ? 'pet_groomer' : 'pet_attendant'} userName={userName} role={role} token={token} />
         </div>
       )}
 
@@ -2297,7 +2322,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       {/* ── Pet Profiles Tab ── */}
       {activeTab === 'Pet Profiles' && (
         <div className="ga-section">
-          <PetProfilesView pets={apiPetProfiles || petProfiles} isGroomer={isGroomer} userName={userName} role={role} />
+          <PetProfilesView pets={apiPetProfiles || petProfiles} isGroomer={isGroomer} userName={userName} role={role} token={token} />
         </div>
       )}
 

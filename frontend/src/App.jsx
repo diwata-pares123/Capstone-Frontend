@@ -1347,7 +1347,14 @@ function App() {
           <PetProfilePage
             token={token}
             pet={selectedPet}
-            bookings={bookings}
+            // GAP FIX: this used to pass the raw, unmapped `bookings` (only
+            // ever pending/confirmed/cancelled), so findPetBooking's status
+            // check could never see a real check-in/check-out -- "Track"
+            // was reachable only for a local-demo booking whose own status
+            // was literally stamped "Checked In"/"Checked Out". Matches the
+            // same apiMyBookings || bookings fallback already used for My
+            // Bookings below.
+            bookings={isAuthenticated ? (apiMyBookings || bookings) : []}
             onBack={() => {
               setSelectedPet(null)
               setView('mypet')

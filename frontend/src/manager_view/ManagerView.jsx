@@ -40,14 +40,15 @@ import MarketingCalendarPage from '../dashboard/MarketingCalendarPage.jsx'
 import OwnerApprovalsPage from '../bussowner_view/OwnerApprovalsPage.jsx'
 import { useClientBookings, newCustomersInMonth } from '../hooks/useClientBookings.js'
 import { useLocalStore } from '../utils/localStore.js'
-import { staffAssignmentStore, promoApprovalStore, cashTallyStore } from '../utils/operationsStore.js'
+import { staffAssignmentStore, promoApprovalStore } from '../utils/operationsStore.js'
+import { listCashTallies } from '../services/cashTallyService.js'
 import { notify, audienceForService } from '../utils/notificationStore.js'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
 import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
 import SummaryReportsPage from '../dashboard/SummaryReportsPage.jsx'
 import { FileBarChart, FileSignature, CalendarClock } from 'lucide-react'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
-import { getFoodAlerts, subscribeToPetCare } from '../utils/petCareStore.js'
+import { listFoodAlerts } from '../services/petCareService.js'
 import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck } from 'lucide-react'
 
 const STAFF_ROLE_LABEL = { 2: 'Front Desk', 3: 'Attendant/Groomer', 5: 'Manager' }
@@ -158,8 +159,15 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const [clientBookings, refetchClientBookings] = useClientBookings(token)
   const staffAssignments = useLocalStore(staffAssignmentStore)
   const promoApprovals = useLocalStore(promoApprovalStore)
-  const [foodAlerts, setFoodAlerts] = useState(getFoodAlerts)
-  useEffect(() => subscribeToPetCare(() => setFoodAlerts(getFoodAlerts())), [])
+  // GAP FIX: pulled from the real backend now (GET /pet-care/food-alerts),
+  // not the local-only petCareStore.
+  const [foodAlerts, setFoodAlerts] = useState([])
+  useEffect(() => {
+    if (!token) return
+    listFoodAlerts({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setFoodAlerts(res.data.map((a) => ({ customerNotifiedAt: a.customer_notified_at }))) })
+      .catch(() => {})
+  }, [token])
   const thisMonth = new Date().toISOString().slice(0, 7)
   const newCustomers = newCustomersInMonth(clientBookings, thisMonth)
   // Every promo approval is stored under its heading key ('h:…'), so count those once
@@ -178,7 +186,17 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       .catch(() => {})
   }, [token])
   const unassignedConfirmed = clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length
-  const cashTallies = useLocalStore(cashTallyStore)
+  // GAP FIX: pulled from the real backend now (GET /billing/cash-tally/
+  // list), not the local-only cashTallyStore. Refetches on mount and again
+  // whenever the Client Payments tab becomes active, to pick up a review
+  // done on this same tab a moment ago.
+  const [cashTallies, setCashTallies] = useState([])
+  useEffect(() => {
+    if (!token) return
+    listCashTallies({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setCashTallies(res.data.map((t) => ({ countedCash: t.counted_cash, expectedCash: t.expected_cash, reviewed: t.reviewed }))) })
+      .catch(() => {})
+  }, [token, activeTab === 'Client Payments'])
   const cashToReview = cashTallies.filter((t) => !t.reviewed && t.countedCash !== t.expectedCash).length
   const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
   useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
@@ -725,7 +743,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
           </div>
           {paymentsSection === 'history'
             ? <ManagerPaymentsPage token={token} />
-            : <CashTallyPage canReview userName={userName} role={role} />}
+            : <CashTallyPage canReview userName={userName} role={role} token={token} />}
         </>
       )}
 
@@ -766,9 +784,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Booking Availability' && !isOwner && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role={role} token={token} />}
 
-      {activeTab === 'SOP Compliance' && <SopCompliancePage />}
+      {activeTab === 'SOP Compliance' && <SopCompliancePage token={token} />}
 
-      {activeTab === 'Marketing Calendar' && <MarketingCalendarPage canEdit={!isOwner} userName={userName} role={role} />}
+      {activeTab === 'Marketing Calendar' && <MarketingCalendarPage canEdit={!isOwner} userName={userName} role={role} token={token} />}
 
       {activeTab === 'Approvals' && isOwner && <OwnerApprovalsPage userName={userName} role={role} token={token} bookings={clientBookings} onBookingsChanged={refetchClientBookings} />}
 
@@ -839,6 +857,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       {activeTab === 'Pet Profile' && selectedPet && (
         <ManagerPetProfilePage
           pet={selectedPet}
+          token={token}
           onBack={() => {
             setSelectedPet(null)
             setActiveTab('Pet Profiles')

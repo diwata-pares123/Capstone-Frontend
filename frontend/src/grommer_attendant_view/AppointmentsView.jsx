@@ -5,9 +5,8 @@ import AppointmentDayFilter, { bookingsOnDay, dayLabel } from './AppointmentDayF
 import { useLocalStore, isoDay } from '../utils/localStore.js'
 import { bookingRequestStore, findBookingRequest } from '../utils/operationsStore.js'
 import { findGroomingReference, getGroomingRecommendations, subscribeToGrooming, petKeyFor } from '../utils/groomingStore.js'
-import {
-  getOwnerFood, getLatestWeight, computeFeedingGuide, effectiveFeeding, petAgeInYears, subscribeToPetCare,
-} from '../utils/petCareStore.js'
+import { computeFeedingGuide, effectiveFeeding, petAgeInYears } from '../utils/petCareStore.js'
+import { getLatestWeighIn, getFeedingInstructions, resolveLatestWeight } from '../services/petCareService.js'
 
 // "None", "N/A", empty → nothing to call out
 const hasValue = (value) => value && !/^(none|n\/a|na|-|—)$/i.test(String(value).trim())
@@ -29,15 +28,14 @@ const formatShort = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 
 // Read-only, one appointment at a time: everything the client asked for and
 // everything staff should know about the pet, laid out so nothing gets lost.
 // Sending photos/videos to the owner is in the separate Live Updates tab.
-const AppointmentsView = ({ appointments = [], isGroomer, findPet }) => {
+const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
   const requests = useLocalStore(bookingRequestStore)
-  // Re-read grooming refs / feeding info when staff elsewhere update them
+  // Re-read grooming refs when staff elsewhere update them -- feeding/weight
+  // now fetches fresh from the real backend inside AppointmentDetail itself.
   const [, setVersion] = useState(0)
   useEffect(() => {
-    const bump = () => setVersion((v) => v + 1)
-    const offGrooming = subscribeToGrooming(bump)
-    const offPetCare = subscribeToPetCare(bump)
-    return () => { offGrooming(); offPetCare() }
+    const offGrooming = subscribeToGrooming(() => setVersion((v) => v + 1))
+    return () => offGrooming()
   }, [])
 
   const [day, setDay] = useState(isoDay(0))
@@ -134,26 +132,36 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet }) => {
             })}
           </div>
 
-          {selected && <AppointmentDetail appt={selected} isGroomer={isGroomer} {...notesFor(selected)} />}
+          {selected && <AppointmentDetail appt={selected} isGroomer={isGroomer} token={token} {...notesFor(selected)} />}
         </div>
       )}
     </>
   )
 }
 
-const AppointmentDetail = ({ appt, isGroomer, pet, request, reference }) => {
+const AppointmentDetail = ({ appt, isGroomer, pet, request, reference, token }) => {
   const [zoomed, setZoomed] = useState(false)
+  const [feeding, setFeeding] = useState(null)
   const addOns = Array.isArray(appt.addOns) ? appt.addOns : []
   const petKey = petKeyFor(pet?.id, appt.pet)
   const recommendations = isGroomer ? getGroomingRecommendations(petKey) : []
-  const feeding = !isGroomer && pet
-    ? (() => {
-      const weightKg = getLatestWeight(pet)?.weightKg
+
+  useEffect(() => {
+    setFeeding(null)
+    if (isGroomer || !pet || !token) return
+    Promise.all([
+      getLatestWeighIn({ token, pet_id: pet.id }).catch(() => null),
+      getFeedingInstructions({ token, pet_id: pet.id }).catch(() => null),
+    ]).then(([weighInRes, instructionsRes]) => {
+      const weighIn = weighInRes?.success ? weighInRes.data : null
+      const instructions = instructionsRes?.success ? instructionsRes.data : null
+      const weightKg = resolveLatestWeight(weighIn, pet)?.weightKg ?? null
       const guide = computeFeedingGuide({ type: pet.type, weightKg, ageYears: petAgeInYears(pet) })
-      const ownerFood = getOwnerFood(String(pet.id))
-      return { ownerFood, plan: effectiveFeeding(ownerFood, guide), weightKg }
-    })()
-    : null
+      const ownerFood = instructions ? { foodName: instructions.food_name, gramsPerMeal: instructions.grams_per_meal, mealsPerDay: instructions.meals_per_day } : null
+      setFeeding({ ownerFood, plan: effectiveFeeding(ownerFood, guide), weightKg })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isGroomer, pet?.id, token])
 
   return (
     <div className="appts__detail">

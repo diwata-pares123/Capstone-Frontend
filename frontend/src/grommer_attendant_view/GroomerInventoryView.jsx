@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { getGroomerSupplies, updateGroomerSupply, groomerSupplyStatus, subscribeToGrooming } from '../utils/groomingStore.js'
+import { groomerSupplyStatus } from '../utils/groomingStore.js'
+import { listGroomingSupplies, useGroomingSupply, requestGroomingRestock, setGroomingSupplyCondition, toClientGroomingSupply } from '../services/groomingSupplyService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 const CONDITIONS = ['Good', 'Needs Maintenance', 'Damaged']
@@ -12,14 +13,28 @@ const CONDITION_COLORS = {
   Damaged: { bg: '#ffebee', color: '#c62828' },
 }
 
+// GAP FIX: this used to be entirely local (groomingStore's SUPPLIES_KEY) --
+// a used-up consumable or an equipment condition change on one browser was
+// invisible everywhere else. Real GET /inventory/grooming-supplies +
+// PATCH .../use, .../request-restock, .../condition are now wired in
+// (backend seeded the real catalog from this file's own former DEMO_SUPPLIES
+// list, confirmed live field-for-field, so zero remapping of names/units/
+// thresholds was needed beyond snake_case -> camelCase).
+//
 // Pet Groomer's own supplies — used during grooming, never sold in the shop.
 // Consumables are used up (shampoo, wipes); equipment is reused (clippers,
 // dryers) and tracked by condition instead of stock running out.
-const GroomerInventoryView = ({ userName, role }) => {
+const GroomerInventoryView = ({ userName, role, token }) => {
   const [section, setSection] = useState('consumable')
-  const [supplies, setSupplies] = useState(getGroomerSupplies)
+  const [supplies, setSupplies] = useState([])
 
-  useEffect(() => subscribeToGrooming(() => setSupplies(getGroomerSupplies())), [])
+  const refetch = () => {
+    if (!token) return
+    listGroomingSupplies({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setSupplies(res.data.map(toClientGroomingSupply)) })
+      .catch(() => {})
+  }
+  useEffect(() => { refetch() }, [token])
 
   const consumables = supplies.filter((s) => s.kind === 'consumable')
   const equipment = supplies.filter((s) => s.kind === 'equipment')
@@ -30,18 +45,21 @@ const GroomerInventoryView = ({ userName, role }) => {
 
   const consumeOne = (item) => {
     if (item.stock <= 0) return
-    updateGroomerSupply(item.id, { stock: item.stock - 1 })
-    log('Used grooming supply', `${item.name} (${item.stock - 1} ${item.unit} left)`)
+    useGroomingSupply({ token, supply_id: item.id })
+      .then(() => { refetch(); log('Used grooming supply', `${item.name} (${item.stock - 1} ${item.unit} left)`) })
+      .catch(() => {})
   }
 
   const requestRestock = (item) => {
-    updateGroomerSupply(item.id, { restockRequestedAt: new Date().toISOString(), restockRequestedBy: userName })
-    log('Requested restock', item.name)
+    requestGroomingRestock({ token, supply_id: item.id })
+      .then(() => { refetch(); log('Requested restock', item.name) })
+      .catch(() => {})
   }
 
   const setCondition = (item, condition) => {
-    updateGroomerSupply(item.id, { condition })
-    log('Updated equipment condition', `${item.name} → ${condition}`)
+    setGroomingSupplyCondition({ token, supply_id: item.id, condition })
+      .then(() => { refetch(); log('Updated equipment condition', `${item.name} → ${condition}`) })
+      .catch(() => {})
   }
 
   return (

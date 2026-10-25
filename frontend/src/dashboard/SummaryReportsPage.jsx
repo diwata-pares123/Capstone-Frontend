@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
-import { useLocalStore, isoDay } from '../utils/localStore.js'
-import {
-  cashTransactionStore, cashTallyStore, sopCompletionStore, SOP_ITEMS, SOP_ROLES,
-} from '../utils/operationsStore.js'
+import { isoDay } from '../utils/localStore.js'
+import { SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
 import { listWaivers } from '../services/bookingService.js'
+import { listSopCompletions } from '../services/sopService.js'
+import { listCashTallies, toClientCashTally } from '../services/cashTallyService.js'
 import { getLocalFeedbacks } from '../utils/feedbackStore.js'
 import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
 import { getInquiries } from '../utils/inquiryStore.js'
@@ -46,9 +46,32 @@ const inRange = (date, [from, to]) => {
 // the data every role records. Exportable as CSV and printable.
 const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
   const [period, setPeriod] = useState('month')
-  const cashTx = useLocalStore(cashTransactionStore)
-  const tallies = useLocalStore(cashTallyStore)
-  const sop = useLocalStore(sopCompletionStore)
+  // GAP FIX: pulled from the real backend now (GET /billing/cash-tally/
+  // list), not the local-only cashTallyStore -- same switch as
+  // CashTallyPage.jsx itself.
+  const [tallies, setTallies] = useState([])
+  useEffect(() => {
+    if (!token) return
+    listCashTallies({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setTallies(res.data.map(toClientCashTally)) })
+      .catch(() => {})
+  }, [token])
+  // GAP FIX: pulled from the real backend now (GET /sop/completions), not
+  // the local-only sopCompletionStore -- same switch as SopCompliancePage.jsx.
+  // { [day]: { [item_id]: true } }
+  const [sopByDay, setSopByDay] = useState({})
+  const sopDays = Array.from({ length: 7 }, (_, i) => isoDay(i - 6))
+  useEffect(() => {
+    if (!token) return
+    Promise.all(sopDays.map((d) => listSopCompletions({ token, date: d }).then((res) => [d, res]).catch(() => [d, null])))
+      .then((results) => {
+        setSopByDay(Object.fromEntries(results.map(([d, res]) => [
+          d,
+          res?.success && Array.isArray(res.data) ? Object.fromEntries(res.data.map((c) => [c.item_id, true])) : {},
+        ])))
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
   // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
   // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
   const [pendingWaivers, setPendingWaivers] = useState(0)
@@ -75,8 +98,19 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
   const newCustomers = [...months].flatMap((m) => newCustomersInMonth(bookings, m)).filter((c) => inRange(c.date, range))
 
   // Money
-  const cashIn = cashTx.filter((t) => inRange(t.date, range)).reduce((s, t) => s + Number(t.amount || 0), 0)
+  // GAP FIX: pulled from the real backend now. GET /billing/cash-tally/
+  // transactions only supports a single date, not a range -- fetching every
+  // day in the period in parallel was tried first, but confirmed live to
+  // trip the backend's own rate limiter on a 31-day "This Month"/"All Time"
+  // window, silently degrading the total to 0 rather than erroring visibly.
+  // expected_cash - opening_float on each real tally IS that day's real
+  // cash-in (computed server-side), so this derives the same number from
+  // the single already-fetched tally list instead -- zero extra requests,
+  // immune to the rate limit. The one real trade-off: a day with cash
+  // logged but no drawer count submitted yet doesn't count until it is,
+  // same as the real end-of-day workflow this feature already models.
   const periodTallies = tallies.filter((t) => inRange(t.date, range))
+  const cashIn = periodTallies.reduce((s, t) => s + (t.expectedCash - t.openingFloat), 0)
   const variance = periodTallies.reduce((s, t) => s + (t.countedCash - t.expectedCash), 0)
   // GAP FIX: discount data now lives directly on the real booking record
   // (discountStatus/discountAmount from toClientBooking), not a local store.
@@ -90,10 +124,9 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
   const answeredRate = inquiries.length ? Math.round((inquiries.filter((i) => i.status === 'answered').length / inquiries.length) * 100) : 100
 
   // Operations
-  const sopDays = Array.from({ length: 7 }, (_, i) => isoDay(i - 6))
   const sopRate = (roleKey) => {
     const items = SOP_ITEMS[roleKey]
-    const done = sopDays.reduce((s, d) => s + items.filter((it) => sop[`${d}|${it.id}`]).length, 0)
+    const done = sopDays.reduce((s, d) => s + items.filter((it) => sopByDay[d]?.[it.id]).length, 0)
     return Math.round((done / (items.length * sopDays.length)) * 100)
   }
   const lowStock = inventory.filter((i) => getInventoryStatus(i) !== 'In Stock')

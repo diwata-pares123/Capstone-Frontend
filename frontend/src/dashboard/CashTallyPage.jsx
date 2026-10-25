@@ -1,14 +1,17 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import DashboardTable from './DashboardTable.jsx'
 import StatusBadge from './StatusBadge.jsx'
-import { useLocalStore, isoDay } from '../utils/localStore.js'
-import { cashTransactionStore, cashTallyStore } from '../utils/operationsStore.js'
+import { isoDay } from '../utils/localStore.js'
+import {
+  logCashTransaction, listCashTransactions, submitCashTally, reviewCashTally, listCashTallies,
+  toClientCashTransaction, toClientCashTally,
+} from '../services/cashTallyService.js'
+import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 const formatDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-const nowTime = () => new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
 
 const VARIANCE_COLORS = {
   Balanced: { bg: '#e6f6e8', color: '#2e7d32' },
@@ -19,18 +22,52 @@ const varianceLabel = (v) => (v === 0 ? 'Balanced' : v > 0 ? 'Over' : 'Short')
 
 const CASH_TYPES = ['Booking balance', 'Shop sale', 'Walk-in service', 'Other']
 
+// GAP FIX: this used to be entirely local (cashTransactionStore/
+// cashTallyStore) -- a cash payment or drawer count recorded on one
+// browser was invisible to Manager/BO's review on any other device. Real
+// POST/GET /billing/cash-tally/transactions, POST .../submit, PATCH
+// .../:id/review and GET .../list are now wired in. Confirmed live: the
+// enums/field meanings already matched exactly (expected_cash/variance
+// computed server-side, same as before), and canRecord/canReview match the
+// real role gates exactly (Front Desk 201 on record/submit, 403 on review;
+// Manager/BO 403 on record/submit, 200 on review).
+//
 // End-of-day cash count. Front Desk records cash payments taken at the
 // counter and counts the drawer at closing; the system compares the count
 // against opening float + recorded cash (over/short). Manager and Business
 // Owner review the tallies (canRecord = false).
-const CashTallyPage = ({ canRecord = false, canReview = false, userName, role }) => {
-  const transactions = useLocalStore(cashTransactionStore)
-  const tallies = useLocalStore(cashTallyStore)
+const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, token }) => {
+  const [transactions, setTransactions] = useState([])
+  const [tallies, setTallies] = useState([])
+  const [nameById, setNameById] = useState({})
   const [selectedDate, setSelectedDate] = useState(isoDay(0))
   const [txForm, setTxForm] = useState({ type: CASH_TYPES[0], reference: '', customer: '', amount: '' })
   const [tallyForm, setTallyForm] = useState({ openingFloat: '2000', countedCash: '', notes: '' })
 
-  const dayTransactions = transactions.filter((t) => t.date === selectedDate)
+  const refetchTransactions = () => {
+    if (!token) return
+    listCashTransactions({ token, date: selectedDate })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setTransactions(res.data.map(toClientCashTransaction)) })
+      .catch(() => {})
+  }
+  useEffect(() => { refetchTransactions() }, [token, selectedDate])
+
+  const refetchTallies = () => {
+    if (!token) return
+    listCashTallies({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setTallies(res.data.map(toClientCashTally)) })
+      .catch(() => {})
+  }
+  useEffect(() => { refetchTallies() }, [token])
+
+  useEffect(() => {
+    if (!token) return
+    listAccounts({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name]))) })
+      .catch(() => {})
+  }, [token])
+
+  const dayTransactions = transactions
   const dayCashIn = dayTransactions.reduce((sum, t) => sum + Number(t.amount || 0), 0)
   const dayTally = tallies.find((t) => t.date === selectedDate)
   const expectedPreview = Number(tallyForm.openingFloat || 0) + dayCashIn
@@ -44,17 +81,20 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role })
     e.preventDefault()
     const amount = Number.parseFloat(txForm.amount)
     if (!Number.isFinite(amount) || amount <= 0) return
-    cashTransactionStore.update((all) => [...all, {
-      id: `cash-${Date.now()}`,
+    logCashTransaction({
+      token,
       date: selectedDate,
-      time: nowTime(),
       type: txForm.type,
-      reference: txForm.reference.trim() || '—',
-      customer: txForm.customer.trim() || 'Walk-in',
+      reference: txForm.reference.trim() || undefined,
+      customer: txForm.customer.trim() || undefined,
       amount,
-    }])
-    log('Recorded cash payment', `${txForm.type} ${peso(amount)}${txForm.reference ? ` (${txForm.reference})` : ''}`)
-    setTxForm({ type: txForm.type, reference: '', customer: '', amount: '' })
+    })
+      .then(() => {
+        refetchTransactions()
+        log('Recorded cash payment', `${txForm.type} ${peso(amount)}${txForm.reference ? ` (${txForm.reference})` : ''}`)
+        setTxForm({ type: txForm.type, reference: '', customer: '', amount: '' })
+      })
+      .catch(() => {})
   }
 
   const submitTally = (e) => {
@@ -62,23 +102,23 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role })
     const counted = Number.parseFloat(tallyForm.countedCash)
     const openingFloat = Number.parseFloat(tallyForm.openingFloat) || 0
     if (!Number.isFinite(counted)) return
-    const entry = {
-      id: `tally-${selectedDate}`,
+    submitCashTally({
+      token,
       date: selectedDate,
-      openingFloat,
-      expectedCash: openingFloat + dayCashIn,
-      countedCash: counted,
-      countedBy: userName || 'Front Desk',
-      notes: tallyForm.notes.trim(),
-      reviewed: false,
-    }
-    cashTallyStore.update((all) => [...all.filter((t) => t.date !== selectedDate), entry])
-    log('Submitted cash tally', `${formatDate(selectedDate)} — counted ${peso(counted)}, expected ${peso(entry.expectedCash)}`)
-    setTallyForm({ openingFloat: tallyForm.openingFloat, countedCash: '', notes: '' })
+      opening_float: openingFloat,
+      counted_cash: counted,
+      notes: tallyForm.notes.trim() || undefined,
+    })
+      .then((res) => {
+        refetchTallies()
+        log('Submitted cash tally', `${formatDate(selectedDate)} — counted ${peso(counted)}, expected ${peso(res?.data?.expected_cash ?? (openingFloat + dayCashIn))}`)
+        setTallyForm({ openingFloat: tallyForm.openingFloat, countedCash: '', notes: '' })
+      })
+      .catch(() => {})
   }
 
   const markReviewed = (tally) => {
-    cashTallyStore.update((all) => all.map((t) => (t.id === tally.id ? { ...t, reviewed: true, reviewedBy: userName || 'Manager' } : t)))
+    reviewCashTally({ token, tally_id: tally.id }).then(() => refetchTallies()).catch(() => {})
   }
 
   return (
@@ -175,7 +215,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role })
                   colorOverride={VARIANCE_COLORS[varianceLabel(dayTally.countedCash - dayTally.expectedCash)]}
                 />
               </div>
-              <span className="cash-tally__muted">Counted by {dayTally.countedBy}{dayTally.notes ? ` — "${dayTally.notes}"` : ''}</span>
+              <span className="cash-tally__muted">Counted by {nameById[dayTally.countedBy] || dayTally.countedBy}{dayTally.notes ? ` — "${dayTally.notes}"` : ''}</span>
             </div>
           ) : (
             <p className="cash-tally__muted">No drawer count submitted for this day yet.</p>
@@ -211,11 +251,11 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role })
                 <td>{peso(t.expectedCash)}</td>
                 <td>{peso(t.countedCash)}</td>
                 <td><StatusBadge status={variance === 0 ? label : `${label} ${peso(Math.abs(variance))}`} colorOverride={VARIANCE_COLORS[label]} /></td>
-                <td>{t.countedBy}</td>
+                <td>{nameById[t.countedBy] || t.countedBy}</td>
                 <td className="cash-tally__muted">{t.notes || '—'}</td>
                 <td>
                   {t.reviewed
-                    ? <span className="cash-tally__muted">✓ {t.reviewedBy || 'Reviewed'}</span>
+                    ? <span className="cash-tally__muted">✓ {nameById[t.reviewedBy] || t.reviewedBy || 'Reviewed'}</span>
                     : canReview
                       ? <button type="button" className="cash-tally__btn cash-tally__btn--ghost" onClick={() => markReviewed(t)}>Mark Reviewed</button>
                       : <span className="cash-tally__muted">Pending</span>}

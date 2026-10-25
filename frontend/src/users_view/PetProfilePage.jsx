@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, getPetAgeYears, formatPetWeight } from '../utils/petIcons.jsx'
-import { getLatestWeight, subscribeToPetCare } from '../utils/petCareStore.js'
+import { getLatestWeighIn, resolveLatestWeight } from '../services/petCareService.js'
 
 // "2026-10-11" -> "Oct 11, 2026"
 const formatShortDate = (iso) => {
@@ -21,19 +21,23 @@ import {
 
 const EDITABLE_REQUIRED_FIELDS = ['name', 'breed', 'birthdate', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
 
-const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isAuthenticated, userMenuItems, onTrackPet }) => {
+const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isAuthenticated, userMenuItems, onTrackPet, token }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editData, setEditData] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
-  // Re-render when Pawsitive staff record a weigh-in, so the weight below
-  // updates on its own
-  const [, setWeighInVersion] = useState(0)
-  useEffect(() => subscribeToPetCare(() => setWeighInVersion((v) => v + 1)), [])
+  // GAP FIX: pulled from the real backend now (GET /pet-care/:pet_id/
+  // weigh-in), not the local-only petCareStore -- a weigh-in Pawsitive staff
+  // record is now visible here on its own, from any device.
+  const [weighIn, setWeighIn] = useState(null)
+  useEffect(() => {
+    if (!token || !pet?.id) return
+    getLatestWeighIn({ token, pet_id: pet.id }).then((res) => setWeighIn(res?.success ? res.data : null)).catch(() => {})
+  }, [token, pet?.id])
 
   if (!pet) return null
 
-  const latestWeight = getLatestWeight(pet)
+  const latestWeight = resolveLatestWeight(weighIn, pet)
 
   const matched = findPetBooking(pet.name, bookings)
   const hasActiveTracking = matched && (matched.status === 'In Progress' || matched.status === 'Completed')

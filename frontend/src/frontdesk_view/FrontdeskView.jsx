@@ -30,11 +30,13 @@ import { getBelongingsBulk, saveBelongings } from '../services/facilityService.j
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 import { listBookings, confirmBooking } from '../services/bookingService.js'
-import { checkIn } from '../services/qrTrackingService.js'
+import { checkIn, listAllPets } from '../services/qrTrackingService.js'
 import { checkOutKennel, getKennelList } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
-import { getFoodAlerts, markFoodAlertNotified, projectedDaysLeft, projectedFoodLeft, subscribeToPetCare } from '../utils/petCareStore.js'
+import { listFoodAlerts, markFoodAlertNotified as markFoodAlertNotifiedApi } from '../services/petCareService.js'
+import { projectedDaysLeft, projectedFoodLeft } from '../utils/petCareStore.js'
+import { listAccounts } from '../services/accountsService.js'
 import { SERVICE_COLORS, OTHERS_COLOR } from '../utils/serviceTypes.js'
 
 // Real booking.status is only ever 'pending' | 'confirmed' | 'cancelled'
@@ -190,10 +192,50 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   // the Manager / Business Owner views). Keyed by booking id.
   const staffAssignments = useLocalStore(staffAssignmentStore)
   const [assignFocusId, setAssignFocusId] = useState(null)
+  // GAP FIX: pulled from the real backend now (GET /pet-care/food-alerts),
+  // not the local-only petCareStore -- a food count Pet Attendants record is
+  // now visible here from any device. The real alert record only carries
+  // pet_id/recorded_by (both UUIDs), so names are resolved from the same
+  // staff-wide pet list Manager's Pet Profiles tab already uses
+  // (listAllPets) and the account list, rather than re-fetching per alert.
+  //
   // Boarding pets whose owner-supplied food runs out in 2 days or less,
   // recorded by Pet Attendants — Front Desk calls the owner to restock.
-  const [foodAlerts, setFoodAlerts] = useState(getFoodAlerts)
-  useEffect(() => subscribeToPetCare(() => setFoodAlerts(getFoodAlerts())), [])
+  const [rawFoodAlerts, setRawFoodAlerts] = useState([])
+  const refetchFoodAlerts = () => {
+    if (!token) return
+    listFoodAlerts({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setRawFoodAlerts(res.data) })
+      .catch(() => {})
+  }
+  useEffect(() => { refetchFoodAlerts() }, [token])
+  const [petInfoById, setPetInfoById] = useState({})
+  const [staffNameById, setStaffNameById] = useState({})
+  useEffect(() => {
+    if (!token) return
+    listAllPets({ token, page_size: 2000 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setPetInfoById(Object.fromEntries(res.data.map((p) => [p.pet_id, { name: p.name, ownerName: p.owner_name, contactNo: p.owner_contact_number }])))
+        }
+      })
+      .catch(() => {})
+    listAccounts({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setStaffNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name]))) })
+      .catch(() => {})
+  }, [token])
+  const foodAlerts = rawFoodAlerts.map((a) => ({
+    petKey: a.pet_id,
+    petName: petInfoById[a.pet_id]?.name || 'Unknown pet',
+    ownerName: petInfoById[a.pet_id]?.ownerName || '',
+    contactNo: petInfoById[a.pet_id]?.contactNo || '',
+    foodName: a.food_name || '',
+    foodLeftGrams: a.food_left_grams,
+    gramsPerDay: a.grams_per_day,
+    recordedBy: staffNameById[a.recorded_by] || a.recorded_by,
+    recordedAt: a.recorded_at,
+    customerNotifiedAt: a.customer_notified_at,
+  }))
   const openFoodAlerts = foodAlerts.filter((a) => !a.customerNotifiedAt)
   // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
   // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
@@ -756,14 +798,18 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                             type="button"
                             className="frontdesk-btn"
                             onClick={() => {
-                              markFoodAlertNotified(alert.petKey, userName)
-                              logAuditEvent({
-                                role: 'frontdesk',
-                                actor: userName,
-                                module: 'Pet Food Alerts',
-                                action: 'Notified owner to restock pet food',
-                                details: `${alert.petName} (${alert.ownerName || 'owner'})`,
-                              })
+                              markFoodAlertNotifiedApi({ token, pet_id: alert.petKey })
+                                .then(() => {
+                                  refetchFoodAlerts()
+                                  logAuditEvent({
+                                    role: 'frontdesk',
+                                    actor: userName,
+                                    module: 'Pet Food Alerts',
+                                    action: 'Notified owner to restock pet food',
+                                    details: `${alert.petName} (${alert.ownerName || 'owner'})`,
+                                  })
+                                })
+                                .catch(() => {})
                             }}
                           >
                             Mark Owner Notified
@@ -1127,7 +1173,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Client Payments' && <FrontdeskPaymentsPage token={token} userName={userName} />}
 
-      {activeTab === 'SOP Checklist' && <SopChecklistPage sopRole="frontdesk" userName={userName} role="frontdesk" />}
+      {activeTab === 'SOP Checklist' && <SopChecklistPage sopRole="frontdesk" userName={userName} role="frontdesk" token={token} />}
 
       {activeTab === 'Waivers' && <WaiversPage userName={userName} role="frontdesk" token={token} bookings={clientBookings} />}
 

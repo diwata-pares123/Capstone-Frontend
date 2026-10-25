@@ -1,29 +1,62 @@
+import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
-import { useLocalStore, isoDay } from '../utils/localStore.js'
-import { sopCompletionStore, SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
+import { isoDay } from '../utils/localStore.js'
+import { SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
+import { markSopComplete, unmarkSopComplete, listSopCompletions } from '../services/sopService.js'
+import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 const SHIFTS = ['Opening', 'During shift', 'Closing']
 const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
+// GAP FIX: this used to be entirely local (sopCompletionStore) -- a tick
+// on one browser was invisible to Manager/BO's compliance view on another
+// device, and to anyone else on the same role's shift. Real
+// PATCH/DELETE /sop/:item_id/complete + GET /sop/completions are now wired
+// in. item_id is an opaque string to the backend -- the existing SOP_ITEMS
+// ids (e.g. 'fd-1') work directly, confirmed live, so the checklist's own
+// content/structure (SOP_ITEMS/SOP_ROLES) stays exactly as it already was.
+//
 // Today's SOP checklist for one staff role. Every tick records who and
 // when, which is what the Manager's SOP Compliance page reports on.
-const SopChecklistPage = ({ sopRole, userName, role }) => {
-  const completions = useLocalStore(sopCompletionStore)
+const SopChecklistPage = ({ sopRole, userName, role, token }) => {
+  const [completions, setCompletions] = useState({})
+  const [nameById, setNameById] = useState({})
   const today = isoDay(0)
   const items = SOP_ITEMS[sopRole] || []
-  const doneCount = items.filter((item) => completions[`${today}|${item.id}`]).length
+  const doneCount = items.filter((item) => completions[item.id]).length
   const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0
 
+  const refetch = () => {
+    if (!token) return
+    listSopCompletions({ token })
+      .then((res) => {
+        if (!res?.success || !Array.isArray(res.data)) return
+        setCompletions(Object.fromEntries(res.data.map((c) => [c.item_id, { by: c.completed_by, at: c.completed_at }])))
+      })
+      .catch(() => {})
+  }
+  useEffect(() => { refetch() }, [token])
+
+  useEffect(() => {
+    if (!token) return
+    listAccounts({ token })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) setNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name])))
+      })
+      .catch(() => {})
+  }, [token])
+
   const toggle = (item) => {
-    const key = `${today}|${item.id}`
-    const wasDone = Boolean(completions[key])
-    sopCompletionStore.update((all) => {
-      const next = { ...all }
-      if (wasDone) delete next[key]
-      else next[key] = { by: userName || SOP_ROLES[sopRole], at: new Date().toISOString() }
+    const wasDone = Boolean(completions[item.id])
+    setCompletions((prev) => {
+      const next = { ...prev }
+      if (wasDone) delete next[item.id]
+      else next[item.id] = { by: userName || SOP_ROLES[sopRole], at: new Date().toISOString() }
       return next
     })
+    const request = wasDone ? unmarkSopComplete({ token, item_id: item.id }) : markSopComplete({ token, item_id: item.id })
+    request.then(() => refetch()).catch(() => refetch())
     logAuditEvent({
       role,
       actor: userName,
@@ -61,13 +94,13 @@ const SopChecklistPage = ({ sopRole, userName, role }) => {
         {SHIFTS.map((shift) => (
           <DashboardCard key={shift} title={shift}>
             {items.filter((item) => item.shift === shift).map((item) => {
-              const done = completions[`${today}|${item.id}`]
+              const done = completions[item.id]
               return (
                 <label key={item.id} className={`sop-check__item ${done ? 'sop-check__item--done' : ''}`}>
                   <input type="checkbox" checked={Boolean(done)} onChange={() => toggle(item)} />
                   <span className="sop-check__text">
                     {item.text}
-                    {done && <span className="sop-check__meta">Done by {done.by} at {formatTime(done.at)}</span>}
+                    {done && <span className="sop-check__meta">Done by {nameById[done.by] || done.by} at {formatTime(done.at)}</span>}
                   </span>
                 </label>
               )

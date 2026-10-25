@@ -1,10 +1,10 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { PawPrint } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { petTransactions } from '../data/petData.js'
 import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, formatPetWeight } from '../utils/petIcons.jsx'
-import { getLatestWeight } from '../utils/petCareStore.js'
+import { getLatestWeighIn, resolveLatestWeight } from '../services/petCareService.js'
 import LiveTrackingSection from '../components/LiveTrackingSection.jsx'
 
 const IconHeart = () => (
@@ -20,9 +20,16 @@ const IconUser = () => (
   </svg>
 )
 
-const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
+const ManagerPetProfilePage = ({ pet, onBack, onTrackPet, token }) => {
   const [dateFilter, setDateFilter] = useState('')
   const [serviceFilter, setServiceFilter] = useState('')
+  // GAP FIX: pulled from the real backend now (GET /pet-care/:pet_id/
+  // weigh-in), not the local-only petCareStore.
+  const [weighIn, setWeighIn] = useState(null)
+  useEffect(() => {
+    if (!token || !pet?.id) return
+    getLatestWeighIn({ token, pet_id: pet.id }).then((res) => setWeighIn(res?.success ? res.data : null)).catch(() => {})
+  }, [token, pet?.id])
 
   const serviceOptions = useMemo(() => {
     const services = new Set(petTransactions.map((txn) => txn.service))
@@ -166,7 +173,7 @@ const ManagerPetProfilePage = ({ pet, onBack, onTrackPet }) => {
               <div className="pet-profile-field"><span className="pet-profile-field__label">Birthdate</span><span className="pet-profile-field__value">{pet.birthdate}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Age</span><span className="pet-profile-field__value">{getPetAge(pet)}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Sex</span><span className="pet-profile-field__value">{pet.sex}</span></div>
-              <div className="pet-profile-field"><span className="pet-profile-field__label">Weight</span><span className="pet-profile-field__value">{formatPetWeight(getLatestWeight(pet)?.weightKg ?? pet.weight)}</span></div>
+              <div className="pet-profile-field"><span className="pet-profile-field__label">Weight</span><span className="pet-profile-field__value">{formatPetWeight(resolveLatestWeight(weighIn, pet)?.weightKg ?? pet.weight)}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Vaccination</span><span className="pet-profile-field__value">{pet.vaccinationRecords}</span></div>
               <div className="pet-profile-field"><span className="pet-profile-field__label">Social Preference</span><span className="pet-profile-field__value">{pet.socialPreference}</span></div>
             </div>

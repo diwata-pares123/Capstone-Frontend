@@ -282,7 +282,7 @@ const FrontdeskPaymentsPage = ({ token, userName }) => {
         </div>
 
         {activeTab === 'cash' ? (
-          <CashTallyPage canRecord userName={userName} role="frontdesk" />
+          <CashTallyPage canRecord userName={userName} role="frontdesk" token={token} />
         ) : activeTab === 'history' ? (
           <ManagerPaymentsPage token={token} />
         ) : (

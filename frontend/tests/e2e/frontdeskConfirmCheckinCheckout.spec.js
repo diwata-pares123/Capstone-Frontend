@@ -68,7 +68,7 @@ test('Front Desk can confirm, check in, and check out a real booking through the
   const bookingRes = await fetch('http://localhost:3000/api/booking/submit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
-    body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: dateStr, time_slot: timeStr }),
+    body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: dateStr, time_slot: timeStr, total_price: 800 }),
   }).then((r) => r.json());
   expect(bookingRes.success).toBe(true);
 
@@ -84,6 +84,10 @@ test('Front Desk can confirm, check in, and check out a real booking through the
   await row.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.locator('.confirm-modal').getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(row.getByText('Confirmed ✓')).toBeVisible({ timeout: 30000 });
+  // A real confirm success reopens the same modal with a real "assign staff
+  // now?" follow-up (FrontdeskView.jsx's own pendingAction={type:'assign'})
+  // -- dismiss it with "Later" so it doesn't block the next click.
+  await page.locator('.confirm-modal').getByRole('button', { name: 'Later', exact: true }).click();
 
   // Check In -- gated by the real BelongingsModal. Its fields all have
   // working defaults (a free basket pre-selected, no required items/note),
