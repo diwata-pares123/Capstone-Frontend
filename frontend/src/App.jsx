@@ -1624,7 +1624,7 @@ function App() {
         </AuthGuard>
       )}
       </Suspense>
-      {view !== 'login' && view !== 'signup' && <PawBotWidget userName={userName} />}
+      {view !== 'login' && view !== 'signup' && <PawBotWidget userName={userName} userEmail={userEmail} token={token} role={role} />}
     </>
   )
 }

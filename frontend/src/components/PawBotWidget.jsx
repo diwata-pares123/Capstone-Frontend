@@ -1,51 +1,41 @@
 import { useState, useEffect, useRef } from 'react'
 import '../styles/pawbot.css'
-import { addInquiry, getInquiries, inquiryClientKey, markInquiriesNotified, subscribeToInquiries } from '../utils/inquiryStore.js'
+import { getInquiries, inquiryClientKey, markInquiriesNotified, subscribeToInquiries } from '../utils/inquiryStore.js'
+import { sendChatMessage, extractPetProfile } from '../services/pawbotService.js'
 
-// Answers mirror the FAQs on the About Us page so PawBot never contradicts it.
-const ANSWERS = {
-  hours:
-    'Our Pet Hotel (Pawtel) is open 24 hours a day, even on holidays — walk-ins are welcome from 9:00 AM to 6:00 PM. Grooming (Pawlor) is open daily from 10:00 AM to 7:00 PM, and our pet essentials store from 9:00 AM to 6:00 PM. Daycare, training, and vet consultations are by appointment.',
-  parking:
-    "We're on the 3rd Floor of Allianceland Tower, Paseo de Roxas cor. Dela Rosa St., Legazpi Village, Makati City. For parking arrangements, please message our front desk through Facebook Messenger before your visit and we'll be happy to help.",
-  payment:
-    'We accept Cash, GCash, and Credit/Debit Card. You can choose how to pay each time you check out.',
-  location:
-    'Pawsitive is on the 3rd Floor of Allianceland Tower, Paseo de Roxas cor. Dela Rosa St., Legazpi Village, Makati City. You can find us on the Location Map in our About Us page.',
-  booking:
-    'You can book through our Bookings page, or message us on Facebook Messenger and our team will assist you.',
-  services:
-    'We offer pet hotel, daycare, luxury grooming & spa, vet consultations (vaccinations), dog training, and in-store pet essentials.',
-}
-
+// GAP FIX: this used to be a local keyword matcher (ANSWERS/KEYWORD_ANSWERS)
+// with no real backend at all -- anything it couldn't match just got
+// forwarded to Front Desk's local inquiry queue. Real POST /chat (Capstone-
+// AI agent layer, a separate service from the main Gateway, confirmed live
+// with real CORS + the documented {status, reply, interrupt} shape) is now
+// wired in, plus POST /extract/pet-profile for the document/photo pet-
+// profile extraction flow. The three interrupt types each need their own
+// real UI (new, per the agent-layer dev's own spec -- not optional
+// renderings): confirmation needs real Confirm/Cancel buttons (not typed
+// yes/no), extraction_review needs an editable field form, and the
+// extraction flow itself needs a real file picker. The existing suggested-
+// questions/Front-Desk-reply-delivery features are untouched.
 const SUGGESTED_QUESTIONS = [
-  { question: 'Are you open 24/7?', answer: ANSWERS.hours },
-  { question: 'Do you have parking available?', answer: ANSWERS.parking },
-  { question: 'What payment methods do you accept?', answer: ANSWERS.payment },
+  'Are you open 24/7?',
+  'Do you have parking available?',
+  'What payment methods do you accept?',
 ]
 
-// Simple keyword matching for typed messages; anything else goes to staff.
-const KEYWORD_ANSWERS = [
-  { pattern: /\b(open|hours?|24\/?7|time|schedule|close[sd]?)\b/i, answer: ANSWERS.hours },
-  { pattern: /\bpark(ing)?\b/i, answer: ANSWERS.parking },
-  { pattern: /\b(pay(ment)?|gcash|cash|card|credit|debit)\b/i, answer: ANSWERS.payment },
-  { pattern: /\b(where|location|address|located|map)\b/i, answer: ANSWERS.location },
-  { pattern: /\b(book(ing)?|reserv(e|ation)|appointment)\b/i, answer: ANSWERS.booking },
-  { pattern: /\b(services?|offer)\b/i, answer: ANSWERS.services },
-]
+const genThreadId = () => `pawbot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
-const FALLBACK_ANSWER = 'Thanks for your message! A staff member will assist you soon.'
-
-const matchAnswer = (text) => KEYWORD_ANSWERS.find(({ pattern }) => pattern.test(text))?.answer
-
-export default function PawBotWidget({ userName, userEmail }) {
+export default function PawBotWidget({ userName, userEmail, token, role }) {
   const displayName = userName && userName.trim() ? userName.trim() : 'Pawrent'
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([
     { sender: 'bot', text: `Good Day, ${displayName}!` },
   ])
   const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  // The current paused turn, if any -- { type: 'confirmation'|'clarification'|'extraction_review', ... }
+  const [pendingInterrupt, setPendingInterrupt] = useState(null)
   const bodyRef = useRef(null)
+  const threadIdRef = useRef(genThreadId())
+  const fileInputRef = useRef(null)
 
   useEffect(() => {
     setMessages((prev) => {
@@ -53,7 +43,7 @@ export default function PawBotWidget({ userName, userEmail }) {
         return [{ sender: 'bot', text: `Good Day, ${displayName}!` }]
       }
       const first = prev[0]
-      if (first.sender === 'bot') {
+      if (first.sender === 'bot' && !first.kind) {
         return [{ ...first, text: `Good Day, ${displayName}!` }, ...prev.slice(1)]
       }
       return prev
@@ -87,27 +77,89 @@ export default function PawBotWidget({ userName, userEmail }) {
 
   const toggle = () => setOpen((prev) => !prev)
 
-  const ask = (text, answer) => {
-    setMessages((prev) => [...prev, { sender: 'user', text }])
-    setTimeout(() => {
-      setMessages((prev) => [...prev, { sender: 'bot', text: answer }])
-    }, 600)
+  // Shared handler for whatever the real /chat response says to do next.
+  const handleChatResult = (result) => {
+    if (result?.status === 'awaiting_input' && result.interrupt) {
+      const interrupt = result.interrupt
+      setPendingInterrupt(interrupt)
+      if (interrupt.type === 'confirmation') {
+        setMessages((prev) => [...prev, { sender: 'bot', kind: 'confirm', text: interrupt.message }])
+      } else if (interrupt.type === 'clarification') {
+        setMessages((prev) => [...prev, { sender: 'bot', text: interrupt.question }])
+      } else if (interrupt.type === 'extraction_review') {
+        setMessages((prev) => [...prev, { sender: 'bot', kind: 'extraction', fields: interrupt.extracted_fields || {} }])
+      }
+    } else {
+      setPendingInterrupt(null)
+      setMessages((prev) => [...prev, { sender: 'bot', text: result?.reply || "Sorry, I couldn't process that." }])
+    }
+  }
+
+  const sendToChat = async ({ message, resume }) => {
+    setSending(true)
+    try {
+      const result = await sendChatMessage({ token, role, thread_id: threadIdRef.current, message, resume })
+      handleChatResult(result)
+    } catch {
+      setMessages((prev) => [...prev, { sender: 'bot', text: "Sorry, I'm having trouble connecting right now. Please try again in a moment." }])
+    } finally {
+      setSending(false)
+    }
   }
 
   const handleSend = () => {
     const text = input.trim()
-    if (!text) return
+    if (!text || sending) return
     setInput('')
-    const answer = matchAnswer(text)
-    // Anything PawBot can't answer is forwarded to Front Desk's Client Inquiries
-    if (!answer) addInquiry({ name: displayName, email: userEmail, text })
-    ask(text, answer || FALLBACK_ANSWER)
+    setMessages((prev) => [...prev, { sender: 'user', text }])
+    // A clarification interrupt's free-text reply goes back as resume.answer
+    // on the same thread, not as a new top-level message.
+    if (pendingInterrupt?.type === 'clarification') {
+      sendToChat({ resume: { answer: text } })
+    } else {
+      sendToChat({ message: text })
+    }
   }
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
       e.preventDefault()
       handleSend()
+    }
+  }
+
+  const handleConfirm = (confirmed) => {
+    if (sending) return
+    setMessages((prev) => [...prev, { sender: 'user', text: confirmed ? 'Confirm' : 'Cancel' }])
+    sendToChat({ resume: { confirmed } })
+  }
+
+  const handleExtractionSubmit = (fields) => {
+    if (sending) return
+    setMessages((prev) => [...prev, { sender: 'user', text: 'Use this information' }])
+    sendToChat({ resume: { reviewed_fields: fields } })
+  }
+
+  const handleFilePicked = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || sending) return
+    setMessages((prev) => [...prev, { sender: 'user', text: `📎 ${file.name}` }])
+    setSending(true)
+    try {
+      const extractRes = await extractPetProfile({ token, file })
+      if (!extractRes?.extracted) {
+        setMessages((prev) => [...prev, { sender: 'bot', text: "Sorry, I couldn't read that file. Please try a clearer PDF, Word document, or photo." }])
+        return
+      }
+      // Per the agent-layer's own documented usage: follow an extraction
+      // with a normal /chat message to drive the review+confirm turn.
+      const result = await sendChatMessage({ token, role, thread_id: threadIdRef.current, message: 'create this pet from the extraction' })
+      handleChatResult(result)
+    } catch {
+      setMessages((prev) => [...prev, { sender: 'bot', text: "Sorry, I'm having trouble reading that file right now. Please try again in a moment." }])
+    } finally {
+      setSending(false)
     }
   }
 
@@ -143,7 +195,18 @@ export default function PawBotWidget({ userName, userEmail }) {
                 {msg.sender === 'bot' && (
                   <img src="/pawbot.png" alt="PawBot" className="pawbot-message-avatar" />
                 )}
-                <div className={`pawbot-bubble pawbot-bubble-${msg.sender}`}>{msg.text}</div>
+                <div className={`pawbot-bubble pawbot-bubble-${msg.sender}`}>
+                  {msg.text}
+                  {msg.kind === 'confirm' && index === messages.length - 1 && (
+                    <div className="pawbot-interrupt-actions">
+                      <button type="button" className="pawbot-btn pawbot-btn--confirm" disabled={sending} onClick={() => handleConfirm(true)}>Confirm</button>
+                      <button type="button" className="pawbot-btn pawbot-btn--cancel" disabled={sending} onClick={() => handleConfirm(false)}>Cancel</button>
+                    </div>
+                  )}
+                  {msg.kind === 'extraction' && index === messages.length - 1 && (
+                    <ExtractionReviewForm fields={msg.fields} disabled={sending} onSubmit={handleExtractionSubmit} />
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -151,11 +214,12 @@ export default function PawBotWidget({ userName, userEmail }) {
           <div className="pawbot-suggested">
             <span className="pawbot-suggested-label">Suggested Questions:</span>
             <div className="pawbot-suggested-list">
-              {SUGGESTED_QUESTIONS.map(({ question, answer }) => (
+              {SUGGESTED_QUESTIONS.map((question) => (
                 <button
                   key={question}
                   className="pawbot-suggested-btn"
-                  onClick={() => ask(question, answer)}
+                  disabled={sending}
+                  onClick={() => { setMessages((prev) => [...prev, { sender: 'user', text: question }]); sendToChat({ message: question }) }}
                 >
                   {question}
                 </button>
@@ -164,6 +228,17 @@ export default function PawBotWidget({ userName, userEmail }) {
           </div>
 
           <div className="pawbot-chat-footer">
+            <input type="file" ref={fileInputRef} className="pawbot-file-input" accept=".pdf,.doc,.docx,image/png,image/jpeg" onChange={handleFilePicked} />
+            <button
+              type="button"
+              className="pawbot-attach"
+              disabled={sending}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Upload a pet profile document or photo"
+              title="Upload a pet profile document or photo"
+            >
+              📎
+            </button>
             <input
               type="text"
               placeholder="Write your message here"
@@ -171,8 +246,9 @@ export default function PawBotWidget({ userName, userEmail }) {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              disabled={sending}
             />
-            <button className="pawbot-send" onClick={handleSend} aria-label="Send message">
+            <button className="pawbot-send" onClick={handleSend} disabled={sending} aria-label="Send message">
               ➤
             </button>
           </div>
@@ -183,5 +259,31 @@ export default function PawBotWidget({ userName, userEmail }) {
         </div>
       )}
     </>
+  )
+}
+
+// Editable form for an extraction_review interrupt's extracted_fields --
+// the agent layer's own spec: "render an editable form, not raw text; the
+// user's edited version comes back as resume.reviewed_fields."
+function ExtractionReviewForm({ fields, disabled, onSubmit }) {
+  const [draft, setDraft] = useState(() => ({ ...fields }))
+
+  return (
+    <div className="pawbot-extraction-form">
+      {Object.entries(draft).map(([key, value]) => (
+        <label key={key} className="pawbot-extraction-field">
+          <span>{key.replace(/_/g, ' ')}</span>
+          <input
+            type="text"
+            value={value ?? ''}
+            disabled={disabled}
+            onChange={(e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+          />
+        </label>
+      ))}
+      <button type="button" className="pawbot-btn pawbot-btn--confirm" disabled={disabled} onClick={() => onSubmit(draft)}>
+        Use This Information
+      </button>
+    </div>
   )
 }

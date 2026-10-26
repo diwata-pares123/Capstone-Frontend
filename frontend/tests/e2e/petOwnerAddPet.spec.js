@@ -30,11 +30,11 @@ test('a Pet Owner can add a new pet through the real form and gets a real QR', a
   await page.locator('.custom-select__option:not(.custom-select__option--placeholder)').first().click();
 
   // Birthdate -- custom calendar dialog. Today/future are disabled (a pet
-  // can't be born in the future), so pick day 1, always in the past.
+  // can't be born in the future), so pick day 1, always in the past. Age
+  // itself is derived from birthdate -- there is no separate age input
+  // anymore (confirmed live: no name="age" field exists in this form).
   await page.locator('.birthdate-select__trigger').click();
   await page.locator('.birthdate-select__day', { hasText: '1' }).first().click();
-
-  await page.locator('input[name="age"]').fill('3');
 
   await page.locator('.form-group', { hasText: 'Sex' }).locator('.custom-select__trigger').click();
   await page.locator('.custom-select__option:not(.custom-select__option--placeholder)').first().click();
@@ -49,6 +49,7 @@ test('a Pet Owner can add a new pet through the real form and gets a real QR', a
   await page.locator('input[name="triggers"]').fill('None');
   await page.locator('input[name="socialPreference"]').fill('Social');
   await page.locator('input[name="compatibility"]').fill('Dogs, Cats');
+  await page.locator('input[name="ownerName"]').fill('FE E2E Add Pet Owner');
   await page.locator('input[name="contactNo"]').fill('09171234567');
 
   await page.locator('.pet-form-modal__action-btn--save').click();

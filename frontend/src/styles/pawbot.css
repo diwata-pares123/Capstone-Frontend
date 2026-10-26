@@ -212,6 +212,84 @@ body.lightbox-open .pawbot-chat {
   background: #faf8f5;
 }
 
+.pawbot-interrupt-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.pawbot-btn {
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: 'Poppins', system-ui, sans-serif;
+}
+
+.pawbot-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pawbot-btn--confirm {
+  border: none;
+  background: #0b3c3f;
+  color: #ffffff;
+}
+
+.pawbot-btn--confirm:hover:not(:disabled) {
+  background: #164f52;
+}
+
+.pawbot-btn--cancel {
+  border: 1px solid #cccccc;
+  background: #ffffff;
+  color: #666666;
+}
+
+.pawbot-btn--cancel:hover:not(:disabled) {
+  border-color: #0b3c3f;
+  color: #0b3c3f;
+  background: #faf8f5;
+}
+
+.pawbot-extraction-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  min-width: 220px;
+}
+
+.pawbot-extraction-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0b3c3f;
+  text-transform: capitalize;
+}
+
+.pawbot-extraction-field input {
+  padding: 8px 10px;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #333333;
+  background: #ffffff;
+  font-family: 'Poppins', system-ui, sans-serif;
+  outline: none;
+}
+
+.pawbot-extraction-field input:focus {
+  border-color: #0b3c3f;
+}
+
 .pawbot-chat-footer {
   flex-shrink: 0;
   display: flex;
@@ -219,6 +297,36 @@ body.lightbox-open .pawbot-chat {
   gap: 8px;
   padding: 4px 20px 16px;
   background: #ffffff;
+}
+
+.pawbot-file-input {
+  display: none;
+}
+
+.pawbot-attach {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #e5e5e5;
+  background: #f5f5f5;
+  color: #666666;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 15px;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.pawbot-attach:hover:not(:disabled) {
+  border-color: #0b3c3f;
+  background: #faf8f5;
+}
+
+.pawbot-attach:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .pawbot-input {
