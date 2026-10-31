@@ -58,7 +58,7 @@ test('a real backend-generated notification (discount approved) shows up in a fr
     submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: d.toISOString().slice(0, 10), time_slot: timeSlot, total_price: 500 }),
+      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: d.toISOString().slice(0, 10), time_slot: timeSlot, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Full Grooming' }),
     }).then((r) => r.json());
     if (submitRes.success) bookingId = submitRes.booking_id;
   }

@@ -76,7 +76,7 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
     submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: 440 }),
+      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Bath & Blow-Dry / Full Shave Only' }),
     }).then((r) => r.json());
     if (submitRes.success) bookingId = submitRes.booking_id;
   }

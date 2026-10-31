@@ -45,7 +45,7 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
   const fdToken = readToken(fdAuthFile);
 
   // ── Setup (not under test): a real pet, a real confirmed booking with a
-  //    known total_price so the resulting discount amount is predictable ──
+  //    known (server-computed) total_price so the discount amount is predictable ──
   const petName = `Discount Test Pet ${Date.now()}`;
   const petRes = await fetch(`${BASE}/qr-tracking/core/pets`, {
     method: 'POST',
@@ -66,7 +66,11 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
     submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: 1000 }),
+      // GAP FIX: total_price is server-computed now from size/type_option.
+      // 'Dog Small' + 'Full Grooming' resolves to a real catalog price of
+      // 600 -- picked because 15% of it (90) is a clean integer, same as
+      // the old hardcoded 1000 was.
+      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog Small (7kg & Below)', type_option: 'Full Grooming' }),
     }).then((r) => r.json());
     if (submitRes.success) bookingId = submitRes.booking_id;
   }
@@ -104,7 +108,7 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
     await expect(modal).toHaveCount(0, { timeout: 10000 });
 
     // Ground truth: the real booking's discount fields actually changed --
-    // 15% of 1000 is a clean 150, confirming the server (not the FE) did
+    // 15% of 600 is a clean 90, confirming the server (not the FE) did
     // the math.
     await expect(async () => {
       const list = await fetch(`${BASE}/booking/manage/list?page_size=2000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
@@ -112,7 +116,7 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
       expect(booking).toBeTruthy();
       expect(booking.discount_status).toBe('pending');
       expect(booking.discount_percent).toBe(15);
-      expect(booking.discount_amount).toBe(150);
+      expect(booking.discount_amount).toBe(90);
     }).toPass({ timeout: 10000 });
 
     // The row now shows a real "Discount pending" badge with the right %.
@@ -144,12 +148,12 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
     await boContext.close();
   }
 
-  // Ground truth: approved, with the real discounted_total (1000 - 150 = 850).
+  // Ground truth: approved, with the real discounted_total (600 - 90 = 510).
   await expect(async () => {
     const list = await fetch(`${BASE}/booking/manage/list?page_size=2000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
     const booking = list.bookings.find((b) => b.booking_id === bookingId);
     expect(booking.discount_status).toBe('approved');
-    expect(booking.discounted_total).toBe(850);
+    expect(booking.discounted_total).toBe(510);
     expect(booking.discount_decision_note).toBe(approveNote);
   }).toPass({ timeout: 10000 });
 

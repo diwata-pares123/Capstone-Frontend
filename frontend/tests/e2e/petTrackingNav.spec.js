@@ -56,7 +56,7 @@ test('a real checked-out booking makes the owner\'s own pet profile show live Co
   const bookingRes = await fetch('http://localhost:3000/api/booking/submit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` },
-    body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: dateStr, time_slot: timeStr, total_price: 800 }),
+    body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: dateStr, time_slot: timeStr, size: 'Dog Large (12.01 kg - 19kg)', type_option: 'Full Grooming' }),
   }).then((r) => r.json());
   expect(bookingRes.success).toBe(true);
 

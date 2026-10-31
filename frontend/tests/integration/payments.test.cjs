@@ -52,8 +52,9 @@ async function createRealOrder(token) {
 
 async function createRealBooking(token, petId) {
   const slot = uniqueBookingSlot();
-  // GAP FIX: total_price is now required by the backend (400 without it).
-  return submitBooking({ token, pet_id: petId, service_type: 'grooming', booking_date: slot.date, time_slot: slot.time, total_price: 500 });
+  // GAP FIX: size/type_option are now required by the backend for a
+  // grooming booking (400 without them); total_price is server-computed.
+  return submitBooking({ token, pet_id: petId, service_type: 'grooming', booking_date: slot.date, time_slot: slot.time, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Full Grooming' });
 }
 
 describe('paymentsService (Phase 5 -- real backend, payment-proof workflow)', () => {

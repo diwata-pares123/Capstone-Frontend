@@ -78,17 +78,22 @@ test.describe('The complete real booking journey: book, pay, confirm, check in/o
     }).then((r) => r.json());
 
     // ── 2. Real baseline revenue, before anything else happens ──
-    const bookingTotal = 650; // distinctive, unlikely to collide with concurrent activity
     const categoryBefore = await getCurrentMonthRevenueByCategory(boToken);
 
     // ── 3. Pet Owner submits the real booking ──
+    // Dog XL + Full Grooming -- distinctive catalog price, unlikely to
+    // collide with concurrent activity.
     const { bookingDate, timeSlot } = randomFutureBookingSlot();
     const submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: bookingTotal }),
+      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog XL (19.01kg- 25kg)', type_option: 'Full Grooming' }),
     }).then((r) => r.json());
     expect(submitRes.success).toBe(true);
+    // GAP FIX: total_price is server-computed now -- read the real value
+    // back instead of asserting a client-picked number.
+    const bookingTotal = submitRes.total_price;
+    expect(bookingTotal).toBe(1050);
 
     // ── 4. Pet Owner uploads payment proof for the ₱100 fee, through the
     //       real UI (not a raw API call) -- same modal used elsewhere,

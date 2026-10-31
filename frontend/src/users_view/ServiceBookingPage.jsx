@@ -458,6 +458,11 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   const [specialRequests, setSpecialRequests] = useState('')
   const [showBookingConfirmed, setShowBookingConfirmed] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(10)
+  // GAP FIX: the real backend response now flags any selected add-on that
+  // has no fixed price (same "consult staff" items as the picker's own
+  // note) -- shown here too, on the confirmation popup, since the backend
+  // is the one that actually knows the final set after validation.
+  const [unpricedAddons, setUnpricedAddons] = useState([])
 
   const allOptions = useMemo(() => getAllOptions(config), [config])
 
@@ -700,16 +705,20 @@ Date Signed: _______________________
           service_type: backendServiceType,
           booking_date: dateKey,
           time_slot: selectedTime,
-          // total_price is now required by the backend (400 if missing) --
-          // the real total computed from this exact booking's size/type/
-          // add-ons (the only place that pricing table exists). Persisted
-          // and returned on GET /booking/my-bookings + /booking/manage/list.
-          // amount_due_now is NOT sent anymore -- the backend now sets it
-          // itself as a fixed ₱100 reservation fee on every booking and
-          // ignores a client-sent value.
-          total_price: total,
+          // GAP FIX: total_price used to be required and client-computed.
+          // The backend now computes the real total itself from these
+          // fields (confirmed live, field-for-field against GET
+          // /booking/pricing-catalog) -- sending it was the required change,
+          // not optional. amount_due_now is still never sent; the backend
+          // always sets its own fixed ₱100 reservation fee.
+          size: config.pricingTable ? selectedSize : undefined,
+          type_option: config.pricingTable ? selectedTypeOption : undefined,
+          hourly_duration: isHourlyStay ? hourlyDuration : undefined,
+          training_type: config.trainingTypes ? selectedTrainingType : undefined,
+          add_on_keys: selectedAddOns.length ? selectedAddOns : undefined,
         })
         if (response?.success && response.booking_id) {
+          setUnpricedAddons((response.unpriced_addons || []).map((key) => allOptions.get(key)?.label || key))
           saveStyleReference(response.booking_id)
           await recordBookingExtras(response.booking_id)
           if (onBookingSubmitted) onBookingSubmitted()
@@ -1707,6 +1716,11 @@ Date Signed: _______________________
               <p className="popup-card__text">
                 Your booking is confirmed. Redirecting to My Bookings in <strong>{secondsLeft}</strong> second{secondsLeft !== 1 ? 's' : ''}...
               </p>
+              {unpricedAddons.length > 0 && (
+                <p className="popup-card__text">
+                  Please note: {unpricedAddons.join(', ')} {unpricedAddons.length === 1 ? 'has' : 'have'} no fixed price — our staff will follow up with you to confirm the cost.
+                </p>
+              )}
               <div className="popup-actions">
                 <button className="popup-btn popup-btn--primary" onClick={onGoToBookings}>
                   View My Bookings Now

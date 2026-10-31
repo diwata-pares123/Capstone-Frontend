@@ -48,7 +48,8 @@ describe('trackingService (Phase 2 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: date.toISOString().slice(0, 10),
       time_slot: '11:11',
-      total_price: 500, // GAP FIX: now required by the backend (400 without it).
+      size: 'Dog Medium (7.01kg - 12kg)',
+      type_option: 'Full Grooming',
     });
     const confirmRes = await confirmBooking({ token, booking_id: submitRes.booking_id });
     const checkinRes = await checkIn({ token, qr_string: qrRes.qr_string, service_request_id: confirmRes.service_request_id });

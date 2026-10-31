@@ -56,7 +56,10 @@ describe('feedbackService (Phase 2 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
-      total_price: 500, // GAP FIX: now required by the backend (400 without it).
+      // GAP FIX: total_price is server-computed now; size/type_option are
+      // the real required fields for a grooming booking.
+      size: 'Dog Medium (7.01kg - 12kg)',
+      type_option: 'Full Grooming',
     });
     const confirmRes = await confirmBooking({ token: confirmer.accessToken, booking_id: submitRes.booking_id });
     const serviceRequestId = confirmRes.service_request_id;

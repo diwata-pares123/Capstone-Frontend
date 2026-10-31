@@ -61,11 +61,10 @@ describe('posService (Phase 2 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
-      // GAP FIX: total_price is now required by the backend (400 without it,
-      // confirmed live) -- this test predates that contract change and never
-      // got updated, so it started failing silently once the booking pricing
-      // work shipped this session.
-      total_price: 500,
+      // GAP FIX: size/type_option are now required by the backend for a
+      // grooming booking (400 without them); total_price is server-computed.
+      size: 'Dog Medium (7.01kg - 12kg)',
+      type_option: 'Full Grooming',
     });
     expect(submitRes.success).toBe(true);
 

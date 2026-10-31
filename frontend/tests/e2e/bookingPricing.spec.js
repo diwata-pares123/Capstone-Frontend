@@ -1,11 +1,19 @@
 // Phase 6: regression coverage for the real booking-pricing flow added this
-// session, confirmed live against the real backend before being written:
+// session, confirmed live against the real backend before being written.
 //
-// 1) POST /booking/submit now REQUIRES total_price (400 without it) -- the
-//    real computed total from the Pet Owner's own size/type/add-on
-//    selections. amount_due_now is never sent; the backend sets it itself
-//    as a fixed ₱100 reservation fee on every booking and ignores a
-//    client-sent value. Both are returned on GET /booking/my-bookings.
+// GAP FIX (server-side pricing migration): POST /booking/submit no longer
+// accepts a client-sent total_price for grooming/boarding/training/
+// vet_consultations/daycare -- the backend now computes it itself from the
+// raw selection fields (size/type_option/hourly_duration/training_type/
+// add_on_keys) and returns the real total_price (+ an unpriced_addons array)
+// in the 201 response. See bookingPricingMigration.spec.js for dedicated
+// coverage of that computation itself, across every service type; this file
+// keeps its original scope:
+//
+// 1) amount_due_now is never sent; the backend sets it itself as a fixed
+//    ₱100 reservation fee on every booking and ignores a client-sent value.
+//    Both total_price and amount_due_now are returned on GET
+//    /booking/my-bookings.
 // 2) Payment proof for a booking no longer asks the Pet Owner to
 //    self-report an amount -- the backend resolves it from the booking's
 //    own amount_due_now (always ₱100) and ignores anything sent for that
@@ -102,8 +110,8 @@ async function getCurrentMonthRevenueByCategory(boToken) {
   return byCategory;
 }
 
-test.describe('Booking submit requires a real total_price', () => {
-  test('is rejected with 400 when total_price is missing', async ({ page }) => {
+test.describe('Booking submit computes total_price server-side', () => {
+  test('is rejected with 400 when size/type_option are missing for a grooming booking', async ({ page }) => {
     await page.goto('/');
     const token = await page.evaluate(() => localStorage.getItem('access_token'));
     const { petId } = await registerPetWithQr(token, `Price Reject Pet ${Date.now()}`);
@@ -119,7 +127,10 @@ test.describe('Booking submit requires a real total_price', () => {
     expect(body.success).toBe(false);
   });
 
-  test('succeeds with total_price, and GET returns total_price + a fixed ₱100 amount_due_now', async ({ page }) => {
+  // GAP FIX: a client-sent total_price is now ignored for grooming -- this
+  // proves the server computes its own number from size/type_option (not
+  // the 999999 sent here) and returns it, matching the real catalog price.
+  test('ignores a client-sent total_price and computes its own from size/type_option, returned on submit and on GET', async ({ page }) => {
     await page.goto('/');
     const token = await page.evaluate(() => localStorage.getItem('access_token'));
     const { petId } = await registerPetWithQr(token, `Price Accept Pet ${Date.now()}`);
@@ -128,9 +139,13 @@ test.describe('Booking submit requires a real total_price', () => {
     const submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: 850 }),
+      body: JSON.stringify({
+        pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot,
+        size: 'Dog Large (12.01 kg - 19kg)', type_option: 'Full Grooming', total_price: 999999,
+      }),
     }).then((r) => r.json());
     expect(submitRes.success).toBe(true);
+    expect(submitRes.total_price).toBe(940); // real catalog price, not the 999999 sent
 
     await expect(async () => {
       // page_size=500 -- backend caps /booking/my-bookings at 500 server-side
@@ -138,7 +153,7 @@ test.describe('Booking submit requires a real total_price', () => {
       const res = await fetch(`${BASE}/booking/my-bookings?page_size=500`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
       const booking = res.data.find((b) => b.booking_id === submitRes.booking_id);
       expect(booking).toBeTruthy();
-      expect(booking.total_price).toBe(850);
+      expect(booking.total_price).toBe(940);
       expect(booking.amount_due_now).toBe(100);
     }).toPass({ timeout: 10000 });
   });
@@ -184,7 +199,7 @@ test('the payment proof modal for a booking shows a fixed ₱100 reservation fee
   const submitRes = await fetch(`${BASE}/booking/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: 500 }),
+    body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Full Grooming' }),
   }).then((r) => r.json());
   expect(submitRes.success).toBe(true);
 
@@ -239,17 +254,22 @@ test.describe('Revenue recognition', () => {
     const poToken = await page.evaluate(() => localStorage.getItem('access_token'));
     const { petId, qrString } = await registerPetWithQr(poToken, `Revenue Flow Pet ${Date.now()}`);
 
-    const bookingTotal = 701; // distinctive, not a round number another test would coincidentally produce
     const revenueBeforeBooking = await getCurrentMonthRevenue(boToken);
     const categoryBeforeBooking = await getCurrentMonthRevenueByCategory(boToken);
 
     const { bookingDate, timeSlot } = randomFutureBookingSlot();
+    // Dog Giant + Full Grooming -- distinctive catalog price (1150), not a
+    // round number another test would coincidentally produce.
     const submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: bookingTotal }),
+      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog Giant (25.01kg - up)', type_option: 'Full Grooming' }),
     }).then((r) => r.json());
     expect(submitRes.success).toBe(true);
+    // GAP FIX: total_price is server-computed now -- read the real value
+    // back instead of asserting a client-picked number.
+    const bookingTotal = submitRes.total_price;
+    expect(bookingTotal).toBe(1150);
 
     // Confirm + approve the ₱100 reservation fee -- revenue must NOT move
     // yet, even though money has genuinely changed hands for the fee.

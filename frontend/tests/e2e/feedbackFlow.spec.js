@@ -72,7 +72,7 @@ test.describe('Feedback only becomes available after a booking is genuinely comp
     const submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: 400 }),
+      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog Small (7kg & Below)', type_option: 'Bath & Blow-Dry / Full Shave Only' }),
     }).then((r) => r.json());
     expect(submitRes.success).toBe(true);
 
@@ -153,7 +153,7 @@ test.describe('Feedback only becomes available after a booking is genuinely comp
     const submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: 400 }),
+      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog Small (7kg & Below)', type_option: 'Bath & Blow-Dry / Full Shave Only' }),
     }).then((r) => r.json());
     expect(submitRes.success).toBe(true);
 
@@ -212,7 +212,7 @@ test.describe('Feedback only becomes available after a booking is genuinely comp
     const submitRes = await fetch(`${BASE}/booking/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, total_price: 400 }),
+      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog Small (7kg & Below)', type_option: 'Bath & Blow-Dry / Full Shave Only' }),
     }).then((r) => r.json());
     expect(submitRes.success).toBe(true);
 

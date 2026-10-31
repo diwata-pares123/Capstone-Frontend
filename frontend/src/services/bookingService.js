@@ -143,16 +143,25 @@ export async function submitBooking({
   service_type,
   booking_date,
   time_slot,
+  size,
+  type_option,
+  hourly_duration,
+  training_type,
+  add_on_keys,
   total_price,
 }) {
-  // total_price is required by the backend (400 if missing) -- the real
-  // computed total for this booking (base + add-ons). amount_due_now is NOT
-  // sent: the backend now sets it itself as a fixed ₱100 reservation fee on
-  // every booking and ignores a client-sent value.
+  // GAP FIX: total_price used to be required and client-computed -- the
+  // backend now computes it server-side (confirmed live field-for-field
+  // against GET /booking/pricing-catalog) from size/type_option/
+  // hourly_duration/training_type/add_on_keys, and ignores a client-sent
+  // total_price for every service_type except 'essentials' (no catalog for
+  // that one, not reachable from this FE's booking form at all). amount_due_now
+  // is also never sent -- the backend sets it itself as a fixed ₱100
+  // reservation fee on every booking.
   return apiClient('booking/submit', {
     method: 'POST',
     token,
-    body: { pet_id, service_type, booking_date, time_slot, total_price },
+    body: { pet_id, service_type, booking_date, time_slot, size, type_option, hourly_duration, training_type, add_on_keys, total_price },
   });
 }
 

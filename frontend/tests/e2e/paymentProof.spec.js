@@ -40,7 +40,7 @@ async function createRealBooking(token, petId) {
   const time = hours[Math.floor(Math.random() * hours.length)];
   return fetch(`${BASE}/booking/submit`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: `2027-06-${String(day).padStart(2, '0')}`, time_slot: time }),
+    body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: `2027-06-${String(day).padStart(2, '0')}`, time_slot: time, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Full Grooming' }),
   }).then((r) => r.json());
 }
 

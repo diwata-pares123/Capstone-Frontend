@@ -43,7 +43,8 @@ describe('bookingService (Phase 1 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
-      total_price: 500, // GAP FIX: now required by the backend (400 without it).
+      size: 'Dog Medium (7.01kg - 12kg)',
+      type_option: 'Full Grooming',
     });
     expect(submitRes.success).toBe(true);
 
@@ -60,7 +61,8 @@ describe('bookingService (Phase 1 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
-      total_price: 500, // GAP FIX: now required by the backend (400 without it).
+      size: 'Dog Medium (7.01kg - 12kg)',
+      type_option: 'Full Grooming',
     });
     expect(submitRes.success).toBe(true);
 
@@ -69,7 +71,11 @@ describe('bookingService (Phase 1 -- real backend)', () => {
       booking_id: submitRes.booking_id,
       pet_id: petId,
       waiver_content: 'I agree to the terms and conditions of the pet care facility safety policies.',
-      signature_data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      // GAP FIX (stale, pre-dates the pricing migration): waiver signing is
+      // a real scanned/photographed document now (scan_base64 + mime_type),
+      // not a text signature_data blob -- see bookingService.js.
+      scan_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      mime_type: 'image/png',
     });
     expect(waiverRes.success).toBe(true);
   });
@@ -82,7 +88,8 @@ describe('bookingService (Phase 1 -- real backend)', () => {
       service_type: 'grooming',
       booking_date: slot.date,
       time_slot: slot.time,
-      total_price: 500, // GAP FIX: now required by the backend (400 without it).
+      size: 'Dog Medium (7.01kg - 12kg)',
+      type_option: 'Full Grooming',
     });
     expect(submitRes.success).toBe(true);
 
