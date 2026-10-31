@@ -22,12 +22,32 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
 const authFile = path.join(__dirname, '.auth', 'manager.json');
+const boAuthFile = path.join(__dirname, '.auth', 'businessOwner.json');
 test.use({ storageState: fs.existsSync(authFile) ? authFile : undefined });
+
+// GAP FIX (stale, pre-dates the real approval workflow): a Manager's
+// create/edit now always comes back pending and is excluded from the
+// public list until a Business Owner approves it (see
+// bussowner_view/OwnerApprovalsPage.jsx, which has its own dedicated
+// approval-workflow test coverage). This test's own focus is the CRUD +
+// archive/restore loop, not the approval step itself, so it approves via a
+// direct API call right after create and after edit to get back to the
+// same "already approved" state the rest of this test was written against.
+function approveAsOwner(promotionId) {
+  if (!fs.existsSync(boAuthFile)) return Promise.resolve();
+  const boToken = JSON.parse(fs.readFileSync(boAuthFile, 'utf-8')).origins?.[0]?.localStorage?.find((kv) => kv.name === 'access_token')?.value;
+  return fetch(`${BASE}/promotions/${promotionId}/review`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${boToken}` },
+    body: JSON.stringify({ decision: 'approved', confirmed: true }),
+  });
+}
 
 test.describe('Manager Promotions: real create, edit, archive, and restore through the UI', () => {
   test('a promotion created, edited, archived, and restored through the real UI is reflected on the public and staff endpoints at every step', async ({ page }) => {
     test.setTimeout(45000);
     test.skip(!fs.existsSync(authFile), 'No Manager test credential available -- set MANAGER_TEST_EMAIL/PASSWORD.');
+    test.skip(!fs.existsSync(boAuthFile), 'No Business Owner test credential available -- set BUSINESS_OWNER_TEST_EMAIL/PASSWORD.');
 
     const token = JSON.parse(fs.readFileSync(authFile, 'utf-8')).origins?.[0]?.localStorage?.find((kv) => kv.name === 'access_token')?.value;
 
@@ -57,11 +77,13 @@ test.describe('Manager Promotions: real create, edit, archive, and restore throu
 
     let promotionId;
     await expect(async () => {
-      const list = await fetch(`${BASE}/promotions`).then((r) => r.json());
-      const match = list.data.find((p) => p.heading === heading);
+      const staffList = await fetch(`${BASE}/promotions/all`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+      const match = staffList.data.find((p) => p.heading === heading);
       expect(match).toBeTruthy();
+      expect(match.approval_status).toBe('pending');
       promotionId = match.promotion_id;
     }).toPass({ timeout: 8000 });
+    await approveAsOwner(promotionId);
 
     // Edit
     await card.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -76,6 +98,17 @@ test.describe('Manager Promotions: real create, edit, archive, and restore throu
     // since `heading` is itself a text substring of `updatedHeading`.
     await expect(page.locator('.promo-card', { hasText: updatedHeading })).toHaveCount(1);
 
+    // An edit also reopens it to pending (see GAP FIX note above), so check
+    // the staff list for the rename, then re-approve for the archive/restore
+    // steps below, which assume an already-public promo.
+    await expect(async () => {
+      const staffList = await fetch(`${BASE}/promotions/all`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+      const match = staffList.data.find((p) => p.promotion_id === promotionId);
+      expect(match).toBeTruthy();
+      expect(match.heading).toBe(updatedHeading);
+      expect(match.approval_status).toBe('pending');
+    }).toPass({ timeout: 8000 });
+    await approveAsOwner(promotionId);
     await expect(async () => {
       const list = await fetch(`${BASE}/promotions`).then((r) => r.json());
       expect(list.data.some((p) => p.heading === updatedHeading)).toBe(true);

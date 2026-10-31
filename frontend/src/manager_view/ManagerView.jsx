@@ -40,7 +40,8 @@ import MarketingCalendarPage from '../dashboard/MarketingCalendarPage.jsx'
 import OwnerApprovalsPage from '../bussowner_view/OwnerApprovalsPage.jsx'
 import { useClientBookings, newCustomersInMonth } from '../hooks/useClientBookings.js'
 import { useLocalStore } from '../utils/localStore.js'
-import { staffAssignmentStore, promoApprovalStore } from '../utils/operationsStore.js'
+import { staffAssignmentStore } from '../utils/operationsStore.js'
+import { fetchStaffPromotions } from '../utils/promotionsStore.js'
 import { listCashTallies } from '../services/cashTallyService.js'
 import { notify, audienceForService } from '../utils/notificationStore.js'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
@@ -158,7 +159,6 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const [paymentsSection, setPaymentsSection] = useState('history')
   const [clientBookings, refetchClientBookings] = useClientBookings(token)
   const staffAssignments = useLocalStore(staffAssignmentStore)
-  const promoApprovals = useLocalStore(promoApprovalStore)
   // GAP FIX: pulled from the real backend now (GET /pet-care/food-alerts),
   // not the local-only petCareStore.
   const [foodAlerts, setFoodAlerts] = useState([])
@@ -168,10 +168,17 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       .then((res) => { if (res?.success && Array.isArray(res.data)) setFoodAlerts(res.data.map((a) => ({ customerNotifiedAt: a.customer_notified_at }))) })
       .catch(() => {})
   }, [token])
+  // GAP FIX: pulled from the real backend's own approval_status now, not a
+  // local-only approvals layer -- needs the staff variant (includes
+  // pending/rejected ones, not just what's already public).
+  const [promotions, setPromotions] = useState([])
+  useEffect(() => {
+    if (!token) return
+    fetchStaffPromotions({ token }).then((result) => setPromotions(result.promotions))
+  }, [token])
   const thisMonth = new Date().toISOString().slice(0, 7)
   const newCustomers = newCustomersInMonth(clientBookings, thisMonth)
-  // Every promo approval is stored under its heading key ('h:…'), so count those once
-  const pendingPromos = Object.keys(promoApprovals).filter((k) => k.startsWith('h:') && promoApprovals[k].status === 'pending').length
+  const pendingPromos = promotions.filter((p) => p.approval_status === 'pending').length
   // GAP FIX: discount requests now live on the real booking record itself
   // (discountStatus from toClientBooking), not a local store.
   const pendingApprovals = clientBookings.filter((b) => b.discountStatus === 'pending').length + pendingPromos
@@ -394,7 +401,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
     { section: 'Operations', label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care'), managerOnly: true },
     { section: 'Team', label: 'Staff', icon: MANAGER_TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
     { section: 'Team', label: 'SOP Compliance', icon: <ListChecks size={20} strokeWidth={2} />, onClick: () => setActiveTab('SOP Compliance') },
-    { section: 'Team', label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts'), managerOnly: true },
+    { section: 'Team', label: 'Accounts', icon: MANAGER_TAB_ICONS.Accounts, onClick: () => setActiveTab('Accounts') },
     { section: 'Marketing', label: 'Promotions', icon: MANAGER_TAB_ICONS.Promotions, onClick: () => setActiveTab('Promotions'), managerOnly: true },
     { section: 'Marketing', label: 'Marketing Calendar', icon: <Megaphone size={20} strokeWidth={2} />, onClick: () => setActiveTab('Marketing Calendar') },
     { section: 'System', label: 'Audit Trail', icon: MANAGER_TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
@@ -812,7 +819,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         </>
       )}
 
-      {activeTab === 'Accounts' && !isOwner && (
+      {activeTab === 'Accounts' && (
         <ManagerAccountsPage
           token={token}
           currentUserEmail={userEmail}

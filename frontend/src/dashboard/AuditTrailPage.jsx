@@ -88,7 +88,7 @@ const isSameDay = (iso, ref) => {
 // granted that endpoint server-side, so they keep the existing local,
 // browser-only log of their own actions — same as before this wiring.
 const AuditTrailPage = ({ canClear = true, token }) => {
-  const [entries, setEntries] = useState(() => getAuditTrail())
+  const [entries, setEntries] = useState(() => (token ? [] : getAuditTrail()))
   const [isReal, setIsReal] = useState(false)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')

@@ -91,6 +91,7 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, role }) => {
         .appt-composer__fields { display: flex; flex-direction: column; gap: .5rem; }
         .appt-composer__actions { display: flex; gap: .4rem; justify-content: flex-end; flex-wrap: wrap; margin-top: auto; }
         .appt-composer__fields { justify-content: space-between; }
+        .appt-composer__other { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .65rem; font: inherit; font-size: .86rem; background: #fff; color: var(--text); }
         .appt-composer__error { grid-column: 1 / -1; color: #c62828; font-size: .82rem; margin: 0; }
         .appt-card__sent { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
         .appt-thumb { position: relative; width: 74px; height: 74px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; background: #000; }
@@ -161,12 +162,21 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, role }) => {
                         <CustomSelect
                           value={draft.title}
                           options={UPDATE_TYPES}
-                          onChange={(title) => setDraft((d) => ({ ...d, title }))}
+                          onChange={(title) => setDraft((d) => ({ ...d, title, caption: title === 'Other' ? d.caption : '' }))}
                           placeholder="Update type"
                           hidePlaceholderOption
                         />
+                        {draft.title === 'Other' && (
+                          <input
+                            type="text"
+                            className="appt-composer__other"
+                            placeholder="What's this update about?"
+                            value={draft.caption}
+                            onChange={(e) => setDraft((d) => ({ ...d, caption: e.target.value }))}
+                          />
+                        )}
                         <div className="appt-composer__actions">
-                          <button type="button" className="appt-card__btn" disabled={!draft.mediaUrl} onClick={() => send(appt)}>
+                          <button type="button" className="appt-card__btn" disabled={!draft.mediaUrl || (draft.title === 'Other' && !draft.caption.trim())} onClick={() => send(appt)}>
                             {draft.mediaType === 'video' ? <Video size={15} /> : <Camera size={15} />} Send to Owner
                           </button>
                         </div>

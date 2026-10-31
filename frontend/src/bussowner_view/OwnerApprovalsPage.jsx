@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { defaultPromotions } from '../hooks/usePromotions.js'
-import { fetchPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived } from '../utils/promotionsStore.js'
+import { fetchStaffPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived, isLocalPromotion } from '../utils/promotionsStore.js'
 import { useLocalStore } from '../utils/localStore.js'
-import { promoApprovalStore, getPromoApproval, setPromoApproval } from '../utils/operationsStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { notify } from '../utils/notificationStore.js'
 import { reviewDiscount } from '../services/bookingService.js'
+import { reviewPromotion } from '../services/promotionsService.js'
 import { listAccounts } from '../services/accountsService.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
 
@@ -33,21 +32,28 @@ const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { month
 // own clientBookings filtered to ones with a discount on them.
 const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsChanged }) => {
   const [section, setSection] = useState('promos')
-  const [promotions, setPromotions] = useState(defaultPromotions)
-  const approvals = useLocalStore(promoApprovalStore)
+  const [promotions, setPromotions] = useState([])
   const [reasons, setReasons] = useState({})
   const [nameById, setNameById] = useState({})
   const [decidingId, setDecidingId] = useState(null)
   const [discountError, setDiscountError] = useState('')
+  const [decidingPromoId, setDecidingPromoId] = useState(null)
+  const [promoError, setPromoError] = useState('')
 
   const archive = useLocalStore(promoArchiveStore)
 
-  // Same promotions the Manager edits (backend list, or the local copy)
+  // Same promotions the Manager edits -- the staff variant (not the public
+  // fetchPromotions()) so pending/rejected ones needing a decision actually
+  // show up here, not just the ones already live on the landing page.
+  const refetchPromotions = () => {
+    if (!token) return
+    fetchStaffPromotions({ token }).then((result) => setPromotions(result.promotions))
+  }
   useEffect(() => {
-    const load = () => fetchPromotions().then((result) => setPromotions(result.promotions))
-    load()
-    return localPromotionsStore.subscribe(load)
-  }, [])
+    refetchPromotions()
+    return localPromotionsStore.subscribe(refetchPromotions)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
   // discount_requested_by/discount_reviewed_by on the real booking are raw
   // account ids, not names -- resolve them once against the real directory.
@@ -62,18 +68,41 @@ const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsCh
       .catch(() => {})
   }, [token])
 
-  // Archived promos are off the landing page, so nothing to approve there
+  // Archived promos are off the landing page, so nothing to approve there.
+  // Local-sourced promos (pure fallback, no backend row) have no real
+  // approval_status at all -- treated as already approved, same as before.
   const promoRows = promotions
     .filter((p) => !isPromoArchived(p, archive))
-    .map((p) => ({ promo: p, approval: getPromoApproval(p, approvals) }))
+    .map((p) => ({
+      promo: p,
+      approval: {
+        status: isLocalPromotion(p) ? 'approved' : (p.approval_status || 'approved'),
+        reason: p.review_reason,
+        decidedBy: p.decided_by ? (nameById[p.decided_by] || 'Business Owner') : null,
+        decidedAt: p.decided_at,
+        submittedAt: p.submitted_at,
+      },
+    }))
   const pendingPromos = promoRows.filter((r) => r.approval.status === 'pending').length
   const discountRows = bookings.filter((b) => b.discountStatus)
   const pendingDiscounts = discountRows.filter((b) => b.discountStatus === 'pending').length
 
-  const decidePromo = (promo, status) => {
-    const reason = (reasons[promo.heading] || '').trim()
-    setPromoApproval(promo, { status, reason: status === 'rejected' ? reason : '', decidedBy: userName || 'Business Owner', decidedAt: new Date().toISOString() })
-    logAuditEvent({ role, actor: userName, module: 'Approvals', action: status === 'approved' ? 'Approved promotion' : 'Rejected promotion', details: promo.heading })
+  const decidePromo = (promo, decision) => {
+    const key = promo.promotion_id || promo.heading
+    const reason = (reasons[key] || '').trim()
+    setPromoError('')
+    setDecidingPromoId(promo.promotion_id)
+    reviewPromotion({ token, promotion_id: promo.promotion_id, decision, reason: decision === 'rejected' ? (reason || undefined) : undefined })
+      .then((res) => {
+        setDecidingPromoId(null)
+        if (!res?.success) { setPromoError(res?.message || 'Could not record this decision.'); return }
+        logAuditEvent({ role, actor: userName, module: 'Approvals', action: decision === 'approved' ? 'Approved promotion' : 'Rejected promotion', details: promo.heading })
+        refetchPromotions()
+      })
+      .catch((err) => {
+        setDecidingPromoId(null)
+        setPromoError(err?.message || 'Could not record this decision.')
+      })
   }
 
   const decideDiscount = (booking, decision) => {
@@ -141,28 +170,28 @@ const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsCh
 
       {section === 'promos' && (
         <DashboardCard title="Promotions">
+          {promoError && <p className="approvals__error">{promoError}</p>}
           <div className="approvals__list">
             {promoRows.map(({ promo, approval }) => {
               const label = STATUS_LABEL[approval.status]
-              const key = promo.heading
+              const key = promo.promotion_id || promo.heading
               return (
-                <div key={promo.promotion_id || promo.heading} className={`approvals__item ${approval.status === 'pending' ? 'approvals__item--pending' : ''}`}>
+                <div key={key} className={`approvals__item ${approval.status === 'pending' ? 'approvals__item--pending' : ''}`}>
                   {promo.image && <img className="approvals__thumb" src={promo.image} alt={promo.alt || promo.heading} />}
                   <div className="approvals__body">
                     <span className="approvals__title">{promo.heading}</span>
                     <p className="approvals__text">{promo.text}</p>
                     <div><StatusBadge status={label} colorOverride={STATUS_COLORS[label]} /></div>
                     <span className="approvals__meta">
-                      {approval.legacy ? 'Live before approvals were required.' : ''}
-                      {approval.submittedBy ? `Submitted by ${approval.submittedBy} · ${formatWhen(approval.submittedAt)}` : ''}
+                      {approval.submittedAt ? `Submitted ${formatWhen(approval.submittedAt)}` : ''}
                       {approval.decidedBy ? ` · ${label} by ${approval.decidedBy} ${formatWhen(approval.decidedAt)}` : ''}
                       {approval.reason ? ` · Reason: ${approval.reason}` : ''}
                     </span>
                     {approval.status === 'pending' && (
                       <div className="approvals__actions">
                         <input placeholder="Reason (if rejecting)" value={reasons[key] || ''} onChange={(e) => setReasons((r) => ({ ...r, [key]: e.target.value }))} />
-                        <button type="button" className="approvals__btn approvals__btn--approve" onClick={() => decidePromo(promo, 'approved')}>Approve</button>
-                        <button type="button" className="approvals__btn approvals__btn--reject" onClick={() => decidePromo(promo, 'rejected')}>Reject</button>
+                        <button type="button" className="approvals__btn approvals__btn--approve" disabled={decidingPromoId === promo.promotion_id} onClick={() => decidePromo(promo, 'approved')}>Approve</button>
+                        <button type="button" className="approvals__btn approvals__btn--reject" disabled={decidingPromoId === promo.promotion_id} onClick={() => decidePromo(promo, 'rejected')}>Reject</button>
                       </div>
                     )}
                   </div>

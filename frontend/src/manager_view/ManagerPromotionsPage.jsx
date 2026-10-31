@@ -2,9 +2,8 @@ import { useState, useRef, useEffect } from 'react'
 import { createPromotion, updatePromotion, archivePromotion as archivePromotionApi, restorePromotion as restorePromotionApi } from '../services/promotionsService.js'
 import { FieldError } from '../components/PetFormFields.jsx'
 import { useLocalStore } from '../utils/localStore.js'
-import { promoApprovalStore, getPromoApproval, setPromoApproval } from '../utils/operationsStore.js'
 import {
-  fetchStaffPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived, archivePromotion, restorePromotion,
+  fetchStaffPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived, isLocalPromotion, archivePromotion, restorePromotion,
 } from '../utils/promotionsStore.js'
 
 const serviceOptions = [
@@ -41,7 +40,6 @@ const ManagerPromotionsPage = ({ token, userName }) => {
   const [promotions, setPromotions] = useState([])
   const [source, setSource] = useState('local')
   const [section, setSection] = useState('active')
-  const approvals = useLocalStore(promoApprovalStore)
   const archive = useLocalStore(promoArchiveStore)
   const [pageError, setPageError] = useState('')
 
@@ -169,9 +167,6 @@ const ManagerPromotionsPage = ({ token, userName }) => {
       setModalError('Could not save — you need an active session to manage promotions.')
       return
     }
-    const markPending = (promo) => setPromoApproval(promo, {
-      status: 'pending', submittedBy: userName || 'Manager', submittedAt: new Date().toISOString(),
-    })
     setConfirm({
       type: 'save',
       title: modalMode === 'add' ? 'Add promotion?' : 'Save changes?',
@@ -189,7 +184,6 @@ const ManagerPromotionsPage = ({ token, userName }) => {
           localPromotionsStore.update((all) => (modalMode === 'add'
             ? [...all, saved]
             : all.map((p) => (p.promotion_id === editedId ? saved : p))))
-          markPending(saved)
           setConfirm(null)
           setShowModal(false)
           setFormData({ ...emptyPromotion })
@@ -207,7 +201,11 @@ const ManagerPromotionsPage = ({ token, userName }) => {
         setConfirm(null)
         setShowModal(false)
         if (modalMode === 'edit') {
-          setPromotions((prev) => prev.map((p) => (p.promotion_id === editedId ? { ...p, ...formData } : p)))
+          // This page is Manager-only (Business Owner reviews via Approvals
+          // instead) -- a Manager's edit always reopens the promo to
+          // pending server-side, so reflect that immediately instead of
+          // showing the old approval_status until the refetch lands.
+          setPromotions((prev) => prev.map((p) => (p.promotion_id === editedId ? { ...p, ...formData, approval_status: 'pending', review_reason: null } : p)))
         }
         setFormData({ ...emptyPromotion })
         request
@@ -217,8 +215,6 @@ const ManagerPromotionsPage = ({ token, userName }) => {
               refetchPromotions()
               return
             }
-            // New and edited promos only go live once the Business Owner approves
-            markPending({ promotion_id: editedId || res?.data?.promotion_id || res?.promotion_id, heading: submitted.heading })
             refetchPromotions()
           })
           .catch((err) => {
@@ -261,11 +257,11 @@ const ManagerPromotionsPage = ({ token, userName }) => {
   }
 
   const confirmRestore = (promo) => {
-    const approval = getPromoApproval(promo, approvals)
+    const isApproved = isLocalPromotion(promo) || promo.approval_status === 'approved'
     setConfirm({
       type: 'restore',
       title: 'Restore promotion?',
-      message: approval.status === 'approved'
+      message: isApproved
         ? `"${promo.heading}" will show on the landing page again.`
         : `"${promo.heading}" will move back to Active Promotions. It shows on the landing page once the Business Owner approves it.`,
       onConfirm: () => {
@@ -622,14 +618,14 @@ const ManagerPromotionsPage = ({ token, userName }) => {
               </div>
               <div className="promo-card__body">
                 {(() => {
-                  const approval = getPromoApproval(promo, approvals)
-                  const badge = APPROVAL_BADGE[approval.status]
+                  const status = isLocalPromotion(promo) ? 'approved' : (promo.approval_status || 'approved')
+                  const badge = APPROVAL_BADGE[status]
                   return (
                     <span
-                      title={approval.reason ? `Reason: ${approval.reason}` : undefined}
+                      title={promo.review_reason ? `Reason: ${promo.review_reason}` : undefined}
                       style={{ alignSelf: 'flex-start', background: badge.bg, color: badge.color, borderRadius: 999, padding: '.2rem .65rem', fontSize: '.72rem', fontWeight: 700 }}
                     >
-                      {badge.label}{approval.reason ? ` — ${approval.reason}` : ''}
+                      {badge.label}{promo.review_reason ? ` — ${promo.review_reason}` : ''}
                     </span>
                   )
                 })()}

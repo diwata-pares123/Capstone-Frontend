@@ -150,7 +150,17 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
       })
   }
 
-  const requestRestock = (id) => setRequested((r) => (r.includes(id) ? r : [...r, id]))
+  // Only the water case has a real backend action to fire (PATCH
+  // /supplies/water, a positive change). Consumables/guest-item "request"
+  // buttons below stay local-only -- no equivalent restock-request endpoint
+  // exists for those yet.
+  const requestRestock = (id) => {
+    setRequested((r) => (r.includes(id) ? r : [...r, id]))
+    if (id === 'water') {
+      const change = water.capacity - water.stock
+      if (change > 0) logWater(change, 'Refill requested')
+    }
+  }
 
   const lowConsumables = consumables.filter((c) => stockStatus(c) !== 'In Stock')
   const guestAvailable = guestItems.reduce((sum, g) => sum + available(g), 0)

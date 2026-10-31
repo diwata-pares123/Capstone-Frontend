@@ -14,7 +14,6 @@
 import { createLocalStore } from './localStore.js'
 import { listPromotions, listAllPromotions } from '../services/promotionsService.js'
 import { defaultPromotions } from '../hooks/usePromotions.js'
-import { isPromoLive } from './operationsStore.js'
 
 export const localPromotionsStore = createLocalStore(
   'pawsitive_promotions_local',
@@ -52,8 +51,12 @@ export const fetchStaffPromotions = ({ token }) => {
     .catch(() => ({ source: 'local', promotions: localPromotionsStore.get() }))
 }
 
-// What customers see: approved by the Business Owner and not archived
-export const isPromoVisibleToCustomers = (promo, approvals, archive) => isPromoLive(promo, approvals) && !isPromoArchived(promo, archive)
+// What customers see: approved by the Business Owner (real approval_status
+// from the backend now) and not archived. Local-sourced promos (pure
+// fallback, no backend row at all, so no approval_status to read) have no
+// review step -- they're the hardcoded defaults and are always visible.
+export const isPromoVisibleToCustomers = (promo, archive) =>
+  (isLocalPromotion(promo) || promo.approval_status === 'approved') && !isPromoArchived(promo, archive)
 
 // Local-source fallback only -- backend-sourced promos archive/restore via
 // the real API directly (see ManagerPromotionsPage.jsx).

@@ -93,6 +93,7 @@ export const demoClientBookings = demoBookings.map((b) => {
 })
 
 const STATUS_FILTERS = ['All Statuses', 'Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled']
+const STATUS_RANK = { Pending: 0, Confirmed: 1, 'In Progress': 2, Completed: 3, Cancelled: 4 }
 const DATE_FILTERS = ['All Dates', 'Today', 'Upcoming', 'Past 7 days', 'Past 30 days']
 
 const formatDate = (date) => {
@@ -120,7 +121,9 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
     e.preventDefault()
     const percent = Number.parseFloat(discountForm.percent)
     const reason = discountForm.reason.trim()
-    if (!discountFor || !(percent > 0 && percent <= 100) || !reason) return
+    if (!discountFor) return
+    if (!(percent > 0 && percent <= 100)) { setDiscountError('Enter a discount percent between 1 and 100.'); return }
+    if (!reason) { setDiscountError('Enter a reason for this discount.'); return }
     setDiscountError('')
     setSubmittingDiscount(true)
     requestDiscount({ token, booking_id: discountFor.id, percent, reason })
@@ -167,10 +170,11 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
         if (!term) return true
         return [b.customer, b.pet, b.reference, assignments[b.id] || b.staff].some((v) => String(v || '').toLowerCase().includes(term))
       })
-      // Pending first so nothing waiting on Front Desk gets buried
+      // Pending first so nothing waiting on Front Desk gets buried, then the
+      // rest of the booking lifecycle in order, with Cancelled last.
       .sort((a, b) => {
-        const pendingOrder = (b.status === 'Pending') - (a.status === 'Pending')
-        if (pendingOrder !== 0) return pendingOrder
+        const statusOrder = STATUS_RANK[a.status] - STATUS_RANK[b.status]
+        if (statusOrder !== 0) return statusOrder
         return a.date === b.date ? String(a.time).localeCompare(String(b.time)) : String(b.date).localeCompare(String(a.date))
       })
   }, [bookings, assignments, search, statusFilter, dateFilter, today])
@@ -355,7 +359,7 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
               </label>
               <div className="client-bookings__form-actions">
                 <button type="button" className="client-bookings__btn client-bookings__btn--assign" onClick={() => setDiscountFor(null)}>Cancel</button>
-                <button type="submit" className="client-bookings__btn" disabled={submittingDiscount || !discountForm.reason.trim()}>
+                <button type="submit" className="client-bookings__btn" disabled={submittingDiscount || !discountForm.reason.trim() || !(Number.parseFloat(discountForm.percent) > 0 && Number.parseFloat(discountForm.percent) <= 100)}>
                   {submittingDiscount ? 'Sending…' : 'Send for Approval'}
                 </button>
               </div>

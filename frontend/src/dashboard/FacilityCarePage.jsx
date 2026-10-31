@@ -334,7 +334,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
 
   const weekLabel = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekEnd.toLocaleDateString('en-US', weekStart.getMonth() === weekEnd.getMonth() ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${weekEnd.getFullYear()}`
 
-  const sortedTasks = tasks.slice().sort((a, b) =>
+  const sortedTasks = visibleTasks.slice().sort((a, b) =>
     Object.keys(CARE_TYPES).indexOf(a.type) - Object.keys(CARE_TYPES).indexOf(b.type) || minutesOf(a.time) - minutesOf(b.time))
 
   return (

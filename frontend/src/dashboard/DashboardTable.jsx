@@ -60,7 +60,7 @@ const DashboardTable = ({ columns, data, renderRow, centered = false }) => {
               </tr>
             ) : (
               data.map((item, idx) => (
-                <tr key={idx} className="dashboard-table__row">
+                <tr key={item?.id ?? idx} className="dashboard-table__row">
                   {renderRow(item, idx)}
                 </tr>
               ))

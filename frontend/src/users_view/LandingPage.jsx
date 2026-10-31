@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { PawPrint } from 'lucide-react'
 import { defaultPromotions } from '../hooks/usePromotions.js'
-import { promoApprovalStore } from '../utils/operationsStore.js'
 import { fetchPromotions, isPromoVisibleToCustomers, localPromotionsStore, promoArchiveStore } from '../utils/promotionsStore.js'
 import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
 import { getLandingHighlights } from '../services/landingService.js'
@@ -174,7 +173,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
       setDisplayIndex(0)
     })
     load()
-    const unsubscribers = [localPromotionsStore, promoArchiveStore, promoApprovalStore].map((store) => store.subscribe(load))
+    const unsubscribers = [localPromotionsStore, promoArchiveStore].map((store) => store.subscribe(load))
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe())
   }, [])
 

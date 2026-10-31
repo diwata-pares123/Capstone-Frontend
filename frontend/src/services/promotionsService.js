@@ -58,3 +58,14 @@ export async function deletePromotion({ token, promotion_id }) {
     token,
   });
 }
+
+// Business Owner-only. A Manager's create/edit always comes back pending;
+// this is how it gets approved/rejected (or re-reviewed after a Manager's
+// edit reopens an already-approved promo back to pending).
+export async function reviewPromotion({ token, promotion_id, decision, reason }) {
+  return apiClient(`promotions/${promotion_id}/review`, {
+    method: 'PATCH',
+    token,
+    body: { decision, reason, confirmed: true },
+  });
+}

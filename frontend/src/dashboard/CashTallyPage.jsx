@@ -43,6 +43,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
   const [selectedDate, setSelectedDate] = useState(isoDay(0))
   const [txForm, setTxForm] = useState({ type: CASH_TYPES[0], reference: '', customer: '', amount: '' })
   const [tallyForm, setTallyForm] = useState({ openingFloat: '2000', countedCash: '', notes: '' })
+  const [error, setError] = useState('')
 
   const refetchTransactions = () => {
     if (!token) return
@@ -81,6 +82,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
     e.preventDefault()
     const amount = Number.parseFloat(txForm.amount)
     if (!Number.isFinite(amount) || amount <= 0) return
+    setError('')
     logCashTransaction({
       token,
       date: selectedDate,
@@ -94,7 +96,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
         log('Recorded cash payment', `${txForm.type} ${peso(amount)}${txForm.reference ? ` (${txForm.reference})` : ''}`)
         setTxForm({ type: txForm.type, reference: '', customer: '', amount: '' })
       })
-      .catch(() => {})
+      .catch((err) => setError(err?.message || 'Could not record this cash payment. Please try again.'))
   }
 
   const submitTally = (e) => {
@@ -102,6 +104,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
     const counted = Number.parseFloat(tallyForm.countedCash)
     const openingFloat = Number.parseFloat(tallyForm.openingFloat) || 0
     if (!Number.isFinite(counted)) return
+    setError('')
     submitCashTally({
       token,
       date: selectedDate,
@@ -114,11 +117,14 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
         log('Submitted cash tally', `${formatDate(selectedDate)} — counted ${peso(counted)}, expected ${peso(res?.data?.expected_cash ?? (openingFloat + dayCashIn))}`)
         setTallyForm({ openingFloat: tallyForm.openingFloat, countedCash: '', notes: '' })
       })
-      .catch(() => {})
+      .catch((err) => setError(err?.message || 'Could not submit this drawer count. Please try again.'))
   }
 
   const markReviewed = (tally) => {
-    reviewCashTally({ token, tally_id: tally.id }).then(() => refetchTallies()).catch(() => {})
+    setError('')
+    reviewCashTally({ token, tally_id: tally.id })
+      .then(() => refetchTallies())
+      .catch((err) => setError(err?.message || 'Could not mark this tally as reviewed. Please try again.'))
   }
 
   return (
@@ -144,9 +150,12 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
         .cash-tally__summary strong { color: var(--teal); }
         .cash-tally__muted { color: var(--text-muted); font-size: .82rem; }
         .cash-tally__total { font-weight: 700; color: var(--teal); text-align: right; padding-top: .6rem; }
+        .cash-tally__error { padding: .7rem .9rem; border-radius: var(--radius-sm); background: #fdecea; color: #b3261e; font-weight: 600; font-size: .85rem; margin-bottom: 1.25rem; }
         @media (max-width: 900px) { .cash-tally__grid { grid-template-columns: 1fr; } .cash-tally__stats { grid-template-columns: repeat(2, 1fr); } }
         @media (max-width: 520px) { .cash-tally__form { grid-template-columns: 1fr; } }
       `}</style>
+
+      {error && <div className="cash-tally__error">{error}</div>}
 
       <div className="cash-tally__stats">
         <div className="cash-tally__stat"><div className="cash-tally__stat-value">{peso(dayCashIn)}</div><div className="cash-tally__stat-label">Cash In ({formatDate(selectedDate)})</div></div>

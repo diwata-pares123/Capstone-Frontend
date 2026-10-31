@@ -52,6 +52,26 @@ const toBackendTime = (label) => {
 
 const formatDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 
+// Same pattern as ServiceBookingPage.jsx's own past-time cutoff for the
+// client booking calendar, ported here so Front Desk/Manager can't leave a
+// same-day slot that's already passed showing as clickable "Open".
+const parseSlotTime = (dateStr, time) => {
+  const match = /^(\d{1,2}):(\d{2})\s?(AM|PM)$/i.exec(time)
+  if (!match) return new Date(`${dateStr}T00:00:00`)
+  let hours = parseInt(match[1], 10)
+  const meridiem = match[3].toUpperCase()
+  if (meridiem === 'PM' && hours !== 12) hours += 12
+  if (meridiem === 'AM' && hours === 12) hours = 0
+  const result = new Date(`${dateStr}T00:00:00`)
+  result.setHours(hours, parseInt(match[2], 10), 0, 0)
+  return result
+}
+
+const isSameDay = (d1, d2) =>
+  d1.getFullYear() === d2.getFullYear() &&
+  d1.getMonth() === d2.getMonth() &&
+  d1.getDate() === d2.getDate()
+
 // Front Desk / Manager control what clients can book: block single time
 // slots or close a whole day (for one service or everything). The client
 // booking calendar reads the same real backend blocks and greys these out.
@@ -84,7 +104,10 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
   const booked = bookings
     .filter((b) => String(b.date || '').slice(0, 10) === date && b.type === service && b.status !== 'Cancelled')
     .reduce((acc, b) => ({ ...acc, [toSlotLabel(b.time)]: [...(acc[toSlotLabel(b.time)] || []), b] }), {})
-  const openCount = closure ? 0 : TIME_SLOTS.filter((t) => !blocked.includes(t) && !booked[t]).length
+  const today = new Date()
+  const selectedDateObj = new Date(`${date}T00:00:00`)
+  const isPastSlot = (time) => isSameDay(selectedDateObj, today) && parseSlotTime(date, time) < today
+  const openCount = closure ? 0 : TIME_SLOTS.filter((t) => !blocked.includes(t) && !booked[t] && !isPastSlot(t)).length
 
   const toggleSlot = async (time) => {
     const existingId = blockedMap.get(time)
@@ -179,6 +202,7 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
             {TIME_SLOTS.map((time) => {
               const bookedHere = booked[time]
               const isBlocked = blocked.includes(time)
+              const isPast = isPastSlot(time)
               if (bookedHere) {
                 return (
                   <div key={time} className="avail__slot avail__slot--booked" title={bookedHere.map((b) => `${b.pet} (${b.customer})`).join(', ')}>
@@ -190,11 +214,11 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
                 <button
                   key={time}
                   type="button"
-                  disabled={Boolean(closure)}
-                  className={`avail__slot ${isBlocked ? 'avail__slot--blocked' : 'avail__slot--open'}`}
+                  disabled={Boolean(closure) || isPast}
+                  className={`avail__slot ${isBlocked || isPast ? 'avail__slot--blocked' : 'avail__slot--open'}`}
                   onClick={() => toggleSlot(time)}
                 >
-                  {time}<small>{isBlocked ? 'Blocked' : 'Open'}</small>
+                  {time}<small>{isBlocked ? 'Blocked' : isPast ? 'Past' : 'Open'}</small>
                 </button>
               )
             })}

@@ -105,31 +105,6 @@ const DEMO_MARKETING = () => [
 
 export const marketingStore = createLocalStore('pawsitive_marketing_calendar', DEMO_MARKETING)
 
-/* ─── Promo & discount approvals (Business Owner) ───
-   Promotions live on the backend with no approval field, so approval is a
-   local layer keyed by promotion_id (or heading for ones without an id).
-   Promos with no record are treated as already approved (existing ones);
-   anything a Manager creates or edits waits for the Business Owner. */
-export const promoApprovalStore = createLocalStore('pawsitive_promo_approvals', {})
-
-export const promoApprovalKey = (promo) => (promo?.promotion_id ? `id:${promo.promotion_id}` : `h:${(promo?.heading || '').trim().toLowerCase()}`)
-
-export const getPromoApproval = (promo, approvals = promoApprovalStore.get()) => (
-  approvals[promoApprovalKey(promo)]
-  || approvals[`h:${(promo?.heading || '').trim().toLowerCase()}`]
-  || { status: 'approved', legacy: true }
-)
-
-export const setPromoApproval = (promo, record) => {
-  promoApprovalStore.update((all) => {
-    const next = { ...all, [`h:${(promo.heading || '').trim().toLowerCase()}`]: record }
-    if (promo.promotion_id) next[`id:${promo.promotion_id}`] = record
-    return next
-  })
-}
-
-export const isPromoLive = (promo, approvals) => getPromoApproval(promo, approvals).status === 'approved'
-
 const DEMO_DISCOUNTS = () => [
   { id: 'disc-1', customer: 'Irene Kim', pet: 'Bella', booking: 'BK-0001', service: 'Pet Grooming', amount: 1200, percent: 10, reason: 'Loyal client — 10th grooming visit', requestedBy: 'Jen', requestedAt: hoursAgo(3), status: 'pending' },
   { id: 'disc-2', customer: 'Kevin Sy', pet: 'Nala', booking: 'BK-0007', service: 'Pet Daycare', amount: 900, percent: 15, reason: 'Booked daycare for 2 dogs', requestedBy: 'Jen', requestedAt: hoursAgo(20), status: 'pending' },
