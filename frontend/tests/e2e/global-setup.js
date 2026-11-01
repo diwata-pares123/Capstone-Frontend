@@ -101,11 +101,19 @@ const ROLE_ACCOUNTS = [
   ['attendant2', 'ATTENDANT2_TEST_EMAIL', 'ATTENDANT2_TEST_PASSWORD'],
 ];
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export default async function globalSetup() {
   fs.mkdirSync(AUTH_DIR, { recursive: true });
   const browser = await chromium.launch();
 
-  for (const [key, emailVar, passwordVar] of ROLE_ACCOUNTS) {
+  for (const [index, [key, emailVar, passwordVar]] of ROLE_ACCOUNTS.entries()) {
+    // The real /auth/login endpoint throttles by request rate, not by
+    // account -- six logins fired back-to-back with zero delay reliably
+    // tripped it (confirmed live, repeatedly), silently skipping whichever
+    // roles came later in this list on every run. A small gap between
+    // requests is cheap compared to debugging flaky downstream skips.
+    if (index > 0) await sleep(8000);
     const outFile = path.join(AUTH_DIR, `${key}.json`);
     if (process.env[emailVar] && process.env[passwordVar]) {
       const account = await loginAccount(process.env[emailVar], process.env[passwordVar]);

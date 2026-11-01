@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react'
 import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
-import { getCustomerPetFeed } from '../services/trackingService.js'
-import { useLocalStore } from '../utils/localStore.js'
-import { trackingUpdateStore, updatesForPet } from '../utils/trackingUpdateStore.js'
+import { getCustomerPetFeed, listLiveUpdates } from '../services/trackingService.js'
 import BackButton from '../components/BackButton.jsx'
 
 const CheckIcon = () => (
@@ -48,8 +46,19 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
 
   const [selectedMedia, setSelectedMedia] = useState(null)
   const [feed, setFeed] = useState([])
-  // Photos/videos Pawsitive staff sent from their Live Updates tab
-  const staffUpdates = updatesForPet(useLocalStore(trackingUpdateStore), pet)
+  // Real photos Pawsitive staff sent from their Live Updates tab. GAP FIX:
+  // this used to read a local-only store (trackingUpdateStore) -- a photo
+  // sent on the attendant's device was invisible here unless this owner
+  // happened to be on the exact same browser. Real GET
+  // /tracking/live-updates/:pet_id now wired in. media_url is a signed URL
+  // valid 10 minutes, so this is always refetched fresh, never cached.
+  const [staffUpdates, setStaffUpdates] = useState([])
+  useEffect(() => {
+    if (!token || !pet?.id) return
+    listLiveUpdates({ token, pet_id: pet.id })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setStaffUpdates(res.data) })
+      .catch(() => {})
+  }, [token, pet?.id])
 
   useEffect(() => {
     if (!token || !pet?.id) return
@@ -1156,20 +1165,18 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
               </div>
               <div className="tracking-staff-updates">
                 {staffUpdates.map((u) => {
-                  const item = { media: u.mediaUrl, mediaType: u.mediaType, mime: u.mime, title: u.title, note: u.caption }
+                  const item = { media: u.media_url, mediaType: 'photo', title: u.title, note: u.caption }
                   return (
-                    <button key={u.id} type="button" className="tracking-staff-update" onClick={() => setSelectedMedia(item)}>
+                    <button key={u.update_id} type="button" className="tracking-staff-update" onClick={() => setSelectedMedia(item)}>
                       <div className="tracking-staff-update__media">
-                        {u.mediaType === 'video'
-                          ? <video src={u.mediaUrl} muted playsInline preload="metadata" />
-                          : <img src={u.mediaUrl} alt={u.title} />}
-                        <span className="tracking-staff-update__type">{u.mediaType === 'video' ? <VideoIcon /> : <PhotoIcon />}</span>
+                        <img src={u.media_url} alt={u.title} />
+                        <span className="tracking-staff-update__type"><PhotoIcon /></span>
                       </div>
                       <div className="tracking-staff-update__text">
                         <strong>{u.title}</strong>
                         {u.caption && <span>{u.caption}</span>}
                         <small>
-                          {new Date(u.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {u.sentBy}
+                          {new Date(u.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · Pawsitive staff
                         </small>
                       </div>
                     </button>

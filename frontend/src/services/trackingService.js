@@ -35,6 +35,26 @@ export async function getCustomerPetFeed({ token, pet_id }) {
   });
 }
 
+// Live Updates: a real photo taken right now with the device camera, sent
+// to the owner's Live Pet Tracking page. media is the same base64 data URL
+// LiveCameraCapture.jsx produces. Attendant/Groomer only.
+export async function sendLiveUpdate({ token, booking_id, pet_id, title, caption, media, mime }) {
+  return apiClient('tracking/live-updates', {
+    method: 'POST',
+    token,
+    body: { booking_id, pet_id, title, caption, media, mime },
+  });
+}
+
+// media_url on each record is a signed URL valid 10 minutes -- re-fetch on
+// every list call, never cache it across a longer session.
+export async function listLiveUpdates({ token, pet_id }) {
+  return apiClient(`tracking/live-updates/${pet_id}`, {
+    method: 'GET',
+    token,
+  });
+}
+
 export async function checkOutKennel({ token, kennel_id }) {
   return apiClient('tracking/check-out', {
     method: 'POST',

@@ -1024,7 +1024,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCountry, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateProfile }) => {
+const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, userCountry, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateProfile }) => {
   // Real accounts only ever carry the combined 'grommer_attendant' role
   // string — specialization (from the real login response) is what
   // actually distinguishes them. role === 'pet_groomer' is kept as a
@@ -1204,7 +1204,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
     .sort(byTime)
   // Bell reminders to send a live photo/clip for every pet checked in now
   const liveSessions = myAllBookings.filter((b) => ['In Progress', 'Checked In'].includes(b.status))
-  useLiveUpdateReminders({ liveSessions, audience: staffAudience(role, isGroomer) })
+  useLiveUpdateReminders({ liveSessions, audience: staffAudience(role, isGroomer), token })
   const inProgress = myBookings.filter(b => b.status === 'In Progress').length
   const pending    = myBookings.filter(b => b.status === 'Upcoming').length
   const completed  = myBookings.filter(b => b.status === 'Completed' || b.status === 'Checked Out').length
@@ -2301,7 +2301,7 @@ const GrommerAttendantView = ({ token, userName, userEmail, userPhone, userCount
       {/* ── Live Updates Tab: photos/videos of currently checked-in pets ── */}
       {activeTab === 'Live Updates' && (
         <div className="ga-section">
-          <LiveUpdatesView appointments={myAllBookings} isGroomer={isGroomer} userName={userName} role={role} />
+          <LiveUpdatesView appointments={myAllBookings} isGroomer={isGroomer} userName={userName} currentUserId={userId} role={role} token={token} />
         </div>
       )}
 

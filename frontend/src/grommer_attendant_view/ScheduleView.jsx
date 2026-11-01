@@ -10,7 +10,7 @@ import { PetIcon, getPetTypeStyle, getPetAge } from '../utils/petIcons.jsx'
 import {
   CARE_TYPES, careDoneEntry, completionsToMap, describeFrequency, formatClock, occursOn, taskFromApi,
 } from '../utils/facilityCareStore.js'
-import { getBelongings, listCareTasks, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
+import { getBelongings, listCareTasks, listCareCompletions, setCareCompletion, listRoutineCompletions, setRoutineCompletion } from '../services/facilityService.js'
 import { listBookings } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
@@ -222,19 +222,29 @@ const buildHotelRoutine = (booking, pet) => {
 }
 
 const buildRoutine = (booking, pet) => {
-  if (booking.type === 'grooming') return buildGroomingRoutine(booking, pet)
-  if (booking.type === 'daycare') return buildDaycareRoutine(booking, pet)
-  return buildHotelRoutine(booking, pet)
+  const raw = booking.type === 'grooming' ? buildGroomingRoutine(booking, pet)
+    : booking.type === 'daycare' ? buildDaycareRoutine(booking, pet)
+    : buildHotelRoutine(booking, pet)
+  // Stable, content-derived completion key -- the real backend keys
+  // completions by this string, not array position, so adding/reordering a
+  // step elsewhere in the routine never silently remaps an already-completed
+  // step onto a different one.
+  const seen = {}
+  return raw.map((s) => {
+    seen[s.category] = (seen[s.category] || 0) + 1
+    return { ...s, stepKey: `${s.category}-${seen[s.category]}` }
+  })
 }
 
-// Initial "done" flags: finished bookings are fully done, upcoming ones haven't
-// started, and active ones are marked done up to the current time of day.
-const initialDone = (booking, routine) => {
+// Checked-out/completed bookings always show fully done -- the service
+// already happened in full, regardless of whether every step got an
+// explicit completion logged (true for any booking finished before this
+// feature existed). Anything still upcoming/in progress is driven entirely
+// by the real backend record now that one exists -- no more guessing from
+// the clock.
+const computeDone = (booking, routine, completions) => {
   if (booking.status === 'Checked Out' || booking.status === 'Completed') return routine.map(() => true)
-  if (booking.status === 'Upcoming') return routine.map(() => false)
-  const now = new Date()
-  const nowMin = now.getHours() * 60 + now.getMinutes()
-  return routine.map((s) => s.start + s.duration <= nowMin)
+  return routine.map((s) => Boolean(completions[`${booking.id}@${s.stepKey}`]))
 }
 
 const displayStatus = (status) => (status === 'Checked Out' ? 'Completed' : status)
@@ -340,6 +350,13 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
       .catch(() => {})
   }, [token])
 
+  // Real per-step routine completions (see buildRoutine's stepKey above).
+  // GAP FIX: this used to be entirely local (doneMap, pure React state,
+  // lost on reload) -- real GET/POST /facility/routine-completions now
+  // exist, same pattern as the facility-care completions just above.
+  const [routineCompletions, setRoutineCompletions] = useState({})
+  const [routineError, setRoutineError] = useState('')
+
   const schedule = useMemo(() => (
     // Same Front Desk flow as the Dashboard: only confirmed bookings
     // assigned to this staff member, with check-in/check-out applied
@@ -349,9 +366,27 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
       .map((booking) => {
         const pet = demoPets.find((p) => p.name === booking.pet)
         const routine = buildRoutine(booking, pet)
-        return { booking, pet, routine, span: entrySpan(routine) }
+        return { booking, pet, routine, span: entrySpan(routine), done: computeDone(booking, routine, routineCompletions) }
       })
-  ), [apiBookings, staffDemoBookings])
+  ), [apiBookings, staffDemoBookings, routineCompletions])
+
+  // Demo/local bookings (numeric ids) skip the real backend entirely,
+  // matching how getBelongings already guards on REAL_ID_RE elsewhere in
+  // this file -- only real bookings' completions are ever fetched.
+  const realBookingIdsKey = schedule.map(({ booking }) => booking.id).filter((id) => REAL_ID_RE.test(String(id))).join(',')
+  const refetchRoutineCompletions = () => {
+    if (!token || !realBookingIdsKey) { setRoutineCompletions({}); return }
+    listRoutineCompletions({ token, booking_ids: realBookingIdsKey.split(',') })
+      .then((res) => {
+        if (!res?.success || !Array.isArray(res.data)) return
+        setRoutineCompletions(Object.fromEntries(res.data.map((r) => [`${r.booking_id}@${r.step_key}`, { by: r.by, at: r.at }])))
+      })
+      .catch(() => {})
+  }
+  useEffect(() => {
+    refetchRoutineCompletions()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, realBookingIdsKey])
 
   // Open on today, or on the latest booking's date if this week is empty.
   const [anchorDate, setAnchorDate] = useState(() => {
@@ -421,36 +456,40 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
     setCalMode('day')
   }
 
-  const [doneMap, setDoneMap] = useState(() =>
-    Object.fromEntries(schedule.map(({ booking, routine }) => [booking.id, initialDone(booking, routine)]))
-  )
-  // The real booking fetch resolves after this initial state runs, so its
-  // booking IDs are missing from doneMap at first — backfill them here
-  // whenever `schedule` changes, without touching entries that already
-  // exist (so toggled state for existing bookings survives a backfill).
-  useEffect(() => {
-    setDoneMap((prev) => {
-      let changed = false
-      const next = { ...prev }
-      schedule.forEach(({ booking, routine }) => {
-        if (!next[booking.id]) {
-          next[booking.id] = initialDone(booking, routine)
-          changed = true
-        }
-      })
-      return changed ? next : prev
-    })
-  }, [schedule])
   const [selectedId, setSelectedId] = useState(null)
   const [serviceFilter, setServiceFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [hiddenCategories, setHiddenCategories] = useState([])
 
-  const toggleDone = (bookingId, idx) =>
-    setDoneMap((prev) => ({
-      ...prev,
-      [bookingId]: prev[bookingId].map((v, i) => (i === idx ? !v : v)),
-    }))
+  const toggleDone = (bookingId, stepKey, currentlyDone) => {
+    const next = !currentlyDone
+    const key = `${bookingId}@${stepKey}`
+    setRoutineError('')
+    // Optimistic -- `by` is resolved server-side from the authenticated
+    // user, same pattern as toggleCareDone below.
+    setRoutineCompletions((prev) => {
+      const copy = { ...prev }
+      if (next) copy[key] = { by: userName || myAssignee, at: new Date().toISOString() }
+      else delete copy[key]
+      return copy
+    })
+    // Demo/local bookings have no real backend row to write to.
+    if (!token || !REAL_ID_RE.test(String(bookingId))) return
+    setRoutineCompletion({ token, booking_id: bookingId, step_key: stepKey, done: next })
+      .then((res) => {
+        refetchRoutineCompletions()
+        if (!res?.success) { setRoutineError(res?.message || 'Could not update this step. Please try again.'); return }
+        logAuditEvent({
+          role, actor: userName || myAssignee, module: 'Pet Schedule',
+          action: next ? 'Completed routine step' : 'Unmarked routine step',
+          details: `${stepKey} (booking ${bookingId})`,
+        })
+      })
+      .catch((err) => {
+        refetchRoutineCompletions()
+        setRoutineError(err?.message || 'Could not update this step. Please try again.')
+      })
+  }
 
   const toggleCategory = (key) =>
     setHiddenCategories((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
@@ -655,6 +694,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
           padding: .5rem 1rem .5rem .75rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
         }
         .gs-back:hover { background: var(--teal-light); }
+        .gs-error { background: #fdecea; color: #b3261e; border-radius: var(--radius-sm); padding: .7rem .9rem; font-size: .85rem; font-weight: 600; margin: 0; }
         .gs-panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 1.25rem; }
         .gs-panel h3 { margin: 0 0 .9rem; font-size: 1rem; color: var(--teal); }
         .gs-hero { display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; }
@@ -738,11 +778,12 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
       {selected ? (
         <PetScheduleDetail
           entry={selected}
-          done={doneMap[selected.booking.id]}
-          onToggle={(idx) => toggleDone(selected.booking.id, idx)}
+          done={selected.done}
+          onToggle={(idx) => toggleDone(selected.booking.id, selected.routine[idx].stepKey, selected.done[idx])}
           onBack={() => setSelectedId(null)}
           hiddenCategories={hiddenCategories}
           onToggleCategory={toggleCategory}
+          error={routineError}
           token={token}
         />
       ) : (
@@ -864,9 +905,8 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
                             </button>
                           )
                         }
-                        const { booking, routine, span } = entry
+                        const { booking, routine, span, done } = entry
                         const svc = SERVICE_TYPES[booking.type] || SERVICE_TYPES.hotel
-                        const done = doneMap[booking.id]
                         const pending = done.filter((v) => !v).length
                         const top = ((span.start - firstHour * 60) / 60) * HOUR_PX
                         const height = Math.max(((Math.min(span.end, lastHour * 60) - span.start) / 60) * HOUR_PX - 2, 30)
@@ -994,7 +1034,7 @@ const BelongingsNote = ({ belongings, upcoming }) => {
 }
 
 /* ─── Detail: whole-day routine of one pet ─── */
-const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, onToggleCategory, token }) => {
+const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, onToggleCategory, error, token }) => {
   const { booking, pet, routine } = entry
   const svc = SERVICE_TYPES[booking.type] || SERVICE_TYPES.hotel
   const doneCount = done.filter(Boolean).length
@@ -1027,6 +1067,8 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
       <button type="button" className="gs-back" onClick={onBack}>
         <ChevronLeft size={18} /> Back to schedule
       </button>
+
+      {error && <p className="gs-error">{error}</p>}
 
       <div className="gs-panel">
         <div className="gs-hero">

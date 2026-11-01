@@ -1569,6 +1569,7 @@ function App() {
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
             <GrommerAttendantView
             token={token}
+            userId={userId}
             userName={userName}
             userEmail={userEmail}
             userPhone={userPhone}

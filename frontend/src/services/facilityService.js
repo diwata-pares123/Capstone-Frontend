@@ -51,6 +51,24 @@ export async function setCareCompletion({ token, task_id, date, done }) {
   });
 }
 
+// Per-booking routine step completions (keyed by a stable step_key, not
+// array position -- see buildRoutine() in ScheduleView.jsx).
+export async function listRoutineCompletions({ token, booking_ids }) {
+  return apiClient('facility/routine-completions', {
+    method: 'GET',
+    token,
+    query: { booking_ids: booking_ids.join(',') },
+  });
+}
+
+export async function setRoutineCompletion({ token, booking_id, step_key, done }) {
+  return apiClient('facility/routine-completions', {
+    method: 'POST',
+    token,
+    body: { booking_id, step_key, done },
+  });
+}
+
 export async function getBelongings({ token, booking_id }) {
   return apiClient(`facility/belongings/${booking_id}`, {
     method: 'GET',
