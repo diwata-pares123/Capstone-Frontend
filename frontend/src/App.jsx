@@ -38,6 +38,7 @@ import { products as allProducts, REAL_ITEM_ID_BY_LOCAL_ID, LOCAL_ID_BY_REAL_ITE
 import { bookings as initialBookings } from './data/dashboardData.js'
 import { demoAccounts } from './utils/accounts.js'
 import { defaultPets } from './data/defaultPets.js'
+import { getAddOnLabels } from './data/addOnCatalog.js'
 import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
 import { googleSync } from './services/authService.js'
@@ -300,6 +301,7 @@ function App() {
             // never framed as something they need to act on.
             waiverStatus: b.waiver_status || null,
             waiverRejectReason: b.waiver_reject_reason || null,
+            addOns: getAddOnLabels(b.service_type, b.add_on_keys),
           })))
         }
       })
