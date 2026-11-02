@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info, MessageSquareText, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
-import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability } from '../services/bookingService.js'
+import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability, getPricingCatalog } from '../services/bookingService.js'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
 import { saveBookingRequest } from '../utils/operationsStore.js'
 import { notify } from '../utils/notificationStore.js'
@@ -241,6 +241,51 @@ const getAllOptions = (config) => {
   return map
 }
 
+// Overlays the real GET /booking/pricing-catalog response onto a service's
+// base config -- sizes/type_options/pricing tables/training+daycare prices/
+// add-on prices become real backend data, while labels/groupings/notes
+// (which the backend has no equivalent for) stay FE-owned. Falls back to
+// the base config's own hardcoded values untouched if the catalog hasn't
+// loaded yet or the fetch failed -- never breaks the form either way.
+// add_ons is nested per service type (catalog.<key>.add_ons) specifically so
+// a key shared by two services -- "medication" means boarding's unpriced
+// "Medication Administration" (null) vs vet's own priced "Medication"
+// (₱300) -- resolves correctly per service instead of colliding under one
+// flat key. The deprecated flat catalog.add_ons root is never read here.
+const CATALOG_KEY_BY_TYPE = { grooming: 'grooming', hotel: 'boarding', vet: 'vet_consultations', daycare: 'daycare' }
+
+const applyLiveCatalog = (config, catalog) => {
+  if (!catalog) return config
+  const next = { ...config }
+  const catalogEntry = catalog[CATALOG_KEY_BY_TYPE[config.type]]
+  if (config.type === 'grooming' && catalogEntry) {
+    next.sizeOptions = catalogEntry.sizes || config.sizeOptions
+    next.typeOptions = catalogEntry.type_options || config.typeOptions
+    next.pricingTable = catalogEntry.pricing_table || config.pricingTable
+  } else if (config.type === 'hotel' && catalogEntry) {
+    next.sizeOptions = catalogEntry.sizes || config.sizeOptions
+    next.typeOptions = catalogEntry.type_options || config.typeOptions
+    next.pricingTable = catalogEntry.pricing_table || config.pricingTable
+  } else if (config.type === 'training' && catalog.training?.training_types) {
+    next.trainingTypes = config.trainingTypes.map((t) => ({
+      ...t,
+      price: catalog.training.training_types[t.key] ?? t.price,
+    }))
+  } else if (config.type === 'daycare' && typeof catalogEntry?.base_price === 'number') {
+    next.basePrice = catalogEntry.base_price
+  }
+  if (catalogEntry?.add_ons && config.addOnGroups) {
+    next.addOnGroups = config.addOnGroups.map((group) => ({
+      ...group,
+      options: group.options.map((option) => {
+        const livePrice = catalogEntry.add_ons[option.key]
+        return livePrice === undefined ? option : { ...option, price: livePrice }
+      }),
+    }))
+  }
+  return next
+}
+
 const timeSlots = [
   '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
   '11:00 AM', '11:30 AM', '01:00 PM', '01:30 PM',
@@ -290,7 +335,19 @@ const CUSTOMER_NAME_FALLBACK = 'Irene Kim'
 
 const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existingBookings = [], userName = '', onBack, onAddPet, onGoToBookings, onBookingSubmitted }) => {
   const customerName = userName || CUSTOMER_NAME_FALLBACK
-  const config = serviceConfig[serviceType] || serviceConfig.pawlor
+  const baseConfig = serviceConfig[serviceType] || serviceConfig.pawlor
+
+  // Real source of truth for prices/valid options -- fetched once, falls
+  // back to the hardcoded config above if it hasn't loaded yet or fails.
+  const [catalog, setCatalog] = useState(null)
+  useEffect(() => {
+    if (!token) return
+    getPricingCatalog({ token })
+      .then((res) => { if (res?.success && res.data) setCatalog(res.data) })
+      .catch(() => {})
+  }, [token])
+
+  const config = useMemo(() => applyLiveCatalog(baseConfig, catalog), [baseConfig, catalog])
 
   const today = new Date()
 

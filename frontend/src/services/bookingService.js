@@ -79,6 +79,17 @@ export async function getBookingAvailability({ token, date, service_type }) {
   });
 }
 
+// Real source of truth for sizes/type_options/training_types/add_ons and
+// their prices -- the same data computeBookingPrice uses server-side.
+// ServiceBookingPage.jsx fetches this once to drive its form/preview total
+// instead of the hardcoded config it used to be the only source for.
+export async function getPricingCatalog({ token }) {
+  return apiClient('booking/pricing-catalog', {
+    method: 'GET',
+    token,
+  });
+}
+
 // Front Desk-only: request a discretionary discount on a pending/confirmed
 // booking, for Business Owner approval. The discount amount is resolved
 // server-side from the booking's real total_price -- never self-reported.
