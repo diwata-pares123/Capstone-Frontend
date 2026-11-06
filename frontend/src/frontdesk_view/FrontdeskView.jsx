@@ -29,7 +29,7 @@ import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
 import { getBelongingsBulk, saveBelongings } from '../services/facilityService.js'
 import { bookings } from '../data/dashboardData.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
-import { listBookings, confirmBooking } from '../services/bookingService.js'
+import { listAllBookings, confirmBooking } from '../services/bookingService.js'
 import { checkIn, listAllPets } from '../services/qrTrackingService.js'
 import { checkOutKennel, getKennelList } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
@@ -306,7 +306,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     // randomized test data spanning years). Fetching a large page in one call
     // and sorting/filtering client-side by the real date is the only way to
     // surface what's actually relevant without adding a date-picker UI.
-    listBookings({ token, page_size: 5000 })
+    listAllBookings({ token })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
           setClientBookings(res.bookings.map(toClientBooking).map((b) => applyBookingProgress(b)))

@@ -35,6 +35,24 @@ const petOwnerAuthFile = path.join(__dirname, '.auth', 'petOwner.json');
 const fdAuthFile = path.join(__dirname, '.auth', 'frontDesk.json');
 const mgrAuthFile = path.join(__dirname, '.auth', 'manager.json');
 
+// GAP FIX: GET /booking/manage/list now hard-caps page_size at 500
+// server-side (an unbounded page_size was fanning out into 40-60+
+// concurrent lookup queries per request as the real table grew past 3,400
+// rows -- that's what caused the 20+ second waits and intermittent 500s
+// this suite hit at page_size >= 1000). A single oversized request was
+// never actually safe, it just happened to work before this cap made it
+// explicit -- real pagination instead, page by page, until the target
+// booking is found or pages run out.
+async function findBookingById(token, bookingId) {
+  for (let page = 1; page <= 20; page += 1) {
+    const list = await fetch(`${BASE}/booking/manage/list?page_size=500&page=${page}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+    const found = list.bookings?.find((b) => b.booking_id === bookingId);
+    if (found) return found;
+    if (!list.bookings?.length || page >= (list.pagination?.total_pages || 1)) break;
+  }
+  return undefined;
+}
+
 function readToken(authFile) {
   const session = JSON.parse(fs.readFileSync(authFile, 'utf-8'));
   return session.origins?.[0]?.localStorage?.find((kv) => kv.name === 'access_token')?.value;
@@ -45,7 +63,7 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
   // with no server-side date filter on every tab switch (documented,
   // pre-existing slowness, confirmed to settle in ~10-20s per step) --
   // this test switches tabs 4 times, so it needs real headroom.
-  test.setTimeout(240000);
+  test.setTimeout(360000);
   test.skip(!fs.existsSync(petOwnerAuthFile) || !fs.existsSync(fdAuthFile), 'Pet Owner / Front Desk test credentials not available.');
 
   const poToken = readToken(petOwnerAuthFile);
@@ -94,11 +112,10 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
   // that has no staff at all).
   let autoAssignedId;
   await expect(async () => {
-    const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
-    const booking = list.bookings.find((b) => b.booking_id === bookingId);
+    const booking = await findBookingById(fdToken, bookingId);
     expect(booking?.assigned_staff_id).toBeTruthy();
     autoAssignedId = booking.assigned_staff_id;
-  }).toPass({ timeout: 10000 });
+  }).toPass({ timeout: 60000 });
 
   // A real, active Attendant/Groomer (role_id 3) DIFFERENT from the
   // auto-pick, so the reassignment is a genuine change -- fetched live, not
@@ -119,7 +136,7 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
     await fdPage.waitForTimeout(1500);
 
     const row = fdPage.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 20000 });
+    await expect(row).toBeVisible({ timeout: 60000 });
     await row.getByLabel(/Edit assignment/).click({ timeout: 10000 });
     await row.locator('.custom-select__trigger').click({ timeout: 10000 });
     await row.locator('.custom-select__option').filter({ hasText: new RegExp(`^${groomer.name}$`) }).click({ timeout: 10000 });
@@ -128,11 +145,10 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
 
     // Ground truth: the real booking's assigned_staff_id actually changed.
     await expect(async () => {
-      const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
-      const booking = list.bookings.find((b) => b.booking_id === bookingId);
+      const booking = await findBookingById(fdToken, bookingId);
       expect(booking).toBeTruthy();
       expect(booking.assigned_staff_id).toBe(groomer.user_id);
-    }).toPass({ timeout: 10000 });
+    }).toPass({ timeout: 60000 });
 
     // Cross-view: the assigned staff member's OWN profile page (a separate
     // screen, reading a separate endpoint, GET /staff/assignments/:id)
@@ -157,10 +173,9 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
     await fdPage.waitForTimeout(1500);
 
     await expect(async () => {
-      const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
-      const booking = list.bookings.find((b) => b.booking_id === bookingId);
-      expect(booking.assigned_staff_id).toBeFalsy();
-    }).toPass({ timeout: 10000 });
+      const booking = await findBookingById(fdToken, bookingId);
+      expect(booking?.assigned_staff_id).toBeFalsy();
+    }).toPass({ timeout: 60000 });
 
     // Cross-view again: the staff profile no longer shows this pet.
     await fdPage.getByRole('button', { name: 'Staff', exact: true }).click({ timeout: 20000 });
@@ -186,7 +201,7 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
 // behavior change itself, so a future accidental narrowing of the role
 // guard shows up here instead of silently reintroducing the 403.
 test('Manager assigns a real staff member to a confirmed booking through the real UI -- regression test for the role-guard gap that used to 403 this exact same action', async ({ browser }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   test.skip(!fs.existsSync(petOwnerAuthFile) || !fs.existsSync(fdAuthFile) || !fs.existsSync(mgrAuthFile), 'Pet Owner / Front Desk / Manager test credentials not available.');
 
   const poToken = readToken(petOwnerAuthFile);
@@ -224,11 +239,10 @@ test('Manager assigns a real staff member to a confirmed booking through the rea
 
   let autoAssignedId;
   await expect(async () => {
-    const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
-    const booking = list.bookings.find((b) => b.booking_id === bookingId);
+    const booking = await findBookingById(fdToken, bookingId);
     expect(booking?.assigned_staff_id).toBeTruthy();
     autoAssignedId = booking.assigned_staff_id;
-  }).toPass({ timeout: 10000 });
+  }).toPass({ timeout: 60000 });
 
   const accountsRes = await fetch(`${BASE}/auth/accounts`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
   const groomer = accountsRes.data.find((a) => a.role_id === 3 && a.is_active && a.user_id !== autoAssignedId);
@@ -245,7 +259,7 @@ test('Manager assigns a real staff member to a confirmed booking through the rea
     await mgrPage.waitForTimeout(1500);
 
     const row = mgrPage.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 20000 });
+    await expect(row).toBeVisible({ timeout: 60000 });
     await row.getByLabel(/Edit assignment/).click({ timeout: 10000 });
     await row.locator('.custom-select__trigger').click({ timeout: 10000 });
     await row.locator('.custom-select__option').filter({ hasText: new RegExp(`^${groomer.name}$`) }).click({ timeout: 10000 });
@@ -254,11 +268,10 @@ test('Manager assigns a real staff member to a confirmed booking through the rea
 
     // Ground truth: a real 200, not the real 403 this used to be.
     await expect(async () => {
-      const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
-      const booking = list.bookings.find((b) => b.booking_id === bookingId);
+      const booking = await findBookingById(fdToken, bookingId);
       expect(booking).toBeTruthy();
       expect(booking.assigned_staff_id).toBe(groomer.user_id);
-    }).toPass({ timeout: 10000 });
+    }).toPass({ timeout: 60000 });
   } finally {
     await mgrContext.close();
   }

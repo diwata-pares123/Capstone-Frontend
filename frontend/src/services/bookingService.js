@@ -53,6 +53,29 @@ export async function listBookings({ token, date, page, page_size }) {
   });
 }
 
+// GAP FIX: booking/manage/list now hard-caps page_size at 500 server-side
+// (an unbounded page_size was fanning out into 40-60+ concurrent lookup
+// queries per request as the real table grew past 3,400 rows) -- every
+// caller that used to request one oversized page (date-less views needing
+// the full set: Client Bookings, Staff Assignments) now silently got only
+// the first 500 of 3,000+ real bookings, with nothing missing from the UI's
+// own perspective to signal it. Real pagination instead, same end shape
+// (one flat array) callers already expect -- zero UI change either way.
+export async function listAllBookings({ token }) {
+  let page = 1;
+  let all = [];
+  let success = true;
+  for (let i = 0; i < 20; i += 1) {
+    const res = await listBookings({ token, page, page_size: 500 });
+    if (!res?.success || !Array.isArray(res.bookings)) { success = res?.success ?? false; break; }
+    all = all.concat(res.bookings);
+    const totalPages = res.pagination?.total_pages || 1;
+    if (page >= totalPages) break;
+    page += 1;
+  }
+  return { success, bookings: all };
+}
+
 // The logged-in Pet Owner's own bookings. Unlike booking/manage/list, this
 // never includes service_request_id/assigned_staff_name — those are
 // staff-only fields (confirmed via live Swagger).

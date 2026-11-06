@@ -30,7 +30,7 @@ import { getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
-import { listBookings } from '../services/bookingService.js'
+import { listBookings, listAllBookings } from '../services/bookingService.js'
 import { listAllPets, lookupQrCode } from '../services/qrTrackingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
@@ -1074,7 +1074,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       .catch(() => {})
     // Every date (same server-side scoping) for the Appointments / Live
     // Updates tabs' "Previous days" view
-    listBookings({ token, page_size: 2000 })
+    listAllBookings({ token })
       .then((res) => {
         if (cancelled) return
         if (res?.success && Array.isArray(res.bookings)) setApiMyAllBookings(res.bookings.map(mapStaffBooking))

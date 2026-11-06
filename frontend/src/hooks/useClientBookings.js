@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { listBookings } from '../services/bookingService.js'
+import { listAllBookings } from '../services/bookingService.js'
 import { toClientBooking, demoClientBookings } from '../frontdesk_view/FrontdeskBookingsPage.jsx'
 import { useLocalStore } from '../utils/localStore.js'
 import { bookingProgressStore, applyBookingProgress } from '../utils/operationsStore.js'
@@ -17,7 +17,7 @@ export const useClientBookings = (token) => {
 
   const refetch = () => {
     if (!token) return
-    listBookings({ token, page_size: 5000 })
+    listAllBookings({ token })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) setBookings(res.bookings.map(toClientBooking))
       })
