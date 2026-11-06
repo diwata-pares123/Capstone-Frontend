@@ -1,9 +1,21 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Baby, BookOpen, Brain, Heart, PartyPopper, Repeat2, Target, Trophy, Users, Zap } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
+import { getPricingCatalog } from '../services/bookingService.js'
 
 const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
+
+  const [catalog, setCatalog] = useState(null)
+  useEffect(() => {
+    getPricingCatalog({})
+      .then((res) => { if (res?.success && res.data) setCatalog(res.data) })
+      .catch(() => {})
+  }, [])
+  const trainingPrices = catalog?.training?.training_types
+  const basicPrice = trainingPrices?.basic ?? 15500
+  const advancedPrice = trainingPrices?.advanced ?? 15500
+  const bundlePrice = trainingPrices?.bundle ?? 25000
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -561,9 +573,9 @@ const PawcademyPage = ({ onSwitchToServices, isAuthenticated, onBookService }) =
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td>Basic Obedience Training</td><td>₱15,500.00</td></tr>
-                  <tr><td>Advanced Obedience Training</td><td>₱15,500.00</td></tr>
-                  <tr><td>Basic + Advanced Obedience Training <em style={{ fontStyle: 'normal', color: 'var(--gold)', fontWeight: 700 }}> — Bundle, save ₱5,500</em></td><td>₱25,000.00</td></tr>
+                  <tr><td>Basic Obedience Training</td><td>₱{basicPrice.toLocaleString()}.00</td></tr>
+                  <tr><td>Advanced Obedience Training</td><td>₱{advancedPrice.toLocaleString()}.00</td></tr>
+                  <tr><td>Basic + Advanced Obedience Training <em style={{ fontStyle: 'normal', color: 'var(--gold)', fontWeight: 700 }}> — Bundle, save ₱5,500</em></td><td>₱{bundlePrice.toLocaleString()}.00</td></tr>
                 </tbody>
               </table>
             </div>

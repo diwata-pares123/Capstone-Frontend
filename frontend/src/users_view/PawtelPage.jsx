@@ -1,9 +1,30 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bed, Bone, Car, Dog, Gamepad2, Hospital, Pill, Phone, ShowerHead, Snowflake, User, Video } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
+import { getPricingCatalog } from '../services/bookingService.js'
+
+// Real source of truth (GET /booking/pricing-catalog, public). catalogKey
+// must match the backend's own size string exactly; display label stays
+// page-owned -- only the price cells become live data.
+const BOARDING_ROWS = [
+  { label: 'Dog Small (7kg & Below)', catalogKey: 'Dog Small (7kg & Below)', hourly: 110, weekday: 770, weekend: 830 },
+  { label: 'Dog Medium (7.01kg - 12kg)', catalogKey: 'Dog Medium (7.01kg - 12kg)', hourly: 130, weekday: 880, weekend: 940 },
+  { label: 'Dog Large (12.01kg - 19kg)', catalogKey: 'Dog Large (12.01 kg - 19kg)', hourly: 170, weekday: 990, weekend: 1050 },
+  { label: 'Dog XL (19.01kg - 25kg)', catalogKey: 'Dog XL (19.01kg- 25kg)', hourly: 280, weekday: 1100, weekend: 1160 },
+  { label: 'Dog Giant (25.01kg - up)', catalogKey: 'Dog Giant (25.01kg - up)', hourly: 390, weekday: 1200, weekend: 1270 },
+  { label: 'Cat', catalogKey: 'Cat', hourly: 110, weekday: 880, weekend: 940 },
+]
 
 const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
+
+  const [catalog, setCatalog] = useState(null)
+  useEffect(() => {
+    getPricingCatalog({})
+      .then((res) => { if (res?.success && res.data) setCatalog(res.data) })
+      .catch(() => {})
+  }, [])
+  const boardingTable = catalog?.boarding?.pricing_table
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -562,12 +583,15 @@ const PawtelPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td>Dog Small (7kg & Below)</td><td>₱110.00</td><td>₱770.00</td><td>₱830.00</td></tr>
-                  <tr><td>Dog Medium (7.01kg - 12kg)</td><td>₱130.00</td><td>₱880.00</td><td>₱940.00</td></tr>
-                  <tr><td>Dog Large (12.01kg - 19kg)</td><td>₱170.00</td><td>₱990.00</td><td>₱1,050.00</td></tr>
-                  <tr><td>Dog XL (19.01kg - 25kg)</td><td>₱280.00</td><td>₱1,100.00</td><td>₱1,160.00</td></tr>
-                  <tr><td>Dog Giant (25.01kg - up)</td><td>₱390.00</td><td>₱1,200.00</td><td>₱1,270.00</td></tr>
-                  <tr><td>Cat</td><td>₱110.00</td><td>₱880.00</td><td>₱940.00</td></tr>
+                  {BOARDING_ROWS.map((row) => {
+                    const live = boardingTable?.[row.catalogKey]
+                    const hourly = live?.Hourly ?? row.hourly
+                    const weekday = live?.Weekday ?? row.weekday
+                    const weekend = live?.Weekend ?? row.weekend
+                    return (
+                      <tr key={row.catalogKey}><td>{row.label}</td><td>₱{hourly.toLocaleString()}.00</td><td>₱{weekday.toLocaleString()}.00</td><td>₱{weekend.toLocaleString()}.00</td></tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

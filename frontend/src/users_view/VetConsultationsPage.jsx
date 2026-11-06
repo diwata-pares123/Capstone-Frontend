@@ -1,9 +1,34 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Ambulance, Apple, Baby, Building2, CalendarClock, ClipboardCheck, DollarSign, Handshake, Heart, Hospital, Image, Microscope, Pill, ScanSearch, Search, Stethoscope, Syringe, User } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
+import { getPricingCatalog } from '../services/bookingService.js'
+
+// Real source of truth (GET /booking/pricing-catalog, public). medication
+// and minor_procedures show a variability range in this marketing copy
+// ("varies by type up to...") that the catalog has no upper bound for --
+// only their base price (the left/lower number) comes from live data.
+const VET_SERVICE_ROWS = [
+  { label: 'General Consultation', catalogKey: 'general_consult', price: 500 },
+  { label: 'Routine Physical Exam', catalogKey: 'routine_exam', price: 600 },
+  { label: 'Vaccination (per shot)', catalogKey: 'vaccination', price: 300 },
+  { label: 'Health Certificate', catalogKey: 'health_certificate', price: 400 },
+  { label: 'Laboratory Tests (Blood Work)', catalogKey: 'lab_tests', price: 1200 },
+  { label: 'X-rays', catalogKey: 'xray', price: 800 },
+  { label: 'Dental Cleaning', catalogKey: 'dental_cleaning', price: 2000 },
+]
 
 const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookService }) => {
   const revealRefs = useRef([])
+
+  const [catalog, setCatalog] = useState(null)
+  useEffect(() => {
+    getPricingCatalog({})
+      .then((res) => { if (res?.success && res.data) setCatalog(res.data) })
+      .catch(() => {})
+  }, [])
+  const vetAddOns = catalog?.vet_consultations?.add_ons
+  const medicationBase = vetAddOns?.medication ?? 300
+  const minorProceduresBase = vetAddOns?.minor_procedures ?? 1000
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -515,41 +540,19 @@ const VetConsultationsPage = ({ onSwitchToServices, isAuthenticated, onBookServi
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>General Consultation</td>
-                    <td>₱500</td>
-                  </tr>
-                  <tr>
-                    <td>Routine Physical Exam</td>
-                    <td>₱600</td>
-                  </tr>
-                  <tr>
-                    <td>Vaccination (per shot)</td>
-                    <td>₱300</td>
-                  </tr>
-                  <tr>
-                    <td>Health Certificate</td>
-                    <td>₱400</td>
-                  </tr>
-                  <tr>
-                    <td>Laboratory Tests (Blood Work)</td>
-                    <td>₱1,200</td>
-                  </tr>
-                  <tr>
-                    <td>X-rays</td>
-                    <td>₱800</td>
-                  </tr>
-                  <tr>
-                    <td>Dental Cleaning</td>
-                    <td>₱2,000</td>
-                  </tr>
+                  {VET_SERVICE_ROWS.map((row) => (
+                    <tr key={row.catalogKey}>
+                      <td>{row.label}</td>
+                      <td>₱{(vetAddOns?.[row.catalogKey] ?? row.price).toLocaleString()}</td>
+                    </tr>
+                  ))}
                   <tr>
                     <td>Medication (varies by type)</td>
-                    <td>₱300-1,500</td>
+                    <td>₱{medicationBase.toLocaleString()}-1,500</td>
                   </tr>
                   <tr>
                     <td>Minor Procedures</td>
-                    <td>₱1,000-3,000</td>
+                    <td>₱{minorProceduresBase.toLocaleString()}-3,000</td>
                   </tr>
                 </tbody>
               </table>

@@ -33,6 +33,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
 const petOwnerAuthFile = path.join(__dirname, '.auth', 'petOwner.json');
 const fdAuthFile = path.join(__dirname, '.auth', 'frontDesk.json');
+const mgrAuthFile = path.join(__dirname, '.auth', 'manager.json');
 
 function readToken(authFile) {
   const session = JSON.parse(fs.readFileSync(authFile, 'utf-8'));
@@ -93,7 +94,7 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
   // that has no staff at all).
   let autoAssignedId;
   await expect(async () => {
-    const list = await fetch(`${BASE}/booking/manage/list?page_size=2000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+    const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
     const booking = list.bookings.find((b) => b.booking_id === bookingId);
     expect(booking?.assigned_staff_id).toBeTruthy();
     autoAssignedId = booking.assigned_staff_id;
@@ -127,7 +128,7 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
 
     // Ground truth: the real booking's assigned_staff_id actually changed.
     await expect(async () => {
-      const list = await fetch(`${BASE}/booking/manage/list?page_size=2000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+      const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
       const booking = list.bookings.find((b) => b.booking_id === bookingId);
       expect(booking).toBeTruthy();
       expect(booking.assigned_staff_id).toBe(groomer.user_id);
@@ -156,7 +157,7 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
     await fdPage.waitForTimeout(1500);
 
     await expect(async () => {
-      const list = await fetch(`${BASE}/booking/manage/list?page_size=2000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+      const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
       const booking = list.bookings.find((b) => b.booking_id === bookingId);
       expect(booking.assigned_staff_id).toBeFalsy();
     }).toPass({ timeout: 10000 });
@@ -171,4 +172,109 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
   } finally {
     await fdContext.close();
   }
+});
+
+// GAP FIX: PATCH booking/manage/:id/assign-staff was @Roles(2) (Front Desk
+// only) -- a real, confirmed-live 403 for Manager, even though
+// ManagerView.jsx already rendered this exact same interactive tab with a
+// real onAssign handler wired to this same endpoint ("Manager assigns
+// staff too (role matrix: Task Assignation)" per its own code comment).
+// Resolved as a deliberate product decision, not a bug to hide: backend
+// widened the role guard to @Roles(2, 5) -- confirmed live, Manager now
+// gets a real 200, Front Desk unaffected, Pet Owner still correctly 403.
+// No FE code changed for this fix; this test exists purely to lock in the
+// behavior change itself, so a future accidental narrowing of the role
+// guard shows up here instead of silently reintroducing the 403.
+test('Manager assigns a real staff member to a confirmed booking through the real UI -- regression test for the role-guard gap that used to 403 this exact same action', async ({ browser }) => {
+  test.setTimeout(120000);
+  test.skip(!fs.existsSync(petOwnerAuthFile) || !fs.existsSync(fdAuthFile) || !fs.existsSync(mgrAuthFile), 'Pet Owner / Front Desk / Manager test credentials not available.');
+
+  const poToken = readToken(petOwnerAuthFile);
+  const fdToken = readToken(fdAuthFile);
+  const mgrToken = readToken(mgrAuthFile);
+
+  const petName = `Manager Reassign Pet ${Date.now()}`;
+  const petRes = await fetch(`${BASE}/qr-tracking/core/pets`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
+    body: JSON.stringify({ name: petName, species: 'Dog', breed: 'Mixed', age: 2, weight: 10, sex: 'Male' }),
+  }).then((r) => r.json());
+  expect(petRes.success).toBe(true);
+  const petId = petRes.pet_id;
+
+  const TIME_SLOTS = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00'];
+  let submitRes;
+  let bookingId;
+  for (let attempt = 0; attempt < 8 && !bookingId; attempt += 1) {
+    const d = new Date();
+    d.setDate(d.getDate() + 600 + attempt); // outside other tests' window to avoid slot collisions
+    const bookingDate = d.toISOString().slice(0, 10);
+    const timeSlot = TIME_SLOTS[Math.floor(Math.random() * TIME_SLOTS.length)];
+    submitRes = await fetch(`${BASE}/booking/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
+      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: bookingDate, time_slot: timeSlot, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Bath & Blow-Dry / Full Shave Only' }),
+    }).then((r) => r.json());
+    if (submitRes.success) bookingId = submitRes.booking_id;
+  }
+  expect(submitRes.success).toBe(true);
+
+  const confirmRes = await fetch(`${BASE}/booking/manage/${bookingId}/confirm`, { method: 'PATCH', headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+  expect(confirmRes.success).toBe(true);
+
+  let autoAssignedId;
+  await expect(async () => {
+    const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+    const booking = list.bookings.find((b) => b.booking_id === bookingId);
+    expect(booking?.assigned_staff_id).toBeTruthy();
+    autoAssignedId = booking.assigned_staff_id;
+  }).toPass({ timeout: 10000 });
+
+  const accountsRes = await fetch(`${BASE}/auth/accounts`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+  const groomer = accountsRes.data.find((a) => a.role_id === 3 && a.is_active && a.user_id !== autoAssignedId);
+  expect(groomer).toBeTruthy();
+
+  // ── The real feature under test: Manager overrides the auto-pick ──
+  const mgrContext = await browser.newContext({ storageState: mgrAuthFile });
+  const mgrPage = await mgrContext.newPage();
+  try {
+    await mgrPage.goto('/');
+    await mgrPage.evaluate(() => localStorage.setItem('currentView', 'manager'));
+    await mgrPage.reload();
+    await mgrPage.getByRole('button', { name: /^Staff Assignments/ }).click({ timeout: 20000 });
+    await mgrPage.waitForTimeout(1500);
+
+    const row = mgrPage.locator('tr', { hasText: petName });
+    await expect(row).toBeVisible({ timeout: 20000 });
+    await row.getByLabel(/Edit assignment/).click({ timeout: 10000 });
+    await row.locator('.custom-select__trigger').click({ timeout: 10000 });
+    await row.locator('.custom-select__option').filter({ hasText: new RegExp(`^${groomer.name}$`) }).click({ timeout: 10000 });
+    await row.getByRole('button', { name: 'Save' }).click({ timeout: 10000 });
+    await mgrPage.waitForTimeout(1500);
+
+    // Ground truth: a real 200, not the real 403 this used to be.
+    await expect(async () => {
+      const list = await fetch(`${BASE}/booking/manage/list?page_size=5000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+      const booking = list.bookings.find((b) => b.booking_id === bookingId);
+      expect(booking).toBeTruthy();
+      expect(booking.assigned_staff_id).toBe(groomer.user_id);
+    }).toPass({ timeout: 10000 });
+  } finally {
+    await mgrContext.close();
+  }
+
+  // Direct API ground truth too: Manager's own token gets a real 200, Pet
+  // Owner's still correctly gets 403 -- confirms the role-guard widening is
+  // scoped correctly, not accidentally opened to every role.
+  const mgrDirect = await fetch(`${BASE}/booking/manage/${bookingId}/assign-staff`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
+    body: JSON.stringify({ staff_id: autoAssignedId }),
+  });
+  expect(mgrDirect.status).toBe(200);
+
+  const poDirect = await fetch(`${BASE}/booking/manage/${bookingId}/assign-staff`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
+    body: JSON.stringify({ staff_id: autoAssignedId }),
+  });
+  expect(poDirect.status).toBe(403);
 });

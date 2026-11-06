@@ -1,9 +1,32 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bath, CircleDot, FlaskConical, Heart, Scissors, Smile, Sparkles, Stethoscope, Timer, User } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
+import { getPricingCatalog } from '../services/bookingService.js'
+
+// Real source of truth (GET /booking/pricing-catalog, now public -- no
+// token needed, same endpoint ServiceBookingPage.jsx's booking form uses).
+// catalogKey must match the backend's own size string exactly; the display
+// label here stays page-owned and untouched even if it differs cosmetically
+// (e.g. spacing) -- only the price cells become live data.
+const GROOMING_ROWS = [
+  { label: 'Dog Small (7kg & Below)', catalogKey: 'Dog Small (7kg & Below)', bath: 330, full: 600 },
+  { label: 'Dog Medium (7.01kg - 12kg)', catalogKey: 'Dog Medium (7.01kg - 12kg)', bath: 440, full: 700 },
+  { label: 'Dog Large (12.01kg - 19kg)', catalogKey: 'Dog Large (12.01 kg - 19kg)', bath: 550, full: 940 },
+  { label: 'Dog XL (19.01kg - 25kg)', catalogKey: 'Dog XL (19.01kg- 25kg)', bath: 660, full: 1050 },
+  { label: 'Dog Giant (25.01kg - up)', catalogKey: 'Dog Giant (25.01kg - up)', bath: 770, full: 1150 },
+  { label: 'Cat', catalogKey: 'Cat', bath: 550, full: 820 },
+]
 
 const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => {
   const revealRefs = useRef([])
+
+  const [catalog, setCatalog] = useState(null)
+  useEffect(() => {
+    getPricingCatalog({})
+      .then((res) => { if (res?.success && res.data) setCatalog(res.data) })
+      .catch(() => {})
+  }, [])
+  const groomingTable = catalog?.grooming?.pricing_table
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -524,12 +547,14 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td>Dog Small (7kg & Below)</td><td>₱330.00</td><td>₱600.00</td></tr>
-                  <tr><td>Dog Medium (7.01kg - 12kg)</td><td>₱440.00</td><td>₱700.00</td></tr>
-                  <tr><td>Dog Large (12.01kg - 19kg)</td><td>₱550.00</td><td>₱940.00</td></tr>
-                  <tr><td>Dog XL (19.01kg - 25kg)</td><td>₱660.00</td><td>₱1,050.00</td></tr>
-                  <tr><td>Dog Giant (25.01kg - up)</td><td>₱770.00</td><td>₱1,150.00</td></tr>
-                  <tr><td>Cat</td><td>₱550.00</td><td>₱820.00</td></tr>
+                  {GROOMING_ROWS.map((row) => {
+                    const live = groomingTable?.[row.catalogKey]
+                    const bath = live?.['Bath & Blow-Dry / Full Shave Only'] ?? row.bath
+                    const full = live?.['Full Grooming'] ?? row.full
+                    return (
+                      <tr key={row.catalogKey}><td>{row.label}</td><td>₱{bath.toLocaleString()}.00</td><td>₱{full.toLocaleString()}.00</td></tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
