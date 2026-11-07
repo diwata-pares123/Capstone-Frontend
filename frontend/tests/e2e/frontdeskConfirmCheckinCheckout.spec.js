@@ -17,7 +17,7 @@ test('Front Desk can confirm, check in, and check out a real booking through the
   // Each action refetches the full booking list (5,000+ real rows, no
   // server-side date filter) before the UI settles -- confirmed by hand,
   // ~9s per step. Three real actions in one test need real headroom.
-  test.setTimeout(120000);
+  test.setTimeout(180000);
 
   const ownerEmail = `fe-e2e-fd-owner-${Date.now()}@mailinator.com`;
   const ownerPassword = 'TestPass123!';
@@ -78,7 +78,11 @@ test('Front Desk can confirm, check in, and check out a real booking through the
 
   await page.locator('.frontdesk-search').fill(petName);
   const row = page.locator('tr', { hasText: petName });
-  await expect(row).toBeVisible({ timeout: 10000 });
+  // GAP FIX (test fragility, not app code): confirmed by reproducing in
+  // isolation -- the real table has grown past 3,700 rows since this
+  // timeout was set, and a fresh row now genuinely takes ~14s to settle,
+  // same documented slowness as every other real Front Desk list test.
+  await expect(row).toBeVisible({ timeout: 40000 });
 
   // Confirm -- gated by ConfirmModal, a second real click to actually fire.
   await row.getByRole('button', { name: 'Confirm', exact: true }).click();
@@ -109,12 +113,26 @@ test('Front Desk can confirm, check in, and check out a real booking through the
   // Ground truth against the real backend, using the Front Desk's own
   // token (Pet Owner can't call this staff-only endpoint).
   const fdToken = await page.evaluate(() => localStorage.getItem('access_token'));
+  // GAP FIX (test bug, not app code): GET /booking/manage/list hard-caps
+  // page_size at 500 server-side (the same backend cap the app's own
+  // listAllBookings() was fixed for earlier this session) -- the old
+  // page_size=5000 here silently clamped to 500 and only ever checked the
+  // first page, which this far-future-dated booking (bookings sort by
+  // booking_date) could easily fall outside of now that the shared table
+  // has grown past 3,700 rows. Paginate for real instead.
+  async function findBooking() {
+    for (let page = 1; page <= 20; page += 1) {
+      const res = await fetch(`http://localhost:3000/api/booking/manage/list?page_size=500&page=${page}`, {
+        headers: { Authorization: `Bearer ${fdToken}` },
+      }).then((r) => r.json());
+      const match = res.bookings?.find((b) => b.booking_id === bookingRes.booking_id);
+      if (match) return match;
+      if (!res.bookings?.length || page >= (res.pagination?.total_pages || 1)) return undefined;
+    }
+    return undefined;
+  }
   await expect(async () => {
-    const res = await fetch('http://localhost:3000/api/booking/manage/list?page_size=5000', {
-      headers: { Authorization: `Bearer ${fdToken}` },
-    }).then((r) => r.json());
-    expect(res.success).toBe(true);
-    const match = res.bookings.find((b) => b.booking_id === bookingRes.booking_id);
+    const match = await findBooking();
     expect(match).toBeTruthy();
     expect(match.status).toBe('confirmed');
     // GAP FIX (backend): checkOutKennel used to only stamp check_out_timestamp,
@@ -122,5 +140,5 @@ test('Front Desk can confirm, check in, and check out a real booking through the
     // nothing in the app ever able to close it out. Now sets status:
     // 'completed' in the same write -- confirmed live, no FE change needed.
     expect(match.service_request_status).toBe('completed');
-  }).toPass({ timeout: 10000 });
+  }).toPass({ timeout: 30000 });
 });

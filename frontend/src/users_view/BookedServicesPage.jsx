@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import PaymentProofModal from '../components/PaymentProofModal.jsx'
+import PaymentCountdown from '../components/PaymentCountdown.jsx'
 import { normalizeStatus, getStatusStyle } from '../utils/bookingStatus.js'
 import { PetIcon } from '../utils/petIcons.jsx'
 
@@ -376,6 +377,17 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
         .booked-card__payment-badge--pending { background: rgba(230,168,23,0.15); color: #b8860b; }
         .booked-card__payment-badge--approved { background: rgba(76,175,127,0.15); color: #2e7d52; }
         .booked-card__payment-badge--rejected { background: rgba(198,40,40,0.1); color: #c62828; }
+        .booked-card__countdown { font-size: 0.85rem; font-weight: 600; color: #8a4a00; }
+        .booked-card__window-banner {
+          display: block;
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #8a4a00;
+          background: #fff3e0;
+          border-radius: var(--radius-sm);
+          padding: 0.6rem 0.85rem;
+          line-height: 1.4;
+        }
 
         .booked-card__payment-reason {
           font-size: 0.85rem;
@@ -548,6 +560,27 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
                           {booking.waiverRejectReason && <span className="booked-card__payment-reason">{booking.waiverRejectReason}</span>}
                         </div>
                       )}
+
+                      {/* GAP FIX: real 15-minute payment-proof-upload window.
+                          "expired" is a distinct backend status from
+                          "cancelled" -- a deliberate cancel is never silently
+                          reinstated, an expired reservation IS automatically
+                          reinstated if proof lands late and the slot is still
+                          free, so the copy here deliberately avoids
+                          "cancelled" language. The Upload Payment Proof
+                          button below stays visible/enabled either way --
+                          late uploads can still succeed. */}
+                      {normalizeStatus(booking.status) === 'Expired' ? (
+                        <div className="booked-card__row">
+                          <span className="booked-card__window-banner">
+                            Your reservation window passed without payment — this time slot has been released. You can still upload payment proof below; it will go through automatically if the slot hasn't been taken by someone else.
+                          </span>
+                        </div>
+                      ) : booking.paymentDeadline ? (
+                        <div className="booked-card__row">
+                          <PaymentCountdown deadline={booking.paymentDeadline} className="booked-card__countdown" />
+                        </div>
+                      ) : null}
 
                       <div className="booked-card__actions">
                         <button

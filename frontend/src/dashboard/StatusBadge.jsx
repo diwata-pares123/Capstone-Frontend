@@ -4,6 +4,10 @@ const statusStyles = {
   'in progress': { bg: '#e3f2fd',                    color: '#1565c0',  border: '1px solid rgba(21,101,192,0.25)' },
   completed:     { bg: '#e6f6e8',                    color: '#2e7d32',  border: 'none' },
   cancelled:     { bg: '#ffebee',                    color: '#c62828',  border: 'none' },
+  // GAP FIX: a real, distinct backend status (15-min payment-proof window
+  // lapsed unpaid, slot auto-released) -- same amber "warning" color already
+  // used here, kept visually apart from the red used for a deliberate cancel.
+  expired:       { bg: '#fff3e0',                    color: '#ef6c00',  border: 'none' },
   'checked in':  { bg: 'rgba(40, 167, 69, 0.13)',    color: '#28a745',  border: '1px solid rgba(40,167,69,0.25)' },
   'checked out': { bg: 'transparent',                 color: '#495057',  border: '1px solid #adb5bd' },
   pending:       { bg: 'rgba(230, 168, 23, 0.15)',   color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },

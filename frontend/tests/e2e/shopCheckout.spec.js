@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REAL_ITEM_ID_BY_LOCAL_ID } from '../../src/data/shopData.js';
+import { addRealShopItemToCart } from './helpers/shopCart.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
@@ -50,12 +51,7 @@ test('Checkout page renders without crashing and has no leftover Payment Method 
   await page.goto('/');
   const token = await page.evaluate(() => localStorage.getItem('access_token'));
 
-  const catalogRes = await fetch(`${BASE}/shop/products?page_size=2000`).then((r) => r.json());
-  const item = (catalogRes.data || []).find((i) => i.stock_quantity > 0 && i.price > 0);
-  await fetch(`${BASE}/shop/cart`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ item_id: item.item_id, quantity: 1 }),
-  }).then((r) => r.json());
+  await addRealShopItemToCart(token);
 
   const pageErrors = [];
   page.on('pageerror', (err) => pageErrors.push(err.message));
@@ -77,12 +73,7 @@ test('a real shop order shows up on My Orders immediately, with no manual reload
   await page.goto('/');
   const token = await page.evaluate(() => localStorage.getItem('access_token'));
 
-  const catalogRes = await fetch(`${BASE}/shop/products?page_size=2000`).then((r) => r.json());
-  const item = (catalogRes.data || []).find((i) => i.stock_quantity > 0 && i.price > 0);
-  await fetch(`${BASE}/shop/cart`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ item_id: item.item_id, quantity: 1 }),
-  }).then((r) => r.json());
+  await addRealShopItemToCart(token);
 
   await page.evaluate(() => localStorage.setItem('currentView', 'cart'));
   await page.reload();

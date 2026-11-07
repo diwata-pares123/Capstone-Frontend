@@ -50,6 +50,11 @@ const deriveDisplayStatus = (b) => {
   if (b.status === 'cancelled') return 'Cancelled'
   if (['checked_in', 'under_care'].includes(b.service_request_status)) return 'In Progress'
   if (['completed', 'closed'].includes(b.service_request_status)) return 'Checked Out'
+  // GAP FIX: a real, distinct backend status (15-min payment-proof window
+  // lapsed unpaid, slot auto-released) -- without this branch it fell
+  // through to 'Upcoming', which wrongly rendered a live Confirm + Check In
+  // for a booking the system already released.
+  if (b.status === 'expired') return 'Expired'
   return 'Upcoming'
 }
 
@@ -530,53 +535,57 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     })
   }
 
+  // GAP FIX (flagged by backend): this used to apply the optimistic
+  // confirmed state, the audit log entry, and the customer notification
+  // unconditionally up front, then silently swallow any backend failure
+  // ("Local confirmation already applied; ignore backend sync failure for
+  // the demo flow"). That was harmless while confirm could never actually
+  // fail -- now that the backend correctly rejects it with a real 409 for
+  // an expired/cancelled/already-confirmed booking, the old order would
+  // falsely show staff a confirmed booking, log a false audit entry, and
+  // tell the customer their booking is confirmed even though it was
+  // rejected. Every local effect now only runs after a real success; a
+  // real failure surfaces its actual message to staff instead of vanishing.
   const handleConfirm = async (id) => {
     setConfirmingId(id)
     // Confirm can come from the Dashboard (today onward) or Client Bookings
-    // (any date), so look in both and update both.
+    // (any date), so look in both.
     const booking = schedule.find((b) => b.id === id) || clientBookings.find((b) => b.id === id)
-    setSchedule((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, confirmed: true } : b))
-    )
-    markProgress(id, 'Confirmed')
-    if (booking) {
-      logAuditEvent({
-        role: 'frontdesk',
-        actor: userName,
-        module: 'Appointments',
-        action: 'Confirmed booking',
-        details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
-      })
-    }
-    if (token) {
-      try {
-        const response = await confirmBooking({ token, booking_id: id })
-        if (response?.service_request_id) {
+    if (!token) { setConfirmingId(null); return }
+    try {
+      const response = await confirmBooking({ token, booking_id: id })
+      setSchedule((prev) =>
+        prev.map((b) => (b.id === id ? {
+          ...b,
+          confirmed: true,
           // Update immediately so Check-In becomes actionable without
           // waiting for the next list refresh.
-          setSchedule((prev) =>
-            prev.map((b) => (b.id === id ? {
-              ...b,
-              serviceRequestId: response.service_request_id,
-              serviceRequestStatus: 'pending',
-            } : b))
-          )
-        }
-        refetchBookings()
-      } catch (err) {
-        // Local confirmation already applied; ignore backend sync failure for the demo flow
+          ...(response?.service_request_id ? { serviceRequestId: response.service_request_id, serviceRequestStatus: 'pending' } : {}),
+        } : b))
+      )
+      markProgress(id, 'Confirmed')
+      if (booking) {
+        logAuditEvent({
+          role: 'frontdesk',
+          actor: userName,
+          module: 'Appointments',
+          action: 'Confirmed booking',
+          details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+        })
+        notify({
+          audience: userAudience(booking.customer),
+          title: 'Booking confirmed',
+          body: `Your ${booking.service} booking for ${booking.pet} is confirmed. See you soon!`,
+          link: 'bookings',
+        })
+        // Next step after confirming is giving the booking to a staff member
+        setPendingAction({ type: 'assign', booking })
       }
-    }
-    setConfirmingId(null)
-    if (booking) {
-      notify({
-        audience: userAudience(booking.customer),
-        title: 'Booking confirmed',
-        body: `Your ${booking.service} booking for ${booking.pet} is confirmed. See you soon!`,
-        link: 'bookings',
-      })
-      // Next step after confirming is giving the booking to a staff member
-      setPendingAction({ type: 'assign', booking })
+      refetchBookings()
+    } catch (err) {
+      alert(err?.message || 'Could not confirm this booking. Please refresh and try again.')
+    } finally {
+      setConfirmingId(null)
     }
   }
 
@@ -1080,6 +1089,10 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                       {/* Checked Out → disabled, no action */}
                       {item.status === 'Checked Out' && (
                         <button className="frontdesk-btn frontdesk-btn--done" disabled>Completed</button>
+                      )}
+                      {/* Expired → disabled, no action -- the slot already auto-released */}
+                      {item.status === 'Expired' && (
+                        <button className="frontdesk-btn" disabled>Window Expired</button>
                       )}
                     </div>
                   </td>

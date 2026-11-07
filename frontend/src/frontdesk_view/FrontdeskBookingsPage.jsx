@@ -24,6 +24,12 @@ const deriveStatus = (b) => {
   if (['checked_in', 'under_care'].includes(b.service_request_status)) return 'In Progress'
   if (['completed', 'closed', 'checked_out'].includes(b.service_request_status)) return 'Completed'
   if (b.status === 'confirmed') return 'Confirmed'
+  // GAP FIX: a real, distinct backend status (15-min payment-proof window
+  // lapsed unpaid, slot auto-released) -- without this branch it fell
+  // through to 'Pending', which wrongly exposed a live Confirm button and
+  // Request Discount action on a booking the system already released, and
+  // inflated the "waiting for confirmation" count/banner above.
+  if (b.status === 'expired') return 'Expired'
   return 'Pending'
 }
 
@@ -93,7 +99,7 @@ export const demoClientBookings = demoBookings.map((b) => {
 })
 
 const STATUS_FILTERS = ['All Statuses', 'Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled']
-const STATUS_RANK = { Pending: 0, Confirmed: 1, 'In Progress': 2, Completed: 3, Cancelled: 4 }
+const STATUS_RANK = { Pending: 0, Confirmed: 1, 'In Progress': 2, Completed: 3, Cancelled: 4, Expired: 5 }
 const DATE_FILTERS = ['All Dates', 'Today', 'Upcoming', 'Past 7 days', 'Past 30 days']
 
 const formatDate = (date) => {

@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info, MessageSquareText, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability, getPricingCatalog } from '../services/bookingService.js'
+import PaymentCountdown from '../components/PaymentCountdown.jsx'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
 import { saveBookingRequest } from '../utils/operationsStore.js'
 import { notify } from '../utils/notificationStore.js'
@@ -406,6 +407,10 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   // note) -- shown here too, on the confirmation popup, since the backend
   // is the one that actually knows the final set after validation.
   const [unpricedAddons, setUnpricedAddons] = useState([])
+  // GAP FIX: real 15-minute payment-proof-upload window -- backend now
+  // returns this immediately on submit (SubmitBookingResponseDto), no extra
+  // round-trip needed to start the countdown shown on this confirmation popup.
+  const [paymentDeadline, setPaymentDeadline] = useState(null)
 
   const allOptions = useMemo(() => getAllOptions(config), [config])
 
@@ -662,6 +667,7 @@ Date Signed: _______________________
         })
         if (response?.success && response.booking_id) {
           setUnpricedAddons((response.unpriced_addons || []).map((key) => allOptions.get(key)?.label || key))
+          setPaymentDeadline(response.payment_deadline || null)
           saveStyleReference(response.booking_id)
           await recordBookingExtras(response.booking_id)
           if (onBookingSubmitted) onBookingSubmitted()
@@ -1188,6 +1194,7 @@ Date Signed: _______________________
         }
         .popup-card__title { font-size: 1.25rem; font-weight: 800; color: var(--teal); margin-bottom: 0.75rem; }
         .popup-card__text { color: var(--text-light); margin-bottom: 1.5rem; line-height: 1.5; }
+        .popup-card__payment-window { color: #8a4a00; font-weight: 600; }
         .popup-actions { display: flex; flex-direction: column; gap: 0.75rem; }
         .popup-btn {
           width: 100%;
@@ -1659,6 +1666,11 @@ Date Signed: _______________________
               <p className="popup-card__text">
                 Your booking is confirmed. Redirecting to My Bookings in <strong>{secondsLeft}</strong> second{secondsLeft !== 1 ? 's' : ''}...
               </p>
+              {paymentDeadline && (
+                <p className="popup-card__text popup-card__payment-window">
+                  <PaymentCountdown deadline={paymentDeadline} />
+                </p>
+              )}
               {unpricedAddons.length > 0 && (
                 <p className="popup-card__text">
                   Please note: {unpricedAddons.join(', ')} {unpricedAddons.length === 1 ? 'has' : 'have'} no fixed price — our staff will follow up with you to confirm the cost.

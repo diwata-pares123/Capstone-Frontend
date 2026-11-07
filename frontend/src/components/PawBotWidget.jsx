@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import '../styles/pawbot.css'
 import { getInquiries, inquiryClientKey, markInquiriesNotified, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { sendChatMessage, extractPetProfile } from '../services/pawbotService.js'
+import PaymentProofModal from './PaymentProofModal.jsx'
 
 // GAP FIX: this used to be a local keyword matcher (ANSWERS/KEYWORD_ANSWERS)
 // with no real backend at all -- anything it couldn't match just got
@@ -31,8 +32,20 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
   ])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
-  // The current paused turn, if any -- { type: 'confirmation'|'clarification'|'extraction_review', ... }
+  // The current paused turn, if any -- { type: 'confirmation'|'clarification'|'extraction_review'|'payment_proof_prompt', ... }
   const [pendingInterrupt, setPendingInterrupt] = useState(null)
+  // GAP FIX: no way to upload payment proof through chat at all -- the one
+  // file picker here was hardcoded to pet-profile extraction. Unlike that
+  // flow, proof upload needs no OCR/LLM interpretation at all, so the fix is
+  // to open the SAME real PaymentProofModal.jsx the booking/order UI already
+  // uses (pre-filled with the reference the agent already resolved from the
+  // conversation) rather than routing image bytes through the agent layer
+  // for no reason. { referenceType: 'booking'|'order', referenceId } or null.
+  // Interrupt shape (type: 'payment_proof_prompt', reference_type,
+  // reference_id, message) proposed to match the existing interrupt
+  // family's own convention -- pending confirmation from the agent-layer
+  // side, not yet live.
+  const [paymentProofPrompt, setPaymentProofPrompt] = useState(null)
   const bodyRef = useRef(null)
   const threadIdRef = useRef(genThreadId())
   const fileInputRef = useRef(null)
@@ -88,6 +101,9 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
         setMessages((prev) => [...prev, { sender: 'bot', text: interrupt.question }])
       } else if (interrupt.type === 'extraction_review') {
         setMessages((prev) => [...prev, { sender: 'bot', kind: 'extraction', fields: interrupt.extracted_fields || {} }])
+      } else if (interrupt.type === 'payment_proof_prompt') {
+        setPaymentProofPrompt({ referenceType: interrupt.reference_type, referenceId: interrupt.reference_id })
+        setMessages((prev) => [...prev, { sender: 'bot', text: interrupt.message || 'Sure — go ahead and upload your payment proof below.' }])
       }
     } else {
       setPendingInterrupt(null)
@@ -139,6 +155,18 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
     setMessages((prev) => [...prev, { sender: 'user', text: 'Use this information' }])
     sendToChat({ resume: { reviewed_fields: fields } })
   }
+
+  // Real upload already happened inside PaymentProofModal (POST
+  // /payments/proof) by the time this fires -- this just resumes the paused
+  // chat turn so the agent can acknowledge it, same as every other interrupt
+  // type resuming with its own result shape.
+  const handlePaymentProofUploaded = () => {
+    setPaymentProofPrompt(null)
+    setMessages((prev) => [...prev, { sender: 'user', text: 'Uploaded my payment proof' }])
+    sendToChat({ resume: { uploaded: true } })
+  }
+
+  const handlePaymentProofModalClose = () => setPaymentProofPrompt(null)
 
   const handleFilePicked = async (e) => {
     const file = e.target.files?.[0]
@@ -258,6 +286,15 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
           </button>
         </div>
       )}
+
+      <PaymentProofModal
+        isOpen={Boolean(paymentProofPrompt)}
+        onClose={handlePaymentProofModalClose}
+        token={token}
+        referenceType={paymentProofPrompt?.referenceType}
+        referenceId={paymentProofPrompt?.referenceId}
+        onUploaded={handlePaymentProofUploaded}
+      />
     </>
   )
 }

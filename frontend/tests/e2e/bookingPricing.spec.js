@@ -39,6 +39,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { fillOutGroomingBookingForm } from './helpers/bookGroomingService.js';
+import { addRealShopItemToCart } from './helpers/shopCart.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
@@ -331,19 +332,15 @@ test.describe('Revenue recognition', () => {
     // approval, completely unaffected by the booking-specific change above.
     const revenueBeforeOrder = await getCurrentMonthRevenue(boToken);
     const categoryBeforeOrder = await getCurrentMonthRevenueByCategory(boToken);
-    const catalogRes = await fetch(`${BASE}/shop/products?page_size=2000`).then((r) => r.json());
-    const item = catalogRes.data.find((i) => i.stock_quantity > 0 && i.price > 0);
-    await fetch(`${BASE}/shop/cart`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
-      body: JSON.stringify({ item_id: item.item_id, quantity: 1 }),
-    });
-    // Checkout with no cart_item_ids operates on the WHOLE real cart -- on
-    // this shared, long-lived test account that can include an unrelated
-    // stale line left over from earlier manual QA or a prior failed run
-    // (confirmed live: this exact 409 happened). Scope to just the item
-    // this call added, same as the real CheckoutPage.jsx UI does.
-    const cartAfterAdd = await fetch(`${BASE}/shop/cart`, { headers: { Authorization: `Bearer ${poToken}` } }).then((r) => r.json());
-    const cartLine = cartAfterAdd.data.find((l) => l.item_id === item.item_id);
+    // GAP FIX: this used to pick ANY real catalog item with stock > 0 --
+    // reproduced live, that could land on a shared low-stock test item
+    // whose cart line already held more than its current stock from an
+    // earlier failed run, making even a correctly-scoped checkout call get
+    // a real, correct 409 ("Insufficient stock"). addRealShopItemToCart
+    // only ever picks from this FE's own 16 real Pawvide products
+    // (REAL_ITEM_ID_BY_LOCAL_ID), prefers the one with the most stock
+    // headroom, and resets any stale pre-existing line for it first.
+    const { item, cartLine } = await addRealShopItemToCart(poToken);
     const orderRes = await fetch(`${BASE}/shop/checkout`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${poToken}` },
       body: JSON.stringify({ delivery_method: 'pickup', confirmed: true, cart_item_ids: [cartLine.cart_item_id] }),

@@ -288,13 +288,22 @@ function App() {
             // but leaves service_request_status exactly as it was (still
             // "pending", not cleared) -- naively preferring
             // service_request_status there would wrongly resurrect a
-            // cancelled booking as "Upcoming".
-            status: b.status === 'cancelled' ? 'cancelled' : (b.service_request_status || b.status),
+            // cancelled booking as "Upcoming". Same terminal-status priority
+            // for "expired" (the 15-min payment window lapsed unpaid) --
+            // also never confirmed, so service_request_status is null there
+            // too, but made explicit rather than relying on that incidentally.
+            status: (b.status === 'cancelled' || b.status === 'expired') ? b.status : (b.service_request_status || b.status),
             staff: b.assigned_staff_name || undefined,
             notes: b.notes || undefined,
             serviceRequestId: b.service_request_id || null,
             totalPrice: b.total_price ?? null,
             amountDueNow: b.amount_due_now ?? null,
+            // GAP FIX: real 15-minute payment-proof-upload window (new
+            // backend field) -- null means no active countdown (proof
+            // already uploaded, any outcome, or a pre-feature historical
+            // booking), never "already expired". Drives PaymentCountdown on
+            // My Bookings.
+            paymentDeadline: b.payment_deadline ?? null,
             // GAP FIX: a rejected waiver no longer blocks check-in -- it
             // falls back to manual signing automatically (confirmed live).
             // Surfaced here so the owner knows that's what's happening,

@@ -3,6 +3,14 @@ const statusStyles = {
   Completed: { bg: 'rgba(76,175,127,0.12)', color: '#4caf7f', label: 'Completed' },
   Cancelled: { bg: 'rgba(220,53,53,0.12)', color: '#dc3535', label: 'Cancelled' },
   'In Progress': { bg: 'rgba(74,144,217,0.12)', color: '#4a90d9', label: 'In Progress' },
+  // GAP FIX: a real, distinct backend status -- the 15-minute payment-proof
+  // window passed with no proof uploaded and the slot auto-released. Kept
+  // visually and semantically separate from Cancelled (a deliberate owner/
+  // staff action, never silently reinstated) -- an Expired booking IS
+  // automatically reinstated if proof lands late and the slot is still free.
+  // Uses the same amber "closed" warning color already established in
+  // ServiceBookingPage's day-closure banner, not the "Cancelled" red.
+  Expired: { bg: 'rgba(230,168,23,0.15)', color: '#8a4a00', label: 'Expired' },
 }
 
 export const normalizeStatus = (status) => {
@@ -10,13 +18,14 @@ export const normalizeStatus = (status) => {
   if (status === 'Checked Out') return 'Completed'
   if (status === 'Pending') return 'Upcoming'
   // Real backend booking/service-request status strings are lowercase
-  // (booking.status: pending/confirmed/cancelled; service_request_status:
+  // (booking.status: pending/confirmed/cancelled/expired; service_request_status:
   // checked_in/under_care/completed/closed) — map those too, not just the
   // capitalized local-demo vocabulary above.
   if (status === 'checked_in' || status === 'under_care') return 'In Progress'
   if (status === 'completed' || status === 'closed') return 'Completed'
   if (status === 'pending' || status === 'confirmed') return 'Upcoming'
   if (status === 'cancelled') return 'Cancelled'
+  if (status === 'expired') return 'Expired'
   return status
 }
 
