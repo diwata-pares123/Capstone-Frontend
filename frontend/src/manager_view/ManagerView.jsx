@@ -16,6 +16,7 @@ import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
 import ManagerPaymentsPage from './ManagerPaymentsPage.jsx'
 import InlineSettings from '../dashboard/InlineSettings.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
+import SearchInput from '../components/SearchInput.jsx'
 import { normalizeStatus } from '../utils/bookingStatus.js'
 import { SprayCan } from 'lucide-react'
 import { demoPets } from '../data/petData.js'
@@ -418,14 +419,13 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
     clampedSchedulePage * bookingsPerPage
   )
 
-  const realLowStock = apiInventory ? getLowStockItems(apiInventory) : null
-  const realOutOfStock = apiInventory ? getOutOfStockItems(apiInventory) : null
-  const displayAlerts = apiInventory
-    ? [
-        ...realOutOfStock.map((i) => ({ id: `out-${i.id}`, type: 'critical', title: 'Out of Stock', detail: `${i.name} — 0 remaining` })),
-        ...realLowStock.map((i) => ({ id: `low-${i.id}`, type: 'warning', title: 'Low Stock', detail: `${i.name} — only ${i.stock} left` })),
-      ]
-    : activeAlerts
+  const alertInventory = apiInventory || inventory
+  const displayAlerts = [
+    ...getOutOfStockItems(alertInventory).map((i) => ({ id: `out-${i.id}`, type: 'critical', title: 'Out of Stock', detail: `${i.name} — 0 remaining` })),
+    ...getLowStockItems(alertInventory).map((i) => ({ id: `low-${i.id}`, type: 'warning', title: 'Low Stock', detail: `${i.name} — only ${i.stock} left` })),
+    // Non-stock demo alerts, for sessions with no backend data
+    ...(token ? [] : activeAlerts),
+  ]
 
   return (
     <SidebarLayout
@@ -444,10 +444,13 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
            at a visibly different size/weight than the digits beside it. Pinning
            the size/weight explicitly keeps it looking like one piece of text. */
         .metric-card__currency { font-size: 1.75rem; font-weight: 800; }
-        .manager-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: start; }
-        .manager-schedule-search { width: 100%; padding: 0.6rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.9rem; font-family: inherit; margin-bottom: 1rem; box-sizing: border-box; }
-        .manager-schedule-search:focus { outline: none; border-color: var(--gold); }
-        .manager-staff { margin-top: 1.5rem; }
+        .manager-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: stretch; }
+        /* Each column's last card grows, so both columns end on the same line */
+        .manager-grid > div { display: flex; flex-direction: column; min-width: 0; }
+        .manager-grid > div > .dashboard-card:only-child { flex: 1; }
+        .manager-schedule-search-wrap { margin-bottom: 1rem; }
+        .manager-staff { margin-top: 1.5rem; flex: 1; display: flex; flex-direction: column; }
+        .manager-staff > .dashboard-card { flex: 1; }
         .manager-alert { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
         .manager-alert__icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .manager-alert__text { min-width: 0; }
@@ -460,7 +463,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         .manager-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
         .manager-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
         .manager-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
-        .manager-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; align-items: start; }
+        .manager-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; align-items: stretch; }
         .manager-extras__list { display: flex; flex-direction: column; }
         .manager-extras__row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem .2rem; border-bottom: 1px solid var(--border); font-size: .9rem; color: var(--text); }
         .manager-extras__row:last-child { border-bottom: none; }
@@ -534,9 +537,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
           <div className="manager-grid">
             <div>
               <DashboardCard title="Today's Schedule">
-                <input
-                  type="text"
+                <SearchInput
                   className="manager-schedule-search"
+                  wrapClassName="manager-schedule-search-wrap"
                   placeholder="Search by pet, customer, or staff name"
                   value={scheduleSearch}
                   onChange={(e) => { setScheduleSearch(e.target.value); setSchedulePage(1) }}

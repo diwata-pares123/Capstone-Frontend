@@ -4,6 +4,7 @@ import { getCustomerPetFeed } from '../services/trackingService.js'
 import { useLocalStore } from '../utils/localStore.js'
 import { trackingUpdateStore, updatesForPet } from '../utils/trackingUpdateStore.js'
 import BackButton from '../components/BackButton.jsx'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 
 const CheckIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -566,32 +567,7 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
           font-weight: 600;
         }
 
-        .tracking-stay__select {
-          appearance: none;
-          background: var(--white);
-          border: 2px solid rgba(11, 60, 63, 0.1);
-          border-radius: 16px;
-          padding: 0.6rem 2.2rem 0.6rem 0.9rem;
-          font-size: 0.95rem;
-          font-weight: 700;
-          color: var(--teal);
-          font-family: inherit;
-          cursor: pointer;
-          background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b3c3f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-          background-repeat: no-repeat;
-          background-position: right 0.7rem center;
-          background-size: 1rem 1rem;
-          min-width: 170px;
-          transition: all 0.3s;
-        }
-
-        .tracking-stay__select:hover { border-color: var(--gold); }
-
-        .tracking-stay__select:focus {
-          outline: none;
-          border-color: var(--gold);
-          box-shadow: 0 0 0 4px rgba(201, 169, 110, 0.12);
-        }
+        .tracking-stay__select { min-width: 170px; }
 
         .tracking-stay__date {
           font-size: 0.95rem;
@@ -948,20 +924,18 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
         }
 
         .tracking-modal__close {
-          background: rgba(11, 60, 63, 0.05);
+          background: none;
           border: none;
-          width: 36px;
-          height: 36px;
-          border-radius: 50%;
+          padding: 0.25rem;
           display: flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          color: var(--teal);
-          transition: all 0.3s;
+          color: var(--text-muted);
+          transition: color 0.2s;
         }
 
-        .tracking-modal__close:hover { background: rgba(11, 60, 63, 0.1); transform: rotate(90deg); }
+        .tracking-modal__close:hover { color: var(--teal); }
 
         .tracking-modal__content {
           padding: 1.5rem;
@@ -1060,15 +1034,14 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
               <div className="tracking-stay__controls">
                 <div className="tracking-stay__control">
                   <span className="tracking-stay__label">Service ID:</span>
-                  <select
+                  <CustomSelect
                     className="tracking-stay__select"
-                    value={selectedStayIndex}
-                    onChange={(e) => handleStayChange(parseInt(e.target.value, 10))}
-                  >
-                    {stays.map((s, index) => (
-                      <option key={s.serviceId} value={index}>{s.serviceId}</option>
-                    ))}
-                  </select>
+                    ariaLabel="Service ID"
+                    value={stay.serviceId}
+                    options={stays.map((s) => s.serviceId)}
+                    onChange={(serviceId) => handleStayChange(stays.findIndex((s) => s.serviceId === serviceId))}
+                    hidePlaceholderOption
+                  />
                 </div>
                 <div className="tracking-stay__date">Date: {stay.date}</div>
                 <div className="tracking-stay__status">{stay.currentDayText}</div>
@@ -1216,7 +1189,7 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
               <div className="tracking-modal__title">
                 {selectedMedia.mediaType === 'video' ? 'Video update' : 'Photo update'} · {selectedMedia.title}
               </div>
-              <button className="tracking-modal__close" onClick={() => setSelectedMedia(null)}>
+              <button className="tracking-modal__close" onClick={() => setSelectedMedia(null)} aria-label="Close">
                 <CloseIcon />
               </button>
             </div>

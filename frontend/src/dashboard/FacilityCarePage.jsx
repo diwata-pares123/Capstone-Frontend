@@ -10,6 +10,7 @@ import {
 import { listCareTasks, createCareTask, updateCareTask, deleteCareTask as deleteCareTaskApi, listCareCompletions, setCareCompletion } from '../services/facilityService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 
 // Every key in CARE_TYPES needs an entry here — this map is this file's
 // own, separate from GrommerAttendantView.jsx's, and nothing guards
@@ -29,6 +30,20 @@ const EMPTY_TASK = {
   type: 'sanitation', title: '', area: AREAS[0], assignee: ASSIGNEES[0], time: '08:00',
   frequency: 'daily', weekdays: [1], dayOfMonth: 1, everyMonths: 1, date: toISO(new Date()), notes: '',
 }
+
+const REPEAT_OPTIONS = [
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'once', label: 'One time only' },
+]
+
+const EVERY_MONTHS_OPTIONS = [
+  { value: '1', label: '1 month' },
+  { value: '2', label: '2 months' },
+  { value: '3', label: '3 months (quarterly)' },
+  { value: '6', label: '6 months' },
+]
 
 /* ─── Add / edit form ─── */
 const TaskForm = ({ initial, onCancel, onSave }) => {
@@ -113,31 +128,28 @@ const TaskForm = ({ initial, onCancel, onSave }) => {
         <div className="fc-grid2">
           <label className="fc-field">
             <span className="fc-label">Area</span>
-            <select className="fc-input" value={task.area} onChange={(e) => set('area', e.target.value)}>
-              {[...new Set([...AREAS, task.area])].map((a) => <option key={a}>{a}</option>)}
-            </select>
+            <CustomSelect variant="compact" value={task.area} options={[...new Set([...AREAS, task.area])]} onChange={(a) => set('area', a)} hidePlaceholderOption />
           </label>
           <label className="fc-field">
             <span className="fc-label">Assigned to</span>
-            <select className="fc-input" value={task.assignee} onChange={(e) => set('assignee', e.target.value)}>
-              {/* "Aircon Technician" only makes sense for an aircon task — keep it
-                  out of the list for Sanitation/Disinfection. Still included if an
-                  existing task already has it assigned, so editing one never
-                  silently drops its current value from the dropdown. */}
-              {[...new Set([...ASSIGNEES.filter((a) => a !== 'Aircon Technician' || task.type === 'aircon'), task.assignee])].map((a) => <option key={a}>{a}</option>)}
-            </select>
+            {/* "Aircon Technician" only makes sense for an aircon task — keep it
+                out of the list for Sanitation/Disinfection. Still included if an
+                existing task already has it assigned, so editing one never
+                silently drops its current value from the dropdown. */}
+            <CustomSelect
+              variant="compact"
+              value={task.assignee}
+              options={[...new Set([...ASSIGNEES.filter((a) => a !== 'Aircon Technician' || task.type === 'aircon'), task.assignee])]}
+              onChange={(a) => set('assignee', a)}
+              hidePlaceholderOption
+            />
           </label>
         </div>
 
         <div className="fc-grid2">
           <label className="fc-field">
             <span className="fc-label">Repeats</span>
-            <select className="fc-input" value={task.frequency} onChange={(e) => set('frequency', e.target.value)}>
-              <option value="daily">Every day</option>
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-              <option value="once">One time only</option>
-            </select>
+            <CustomSelect variant="compact" value={task.frequency} options={REPEAT_OPTIONS} onChange={(f) => set('frequency', f)} hidePlaceholderOption />
           </label>
           <label className="fc-field">
             <span className="fc-label">Time</span>
@@ -166,12 +178,7 @@ const TaskForm = ({ initial, onCancel, onSave }) => {
             </label>
             <label className="fc-field">
               <span className="fc-label">Every</span>
-              <select className="fc-input" value={task.everyMonths} onChange={(e) => set('everyMonths', Number(e.target.value))}>
-                <option value={1}>1 month</option>
-                <option value={2}>2 months</option>
-                <option value={3}>3 months (quarterly)</option>
-                <option value={6}>6 months</option>
-              </select>
+              <CustomSelect variant="compact" value={String(task.everyMonths)} options={EVERY_MONTHS_OPTIONS} onChange={(n) => set('everyMonths', Number(n))} hidePlaceholderOption />
             </label>
           </div>
         )}
@@ -213,7 +220,6 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   const weekEnd = days[6]
 
   const refetchTasks = () => {
-    if (!token) return
     listCareTasks({ token })
       .then((res) => { if (res?.success) setTasks(res.data.map(taskFromApi)) })
       .catch(() => {})
@@ -229,7 +235,6 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   // which week is being browsed — widen the query range to always cover both.
   const today = new Date()
   const refetchCompletions = () => {
-    if (!token) return
     const rangeStart = weekStart < today ? weekStart : today
     const rangeEnd = weekEnd > today ? weekEnd : today
     listCareCompletions({ token, from: toISO(rangeStart), to: toISO(rangeEnd) })
@@ -263,14 +268,14 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   // aircon-type task — in-house staff aircon tasks already show on the
   // daily schedule below, this card is for the thing that needs advance
   // coordination with an outside vendor.
-  const nextAircon = tasks
+  const technicianVisits = tasks
     .filter((t) => t.type === 'aircon' && t.assignee === 'Aircon Technician')
     .map((t) => ({ task: t, date: nextOccurrence(t, today) }))
     .filter((x) => x.date)
-    .sort((a, b) => a.date - b.date)[0]
+    .sort((a, b) => a.date - b.date)
+  const nextAircon = technicianVisits[0]
 
   const toggleDone = (task, iso) => {
-    if (!token) return
     const isDone = !!careDoneEntry(doneMap, task.id, iso)
     const next = !isDone
     // Optimistic — the backend resolves `by` from the authenticated user,
@@ -282,7 +287,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
       else delete copy[key]
       return copy
     })
-    setCareCompletion({ token, task_id: task.id, date: iso, done: next })
+    setCareCompletion({ token, task_id: task.id, date: iso, done: next, by: actor })
       .then((res) => {
         // Always refetch, success or not — the backend resolves `by` to a
         // generic label (confirmed live: "Staff Member"), not the real
@@ -299,7 +304,6 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   }
 
   const handleSave = (task) => {
-    if (!token) return
     const body = taskToApi(task)
     const request = task.id
       ? updateCareTask({ token, task_id: task.id, ...body })
@@ -318,7 +322,6 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   }
 
   const handleDelete = (task) => {
-    if (!token) return
     deleteCareTaskApi({ token, task_id: task.id })
       .then((res) => {
         if (!res?.success) {
@@ -357,7 +360,8 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-weeknav h3 { margin: 0 0 0 .35rem; font-size: 1.05rem; color: var(--teal); }
         .fc-nav-btn { display: inline-flex; align-items: center; justify-content: center; height: 34px; min-width: 34px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); border-radius: 8px; font: inherit; font-size: .8rem; font-weight: 700; padding: 0 .6rem; cursor: pointer; }
         .fc-nav-btn:hover { border-color: var(--teal); }
-        .fc-filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+        .fc-filters { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+        .fc-add-btn { margin-left: auto; }
         .fc-chip { display: inline-flex; align-items: center; gap: .4rem; border: 1.5px solid var(--border); background: var(--white); color: var(--text); padding: .35rem .8rem; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
         .fc-chip.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
         .fc-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
@@ -376,7 +380,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-day-head span { font-size: .78rem; color: var(--text-muted); }
         .fc-day-head em { margin-left: auto; font-style: normal; font-size: .72rem; font-weight: 700; color: var(--text-muted); }
         .fc-day.today .fc-day-head { border-color: var(--teal); }
-        .fc-today-tag { font-size: .62rem; font-weight: 800; letter-spacing: .5px; color: var(--white); background: var(--teal); padding: .12rem .45rem; border-radius: 999px; }
+        .fc-day-head .fc-today-tag { font-size: .62rem; font-weight: 800; letter-spacing: .5px; color: var(--white); background: var(--teal); padding: .12rem .45rem; border-radius: 999px; }
         .fc-none { font-size: .8rem; color: var(--text-muted); padding: .6rem 0; margin: 0; }
         .fc-item { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .6rem .25rem; border-bottom: 1px solid #f0f0f0; }
         .fc-item:last-child { border-bottom: none; }
@@ -423,6 +427,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         }
         .fc-input[type="date"]::-webkit-calendar-picker-indicator:hover { background: rgba(11,60,63,0.08); }
         .fc-textarea { min-height: 70px; resize: vertical; }
+        .fc-modal .custom-select__trigger { border-width: 1.5px; border-radius: 8px; font-size: .85rem; }
         .fc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
         .fc-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
         .fc-type-opt { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 10px; padding: .55rem .4rem; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
@@ -452,8 +457,8 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         <div className="fc-stat">
           <div className="fc-stat-icon" style={{ background: CARE_TYPES.aircon.bg, color: CARE_TYPES.aircon.color }}><AirVent size={22} /></div>
           <div>
-            <strong>{nextAircon ? nextAircon.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</strong>
-            <span>{nextAircon ? `Next technician visit · ${nextAircon.task.area}` : 'No technician visit scheduled'}</span>
+            <strong>{technicianVisits.length}</strong>
+            <span>Technician visit scheduled{nextAircon ? ` · Next ${nextAircon.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${nextAircon.task.area}` : ''}</span>
           </div>
         </div>
       </div>
@@ -478,7 +483,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
             </button>
           )}
           {canEdit && (
-            <button type="button" className="fc-btn" onClick={() => setEditing({})}><Plus size={16} /> Add task</button>
+            <button type="button" className="fc-btn fc-add-btn" onClick={() => setEditing({})}><Plus size={16} /> Add task</button>
           )}
         </div>
       </div>
@@ -552,7 +557,6 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
               <h3>All scheduled tasks</h3>
               <p className="fc-muted">Changes show up right away for the pet attendant, groomer and front desk.</p>
             </div>
-            <button type="button" className="fc-btn ghost" onClick={() => setEditing({})}><Plus size={16} /> Add task</button>
           </div>
           <div className="fc-table-wrap">
             <table className="fc-table">

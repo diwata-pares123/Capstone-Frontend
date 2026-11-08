@@ -25,6 +25,7 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
       red:    'rgba(198, 40, 40, 0.13)',
       purple: 'rgba(99, 60, 218, 0.14)',
       indigo: 'rgba(99, 60, 218, 0.14)',
+      brown:  'rgba(121, 85, 72, 0.15)',
     }
     return colorMap[color] || colorMap.gold
   }
@@ -40,6 +41,7 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
       red:    '#c62828',
       purple: '#633cda',
       indigo: '#633cda',
+      brown:  '#795548',
     }
     return colorMap[color] || colorMap.gold
   }

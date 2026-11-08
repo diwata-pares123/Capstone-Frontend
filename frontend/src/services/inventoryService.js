@@ -13,7 +13,14 @@ import { apiClient } from './apiClient';
 // request (same pattern already used for qr-tracking's listAllPets), so
 // callers that already filter/paginate this client-side keep working
 // unchanged, just against the real full dataset instead of a frozen slice.
+// The store's official inventory lives in src/data/inventoryData.js, and the
+// backend's catalog doesn't have it yet. While this is true every view and role
+// uses that list, saved in the browser, and no inventory request reaches the
+// backend. Set it to false once the backend holds the official items.
+export const USE_LOCAL_INVENTORY = true;
+
 export async function getCatalog({ token, page, page_size = 2000 } = {}) {
+  if (USE_LOCAL_INVENTORY) return { success: false };
   const query = { page_size };
   if (page) query.page = page;
   return apiClient('inventory', {
@@ -78,6 +85,7 @@ export async function reactivateProduct({ token, item_id, confirm_password }) {
 }
 
 export async function getLowStockAlerts({ token }) {
+  if (USE_LOCAL_INVENTORY) return { success: false };
   return apiClient('inventory/low-stock', {
     method: 'GET',
     token,
@@ -96,7 +104,12 @@ export async function getDeductionReport({ token, month, year }) {
 // gate, status is server-managed. purchase_request/delivery_slip also come
 // back inline on every GET /inventory row (null if neither exists yet), so
 // these are only for creating/clearing, not for listing.
-export async function setPurchaseRequest({ token, item_id, quantity_requested, requested_by, date_requested, notes }) {
+// With local inventory nothing is sent: each returns the record in the API's
+// shape, and the caller keeps it on the locally saved inventory item.
+export async function setPurchaseRequest({ token, item_id, quantity_requested, requested_by, date_requested, notes, status }) {
+  if (USE_LOCAL_INVENTORY) {
+    return { success: true, data: { request_id: `PR-${Date.now()}`, quantity_requested, requested_by, date_requested, notes, status } };
+  }
   return apiClient(`inventory/${item_id}/purchase-request`, {
     method: 'POST',
     token,
@@ -105,6 +118,7 @@ export async function setPurchaseRequest({ token, item_id, quantity_requested, r
 }
 
 export async function clearPurchaseRequest({ token, item_id }) {
+  if (USE_LOCAL_INVENTORY) return { success: true };
   return apiClient(`inventory/${item_id}/purchase-request`, {
     method: 'DELETE',
     token,
@@ -114,6 +128,9 @@ export async function clearPurchaseRequest({ token, item_id }) {
 // quantity_received is the TOTAL so far, not an increment -- the backend
 // moves stock by the delta against whatever was previously saved.
 export async function setDelivery({ token, item_id, quantity_received, supplier, received_by, date_delivered, status, notes }) {
+  if (USE_LOCAL_INVENTORY) {
+    return { success: true, data: { delivery_id: `DR-${Date.now()}`, quantity_received, supplier, received_by, date_delivered, status, notes } };
+  }
   return apiClient(`inventory/${item_id}/delivery`, {
     method: 'POST',
     token,
@@ -122,6 +139,7 @@ export async function setDelivery({ token, item_id, quantity_received, supplier,
 }
 
 export async function clearDelivery({ token, item_id }) {
+  if (USE_LOCAL_INVENTORY) return { success: true };
   return apiClient(`inventory/${item_id}/delivery`, {
     method: 'DELETE',
     token,

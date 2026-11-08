@@ -301,7 +301,6 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   const [selectedCare, setSelectedCare] = useState(null) // { taskId, iso }
 
   useEffect(() => {
-    if (!token) return
     listCareTasks({ token })
       .then((res) => { if (res?.success) setCareTasks(res.data.map(taskFromApi)) })
       .catch(() => {})
@@ -404,7 +403,6 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   // day-vs-week view mode, so completions are always ready without needing
   // to reorder this fetch around the later calMode/days computation.
   const refetchCareCompletions = () => {
-    if (!token) return
     const rangeStart = startOfWeek(anchorDate)
     const rangeEnd = addDays(rangeStart, 6)
     listCareCompletions({ token, from: toISO(rangeStart), to: toISO(rangeEnd) })
@@ -490,7 +488,6 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   })
   const todayISO = toISO(new Date())
   const toggleCareDone = (task, iso) => {
-    if (!token) return
     const isDone = !!careDoneEntry(careDone, task.id, iso)
     const next = !isDone
     const actor = userName || myAssignee
@@ -503,7 +500,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
       else delete copy[key]
       return copy
     })
-    setCareCompletion({ token, task_id: task.id, date: iso, done: next })
+    setCareCompletion({ token, task_id: task.id, date: iso, done: next, by: actor })
       .then((res) => {
         // Always refetch — the backend resolves `by` to a generic label
         // ("Staff Member"), not the real logged-in user's name, so the

@@ -39,10 +39,10 @@ test('a task Front Desk creates and an Attendant marks done through the real UI 
   await fdPage.waitForTimeout(1500);
 
   const taskTitle = `Cross-View Task ${Date.now()}`;
-  // Two different buttons share the exact text "Add task" -- the header
-  // button that opens the form (.fc-btn.ghost) and the form's own submit
+  // Two different buttons share the exact text "Add task" -- the toolbar
+  // button that opens the form (.fc-add-btn) and the form's own submit
   // button -- so each needs its own scoped locator.
-  await fdPage.locator('.fc-panel-head').getByRole('button', { name: 'Add task', exact: true }).click();
+  await fdPage.locator('.fc-add-btn').click();
   await fdPage.waitForTimeout(400);
   const form = fdPage.locator('form.fc-modal');
   await form.locator('.fc-input').first().fill(taskTitle);

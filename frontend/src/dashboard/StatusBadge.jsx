@@ -4,7 +4,7 @@ const statusStyles = {
   'in progress': { bg: '#e3f2fd',                    color: '#1565c0',  border: '1px solid rgba(21,101,192,0.25)' },
   completed:     { bg: '#e6f6e8',                    color: '#2e7d32',  border: 'none' },
   cancelled:     { bg: '#ffebee',                    color: '#c62828',  border: 'none' },
-  'checked in':  { bg: 'rgba(40, 167, 69, 0.13)',    color: '#28a745',  border: '1px solid rgba(40,167,69,0.25)' },
+  'checked in':  { bg: 'rgba(123, 31, 162, 0.12)',   color: '#7b1fa2',  border: '1px solid rgba(123,31,162,0.25)' },
   'checked out': { bg: 'transparent',                 color: '#495057',  border: '1px solid #adb5bd' },
   pending:       { bg: 'rgba(230, 168, 23, 0.15)',   color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },
   'pending review': { bg: 'rgba(230, 168, 23, 0.15)', color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },
@@ -43,6 +43,7 @@ const StatusBadge = ({ status, colorOverride }) => {
           font-weight: 700;
           text-transform: capitalize;
           letter-spacing: 0.3px;
+          white-space: nowrap;
         }
       `}</style>
       <span

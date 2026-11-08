@@ -8,7 +8,7 @@ const MAX_ENTRIES = 500
 const UPDATE_EVENT = 'pawsitive-audit-updated'
 
 export const AUDIT_ROLES = {
-  frontdesk: 'Front Desk',
+  frontdesk: 'Frontdesk',
   pet_attendant: 'Pet Attendant',
   pet_groomer: 'Pet Groomer',
 }
@@ -40,7 +40,7 @@ export const logAuditEvent = ({ role, actor, module, action, details = '' }) => 
   const entry = {
     id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     role,
-    actor: actor || 'Unknown Staff',
+    actor: actor || AUDIT_ROLES[role],
     module,
     action,
     details,

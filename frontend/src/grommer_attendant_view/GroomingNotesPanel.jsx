@@ -3,6 +3,7 @@ import {
   findGroomingReference, getGroomingRecommendations, addGroomingRecommendation, subscribeToGrooming, petKeyFor,
 } from '../utils/groomingStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 
 const NEXT_VISIT_OPTIONS = ['', '2 weeks', '4 weeks', '4–6 weeks', '6–8 weeks', '3 months']
 
@@ -71,10 +72,10 @@ const GroomingNotesPanel = ({ pet, booking, upcoming = [], userName, role }) => 
         .grooming-notes__list li { background: #f2f8f8; border-radius: 10px; padding: .55rem .75rem; font-size: .86rem; color: var(--text); line-height: 1.45; }
         .grooming-notes__list small { display: block; color: var(--text-muted); font-size: .74rem; margin-top: .15rem; }
         .grooming-notes__form { display: flex; flex-direction: column; gap: .5rem; margin-top: .6rem; }
-        .grooming-notes__form textarea, .grooming-notes__form select { border: 1px solid #e5e5e5; border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .88rem; background: #fff; color: var(--text); }
+        .grooming-notes__form textarea { border: 1px solid #e5e5e5; border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .88rem; background: #fff; color: var(--text); }
         .grooming-notes__form textarea { min-height: 60px; resize: vertical; }
         .grooming-notes__form-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-        .grooming-notes__form-row select { flex: 1; min-width: 160px; }
+        .grooming-notes__next-visit { flex: 1; min-width: 160px; }
         .grooming-notes__btn { border: 0; border-radius: 999px; background: var(--teal); color: #fff; padding: .55rem 1rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
         .grooming-notes__btn:disabled { opacity: .45; cursor: not-allowed; }
         @media (max-width: 520px) { .grooming-notes__conditions { grid-template-columns: 1fr; } }
@@ -146,11 +147,15 @@ const GroomingNotesPanel = ({ pet, booking, upcoming = [], userName, role }) => 
               onChange={(e) => setDraft(e.target.value)}
             />
             <div className="grooming-notes__form-row">
-              <select value={nextVisit} onChange={(e) => setNextVisit(e.target.value)} aria-label="Recommended next grooming">
-                {NEXT_VISIT_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>{opt ? `Next grooming in ${opt}` : 'Next grooming (optional)'}</option>
-                ))}
-              </select>
+              <CustomSelect
+                variant="compact"
+                className="grooming-notes__next-visit"
+                ariaLabel="Recommended next grooming"
+                value={nextVisit}
+                options={NEXT_VISIT_OPTIONS.map((opt) => ({ value: opt, label: opt ? `Next grooming in ${opt}` : 'Next grooming (optional)' }))}
+                onChange={setNextVisit}
+                hidePlaceholderOption
+              />
               <button type="button" className="grooming-notes__btn" disabled={!draft.trim()} onClick={submit}>Add Recommendation</button>
             </div>
           </div>

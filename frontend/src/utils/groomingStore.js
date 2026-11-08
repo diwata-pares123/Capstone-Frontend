@@ -2,9 +2,11 @@
 // grooming, groomer recommendations per pet, and the groomer's own
 // not-for-sale supplies. Saved in localStorage until the backend has
 // endpoints for these.
+import { isGroomingEquipment } from '../data/inventoryData.js'
+
 const REFERENCES_KEY = 'pawsitive_grooming_references'
 const RECOMMENDATIONS_KEY = 'pawsitive_grooming_recommendations'
-const SUPPLIES_KEY = 'pawsitive_groomer_supplies'
+const SUPPLIES_KEY = 'pawsitive_groomer_supply_details'
 export const GROOMING_UPDATED_EVENT = 'pawsitive:grooming-updated'
 
 const readJson = (key, fallback) => {
@@ -97,31 +99,25 @@ export const addGroomingRecommendation = (petKey, { text, nextVisit, groomer }) 
   return entry
 }
 
-/* ─── Groomer supplies (not for sale) ─── */
-const DEMO_SUPPLIES = [
-  { id: 'gs-1', kind: 'consumable', name: 'Hypoallergenic Shampoo', unit: 'bottles', stock: 6, lowStockThreshold: 3 },
-  { id: 'gs-2', kind: 'consumable', name: 'Oatmeal Conditioner', unit: 'bottles', stock: 2, lowStockThreshold: 3 },
-  { id: 'gs-3', kind: 'consumable', name: 'Ear Cleaning Solution', unit: 'bottles', stock: 4, lowStockThreshold: 2 },
-  { id: 'gs-4', kind: 'consumable', name: 'Cotton Balls', unit: 'packs', stock: 8, lowStockThreshold: 3 },
-  { id: 'gs-5', kind: 'consumable', name: 'Grooming Wipes', unit: 'packs', stock: 0, lowStockThreshold: 2 },
-  { id: 'gs-6', kind: 'consumable', name: 'Styptic Powder', unit: 'jars', stock: 1, lowStockThreshold: 1 },
-  { id: 'gs-7', kind: 'consumable', name: 'Pet Cologne', unit: 'bottles', stock: 5, lowStockThreshold: 2 },
-  { id: 'gs-8', kind: 'equipment', name: 'Electric Clippers', unit: 'units', stock: 3, condition: 'Good' },
-  { id: 'gs-9', kind: 'equipment', name: 'Clipper Blades (#10)', unit: 'pcs', stock: 6, condition: 'Needs Maintenance' },
-  { id: 'gs-10', kind: 'equipment', name: 'Grooming Scissors', unit: 'pairs', stock: 4, condition: 'Good' },
-  { id: 'gs-11', kind: 'equipment', name: 'Slicker Brushes', unit: 'pcs', stock: 5, condition: 'Good' },
-  { id: 'gs-12', kind: 'equipment', name: 'Nail Clippers', unit: 'pcs', stock: 3, condition: 'Good' },
-  { id: 'gs-13', kind: 'equipment', name: 'High-Velocity Dryer', unit: 'units', stock: 2, condition: 'Damaged' },
-  { id: 'gs-14', kind: 'equipment', name: 'Grooming Table', unit: 'units', stock: 2, condition: 'Good' },
-]
+/* ─── Groomer supplies (not for sale) ───
+   The items and their stock are the Grooming category of the shared inventory,
+   so Manager and Front Desk see the same counts. Only what the inventory
+   doesn't track is saved here: equipment condition and restock requests. */
+export const getGroomerSupplyDetails = () => readJson(SUPPLIES_KEY, {})
 
-export const getGroomerSupplies = () => {
-  const list = readJson(SUPPLIES_KEY, DEMO_SUPPLIES)
-  return Array.isArray(list) ? list : DEMO_SUPPLIES
-}
+export const buildGroomerSupplies = (inventory, details) =>
+  inventory
+    .filter((item) => item.category === 'Grooming' && item.is_active !== false)
+    .map((item) => ({
+      ...item,
+      kind: isGroomingEquipment(item) ? 'equipment' : 'consumable',
+      condition: 'Good',
+      ...details[item.id],
+    }))
 
 export const updateGroomerSupply = (id, changes) => {
-  write(SUPPLIES_KEY, getGroomerSupplies().map((item) => (item.id === id ? { ...item, ...changes, updatedAt: new Date().toISOString() } : item)))
+  const details = getGroomerSupplyDetails()
+  write(SUPPLIES_KEY, { ...details, [id]: { ...details[id], ...changes, updatedAt: new Date().toISOString() } })
 }
 
 export const groomerSupplyStatus = (item) => {

@@ -1,11 +1,15 @@
 import { apiClient } from './apiClient';
+import { localCareTaskStore, localCareCompletionStore } from '../utils/facilityCareStore.js';
 
 /**
  * Facility service — care tasks (disinfection/sanitation/aircon schedule),
- * completions, and pet belongings recorded at check-in.
+ * completions, and pet belongings recorded at check-in. With no token
+ * (offline/demo sign-in), care tasks and completions are kept in localStorage,
+ * in the same shape the API returns.
  */
 
 export async function listCareTasks({ token }) {
+  if (!token) return { success: true, data: localCareTaskStore.get() };
   return apiClient('facility/care-tasks', {
     method: 'GET',
     token,
@@ -13,6 +17,11 @@ export async function listCareTasks({ token }) {
 }
 
 export async function createCareTask({ token, ...body }) {
+  if (!token) {
+    const task = { task_id: `care-${Date.now()}`, ...body };
+    localCareTaskStore.update((tasks) => [...tasks, task]);
+    return { success: true, data: task };
+  }
   return apiClient('facility/care-tasks', {
     method: 'POST',
     token,
@@ -21,6 +30,11 @@ export async function createCareTask({ token, ...body }) {
 }
 
 export async function updateCareTask({ token, task_id, ...body }) {
+  if (!token) {
+    const task = { task_id, ...body };
+    localCareTaskStore.update((tasks) => tasks.map((t) => (t.task_id === task_id ? task : t)));
+    return { success: true, data: task };
+  }
   return apiClient(`facility/care-tasks/${task_id}`, {
     method: 'PATCH',
     token,
@@ -29,6 +43,11 @@ export async function updateCareTask({ token, task_id, ...body }) {
 }
 
 export async function deleteCareTask({ token, task_id }) {
+  if (!token) {
+    localCareTaskStore.update((tasks) => tasks.filter((t) => t.task_id !== task_id));
+    localCareCompletionStore.update((list) => list.filter((c) => c.task_id !== task_id));
+    return { success: true };
+  }
   return apiClient(`facility/care-tasks/${task_id}`, {
     method: 'DELETE',
     token,
@@ -36,6 +55,9 @@ export async function deleteCareTask({ token, task_id }) {
 }
 
 export async function listCareCompletions({ token, from, to }) {
+  if (!token) {
+    return { success: true, data: localCareCompletionStore.get().filter((c) => c.date >= from && c.date <= to) };
+  }
   return apiClient('facility/care-completions', {
     method: 'GET',
     token,
@@ -43,7 +65,15 @@ export async function listCareCompletions({ token, from, to }) {
   });
 }
 
-export async function setCareCompletion({ token, task_id, date, done }) {
+// `by` only applies offline; the backend works it out from the signed-in user.
+export async function setCareCompletion({ token, task_id, date, done, by }) {
+  if (!token) {
+    localCareCompletionStore.update((list) => {
+      const others = list.filter((c) => !(c.task_id === task_id && c.date === date));
+      return done ? [...others, { task_id, date, by, at: new Date().toISOString() }] : others;
+    });
+    return { success: true };
+  }
   return apiClient('facility/care-completions', {
     method: 'POST',
     token,

@@ -1,12 +1,14 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import PinModal from '../components/PinModal.jsx'
-import { FieldError } from '../components/PetFormFields.jsx'
-import { getInventoryStatus } from '../data/inventoryData.js'
-import { registerProduct, restockItem, getLowStockAlerts, deactivateProduct, reactivateProduct } from '../services/inventoryService.js'
+import Toast from '../components/Toast.jsx'
+import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
+import { INVENTORY_CATEGORIES, formatItemCategory, getInventoryStatus, orderInventoryCategories } from '../data/inventoryData.js'
+import { USE_LOCAL_INVENTORY, registerProduct, restockItem, getLowStockAlerts, deactivateProduct, reactivateProduct } from '../services/inventoryService.js'
+import { login } from '../services/authService.js'
 import { demoAccounts } from '../utils/accounts.js'
 
 // UPC-A / GTIN-12 — the standard 12-digit retail barcode format, and what
@@ -23,6 +25,10 @@ const capitalize = (str) =>
 const blockNonIntegerKeys = (e) => {
   if (['e', 'E', '+', '-', '.'].includes(e.key)) e.preventDefault()
 }
+
+// Only the backend sends is_active; the bundled catalog's items are active unless
+// someone deactivates them.
+const isItemActive = (item) => item.is_active !== false
 
 const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjustStock, onUpdateItem, onRefresh }) => {
   const [activeCategory, setActiveCategory] = useState('All')
@@ -50,6 +56,8 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
 
   const [fieldErrors, setFieldErrors] = useState({})
   const [lowStockAlerts, setLowStockAlerts] = useState([])
+  const [toast, setToast] = useState(null)
+  const closeToast = useCallback(() => setToast(null), [])
 
   useEffect(() => {
     if (!token) return
@@ -76,11 +84,10 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
   // clicking it would just land on an empty list. Toggling "Show inactive
   // items" back on brings it back, same as any other now-visible category.
   const realCategories = useMemo(
-    () => [...new Set(
-      inventory.filter((item) => showInactive || item.is_active).map((item) => item.category)
-    )].filter(Boolean).sort(),
+    () => orderInventoryCategories(inventory.filter((item) => showInactive || isItemActive(item))),
     [inventory, showInactive]
   )
+  const categoryOptions = [...new Set([...INVENTORY_CATEGORIES, ...realCategories])]
 
   const filteredItems = useMemo(() => {
     const term = search.toLowerCase().trim()
@@ -97,12 +104,12 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         const matchesCategory = activeCategory === 'All' || item.category === activeCategory
         const matchesSearch =
           item.name.toLowerCase().includes(term) ||
-          item.category.toLowerCase().includes(term) ||
+          formatItemCategory(item).toLowerCase().includes(term) ||
           (item.barcode || '').toLowerCase().includes(term)
-        const matchesActive = showInactive || item.is_active
+        const matchesActive = showInactive || isItemActive(item)
         return matchesCategory && matchesSearch && matchesActive
       })
-      .sort((a, b) => Number(b.is_active) - Number(a.is_active))
+      .sort((a, b) => Number(isItemActive(b)) - Number(isItemActive(a)))
   }, [inventory, activeCategory, search, showInactive])
 
   const itemsPerPage = 10
@@ -121,33 +128,44 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     setAuthError('')
   }
 
-  // With a real session (token set), the password travels WITH the register/
-  // restock call and is verified server-side — the real action can never be
-  // called without it. Without a token (offline/demo auth, which never gets
-  // issued one — see LoginPage's local fallback), there's no backend to check
-  // against, so the password is instead verified against the same local
-  // demoAccounts list Change Password already falls back to, and the change
-  // is then applied locally. Either way, this modal always has to be gone
-  // through first — it's never silently skipped just because there's no token.
+  const completeAction = () => {
+    setToast({ message: pendingAction.successMessage })
+    handleAuthClose()
+  }
+
+  // Against the backend catalog, the password travels WITH the register/restock
+  // call and is verified server-side — the real action can never be called
+  // without it. With local inventory (USE_LOCAL_INVENTORY) there's no such call,
+  // so the password is checked here and the change is then applied locally: an
+  // offline/demo account against the same demoAccounts list Change Password
+  // falls back to, any other signed-in account by signing in again. Either way,
+  // this modal always has to be gone through first — it's never silently skipped.
+  const verifyPasswordLocally = async (password) => {
+    const account = demoAccounts.find((a) => a.email.toLowerCase() === (userEmail || '').toLowerCase())
+    if (account) return password === account.password
+    if (!token) return false
+    const response = await login({ email: userEmail, password }).catch(() => null)
+    return Boolean(response?.success)
+  }
+
   const handlePasswordConfirm = async (password) => {
     if (!pendingAction) return
     setAuthSubmitting(true)
     setAuthError('')
 
-    if (!token) {
-      const account = demoAccounts.find((a) => a.email.toLowerCase() === (userEmail || '').toLowerCase())
-      if (!account || password !== account.password) {
+    if (USE_LOCAL_INVENTORY) {
+      if (!(await verifyPasswordLocally(password))) {
         setAuthError('Incorrect password. Please try again.')
         setAuthSubmitting(false)
         return
       }
       if (pendingAction.type === 'add') {
         onAddItem(pendingAction.local)
-        handleAuthClose()
+        completeAction()
         setIsAddOpen(false)
       } else if (pendingAction.type === 'edit') {
         onAdjustStock(pendingAction.local.id, pendingAction.local.delta)
-        handleAuthClose()
+        completeAction()
         setIsAddOpen(false)
         setIsEditOpen(false)
         setEditingItem(null)
@@ -155,7 +173,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         setEditError('')
       } else if (pendingAction.type === 'deactivate' || pendingAction.type === 'reactivate') {
         if (onUpdateItem) onUpdateItem(pendingAction.local.id, { is_active: pendingAction.local.is_active })
-        handleAuthClose()
+        completeAction()
       }
       setAuthSubmitting(false)
       return
@@ -166,7 +184,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         const response = await registerProduct({ token, confirm_password: password, ...pendingAction.payload })
         if (response?.success) {
           if (onRefresh) onRefresh()
-          handleAuthClose()
+          completeAction()
           setIsAddOpen(false)
         } else {
           setAuthError(response?.message || 'Could not confirm. Please try again.')
@@ -175,7 +193,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         const response = await restockItem({ token, confirm_password: password, ...pendingAction.payload })
         if (response?.success) {
           if (onRefresh) onRefresh()
-          handleAuthClose()
+          completeAction()
           setIsAddOpen(false)
           setIsEditOpen(false)
           setEditingItem(null)
@@ -189,7 +207,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         const response = await call({ token, confirm_password: password, item_id: pendingAction.payload.item_id })
         if (response?.success) {
           if (onRefresh) onRefresh()
-          handleAuthClose()
+          completeAction()
         } else {
           setAuthError(response?.message || 'Could not confirm. Please try again.')
         }
@@ -264,6 +282,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         type: 'edit',
         payload: { item_id: existing.id, quantity_added: stockNum },
         local: { id: existing.id, delta: stockNum },
+        successMessage: `Added ${stockNum} to ${existing.name}.`,
       })
       setAuthError('')
       setIsPinOpen(true)
@@ -271,10 +290,10 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     }
 
     // Always confirm with the account password first — handlePasswordConfirm
-    // decides whether that means a real server-verified call (token set) or
-    // a local check against demoAccounts (offline/demo auth).
+    // decides whether that means a real server-verified call or a local check.
     setPendingAction({
       type: 'add',
+      successMessage: `${form.name.trim()} was added to the inventory.`,
       payload: {
         barcode: form.barcode.trim(),
         item_name: form.name.trim(),
@@ -336,6 +355,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       type: 'edit',
       payload: { item_id: editingItem.id, quantity_added: delta },
       local: { id: editingItem.id, delta },
+      successMessage: `${editingItem.name} stock updated to ${newStock}.`,
     })
     setAuthError('')
     setIsPinOpen(true)
@@ -347,9 +367,10 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
   // restock already is — routed through the same PinModal as add/edit.
   const handleToggleActive = (item) => {
     setPendingAction({
-      type: item.is_active ? 'deactivate' : 'reactivate',
+      type: isItemActive(item) ? 'deactivate' : 'reactivate',
       payload: { item_id: item.id },
-      local: { id: item.id, is_active: !item.is_active },
+      local: { id: item.id, is_active: !isItemActive(item) },
+      successMessage: `${item.name} was ${isItemActive(item) ? 'deactivated' : 'reactivated'}.`,
     })
     setAuthError('')
     setIsPinOpen(true)
@@ -357,6 +378,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
 
   return (
     <>
+      <Toast toast={toast} onClose={closeToast} />
       <style>{`
         .inventory-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
         .inventory-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
@@ -391,10 +413,10 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         .inventory-modal__body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
         .inventory-field { display: flex; flex-direction: column; gap: 0.35rem; }
         .inventory-field label { font-size: 0.85rem; font-weight: 600; color: var(--teal); }
-        .inventory-field input, .inventory-field select { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.95rem; color: var(--text); font-family: inherit; outline: none; }
+        .inventory-field input, .inventory-field select { width: 100%; box-sizing: border-box; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.95rem; color: var(--text); font-family: inherit; outline: none; }
         .inventory-field input:focus, .inventory-field select:focus { border-color: var(--gold); }
         .inventory-field input:disabled { background: #f5f5f5; color: var(--text-muted); cursor: not-allowed; }
-        .inventory-field__row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .inventory-field__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
         .inventory-modal__actions { display: flex; gap: 0.75rem; justify-content: flex-end; padding-top: 0.5rem; }
         .inventory-modal__btn { padding: 0.75rem 1.5rem; border-radius: 999px; font-size: 0.95rem; font-weight: 700; cursor: pointer; border: none; font-family: inherit; transition: opacity 0.2s, transform 0.15s; }
         .inventory-modal__btn:hover { opacity: 0.92; transform: translateY(-1px); }
@@ -531,9 +553,9 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
               const status = getInventoryStatus(item)
               return (
                 <>
-                  <td>{item.name}{item.is_active === false && <span className="inventory-inactive-tag">Inactive</span>}</td>
+                  <td>{item.name}{!isItemActive(item) && <span className="inventory-inactive-tag">Inactive</span>}</td>
                   <td>{item.barcode || '—'}</td>
-                  <td>{item.category}</td>
+                  <td>{formatItemCategory(item)}</td>
                   <td>{item.stock}</td>
                   <td>{capitalize(item.unit)}</td>
                   <td><StatusBadge status={status} /></td>
@@ -548,7 +570,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                       </svg>
                     </button>
-                    {item.is_active === false ? (
+                    {!isItemActive(item) ? (
                       <button
                         className="inventory-action-btn"
                         onClick={() => handleToggleActive(item)}
@@ -621,7 +643,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                   type="text"
                   value={form.name}
                   onChange={(e) => { setForm({ ...form, name: e.target.value }); setFieldErrors({ ...fieldErrors, name: '' }) }}
-                  placeholder="e.g. Pawvide Chicken Pet Food 500g"
+                  placeholder="e.g. Bowl Booster"
                 />
                 <FieldError message={fieldErrors.name} />
               </div>
@@ -643,18 +665,16 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                 <FieldError message={fieldErrors.barcode} />
               </div>
               <div className={`inventory-field ${fieldErrors.category ? 'has-error' : ''}`}>
-                <label htmlFor="inv-category">Category<span className="inventory-required">*</span></label>
-                <input
-                  id="inv-category"
-                  type="text"
-                  list="inv-category-options"
+                <label>Category<span className="inventory-required">*</span></label>
+                <CustomSelect
+                  variant="field"
+                  ariaLabel="Category"
                   value={form.category}
-                  onChange={(e) => { setForm({ ...form, category: e.target.value }); setFieldErrors({ ...fieldErrors, category: '' }) }}
-                  placeholder="e.g. Grooming, Food, Merch"
+                  options={categoryOptions}
+                  onChange={(category) => { setForm({ ...form, category }); setFieldErrors({ ...fieldErrors, category: '' }) }}
+                  placeholder="Select a category"
+                  hidePlaceholderOption
                 />
-                <datalist id="inv-category-options">
-                  {realCategories.map((cat) => <option key={cat} value={cat} />)}
-                </datalist>
                 <FieldError message={fieldErrors.category} />
               </div>
               <div className="inventory-field__row">

@@ -3,9 +3,8 @@
 // list that never matched any real value, a category that's 100% inactive
 // (e.g. "x", "consumables" -- confirmed live) is hidden by default and only
 // reappears once "Show inactive items" is checked, active items sort first
-// within a category, and the Add Supply form's category field is now a free
-// -text input backed by a <datalist> of real categories instead of a dead
-// CustomSelect.
+// within a category, and the Add Supply form's category field offers the
+// shared official categories plus any real ones the catalog holds.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -92,7 +91,7 @@ test.describe('Manager Inventory: category tabs and inactive-items toggle reflec
     await expect(firstRow.locator('.inventory-inactive-tag')).toHaveCount(0);
   });
 
-  test('Add Supply category field offers real categories through a datalist', async ({ page }) => {
+  test('Add Supply category dropdown offers the shared categories', async ({ page }) => {
     test.skip(!fs.existsSync(authFile), 'No Manager test credential available -- set MANAGER_TEST_EMAIL/PASSWORD.');
 
     await page.goto('/');
@@ -102,12 +101,8 @@ test.describe('Manager Inventory: category tabs and inactive-items toggle reflec
     await page.waitForTimeout(1000);
 
     await page.getByRole('button', { name: '+ Add Supply' }).click();
-    const categoryInput = page.locator('#inv-category');
-    await expect(categoryInput).toHaveAttribute('list', 'inv-category-options');
-    // Real categories confirmed live include "Grooming" and "Food" -- as
-    // long as either survives, the datalist is genuinely wired to real data
-    // rather than a static guessed list.
-    const options = page.locator('#inv-category-options option');
-    await expect(options).not.toHaveCount(0);
+    await page.getByRole('button', { name: 'Category' }).click();
+    await expect(page.getByRole('option', { name: 'Soap & Cleaner', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Grooming', exact: true })).toBeVisible();
   });
 });

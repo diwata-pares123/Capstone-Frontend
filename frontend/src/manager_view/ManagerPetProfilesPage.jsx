@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
+import SearchInput from '../components/SearchInput.jsx'
 
 const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
   const [search, setSearch] = useState('')
@@ -40,8 +41,6 @@ const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
     <>
       <style>{`
         .pet-profiles-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
-        .pet-profiles-search { flex: 1; min-width: 200px; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
-        .pet-profiles-search:focus { border-color: var(--gold); }
         .pet-profiles-view-btn { padding: 0.5rem 1rem; background: var(--teal); color: #fff; border: none; border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: background 0.2s, transform 0.15s; }
         .pet-profiles-view-btn:hover { background: var(--teal-light); transform: translateY(-1px); }
         .pet-profiles-table .dashboard-table__head th { text-align: left; }
@@ -59,9 +58,8 @@ const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
 
       <DashboardCard title="Pet Profiles">
         <div className="pet-profiles-controls">
-          <input
+          <SearchInput
             className="pet-profiles-search"
-            type="text"
             placeholder="Search by Pet ID, name, breed, type, or owner..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}

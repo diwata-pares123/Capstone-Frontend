@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import DashboardTable from './DashboardTable.jsx'
 import MetricCard from './MetricCard.jsx'
+import ConfirmModal from '../components/ConfirmModal.jsx'
+import SearchInput from '../components/SearchInput.jsx'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 import { AUDIT_ROLES, getAuditTrail, clearAuditTrail, subscribeAuditTrail } from '../utils/auditLog.js'
 import { listAuditLog } from '../services/auditLogService.js'
 
@@ -11,7 +14,7 @@ const STATUS_BADGE = {
 }
 
 const ROLE_BADGE = {
-  frontdesk: { bg: 'rgba(21,101,192,0.1)', color: '#1565c0', label: 'Front Desk' },
+  frontdesk: { bg: 'rgba(21,101,192,0.1)', color: '#1565c0', label: 'Frontdesk' },
   pet_attendant: { bg: 'rgba(230,168,23,0.15)', color: '#b8860b', label: 'Pet Attendant' },
   pet_groomer: { bg: 'rgba(40,167,69,0.13)', color: '#28a745', label: 'Pet Groomer' },
 }
@@ -70,6 +73,15 @@ const detailFor = (entry) => {
   return SOURCE_LABEL[entry.source] || 'Manual (App)'
 }
 
+// Older saved entries can still say "Unknown Staff" from when the name was missing
+const actorFor = (entry) => (!entry.actor || entry.actor === 'Unknown Staff' ? AUDIT_ROLES[entry.role] || 'Staff' : entry.actor)
+
+const DATE_FILTER_OPTIONS = [
+  { value: 'all', label: 'All time' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'Last 7 days' },
+]
+
 const formatTimestamp = (iso) => {
   const date = new Date(iso)
   return date.toLocaleString('en-US', {
@@ -95,6 +107,7 @@ const AuditTrailPage = ({ canClear = true, token }) => {
   const [statusFilter, setStatusFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('all') // all | today | week
   const [page, setPage] = useState(1)
+  const [confirmClear, setConfirmClear] = useState(false)
 
   useEffect(() => {
     if (!token) return
@@ -123,7 +136,7 @@ const AuditTrailPage = ({ canClear = true, token }) => {
       const module = isReal ? moduleFor(e.endpoint) : e.module
       const details = isReal ? detailFor(e) : e.details
       const matchesTerm = !term
-        || e.actor.toLowerCase().includes(term)
+        || actorFor(e).toLowerCase().includes(term)
         || action.toLowerCase().includes(term)
         || (details || '').toLowerCase().includes(term)
         || module.toLowerCase().includes(term)
@@ -150,10 +163,10 @@ const AuditTrailPage = ({ canClear = true, token }) => {
   const groomingCount = entries.filter((e) => e.role === 'pet_attendant' || e.role === 'pet_groomer').length
 
   const handleClear = () => {
-    if (!window.confirm('Clear the entire audit trail? This cannot be undone.')) return
     clearAuditTrail()
     setEntries([])
     setPage(1)
+    setConfirmClear(false)
   }
 
   return (
@@ -161,10 +174,7 @@ const AuditTrailPage = ({ canClear = true, token }) => {
       <style>{`
         .audit-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
         .audit-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
-        .audit-search { flex: 1; min-width: 220px; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
-        .audit-search:focus { border-color: var(--gold); }
-        .audit-select { padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.9rem; font-family: inherit; color: var(--text); background: var(--white); outline: none; }
-        .audit-select:focus { border-color: var(--gold); }
+        .audit-select { min-width: 180px; }
         .audit-clear-btn { padding: 0.65rem 1.1rem; background: transparent; color: #c62828; border: 1px solid rgba(198,40,40,0.35); border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: background 0.2s; white-space: nowrap; }
         .audit-clear-btn:hover { background: rgba(198,40,40,0.08); }
         .audit-role-badge { display: inline-block; padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
@@ -190,11 +200,13 @@ const AuditTrailPage = ({ canClear = true, token }) => {
         <MetricCard
           label="Total Activities"
           value={entries.length}
+          iconColor="blue"
           icon={<><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>}
         />
         <MetricCard
           label="Today's Activities"
           value={todayCount}
+          iconColor="green"
           icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}
         />
         {isReal ? (
@@ -202,24 +214,28 @@ const AuditTrailPage = ({ canClear = true, token }) => {
             <MetricCard
               label="Successful"
               value={successCount}
+              iconColor="green"
               icon={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></>}
             />
             <MetricCard
               label="Failed"
               value={failedCount}
+              iconColor="red"
               icon={<><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></>}
             />
           </>
         ) : (
           <>
             <MetricCard
-              label="Front Desk Activities"
+              label="Frontdesk Activities"
               value={frontdeskCount}
+              iconColor="amber"
               icon={<><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1" /></>}
             />
             <MetricCard
               label="Grooming/Attendant Activities"
               value={groomingCount}
+              iconColor="brown"
               icon={<><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" /></>}
             />
           </>
@@ -228,46 +244,50 @@ const AuditTrailPage = ({ canClear = true, token }) => {
 
       <DashboardCard title="Audit Trail">
         <div className="audit-controls">
-          <input
+          <SearchInput
             className="audit-search"
-            type="text"
-            placeholder="Search staff, action, or details..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
           {isReal ? (
-            <select
+            <CustomSelect
+              variant="field"
               className="audit-select"
+              ariaLabel="Filter by status"
               value={statusFilter}
-              onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }}
-            >
-              <option value="">All status</option>
-              <option value="success">Success</option>
-              <option value="failed">Failed</option>
-            </select>
+              options={[
+                { value: '', label: 'All status' },
+                { value: 'success', label: 'Success' },
+                { value: 'failed', label: 'Failed' },
+              ]}
+              onChange={(value) => { setStatusFilter(value); setPage(1) }}
+              hidePlaceholderOption
+            />
           ) : (
-            <select
+            <CustomSelect
+              variant="field"
               className="audit-select"
+              ariaLabel="Filter by view"
               value={roleFilter}
-              onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }}
-            >
-              <option value="">All views</option>
-              {Object.entries(AUDIT_ROLES).map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: 'All views' },
+                ...Object.entries(AUDIT_ROLES).map(([value, label]) => ({ value, label })),
+              ]}
+              onChange={(value) => { setRoleFilter(value); setPage(1) }}
+              hidePlaceholderOption
+            />
           )}
-          <select
+          <CustomSelect
+            variant="field"
             className="audit-select"
+            ariaLabel="Filter by date"
             value={dateFilter}
-            onChange={(e) => { setDateFilter(e.target.value); setPage(1) }}
-          >
-            <option value="all">All time</option>
-            <option value="today">Today</option>
-            <option value="week">Last 7 days</option>
-          </select>
+            options={DATE_FILTER_OPTIONS}
+            onChange={(value) => { setDateFilter(value); setPage(1) }}
+            hidePlaceholderOption
+          />
           {canClear && !isReal && (
-            <button className="audit-clear-btn" onClick={handleClear}>Clear Log</button>
+            <button className="audit-clear-btn" onClick={() => setConfirmClear(true)}>Clear Log</button>
           )}
         </div>
 
@@ -281,7 +301,7 @@ const AuditTrailPage = ({ canClear = true, token }) => {
             return (
               <>
                 <td className="audit-timestamp">{formatTimestamp(entry.timestamp)}</td>
-                <td>{entry.actor}</td>
+                <td>{isReal ? entry.actor : actorFor(entry)}</td>
                 <td>
                   <span className="audit-role-badge" style={{ background: badge.bg, color: badge.color }}>
                     {badge.label}
@@ -319,6 +339,16 @@ const AuditTrailPage = ({ canClear = true, token }) => {
           </div>
         )}
       </DashboardCard>
+
+      <ConfirmModal
+        isOpen={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        onConfirm={handleClear}
+        title="Clear Audit Trail"
+        message="Clear the entire audit trail? This cannot be undone."
+        confirmText="Clear Log"
+        confirmVariant="danger"
+      />
     </>
   )
 }

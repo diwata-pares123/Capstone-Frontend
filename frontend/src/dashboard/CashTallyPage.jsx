@@ -5,6 +5,7 @@ import StatusBadge from './StatusBadge.jsx'
 import { useLocalStore, isoDay } from '../utils/localStore.js'
 import { cashTransactionStore, cashTallyStore } from '../utils/operationsStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 
 const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 const formatDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -93,7 +94,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role })
         .cash-tally__date { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; flex-wrap: wrap; font-size: .88rem; color: var(--text-light); font-weight: 600; }
         .cash-tally__date input { border: 1px solid var(--border); border-radius: 10px; padding: .45rem .65rem; font: inherit; }
         .cash-tally__form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1rem; }
-        .cash-tally__form input, .cash-tally__form select, .cash-tally__form textarea { border: 1px solid var(--border); border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .88rem; background: #fff; color: var(--text); }
+        .cash-tally__form input, .cash-tally__form textarea { border: 1px solid var(--border); border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .88rem; background: #fff; color: var(--text); }
         .cash-tally__form textarea { grid-column: 1 / -1; min-height: 56px; resize: vertical; }
         .cash-tally__form label { display: flex; flex-direction: column; gap: .25rem; font-size: .74rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .3px; }
         .cash-tally__form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
@@ -142,9 +143,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role })
           {canRecord && (
             <form className="cash-tally__form" onSubmit={addTransaction}>
               <label>Type
-                <select value={txForm.type} onChange={(e) => setTxForm((f) => ({ ...f, type: e.target.value }))}>
-                  {CASH_TYPES.map((t) => <option key={t}>{t}</option>)}
-                </select>
+                <CustomSelect variant="compact" value={txForm.type} options={CASH_TYPES} onChange={(type) => setTxForm((f) => ({ ...f, type }))} hidePlaceholderOption />
               </label>
               <label>Amount (₱)
                 <input type="number" min="0" step="0.01" value={txForm.amount} onChange={(e) => setTxForm((f) => ({ ...f, amount: e.target.value }))} />

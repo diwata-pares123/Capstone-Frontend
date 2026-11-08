@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { getGroomerSupplies, updateGroomerSupply, groomerSupplyStatus, subscribeToGrooming } from '../utils/groomingStore.js'
+import { buildGroomerSupplies, getGroomerSupplyDetails, updateGroomerSupply, groomerSupplyStatus, subscribeToGrooming } from '../utils/groomingStore.js'
+import { formatStock } from '../data/inventoryData.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 
 const CONDITIONS = ['Good', 'Needs Maintenance', 'Damaged']
 const CONDITION_COLORS = {
@@ -15,11 +17,12 @@ const CONDITION_COLORS = {
 // Pet Groomer's own supplies — used during grooming, never sold in the shop.
 // Consumables are used up (shampoo, wipes); equipment is reused (clippers,
 // dryers) and tracked by condition instead of stock running out.
-const GroomerInventoryView = ({ userName, role }) => {
+const GroomerInventoryView = ({ userName, role, inventory = [], onAdjustInventoryStock }) => {
   const [section, setSection] = useState('consumable')
-  const [supplies, setSupplies] = useState(getGroomerSupplies)
+  const [details, setDetails] = useState(getGroomerSupplyDetails)
+  const supplies = buildGroomerSupplies(inventory, details)
 
-  useEffect(() => subscribeToGrooming(() => setSupplies(getGroomerSupplies())), [])
+  useEffect(() => subscribeToGrooming(() => setDetails(getGroomerSupplyDetails())), [])
 
   const consumables = supplies.filter((s) => s.kind === 'consumable')
   const equipment = supplies.filter((s) => s.kind === 'equipment')
@@ -30,8 +33,8 @@ const GroomerInventoryView = ({ userName, role }) => {
 
   const consumeOne = (item) => {
     if (item.stock <= 0) return
-    updateGroomerSupply(item.id, { stock: item.stock - 1 })
-    log('Used grooming supply', `${item.name} (${item.stock - 1} ${item.unit} left)`)
+    onAdjustInventoryStock(item.id, -1)
+    log('Used grooming supply', `${item.name} (${formatStock(item.stock - 1, item.unit)} left)`)
   }
 
   const requestRestock = (item) => {
@@ -57,7 +60,7 @@ const GroomerInventoryView = ({ userName, role }) => {
         .groomer-inv__btn--ghost { background: #e8f3f3; color: var(--teal); }
         .groomer-inv__btn:disabled { opacity: .45; cursor: not-allowed; }
         .groomer-inv__requested { font-size: .75rem; color: #1565c0; font-weight: 600; }
-        .groomer-inv__select { border: 1px solid var(--border); border-radius: 9px; padding: .35rem .5rem; font: inherit; font-size: .82rem; background: #fff; color: var(--text); }
+        .groomer-inv__select { min-width: 190px; text-align: left; }
       `}</style>
 
       <DashboardCard title="Grooming Supplies (Not for Sale)">
@@ -78,8 +81,8 @@ const GroomerInventoryView = ({ userName, role }) => {
             renderRow={(item) => (
               <>
                 <td>{item.name}</td>
-                <td>{item.stock} {item.unit}</td>
-                <td>{item.lowStockThreshold} {item.unit}</td>
+                <td>{formatStock(item.stock, item.unit)}</td>
+                <td>{formatStock(item.lowStockThreshold, item.unit)}</td>
                 <td><StatusBadge status={groomerSupplyStatus(item)} /></td>
                 <td>
                   <div className="groomer-inv__actions">
@@ -103,17 +106,18 @@ const GroomerInventoryView = ({ userName, role }) => {
             renderRow={(item) => (
               <>
                 <td>{item.name}</td>
-                <td>{item.stock} {item.unit}</td>
+                <td>{formatStock(item.stock, item.unit)}</td>
                 <td><StatusBadge status={item.condition} colorOverride={CONDITION_COLORS[item.condition]} /></td>
                 <td>
-                  <select
+                  <CustomSelect
+                    variant="compact"
                     className="groomer-inv__select"
+                    ariaLabel={`Condition of ${item.name}`}
                     value={item.condition}
-                    onChange={(e) => setCondition(item, e.target.value)}
-                    aria-label={`Condition of ${item.name}`}
-                  >
-                    {CONDITIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                    options={CONDITIONS}
+                    onChange={(condition) => setCondition(item, condition)}
+                    hidePlaceholderOption
+                  />
                 </td>
               </>
             )}

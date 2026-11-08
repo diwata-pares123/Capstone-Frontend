@@ -100,7 +100,7 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
             </button>
             <button
               className={`confirm-modal__btn ${
-                /delete|cancel/i.test(confirmText)
+                /delete|cancel/i.test(confirmText) || confirmVariant === 'danger'
                   ? 'confirm-modal__btn--danger'
                   : confirmVariant === 'success'
                     ? 'confirm-modal__btn--success'

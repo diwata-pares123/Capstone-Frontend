@@ -3,8 +3,9 @@ import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { getInventoryStatus } from '../data/inventoryData.js'
-import { setPurchaseRequest, clearPurchaseRequest, setDelivery, clearDelivery } from '../services/inventoryService.js'
+import { CustomSelect } from '../components/PetFormFields.jsx'
+import { INVENTORY_CATEGORIES, formatItemCategory, getInventoryStatus, orderInventoryCategories } from '../data/inventoryData.js'
+import { USE_LOCAL_INVENTORY, setPurchaseRequest, clearPurchaseRequest, setDelivery, clearDelivery } from '../services/inventoryService.js'
 
 // Maps the real backend's purchase_request/delivery_slip shape (snake_case,
 // real ids) to this page's existing local camelCase shape -- same mapping
@@ -41,17 +42,17 @@ const isExpiringSoon = (item) => {
   return days !== null && days >= 0 && days <= 30
 }
 
-const GOODS_TABS = ['All', 'Perishable', 'Non-Perishable']
-const MEDICAL_TABS = ['All', 'Medicine', 'Vaccine']
+const REQUEST_STATUSES = ['Pending', 'Approved', 'Rejected', 'Fulfilled']
+const DELIVERY_STATUSES = ['Pending', 'Partial', 'Received']
 
 const emptyRequestForm = { quantityRequested: '', requestedBy: '', dateRequested: '', status: 'Pending', notes: '' }
 const emptyDeliveryForm = { quantityReceived: '', supplier: '', receivedBy: '', dateDelivered: '', status: 'Received', notes: '' }
-const emptyItemForm = { name: '', itemType: 'Non-Perishable', category: '', stock: '', unit: '', lowStockThreshold: '', barcode: '', expiryDate: '' }
+const emptyItemForm = { name: '', category: '', stock: '', unit: '', lowStockThreshold: '', barcode: '', expiryDate: '' }
 
 const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdateInventoryItem, userName }) => {
   const [search, setSearch] = useState('')
-  const [goodsTab, setGoodsTab] = useState('All')
-  const [medicalTab, setMedicalTab] = useState('All')
+  const [activeCategory, setActiveCategory] = useState('All')
+  const [page, setPage] = useState(1)
 
   const [requestItem, setRequestItem] = useState(null)
   const [requestForm, setRequestForm] = useState(emptyRequestForm)
@@ -71,23 +72,21 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
     return (
       item.name.toLowerCase().includes(term) ||
       (item.barcode || '').toLowerCase().includes(term) ||
-      (item.category || '').toLowerCase().includes(term)
+      formatItemCategory(item).toLowerCase().includes(term)
     )
   }
 
-  const goodsItems = useMemo(
-    () => inventory.filter((i) => (i.itemType === 'Perishable' || i.itemType === 'Non-Perishable')
-      && (goodsTab === 'All' || i.itemType === goodsTab)
-      && matchesSearch(i)),
-    [inventory, goodsTab, search]
+  const categories = useMemo(() => orderInventoryCategories(inventory), [inventory])
+
+  const visibleItems = useMemo(
+    () => inventory.filter((i) => (activeCategory === 'All' || i.category === activeCategory) && matchesSearch(i)),
+    [inventory, activeCategory, search]
   )
 
-  const medicalItems = useMemo(
-    () => inventory.filter((i) => (i.itemType === 'Medicine' || i.itemType === 'Vaccine')
-      && (medicalTab === 'All' || i.itemType === medicalTab)
-      && matchesSearch(i)),
-    [inventory, medicalTab, search]
-  )
+  const itemsPerPage = 10
+  const totalPages = Math.max(1, Math.ceil(visibleItems.length / itemsPerPage))
+  const clampedPage = Math.min(page, totalPages)
+  const paginatedItems = visibleItems.slice((clampedPage - 1) * itemsPerPage, clampedPage * itemsPerPage)
 
   const totalItems = inventory.length
   const lowOrOutCount = inventory.filter((i) => getInventoryStatus(i) !== 'In Stock').length
@@ -119,9 +118,9 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
       setRequestError('Please fill in all required fields with valid values.')
       return
     }
-    // status isn't sent -- the real backend manages it itself (Pending on
-    // create, auto-flips to Fulfilled when a matching delivery is marked
-    // Received), no approval-gate concept to set from here.
+    // status only applies to local inventory -- the real backend manages it itself
+    // (Pending on create, auto-flips to Fulfilled when a matching delivery is
+    // marked Received), no approval-gate concept to set from here.
     setPurchaseRequest({
       token,
       item_id: requestItem.id,
@@ -129,6 +128,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
       requested_by: requestForm.requestedBy.trim(),
       date_requested: requestForm.dateRequested,
       notes: requestForm.notes.trim(),
+      status: requestForm.status,
     })
       .then((res) => {
         if (!res?.success) {
@@ -202,10 +202,14 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
           setDeliveryError(res?.message || 'Could not save this delivery. Please try again.')
           return
         }
+        // With local inventory, do what the backend does: a Received delivery fulfills the open request
+        const openRequest = deliveryItem.purchaseRequest
+        const fulfillsOffline = USE_LOCAL_INVENTORY && deliveryForm.status === 'Received' && ['Pending', 'Approved'].includes(openRequest?.status)
         onUpdateInventoryItem(deliveryItem.id, {
           deliverySlip: mapDelivery(res.data),
           stock: Math.max(0, deliveryItem.stock + delta),
           ...(res.fulfilled_request ? { purchaseRequest: mapRequest(res.fulfilled_request) } : {}),
+          ...(fulfillsOffline ? { purchaseRequest: { ...openRequest, status: 'Fulfilled' } } : {}),
         })
         closeDeliveryModal()
       })
@@ -244,7 +248,6 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
     }
     onAddInventoryItem({
       name: itemForm.name.trim(),
-      itemType: itemForm.itemType,
       category: itemForm.category.trim(),
       stock: Math.max(0, stockNum),
       unit: itemForm.unit.trim(),
@@ -268,7 +271,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
 
   const renderTable = (items) => (
     <DashboardTable
-      columns={['Item', 'Type', 'Stock', 'Unit', 'Status', 'Expiry', 'Purchase Request', 'Delivery Slip']}
+      columns={['Item', 'Category', 'Stock', 'Unit', 'Status', 'Expiry', 'Purchase Request', 'Delivery Slip']}
       data={items}
       renderRow={(item) => {
         const status = getInventoryStatus(item)
@@ -276,7 +279,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
         return (
           <>
             <td>{item.name}</td>
-            <td>{item.itemType}</td>
+            <td>{formatItemCategory(item)}</td>
             <td>{item.stock}</td>
             <td>{item.unit}</td>
             <td><StatusBadge status={status} /></td>
@@ -315,6 +318,11 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
         .fd-inv-table .dashboard-table__head th { text-align: left; }
         .fd-inv-table .dashboard-table__body td { text-align: left; }
         .fd-inv-expiry--soon { color: #c62828; font-weight: 700; }
+        .fd-inv-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+        .fd-inv-pagination__btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; transition: all 0.2s ease; }
+        .fd-inv-pagination__btn:hover:not(:disabled) { background: rgba(11,60,63,0.06); border-color: var(--teal); }
+        .fd-inv-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .fd-inv-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
         .fd-inv-slip-cell { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
         .fd-inv-slip-btn { background: none; border: none; color: var(--teal); font-size: 0.78rem; font-weight: 700; cursor: pointer; font-family: inherit; text-decoration: underline; padding: 0; }
         .fd-inv-slip-btn:hover { color: var(--teal-light); }
@@ -403,43 +411,37 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
             type="text"
             placeholder="Search item, barcode, or category"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
         </div>
         <button className="fd-inv-add-btn" onClick={openAddItem}>+ Add New Item</button>
       </div>
 
       <div className="fd-inv-section">
-        <DashboardCard title="Perishable & Non-Perishable Goods">
+        <DashboardCard title="Inventory List">
           <div className="fd-inv-tabs">
-            {GOODS_TABS.map((tab) => (
+            {['All', ...categories].map((tab) => (
               <button
                 key={tab}
-                className={`fd-inv-tab ${goodsTab === tab ? 'fd-inv-tab--active' : ''}`}
-                onClick={() => setGoodsTab(tab)}
+                className={`fd-inv-tab ${activeCategory === tab ? 'fd-inv-tab--active' : ''}`}
+                onClick={() => { setActiveCategory(tab); setPage(1) }}
               >
                 {tab}
               </button>
             ))}
           </div>
-          <div className="fd-inv-table">{renderTable(goodsItems)}</div>
-        </DashboardCard>
-      </div>
-
-      <div className="fd-inv-section">
-        <DashboardCard title="Medicine & Vaccines">
-          <div className="fd-inv-tabs">
-            {MEDICAL_TABS.map((tab) => (
-              <button
-                key={tab}
-                className={`fd-inv-tab ${medicalTab === tab ? 'fd-inv-tab--active' : ''}`}
-                onClick={() => setMedicalTab(tab)}
-              >
-                {tab}
+          <div className="fd-inv-table">{renderTable(paginatedItems)}</div>
+          {totalPages > 1 && (
+            <div className="fd-inv-pagination" aria-label="Inventory pages">
+              <button className="fd-inv-pagination__btn" type="button" disabled={clampedPage === 1} onClick={() => setPage(clampedPage - 1)} aria-label="Previous page">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
               </button>
-            ))}
-          </div>
-          <div className="fd-inv-table">{renderTable(medicalItems)}</div>
+              <span className="fd-inv-pagination__label">{clampedPage} of {totalPages}</span>
+              <button className="fd-inv-pagination__btn" type="button" disabled={clampedPage >= totalPages} onClick={() => setPage(clampedPage + 1)} aria-label="Next page">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+              </button>
+            </div>
+          )}
         </DashboardCard>
       </div>
 
@@ -474,13 +476,15 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
                     <input id="req-by" type="text" value={requestForm.requestedBy} onChange={(e) => setRequestForm({ ...requestForm, requestedBy: e.target.value })} required />
                   </div>
                   <div className="fd-inv-field">
-                    <label htmlFor="req-status">Status</label>
-                    <select id="req-status" value={requestForm.status} onChange={(e) => setRequestForm({ ...requestForm, status: e.target.value })}>
-                      <option value="Pending">Pending</option>
-                      <option value="Approved">Approved</option>
-                      <option value="Rejected">Rejected</option>
-                      <option value="Fulfilled">Fulfilled</option>
-                    </select>
+                    <label>Status</label>
+                    <CustomSelect
+                      variant="compact"
+                      ariaLabel="Status"
+                      value={requestForm.status}
+                      options={REQUEST_STATUSES}
+                      onChange={(status) => setRequestForm({ ...requestForm, status })}
+                      hidePlaceholderOption
+                    />
                   </div>
                 </div>
                 <div className="fd-inv-field">
@@ -537,12 +541,15 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
                   </div>
                 </div>
                 <div className="fd-inv-field">
-                  <label htmlFor="del-status">Status</label>
-                  <select id="del-status" value={deliveryForm.status} onChange={(e) => setDeliveryForm({ ...deliveryForm, status: e.target.value })}>
-                    <option value="Pending">Pending</option>
-                    <option value="Partial">Partial</option>
-                    <option value="Received">Received</option>
-                  </select>
+                  <label>Status</label>
+                  <CustomSelect
+                    variant="compact"
+                    ariaLabel="Status"
+                    value={deliveryForm.status}
+                    options={DELIVERY_STATUSES}
+                    onChange={(status) => setDeliveryForm({ ...deliveryForm, status })}
+                    hidePlaceholderOption
+                  />
                 </div>
                 <div className="fd-inv-field">
                   <label htmlFor="del-notes">Notes</label>
@@ -578,20 +585,17 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
                   <label htmlFor="item-name">Item Name</label>
                   <input id="item-name" type="text" value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} required />
                 </div>
-                <div className="fd-inv-field__row">
-                  <div className="fd-inv-field">
-                    <label htmlFor="item-type">Type</label>
-                    <select id="item-type" value={itemForm.itemType} onChange={(e) => setItemForm({ ...itemForm, itemType: e.target.value })}>
-                      <option value="Perishable">Perishable</option>
-                      <option value="Non-Perishable">Non-Perishable</option>
-                      <option value="Medicine">Medicine</option>
-                      <option value="Vaccine">Vaccine</option>
-                    </select>
-                  </div>
-                  <div className="fd-inv-field">
-                    <label htmlFor="item-category">Category</label>
-                    <input id="item-category" type="text" value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} placeholder="e.g. Pet Food, Medicine" required />
-                  </div>
+                <div className="fd-inv-field">
+                  <label>Category</label>
+                  <CustomSelect
+                    variant="compact"
+                    ariaLabel="Category"
+                    value={itemForm.category}
+                    options={[...new Set([...INVENTORY_CATEGORIES, ...categories])]}
+                    onChange={(category) => setItemForm({ ...itemForm, category })}
+                    placeholder="Select a category"
+                    hidePlaceholderOption
+                  />
                 </div>
                 <div className="fd-inv-field__row">
                   <div className="fd-inv-field">
@@ -600,7 +604,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
                   </div>
                   <div className="fd-inv-field">
                     <label htmlFor="item-unit">Unit</label>
-                    <input id="item-unit" type="text" value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} placeholder="e.g. bottles, vials" required />
+                    <input id="item-unit" type="text" value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} placeholder="e.g. pieces, sets" required />
                   </div>
                 </div>
                 <div className="fd-inv-field__row">

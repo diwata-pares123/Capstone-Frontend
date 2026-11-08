@@ -5,6 +5,7 @@ import { COUNTRIES } from '../utils/countries.js'
 import { demoAccounts, updateLocalPassword } from '../utils/accounts.js'
 import { changePassword } from '../services/authService.js'
 import Toast from '../components/Toast.jsx'
+import BusinessSettings from './BusinessSettings.jsx'
 
 // InlineSettings is conditionally rendered by each dashboard's own tab switcher
 // (e.g. `{activeTab === 'Settings' && <InlineSettings ... />}`), so navigating to
@@ -415,20 +416,7 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
             </>
           )}
 
-          {activeTab === 'business' && (
-            <>
-              <h2 className="inline-settings__title" style={{ marginBottom: '1.5rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border, rgba(0,0,0,0.06))' }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                </svg>
-                Business
-              </h2>
-              <p className="inline-settings__placeholder">
-                Business-specific settings such as branch details, operating hours, and tax information can be configured here.
-              </p>
-            </>
-          )}
+          {activeTab === 'business' && <BusinessSettings onSaved={showToast} />}
 
         </main>
       </div>

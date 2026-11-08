@@ -4,6 +4,7 @@ import StatusBadge from './StatusBadge.jsx'
 import { useLocalStore, isoDay } from '../utils/localStore.js'
 import { marketingStore, MARKETING_PLATFORMS, MARKETING_TYPES, MARKETING_STATUSES } from '../utils/operationsStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 
 const PLATFORM_COLORS = {
   Facebook: '#1877f2',
@@ -72,11 +73,12 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role }) => {
         .mk-cal__nav { display: flex; align-items: center; gap: .5rem; }
         .mk-cal__nav strong { min-width: 150px; text-align: center; color: var(--teal); }
         .mk-cal__icon-btn { width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; font-weight: 700; }
-        .mk-cal__select, .mk-cal__form input, .mk-cal__form select, .mk-cal__form textarea { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .65rem; font: inherit; font-size: .86rem; background: #fff; color: var(--text); }
+        .mk-cal__filter { min-width: 160px; }
+        .mk-cal__form input, .mk-cal__form textarea { width: 100%; box-sizing: border-box; min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: .5rem .65rem; font: inherit; font-size: .86rem; background: #fff; color: var(--text); }
         .mk-cal__btn { border: 0; border-radius: 999px; background: var(--teal); color: #fff; padding: .55rem 1.05rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
         .mk-cal__btn--ghost { background: var(--cream, #faf8f5); color: var(--text); }
         .mk-cal__btn--danger { background: #ffebee; color: #c62828; }
-        .mk-cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .mk-cal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
         .mk-cal__weekday { font-size: .7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; text-align: center; padding: .3rem 0; }
         .mk-cal__day { min-height: 92px; border: 1px solid var(--border); border-radius: 8px; padding: .3rem; background: var(--white); display: flex; flex-direction: column; gap: 3px; }
         .mk-cal__day--today { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
@@ -85,12 +87,12 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role }) => {
         .mk-cal__chip { border: 0; text-align: left; font: inherit; font-size: .7rem; font-weight: 600; color: #fff; border-radius: 5px; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
         .mk-cal__chip:disabled { cursor: default; }
         .mk-cal__chip--posted { opacity: .55; }
-        .mk-cal__layout { display: grid; grid-template-columns: 1fr 320px; gap: 1.25rem; align-items: start; }
+        .mk-cal__layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
         .mk-cal__list { display: flex; flex-direction: column; gap: .55rem; }
         .mk-cal__list-item { border: 1px solid var(--border); border-radius: 10px; padding: .6rem .75rem; }
         .mk-cal__list-item strong { display: block; font-size: .88rem; color: var(--text); }
         .mk-cal__list-item span { font-size: .76rem; color: var(--text-muted); }
-        .mk-cal__form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+        .mk-cal__form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
         .mk-cal__form label { display: flex; flex-direction: column; gap: .25rem; font-size: .72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
         .mk-cal__form .mk-cal__full { grid-column: 1 / -1; }
         .mk-cal__form textarea { min-height: 56px; resize: vertical; }
@@ -122,9 +124,7 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role }) => {
               <button type="button" className="mk-cal__icon-btn" aria-label="Next month" onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}>›</button>
             </div>
             <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-              <select className="mk-cal__select" value={platformFilter} onChange={(e) => setPlatformFilter(e.target.value)} aria-label="Filter by platform">
-                {['All', ...MARKETING_PLATFORMS].map((p) => <option key={p}>{p}</option>)}
-              </select>
+              <CustomSelect variant="compact" className="mk-cal__filter" ariaLabel="Filter by platform" value={platformFilter} options={['All', ...MARKETING_PLATFORMS]} onChange={setPlatformFilter} hidePlaceholderOption />
               {canEdit && <button type="button" className="mk-cal__btn" onClick={() => setForm(emptyForm())}>+ Plan Content</button>}
             </div>
           </div>
@@ -162,19 +162,13 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role }) => {
                   <input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
                 </label>
                 <label>Platform
-                  <select value={form.platform} onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value }))}>
-                    {MARKETING_PLATFORMS.map((p) => <option key={p}>{p}</option>)}
-                  </select>
+                  <CustomSelect variant="compact" value={form.platform} options={MARKETING_PLATFORMS} onChange={(platform) => setForm((f) => ({ ...f, platform }))} hidePlaceholderOption />
                 </label>
                 <label>Content Type
-                  <select value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}>
-                    {MARKETING_TYPES.map((t) => <option key={t}>{t}</option>)}
-                  </select>
+                  <CustomSelect variant="compact" value={form.type} options={MARKETING_TYPES} onChange={(type) => setForm((f) => ({ ...f, type }))} hidePlaceholderOption />
                 </label>
                 <label>Status
-                  <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
-                    {MARKETING_STATUSES.map((s) => <option key={s}>{s}</option>)}
-                  </select>
+                  <CustomSelect variant="compact" value={form.status} options={MARKETING_STATUSES} onChange={(status) => setForm((f) => ({ ...f, status }))} hidePlaceholderOption />
                 </label>
                 <label className="mk-cal__full">Notes
                   <textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />

@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import SearchInput from '../components/SearchInput.jsx'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 import { listAccounts } from '../services/accountsService.js'
 import { getScheduleBulk, getAttendanceBulk } from '../services/staffService.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
@@ -32,7 +34,6 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
   const [roleFilter, setRoleFilter] = useState('')
 
   const refetch = () => {
-    if (!token) return
     listAccounts({ token })
       .then((res) => {
         if (!res?.success || !Array.isArray(res.data)) return
@@ -47,6 +48,7 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
             hireDate: (acc.created_at || '').slice(0, 10),
           }))
         setStaffList(staff)
+        if (!token) return // schedules and attendance only exist on the backend
 
         // GAP FIX (backend): this used to fire getSchedule+getAttendance for
         // EVERY staff member individually (2 requests x N staff, batched as
@@ -99,10 +101,7 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
     <>
       <style>{`
         .staff-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
-        .staff-search { flex: 1; min-width: 200px; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
-        .staff-search:focus { border-color: var(--gold); }
-        .staff-role-select { padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.9rem; font-family: inherit; color: var(--text); background: var(--white); outline: none; }
-        .staff-role-select:focus { border-color: var(--gold); }
+        .staff-role-select { min-width: 200px; }
         .staff-view-btn { padding: 0.5rem 1rem; background: var(--teal); color: #fff; border: none; border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: background 0.2s, transform 0.15s; }
         .staff-view-btn:hover { background: var(--teal-light); transform: translateY(-1px); }
         .staff-name-cell { display: flex; align-items: center; gap: 0.6rem; justify-content: center; }
@@ -113,28 +112,24 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
         @media (max-width: 768px) {
           .staff-controls { flex-direction: column; align-items: stretch; }
         }
-        .staff-card .dashboard-card__header { justify-content: center; }
       `}</style>
 
-      <DashboardCard title="Staff" className="staff-card">
+      <DashboardCard title="Staff">
         <div className="staff-controls">
-          <input
+          <SearchInput
             className="staff-search"
-            type="text"
-            placeholder="Search name, role, or email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select
+          <CustomSelect
+            variant="field"
             className="staff-role-select"
+            ariaLabel="Filter by role"
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-          >
-            <option value="">All roles</option>
-            {roleOptions.map((role) => (
-              <option key={role} value={role}>{role}</option>
-            ))}
-          </select>
+            options={[{ value: '', label: 'All roles' }, ...roleOptions]}
+            onChange={setRoleFilter}
+            hidePlaceholderOption
+          />
         </div>
 
         <div className="staff-table">
