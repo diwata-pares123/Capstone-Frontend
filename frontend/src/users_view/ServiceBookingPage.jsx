@@ -83,6 +83,10 @@ const serviceConfig = {
     title: 'Book a Grooming Session',
     service: 'Pet Grooming',
     type: 'grooming',
+    waiver: {
+      title: 'Pawlor Grooming Waiver',
+      file: 'waivers/PAWLOR-WAIVER.docx.pdf',
+    },
     sizeLabel: 'Pet Size',
     sizeOptions: GROOMING_SIZES,
     typeLabel: 'Grooming Type',
@@ -227,6 +231,10 @@ const serviceConfig = {
     title: 'Book Pet Daycare',
     service: 'Pet Daycare',
     type: 'daycare',
+    waiver: {
+      title: 'Daycare Waiver',
+      file: 'waivers/BOARDING-DAYCARE-AGREEMENT.docx.pdf',
+    },
     basePrice: 600,
     addOnGroups: ADD_ON_GROUPS_BY_TYPE.daycare,
   },
@@ -557,6 +565,16 @@ Date Signed: _______________________
   }
 
   const handleDownloadWaiver = () => {
+    if (config.waiver) {
+      const a = document.createElement('a')
+      a.href = `${import.meta.env.BASE_URL}${config.waiver.file}`
+      a.download = config.waiver.file.split('/').pop()
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      return
+    }
+
     const text = generateWaiverText()
     const blob = new Blob([text], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
@@ -1521,7 +1539,7 @@ Date Signed: _______________________
 
           {/* Waiver */}
           <div className="booking-card">
-            <div className="booking-card__title"><FileText size={20} /> Temporary Waiver</div>
+            <div className="booking-card__title"><FileText size={20} /> {config.waiver?.title || 'Temporary Waiver'}</div>
             <label className="waiver-box">
               <input
                 type="checkbox"
@@ -1529,7 +1547,7 @@ Date Signed: _______________________
                 onChange={(e) => setWaiverAccepted(e.target.checked)}
               />
               <span className="waiver-box__text">
-                I understand that I need to sign the temporary waiver before the appointment. I agree to the terms and conditions for {config.service.toLowerCase()} services.
+                I understand that I need to sign {config.waiver ? `the ${config.waiver.title}` : 'the temporary waiver'} before the appointment. I agree to the terms and conditions for {config.service.toLowerCase()} services.
               </span>
             </label>
 
@@ -1555,7 +1573,7 @@ Date Signed: _______________________
             {waiverMode === 'upload' && (
               <>
                 <button type="button" className="waiver-download-btn" onClick={handleDownloadWaiver}>
-                  <Download size={18} /> Download Temporary Waiver
+                  <Download size={18} /> Download {config.waiver?.title || 'Temporary Waiver'}
                 </button>
 
                 <label className="waiver-upload-label">
