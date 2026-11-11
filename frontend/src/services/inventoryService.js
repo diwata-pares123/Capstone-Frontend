@@ -13,6 +13,19 @@ import { apiClient } from './apiClient';
 // request (same pattern already used for qr-tracking's listAllPets), so
 // callers that already filter/paginate this client-side keep working
 // unchanged, just against the real full dataset instead of a frozen slice.
+//
+// GAP FLAGGED, NOT APPLIED: a manager/BO revisions branch proposed flipping
+// this to true (fully local inventory, no backend calls at all), reasoning
+// the backend's catalog isn't the real curated store list yet. Checked live
+// before accepting that: the real `inventory` table has 2,359 rows and does
+// contain genuine retail items (e.g. "Anti Tick & Flea Collar", "Arctic
+// Salmon Oil") mixed with accumulated test/seed rows from this project's own
+// testing -- a data-hygiene problem, not a missing-backend problem, and
+// there's no item-id bridge here the way shopData.js has for the 16 real
+// Pawvide products, so flipping this would fully sever inventory from the
+// backend rather than overlay onto it. Left false pending a decision.
+export const USE_LOCAL_INVENTORY = false;
+
 export async function getCatalog({ token, page, page_size = 2000 } = {}) {
   const query = { page_size };
   if (page) query.page = page;
@@ -96,7 +109,10 @@ export async function getDeductionReport({ token, month, year }) {
 // gate, status is server-managed. purchase_request/delivery_slip also come
 // back inline on every GET /inventory row (null if neither exists yet), so
 // these are only for creating/clearing, not for listing.
-export async function setPurchaseRequest({ token, item_id, quantity_requested, requested_by, date_requested, notes }) {
+// `status` is accepted but ignored server-side -- the real backend manages
+// it itself (Pending on create, auto-flips to Fulfilled on a matching
+// delivery). Only meaningful if USE_LOCAL_INVENTORY is ever turned on.
+export async function setPurchaseRequest({ token, item_id, quantity_requested, requested_by, date_requested, notes, status }) {
   return apiClient(`inventory/${item_id}/purchase-request`, {
     method: 'POST',
     token,

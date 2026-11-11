@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import SearchInput from '../components/SearchInput.jsx'
 import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
 import { createAccount, listAccounts, deactivateAccount, reactivateAccount } from '../services/accountsService.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
@@ -50,7 +51,6 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
   const [formError, setFormError] = useState('')
 
   const refetchAccounts = () => {
-    if (!token) return
     listAccounts({ token })
       .then((res) => { if (res?.success) setAccounts(res.data) })
       .catch(() => {})
@@ -165,11 +165,17 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
   }
 
   const handleConfirmAdd = () => {
-    if (!confirm || confirm.type !== 'add' || !token) return
+    if (!confirm || confirm.type !== 'add') return
+    // A failure closes this confirm dialog so the error, which shows on the
+    // Add Account form underneath, can actually be seen.
+    const showFailure = (message) => {
+      setConfirm(null)
+      setFormError(message)
+    }
     createAccount({ token, ...confirm.data })
       .then((res) => {
         if (!res?.success) {
-          setFormError(res?.message || 'Could not create this account. Please try again.')
+          showFailure(res?.message || 'Could not create this account. Please try again.')
           return
         }
         // GAP FIX (backend): POST /auth/accounts now returns the full
@@ -182,7 +188,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
         setIsAddOpen(false)
         resetForm()
       })
-      .catch((err) => setFormError(err?.message || 'Could not create this account. Please try again.'))
+      .catch((err) => showFailure(err?.message || 'Could not create this account. Please try again.'))
   }
 
   const handleDeleteClick = (acc) => {
@@ -206,7 +212,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
   }
 
   const handleConfirmDelete = () => {
-    if (!confirm || !token) return
+    if (!confirm) return
     const action = confirm.type === 'deactivate' ? deactivateAccount : reactivateAccount
     action({ token, user_id: confirm.data.user_id })
       .then((res) => {
@@ -243,8 +249,6 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
         .accounts-tab { padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--border); background: var(--white); color: var(--text); font-size: 0.85rem; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.2s ease; }
         .accounts-tab:hover { border-color: var(--gold); }
         .accounts-tab--active { background: var(--teal); border-color: var(--teal); color: var(--white); }
-        .accounts-search { flex: 1; min-width: 200px; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 0.95rem; outline: none; font-family: inherit; }
-        .accounts-search:focus { border-color: var(--gold); }
         .accounts-add-btn { padding: 0.75rem 1.25rem; background: var(--gold); color: var(--teal-dark); border: none; border-radius: 999px; font-size: 0.95rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: opacity 0.2s, transform 0.15s; white-space: nowrap; }
         .accounts-add-btn:hover { opacity: 0.92; transform: translateY(-1px); }
         .accounts-delete-btn { padding: 0.5rem 1rem; background: #c62828; color: #fff; border: none; border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: opacity 0.2s, transform 0.15s; }
@@ -266,7 +270,6 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
         .accounts-field input, .accounts-field select { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.95rem; color: var(--text); font-family: inherit; outline: none; width: 100%; box-sizing: border-box; }
         .accounts-field input:focus, .accounts-field select:focus { border-color: var(--gold); }
         .accounts-field.has-error input, .accounts-field.has-error .custom-select__trigger { border-color: #e53e3e; background: #fff5f5; }
-        .accounts-field__row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
         .accounts-password-wrap { position: relative; display: flex; align-items: center; }
         .accounts-password-wrap input { padding-right: 2.75rem; }
         .accounts-password-eye { position: absolute; right: 0.75rem; background: none; border: none; color: #999; cursor: pointer; display: flex; align-items: center; padding: 0; }
@@ -283,15 +286,13 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
         @keyframes accountSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         @media (max-width: 768px) {
           .accounts-controls { flex-direction: column; align-items: stretch; }
-          .accounts-field__row { grid-template-columns: 1fr; }
         }
       `}</style>
 
       <DashboardCard title="Accounts">
         <div className="accounts-controls">
-          <input
+          <SearchInput
             className="accounts-search"
-            type="text"
             placeholder="Search name, role, or email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -373,67 +374,66 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
                 />
                 <FieldError message={fieldErrors.email} />
               </div>
-              <div className="accounts-field__row">
-                <div className={`accounts-field ${fieldErrors.password ? 'has-error' : ''}`}>
-                  <label htmlFor="acc-password">Password<span className="accounts-required">*</span></label>
-                  <div className="accounts-password-wrap">
-                    <input
-                      id="acc-password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={form.password}
-                      onChange={(e) => { setForm({ ...form, password: e.target.value }); setFieldErrors({ ...fieldErrors, password: '' }) }}
-                      placeholder="At least 6 characters"
-                    />
-                    <button type="button" className="accounts-password-eye" onClick={() => setShowPassword((v) => !v)} aria-label="Toggle password visibility">
-                      {showPassword ? (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      ) : (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                          <line x1="2" x2="22" y1="2" y2="22" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                  <FieldError message={fieldErrors.password} />
+              <div className={`accounts-field ${fieldErrors.password ? 'has-error' : ''}`}>
+                <label htmlFor="acc-password">Password<span className="accounts-required">*</span></label>
+                <div className="accounts-password-wrap">
+                  <input
+                    id="acc-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={form.password}
+                    onChange={(e) => { setForm({ ...form, password: e.target.value }); setFieldErrors({ ...fieldErrors, password: '' }) }}
+                    placeholder="At least 6 characters"
+                  />
+                  <button type="button" className="accounts-password-eye" onClick={() => setShowPassword((v) => !v)} aria-label="Toggle password visibility">
+                    {showPassword ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                        <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                        <line x1="2" x2="22" y1="2" y2="22" />
+                      </svg>
+                    )}
+                  </button>
                 </div>
-                <div className={`accounts-field ${fieldErrors.confirmPassword ? 'has-error' : ''}`}>
-                  <label htmlFor="acc-confirm">Confirm Password<span className="accounts-required">*</span></label>
-                  <div className="accounts-password-wrap">
-                    <input
-                      id="acc-confirm"
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      value={form.confirmPassword}
-                      onChange={(e) => { setForm({ ...form, confirmPassword: e.target.value }); setFieldErrors({ ...fieldErrors, confirmPassword: '' }) }}
-                      placeholder="Re-enter password"
-                    />
-                    <button type="button" className="accounts-password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label="Toggle password visibility">
-                      {showConfirmPassword ? (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      ) : (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                          <line x1="2" x2="22" y1="2" y2="22" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                  <FieldError message={fieldErrors.confirmPassword} />
+                <FieldError message={fieldErrors.password} />
+              </div>
+              <div className={`accounts-field ${fieldErrors.confirmPassword ? 'has-error' : ''}`}>
+                <label htmlFor="acc-confirm">Confirm Password<span className="accounts-required">*</span></label>
+                <div className="accounts-password-wrap">
+                  <input
+                    id="acc-confirm"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={form.confirmPassword}
+                    onChange={(e) => { setForm({ ...form, confirmPassword: e.target.value }); setFieldErrors({ ...fieldErrors, confirmPassword: '' }) }}
+                    placeholder="Re-enter password"
+                  />
+                  <button type="button" className="accounts-password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label="Toggle password visibility">
+                    {showConfirmPassword ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                        <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                        <line x1="2" x2="22" y1="2" y2="22" />
+                      </svg>
+                    )}
+                  </button>
                 </div>
+                <FieldError message={fieldErrors.confirmPassword} />
               </div>
               <div className="accounts-field">
                 <label htmlFor="acc-role">Role<span className="accounts-required">*</span></label>
                 <CustomSelect
+                  variant="field"
                   value={availableRoleOptions.find((r) => r.value === form.role)?.label || ''}
                   options={availableRoleOptions.map((r) => r.label)}
                   onChange={(label) => {

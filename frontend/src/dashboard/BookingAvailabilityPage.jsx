@@ -4,6 +4,7 @@ import { isoDay } from '../utils/localStore.js'
 import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { createAvailabilityBlock, listAvailabilityBlocks, removeAvailabilityBlock } from '../services/bookingService.js'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 
 // Same slots the client booking calendar offers (ServiceBookingPage.jsx)
 const TIME_SLOTS = [
@@ -159,7 +160,8 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
       <style>{`
         .avail__layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.25rem; align-items: start; }
         .avail__controls { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; align-items: center; }
-        .avail__controls select, .avail__controls input, .avail__form input, .avail__form select { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .65rem; font: inherit; font-size: .88rem; background: #fff; color: var(--text); }
+        .avail__select { min-width: 200px; }
+        .avail__controls input, .avail__form input { border: 1px solid var(--border); border-radius: 10px; padding: .5rem .65rem; font: inherit; font-size: .88rem; background: #fff; color: var(--text); }
         .avail__summary { font-size: .85rem; color: var(--text-light); margin: 0 0 .85rem; }
         .avail__closed { padding: .7rem .9rem; border-radius: var(--radius-sm); background: #fff3e0; color: #8a4a00; font-weight: 600; font-size: .88rem; margin-bottom: .85rem; }
         .avail__error { padding: .7rem .9rem; border-radius: var(--radius-sm); background: #fdecea; color: #b3261e; font-weight: 600; font-size: .85rem; margin-bottom: .85rem; }
@@ -191,9 +193,7 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
       <div className="avail__layout">
         <DashboardCard title="Time Slots">
           <div className="avail__controls">
-            <select value={service} onChange={(e) => setService(e.target.value)} aria-label="Service">
-              {SERVICES.map((s) => <option key={s} value={s}>{SERVICE_COLORS[s].label}</option>)}
-            </select>
+            <CustomSelect variant="compact" className="avail__select" ariaLabel="Service" value={service} options={SERVICES.map((s) => ({ value: s, label: SERVICE_COLORS[s].label }))} onChange={setService} hidePlaceholderOption />
             <input type="date" value={date} min={isoDay(0)} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Date" />
           </div>
           <p className="avail__summary">{formatDate(date)} · {openCount} of {TIME_SLOTS.length} slots open for clients. Click an open slot to block it, or a blocked one to open it again.</p>
@@ -233,10 +233,14 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
         <DashboardCard title="Closed Days">
           <form className="avail__form" onSubmit={closeDay}>
             <input type="date" value={closeForm.date} min={isoDay(0)} onChange={(e) => setCloseForm((f) => ({ ...f, date: e.target.value }))} aria-label="Date to close" />
-            <select value={closeForm.service} onChange={(e) => setCloseForm((f) => ({ ...f, service: e.target.value }))} aria-label="Service to close">
-              <option value="all">All services</option>
-              {SERVICES.map((s) => <option key={s} value={s}>{SERVICE_COLORS[s].label}</option>)}
-            </select>
+            <CustomSelect
+              variant="compact"
+              ariaLabel="Service to close"
+              value={closeForm.service}
+              options={[{ value: 'all', label: 'All services' }, ...SERVICES.map((s) => ({ value: s, label: SERVICE_COLORS[s].label }))]}
+              onChange={(value) => setCloseForm((f) => ({ ...f, service: value }))}
+              hidePlaceholderOption
+            />
             <input type="text" placeholder="Reason shown to clients (e.g. Holiday)" value={closeForm.reason} onChange={(e) => setCloseForm((f) => ({ ...f, reason: e.target.value }))} />
             <button type="submit" className="avail__btn">Close This Day</button>
           </form>

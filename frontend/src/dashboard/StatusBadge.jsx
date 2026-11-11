@@ -8,7 +8,7 @@ const statusStyles = {
   // lapsed unpaid, slot auto-released) -- same amber "warning" color already
   // used here, kept visually apart from the red used for a deliberate cancel.
   expired:       { bg: '#fff3e0',                    color: '#ef6c00',  border: 'none' },
-  'checked in':  { bg: 'rgba(40, 167, 69, 0.13)',    color: '#28a745',  border: '1px solid rgba(40,167,69,0.25)' },
+  'checked in':  { bg: 'rgba(123, 31, 162, 0.12)',   color: '#7b1fa2',  border: '1px solid rgba(123,31,162,0.25)' },
   'checked out': { bg: 'transparent',                 color: '#495057',  border: '1px solid #adb5bd' },
   pending:       { bg: 'rgba(230, 168, 23, 0.15)',   color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },
   'pending review': { bg: 'rgba(230, 168, 23, 0.15)', color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },
@@ -47,6 +47,7 @@ const StatusBadge = ({ status, colorOverride }) => {
           font-weight: 700;
           text-transform: capitalize;
           letter-spacing: 0.3px;
+          white-space: nowrap;
         }
       `}</style>
       <span

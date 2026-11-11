@@ -9,6 +9,7 @@ import {
 } from '../services/petCareService.js'
 import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { CustomSelect } from '../components/PetFormFields.jsx'
 
 const STAGE_LABEL = { young: 'puppy/kitten (under 1 yr)', adult: 'adult', senior: 'senior (7+ yrs)' }
 
@@ -137,8 +138,8 @@ const FeedingGuidePanel = ({ pet, userName, role, token }) => {
         .feeding-panel__row { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; }
         .feeding-panel__field { display: flex; flex-direction: column; gap: .3rem; flex: 1; min-width: 130px; }
         .feeding-panel__field label { font-size: .75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .3px; }
-        .feeding-panel__field input, .feeding-panel__field select { border: 1px solid var(--border, #e5e5e5); border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .9rem; background: #fff; }
-        .feeding-panel__field input:focus, .feeding-panel__field select:focus { outline: none; border-color: var(--gold); }
+        .feeding-panel__field input { border: 1px solid var(--border, #e5e5e5); border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .9rem; background: #fff; }
+        .feeding-panel__field input:focus { outline: none; border-color: var(--gold); }
         .feeding-panel__btn { border: 0; border-radius: 999px; background: var(--teal); color: #fff; padding: .6rem 1rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
         .feeding-panel__btn:disabled { opacity: .45; cursor: not-allowed; }
         .feeding-panel__hint { font-size: .78rem; color: var(--text-muted); margin: 0; line-height: 1.5; }
@@ -198,14 +199,15 @@ const FeedingGuidePanel = ({ pet, userName, role, token }) => {
             />
           </div>
           <div className="feeding-panel__field">
-            <label htmlFor={`fp-meals-${petId}`}>Meals / Day</label>
-            <select
-              id={`fp-meals-${petId}`}
+            <label>Meals / Day</label>
+            <CustomSelect
+              variant="compact"
+              ariaLabel="Meals per day"
               value={foodForm.mealsPerDay}
-              onChange={(e) => setFoodForm((f) => ({ ...f, mealsPerDay: e.target.value }))}
-            >
-              {['1', '2', '3', '4'].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+              options={['1', '2', '3', '4']}
+              onChange={(mealsPerDay) => setFoodForm((f) => ({ ...f, mealsPerDay }))}
+              hidePlaceholderOption
+            />
           </div>
           <button type="button" className="feeding-panel__btn" onClick={saveOwnerFood}>Save</button>
         </div>

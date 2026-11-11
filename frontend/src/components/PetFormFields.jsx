@@ -70,8 +70,14 @@ export const FieldError = ({ message }) => {
   )
 }
 
-export const CustomSelect = ({ value, options, onChange, placeholder = '-- Select a Breed --', hidePlaceholderOption = false }) => {
+// Options are plain strings, or { value, label } when the two differ.
+// variant matches the inputs next to it: 'field' for the larger page and modal
+// inputs, 'compact' for the smaller ones in dense forms.
+export const CustomSelect = ({ value, options, onChange, placeholder = '-- Select a Breed --', hidePlaceholderOption = false, className = '', ariaLabel, variant }) => {
   const [open, setOpen] = useState(false)
+  const items = options.map((opt) => (typeof opt === 'object' ? opt : { value: opt, label: opt }))
+  const selected = items.find((item) => item.value === value)
+  const displayLabel = selected ? selected.label : value
   const wrapRef = useRef(null)
   const listRef = useRef(null)
 
@@ -93,15 +99,20 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
 
   useEffect(() => {
     if (open && listRef.current) {
+      listRef.current.scrollIntoView({ block: 'nearest' })
       const selectedEl = listRef.current.querySelector('.custom-select__option--selected')
       selectedEl?.scrollIntoView({ block: 'nearest' })
     }
   }, [open])
 
   return (
-    <div className="custom-select" ref={wrapRef}>
+    <div className={`custom-select ${variant ? `custom-select--${variant}` : ''} ${className}`.replace(/\s+/g, ' ').trim()} ref={wrapRef}>
       <style>{`
         .custom-select { position: relative; }
+        /* Cards and table wrappers clip their overflow, which would cut the menu off */
+        .dashboard-card:has(.custom-select__trigger--open),
+        .dashboard-card:has(.custom-select__trigger--open) .dashboard-card__body,
+        .dashboard-table-wrapper:has(.custom-select__trigger--open) { overflow: visible; }
         .custom-select__trigger {
           width: 100%;
           display: flex;
@@ -123,6 +134,10 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
         .custom-select__trigger:hover { border-color: var(--gold, #c9a96e); }
         .custom-select__trigger--open { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1); }
         .custom-select__placeholder { color: #9aa0a6; }
+        .custom-select--field .custom-select__trigger { padding: 0.75rem 1.1rem 0.75rem 1rem; border-radius: var(--radius-sm, 12px); border-color: var(--border, #e5e5e5); }
+        .custom-select--compact .custom-select__trigger { padding: 0.55rem 0.9rem 0.55rem 0.7rem; border-radius: 10px; border-color: var(--border, #e5e5e5); font-size: 0.88rem; }
+        .custom-select--field .custom-select__trigger:hover, .custom-select--compact .custom-select__trigger:hover,
+        .custom-select--field .custom-select__trigger--open, .custom-select--compact .custom-select__trigger--open { border-color: var(--gold, #c9a96e); }
         .custom-select__chevron { flex-shrink: 0; color: var(--teal, #0b3c3f); transition: transform 0.2s ease; }
         .custom-select__trigger--open .custom-select__chevron { transform: rotate(180deg); }
         .custom-select__menu {
@@ -191,12 +206,15 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={ariaLabel}
       >
-        <span className={value ? '' : 'custom-select__placeholder'}>{value || placeholder}</span>
+        <span className={displayLabel ? '' : 'custom-select__placeholder'}>{displayLabel || placeholder}</span>
         <ChevronDown size={18} className="custom-select__chevron" />
       </button>
+      {/* preventDefault: inside a <label>, clicking an option would otherwise
+          also activate the trigger button and reopen the menu. */}
       {open && (
-        <ul className="custom-select__menu" role="listbox" ref={listRef}>
+        <ul className="custom-select__menu" role="listbox" ref={listRef} onClick={(e) => e.preventDefault()}>
           {!hidePlaceholderOption && (
             <li
               role="option"
@@ -207,16 +225,16 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
               {placeholder}
             </li>
           )}
-          {options.map((breed) => (
+          {items.map((item) => (
             <li
-              key={breed}
+              key={item.value}
               role="option"
-              aria-selected={value === breed}
-              className={`custom-select__option${value === breed ? ' custom-select__option--selected' : ''}`}
-              onClick={() => { onChange(breed); setOpen(false) }}
+              aria-selected={value === item.value}
+              className={`custom-select__option${value === item.value ? ' custom-select__option--selected' : ''}`}
+              onClick={() => { onChange(item.value); setOpen(false) }}
             >
-              <span>{breed}</span>
-              {value === breed && <Check size={16} className="custom-select__check" />}
+              <span>{item.label}</span>
+              {value === item.value && <Check size={16} className="custom-select__check" />}
             </li>
           ))}
         </ul>

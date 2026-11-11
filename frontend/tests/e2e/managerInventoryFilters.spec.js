@@ -92,7 +92,7 @@ test.describe('Manager Inventory: category tabs and inactive-items toggle reflec
     await expect(firstRow.locator('.inventory-inactive-tag')).toHaveCount(0);
   });
 
-  test('Add Supply category field offers real categories through a datalist', async ({ page }) => {
+  test('Add Supply category field offers the real shared category list', async ({ page }) => {
     test.skip(!fs.existsSync(authFile), 'No Manager test credential available -- set MANAGER_TEST_EMAIL/PASSWORD.');
 
     await page.goto('/');
@@ -101,13 +101,19 @@ test.describe('Manager Inventory: category tabs and inactive-items toggle reflec
     await page.getByRole('button', { name: 'Inventory', exact: true }).click();
     await page.waitForTimeout(1000);
 
+    // GAP FIX (test only): this field used to be a free-text input backed by
+    // a <datalist> -- now a CustomSelect restricted to the real shared
+    // INVENTORY_CATEGORIES list (src/data/inventoryData.js, modelled on the
+    // store's own inventory sheets) plus whatever extra categories already
+    // exist live. "Grooming" and "Food" are both in that static list, so
+    // their presence here just confirms the dropdown renders the real
+    // shared list at all, not a stale/empty one.
     await page.getByRole('button', { name: '+ Add Supply' }).click();
-    const categoryInput = page.locator('#inv-category');
-    await expect(categoryInput).toHaveAttribute('list', 'inv-category-options');
-    // Real categories confirmed live include "Grooming" and "Food" -- as
-    // long as either survives, the datalist is genuinely wired to real data
-    // rather than a static guessed list.
-    const options = page.locator('#inv-category-options option');
+    const categoryField = page.locator('.inventory-field', { hasText: 'Category' });
+    await categoryField.locator('.custom-select__trigger').click();
+    const options = categoryField.locator('.custom-select__option');
     await expect(options).not.toHaveCount(0);
+    await expect(categoryField.locator('.custom-select__option', { hasText: 'Grooming' })).toBeVisible();
+    await expect(categoryField.locator('.custom-select__option', { hasText: 'Food' })).toBeVisible();
   });
 });

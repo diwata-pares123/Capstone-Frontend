@@ -78,8 +78,13 @@ test('Manager plans, edits and deletes a real marketing entry through the UI; a 
     }
 
     // Edit through the real UI.
+    // GAP FIX (test only): the Status field used to be a native <select> --
+    // now a CustomSelect, same pattern used across the rest of this suite
+    // (click the trigger, then the matching option).
     await chip.click();
-    await mgrPage.locator('.mk-cal__form select').nth(2).selectOption('Scheduled');
+    const statusField = mgrPage.locator('.mk-cal__form label', { hasText: 'Status' });
+    await statusField.locator('.custom-select__trigger').click();
+    await statusField.locator('.custom-select__option', { hasText: 'Scheduled' }).click();
     await mgrPage.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(mgrPage.getByRole('heading', { name: 'Edit Content' })).toHaveCount(0, { timeout: 10000 });
 

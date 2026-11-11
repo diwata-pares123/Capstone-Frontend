@@ -10,6 +10,10 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
           padding: 2rem;
         }
 
+        .live-tracking--compact {
+          padding: 0;
+        }
+
         .live-tracking__title {
           font-size: 1.2rem;
           font-weight: 700;
@@ -24,8 +28,6 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
           align-items: center;
           justify-content: space-between;
           gap: 1rem;
-          flex-wrap: wrap;
-          max-width: 640px;
         }
 
         .live-tracking__status {
@@ -35,11 +37,13 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
           font-size: 1rem;
           color: var(--text);
           font-weight: 500;
+          min-width: 0;
         }
 
         .live-tracking__dot {
           width: 10px;
           height: 10px;
+          flex-shrink: 0;
           border-radius: 50%;
           background: #2a9d8f;
           box-shadow: 0 0 0 3px rgba(42, 157, 143, 0.2);
@@ -72,6 +76,7 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
           cursor: pointer;
           transition: all 0.3s;
           font-family: inherit;
+          flex-shrink: 0;
         }
 
         .live-tracking__button:hover {
@@ -88,7 +93,7 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
         }
       `}</style>
 
-      <div className="live-tracking">
+      <div className={`live-tracking${showTitle ? '' : ' live-tracking--compact'}`}>
         {showTitle && <h2 className="live-tracking__title">Live tracking</h2>}
         <div className="live-tracking__row">
           <div className="live-tracking__status">

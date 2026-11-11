@@ -2,7 +2,12 @@
 // Front desk and manager add / edit / delete tasks; every staff view reads
 // them and can mark an occurrence done. Backed by the real /api/facility
 // endpoints — this file now only holds the shared constants and pure
-// date/recurrence helpers, plus the API<->local field-name mappers.
+// date/recurrence helpers, the API<->local field-name mappers, and the stores
+// facilityService falls back to when there's no backend session.
+import { createLocalStore } from './localStore.js'
+
+export const localCareTaskStore = createLocalStore('pawsitive_facility_tasks', [])
+export const localCareCompletionStore = createLocalStore('pawsitive_facility_completions', [])
 
 export const CARE_TYPES = {
   disinfection: { label: 'Disinfection', color: '#7552c0', bg: '#f0ebfa' },

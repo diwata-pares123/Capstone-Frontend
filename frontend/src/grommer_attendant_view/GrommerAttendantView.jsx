@@ -26,7 +26,7 @@ import { useStaffDemoBookings, demoStaffName } from '../hooks/useStaffBookings.j
 import { useLiveUpdateReminders } from '../hooks/useLiveUpdateReminders.js'
 import { bookings } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
-import { getInventoryStatus } from '../data/inventoryData.js'
+import { ATTENDANT_SUPPLY_CATEGORIES, formatStock, getInventoryStatus } from '../data/inventoryData.js'
 import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
@@ -1163,7 +1163,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
   const suppliesInventory = isGroomer
     ? groomerSupplies.filter((i) => i.kind === 'consumable')
-    : (apiInventory || inventory).filter(i => i.category === 'Pet Food' || i.category === 'Essentials')
+    : (apiInventory || inventory).filter(i => ATTENDANT_SUPPLY_CATEGORIES.includes(i.category))
   const suppliesPerPage = 5
   const totalSuppliesPages = Math.max(1, Math.ceil(suppliesInventory.length / suppliesPerPage))
   const clampedSuppliesPage = Math.min(suppliesPage, totalSuppliesPages)
@@ -1352,13 +1352,13 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       onAdjustInventoryStock(foundProduct.id, -1)
     }
     setScannedPet(null)
-    setSuccessMessage(`Deducted 1 ${foundProduct.unit} of ${foundProduct.name}`)
+    setSuccessMessage(`Deducted ${formatStock(1, foundProduct.unit)} of ${foundProduct.name}`)
     logAuditEvent({
       role,
       actor: userName,
       module: 'Scanner',
       action: 'Scanned product barcode',
-      details: `Deducted 1 ${foundProduct.unit} of ${foundProduct.name}`,
+      details: `Deducted ${formatStock(1, foundProduct.unit)} of ${foundProduct.name}`,
     })
   }
 
@@ -2011,7 +2011,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                           </span>
                         )}
                       </span>
-                      <span className={`ga-inv-qty ${statusKey}`}>{item.stock} {item.unit}</span>
+                      <span className={`ga-inv-qty ${statusKey}`}>{formatStock(item.stock, item.unit)}</span>
                     </div>
                   )
                 })}

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 
 // Re-enter your account password to confirm a sensitive action (inventory
 // register/restock). Replaces the old hardcoded 6-digit PIN, which was
@@ -157,10 +158,14 @@ const PinModal = ({
           transform: translateY(-50%);
           background: none;
           border: none;
-          color: var(--text-light, #666666);
+          color: var(--text-muted, #888888);
           cursor: pointer;
-          font-size: 0.8rem;
-          font-weight: 700;
+          display: flex;
+          align-items: center;
+          padding: 0;
+        }
+        .pin-modal__toggle:hover {
+          color: var(--teal, #0b3c3f);
         }
         .pin-modal__error {
           color: #c62828;
@@ -229,8 +234,8 @@ const PinModal = ({
               autoComplete="current-password"
               disabled={isLockedOut}
             />
-            <button type="button" className="pin-modal__toggle" onClick={() => setShowPassword((v) => !v)}>
-              {showPassword ? 'Hide' : 'Show'}
+            <button type="button" className="pin-modal__toggle" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+              {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}
             </button>
           </div>
           <div className="pin-modal__error">

@@ -3,7 +3,7 @@ import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import { bookings } from '../data/dashboardData.js'
-import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
+import { ATTENDANT_SUPPLY_CATEGORIES, getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
 
 const UserView = ({ onSettings, inventory }) => {
   const upcomingBookings = bookings.filter((b) => b.status === 'Upcoming')
@@ -11,8 +11,8 @@ const UserView = ({ onSettings, inventory }) => {
 
   const recentBookings = [...upcomingBookings, ...inProgressBookings].slice(0, 4)
 
-  const lowStock = getLowStockItems(inventory).filter(i => i.category === 'Pet Food' || i.category === 'Essentials')
-  const outOfStock = getOutOfStockItems(inventory).filter(i => i.category === 'Pet Food' || i.category === 'Essentials')
+  const lowStock = getLowStockItems(inventory).filter(i => ATTENDANT_SUPPLY_CATEGORIES.includes(i.category))
+  const outOfStock = getOutOfStockItems(inventory).filter(i => ATTENDANT_SUPPLY_CATEGORIES.includes(i.category))
   const hasStockAlerts = lowStock.length > 0 || outOfStock.length > 0
 
   return (

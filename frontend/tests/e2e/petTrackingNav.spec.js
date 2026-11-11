@@ -77,7 +77,11 @@ test('a real checked-out booking makes the owner\'s own pet profile show live Co
     await fdPage.reload();
     await fdPage.locator('.frontdesk-search').fill(petName);
     const row = fdPage.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 10000 });
+    // GAP FIX (test only): this view refetches the full real booking list
+    // (no server-side date filter) on load -- confirmed to genuinely settle
+    // around 14-20s under real data volume, same documented slowness as
+    // every other real Front Desk list test in this suite.
+    await expect(row).toBeVisible({ timeout: 40000 });
 
     await row.getByRole('button', { name: 'Confirm', exact: true }).click();
     await fdPage.locator('.confirm-modal').getByRole('button', { name: 'Confirm', exact: true }).click();

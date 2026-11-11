@@ -270,6 +270,11 @@ test('Facility Care type filter also narrows the "All scheduled tasks" managemen
 
 // ── Item 8: row identity survives a list reorder ──
 test('Staff Assignments dropdown still opens correctly for an unrelated row after an earlier row re-sorts', async ({ browser }) => {
+  // GAP FIX (test only): the row-visibility polling loop below alone can
+  // take up to 20 x 1500ms = 30s on this suite's real, no-date-filter
+  // booking list -- longer than this test's own default 30s budget, so it
+  // could time out before ever reaching the actual assertions.
+  test.setTimeout(90000);
   test.skip(!hasAuth('frontDesk') || !hasAuth('petOwner'), 'Front Desk / Pet Owner test credentials not available.');
   const fdToken = readToken(authPath('frontDesk'));
   const poToken = readToken(authPath('petOwner'));

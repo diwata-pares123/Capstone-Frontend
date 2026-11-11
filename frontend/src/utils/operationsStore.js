@@ -197,3 +197,21 @@ export const applyBookingProgress = (booking, progress = bookingProgressStore.ge
     ? { ...booking, status: recorded.status }
     : booking
 }
+
+/* Business Owner's Settings → Business. Starts from the details published on the
+   About Us page; the tax fields aren't published anywhere, so they start blank. */
+export const businessSettingsStore = createLocalStore('pawsitive_business_settings', {
+  branchName: 'Pawsitive Makati City',
+  address: '3rd Floor, Allianceland Tower, Paseo de Roxas cor. Dela Rosa St., Legazpi Village, Makati City',
+  phone: '0956 274 8619',
+  email: 'pawsitivemakati@gmail.com',
+  hoursHotel: 'Open 24 hours daily, including holidays · Walk-ins 9:00 AM – 6:00 PM',
+  hoursGrooming: 'Daily, including holidays · 10:00 AM – 7:00 PM',
+  hoursDaycare: 'By appointment or reservation',
+  hoursTraining: 'By appointment only',
+  hoursVet: 'By appointment',
+  hoursStore: '9:00 AM – 6:00 PM',
+  registeredName: '',
+  tin: '',
+  vatStatus: '',
+})

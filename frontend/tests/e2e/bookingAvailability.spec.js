@@ -148,7 +148,10 @@ test.describe('Booking Availability — staff blocks, Pet Owner\'s real calendar
     try {
       const closedForm = fdPage.locator('.avail__form');
       await closedForm.locator('input[type="date"]').fill(date);
-      await closedForm.locator('select').selectOption('grooming');
+      // GAP FIX (test only): this field used to be a native <select> -- now
+      // a CustomSelect, same pattern used across the rest of this suite.
+      await closedForm.locator('.custom-select__trigger').click();
+      await closedForm.locator('.custom-select__option', { hasText: 'Pet Grooming' }).click();
       await closedForm.locator('input[type="text"]').fill(reason);
       await closedForm.getByRole('button', { name: 'Close This Day' }).click();
       await fdPage.waitForTimeout(800);

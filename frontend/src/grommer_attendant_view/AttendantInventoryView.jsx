@@ -3,6 +3,8 @@ import {
   Droplets, Minus, PackageOpen, Plus, RotateCcw, Search, Send, Sparkles, TriangleAlert, Undo2, Hand,
 } from 'lucide-react'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import { CustomSelect } from '../components/PetFormFields.jsx'
+import { ATTENDANT_SUPPLY_CATEGORIES, GROOMER_SUPPLY_CATEGORIES, formatStock } from '../data/inventoryData.js'
 import { getWaterSupply, logWaterChange, listGuestItems, moveGuestItemUnit } from '../services/suppliesService.js'
 
 /* ─── Services ─── */
@@ -100,7 +102,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
   // (POST /inventory/restock is Business Owner/Manager + password-gated),
   // so this section is view-only — no stepper, just real levels.
   const consumables = inventory
-    .filter((i) => isGroomer ? (i.category === 'Shampoo' || i.category === 'Soap') : (i.category === 'Pet Food' || i.category === 'Essentials'))
+    .filter((i) => (isGroomer ? GROOMER_SUPPLY_CATEGORIES : ATTENDANT_SUPPLY_CATEGORIES).includes(i.category))
     .map((i) => ({ id: i.id, name: i.name, category: i.category, services: ['pawtel', 'pawtect'], stock: i.stock, unit: i.unit, lowStockThreshold: i.lowStockThreshold }))
 
   const matches = (item) => {
@@ -232,6 +234,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
         .ai-jug-label span { font-size: .78rem; font-weight: 600; color: var(--teal); }
         .ai-water-info { display: flex; flex-direction: column; gap: 1rem; }
         .ai-water-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+        .ai-water-select { min-width: 190px; }
         .ai-select, .ai-input {
           border: 1.5px solid var(--border); border-radius: 8px; padding: .5rem .65rem; font: inherit; font-size: .85rem; background: var(--white); color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s;
         }
@@ -382,10 +385,15 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
                   </div>
                 )}
                 <div className="ai-water-row">
-                  <select className="ai-select" value={waterNote} onChange={(e) => setWaterNote(e.target.value)} aria-label="Used for">
-                    <option value="pawtel">Pawtel suites</option>
-                    <option value="pawtect">Pawtect play area</option>
-                  </select>
+                  <CustomSelect
+                    variant="compact"
+                    className="ai-water-select"
+                    ariaLabel="Used for"
+                    value={waterNote}
+                    options={[{ value: 'pawtel', label: 'Pawtel suites' }, { value: 'pawtect', label: 'Pawtect play area' }]}
+                    onChange={setWaterNote}
+                    hidePlaceholderOption
+                  />
                   <button
                     type="button"
                     className="ai-btn"
@@ -475,7 +483,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
                       </div>
                       <div className="ai-level">
                         <div className="ai-level-top">
-                          <strong>{item.stock} {item.unit}</strong>
+                          <strong>{formatStock(item.stock, item.unit)}</strong>
                           <StatusBadge status={status} />
                         </div>
                         <div className="ai-bar"><span style={{ width: `${pct}%`, background: STATUS_COLOR[status] }} /></div>

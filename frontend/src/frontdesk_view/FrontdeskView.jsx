@@ -58,22 +58,6 @@ const deriveDisplayStatus = (b) => {
   return 'Upcoming'
 }
 
-// Real inventory has no Perishable/Non-Perishable/Medicine/Vaccine concept —
-// just a flat free-text category ('General Inventory', 'Grooming', 'Merch',
-// 'consumables', confirmed live). FrontdeskInventoryPage's existing tabs stay
-// exactly as designed; this only supplies the itemType they already filter
-// on, inferred from the real category so nothing gets silently excluded.
-// 'consumables' is the only one that maps to "used up over time" — everything
-// else defaults to Non-Perishable. No real category means Medicine/Vaccine,
-// so that table correctly stays empty until real data exists for it.
-const inferItemType = (category) => {
-  const normalized = (category || '').toLowerCase()
-  if (normalized.includes('medicine')) return 'Medicine'
-  if (normalized.includes('vaccine')) return 'Vaccine'
-  if (normalized === 'consumables') return 'Perishable'
-  return 'Non-Perishable'
-}
-
 const TAB_ICONS = {
   Dashboard: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -266,7 +250,6 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
             id: item.item_id,
             name: item.name,
             category: item.type,
-            itemType: inferItemType(item.type),
             stock: item.stock_quantity,
             unit: 'pcs',
             lowStockThreshold: item.low_stock_threshold,

@@ -192,7 +192,6 @@ export const topProductsByPeriod = {
 }
 
 export const alerts = [
-  { id: 1, type: 'warning', title: 'Low Stock', detail: 'Pawvide Buffalo Pet Food 500g — only 3 left' },
   { id: 2, type: 'critical', title: 'Overdue Checkout', detail: 'Max (owner: Irene Kim) is past checkout time' },
   { id: 3, type: 'info', title: 'New Booking', detail: 'Sarah Lee booked a service for Luna' },
 ]
