@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import MetricCard from '../dashboard/MetricCard.jsx'
+import { Lightbulb, MessageSquareText, Star, TriangleAlert } from 'lucide-react'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
 import { getFeedback } from '../services/feedbackService.js'
@@ -15,7 +17,7 @@ import {
 import { logAuditEvent } from '../utils/auditLog.js'
 
 // Client reviews (same sources as ManagerFeedbackPage) plus recommendations
-// clients give Front Desk in person, by phone or by message.
+// clients give Frontdesk in person, by phone or by message.
 const RATING_FILTERS = ['All Ratings', '5 Stars', '4 Stars', '3 Stars & below']
 const CATEGORIES = ['Services', 'Facility', 'Staff', 'Shop', 'Booking & Payments', 'Others']
 const REC_STATUS = {
@@ -149,22 +151,10 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
       `}</style>
 
       <div className="client-feedback__stats">
-        <div className="client-feedback__stat">
-          <div className="client-feedback__stat-value">{reviews.length}</div>
-          <div className="client-feedback__stat-label">Total Reviews</div>
-        </div>
-        <div className="client-feedback__stat">
-          <div className="client-feedback__stat-value">{averageRating}/5</div>
-          <div className="client-feedback__stat-label">Average Rating</div>
-        </div>
-        <div className="client-feedback__stat">
-          <div className="client-feedback__stat-value">{lowRated}</div>
-          <div className="client-feedback__stat-label">Needs Follow-up (3★ & below)</div>
-        </div>
-        <div className="client-feedback__stat">
-          <div className="client-feedback__stat-value">{newRecommendations}</div>
-          <div className="client-feedback__stat-label">New Recommendations</div>
-        </div>
+        <MetricCard label="Total Reviews" value={reviews.length} iconType="node" iconColor="blue" icon={<MessageSquareText size={22} />} />
+        <MetricCard label="Average Rating" value={`${averageRating}/5`} iconType="node" iconColor="gold" icon={<Star size={22} />} />
+        <MetricCard label="Needs Follow-up (3★ & below)" value={lowRated} iconType="node" iconColor="red" icon={<TriangleAlert size={22} />} />
+        <MetricCard label="New Recommendations" value={newRecommendations} iconType="node" iconColor="green" icon={<Lightbulb size={22} />} />
       </div>
 
       <div className="client-feedback__tabs">

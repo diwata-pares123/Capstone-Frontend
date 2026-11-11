@@ -423,8 +423,11 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
               disabled={!pet || !canTrackProgress}
               title={!canTrackProgress ? 'Available once your booking is in progress or completed' : undefined}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              {/* Location pin with a ring under its tip */}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2a6 6 0 0 0-6 6c0 4.5 6 10 6 10s6-5.5 6-10a6 6 0 0 0-6-6z" />
+                <circle cx="12" cy="8" r="2.2" />
+                <path d="M8 16.6c-2.4.5-4 1.4-4 2.4 0 1.66 3.58 3 8 3s8-1.34 8-3c0-1-1.6-1.9-4-2.4" />
               </svg>
               Track Progress
             </button>

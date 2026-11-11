@@ -3,7 +3,9 @@ import DashboardCard from './DashboardCard.jsx'
 import DashboardTable from './DashboardTable.jsx'
 import StatusBadge from './StatusBadge.jsx'
 import { isoDay } from '../utils/localStore.js'
-import { CustomSelect } from '../components/PetFormFields.jsx'
+import { CustomSelect, numbersOnlyKeyDown, numbersOnlyPaste } from '../components/PetFormFields.jsx'
+import MetricCard from './MetricCard.jsx'
+import { Banknote, CalendarCheck, Scale, TriangleAlert } from 'lucide-react'
 import {
   logCashTransaction, listCashTransactions, submitCashTally, reviewCashTally, listCashTallies,
   toClientCashTransaction, toClientCashTally,
@@ -30,10 +32,10 @@ const CASH_TYPES = ['Booking balance', 'Shop sale', 'Walk-in service', 'Other']
 // .../:id/review and GET .../list are now wired in. Confirmed live: the
 // enums/field meanings already matched exactly (expected_cash/variance
 // computed server-side, same as before), and canRecord/canReview match the
-// real role gates exactly (Front Desk 201 on record/submit, 403 on review;
+// real role gates exactly (Frontdesk 201 on record/submit, 403 on review;
 // Manager/BO 403 on record/submit, 200 on review).
 //
-// End-of-day cash count. Front Desk records cash payments taken at the
+// End-of-day cash count. Frontdesk records cash payments taken at the
 // counter and counts the drawer at closing; the system compares the count
 // against opening float + recorded cash (over/short). Manager and Business
 // Owner review the tallies (canRecord = false).
@@ -47,7 +49,6 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
   const [error, setError] = useState('')
 
   const refetchTransactions = () => {
-    if (!token) return
     listCashTransactions({ token, date: selectedDate })
       .then((res) => { if (res?.success && Array.isArray(res.data)) setTransactions(res.data.map(toClientCashTransaction)) })
       .catch(() => {})
@@ -55,7 +56,6 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
   useEffect(() => { refetchTransactions() }, [token, selectedDate])
 
   const refetchTallies = () => {
-    if (!token) return
     listCashTallies({ token })
       .then((res) => { if (res?.success && Array.isArray(res.data)) setTallies(res.data.map(toClientCashTally)) })
       .catch(() => {})
@@ -131,15 +131,17 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
   return (
     <>
       <style>{`
-        .cash-tally__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin-bottom: 1.25rem; }
+        .cash-tally__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
         .cash-tally__stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .9rem 1rem; }
         .cash-tally__stat-value { font-size: 1.4rem; font-weight: 800; color: var(--teal); }
         .cash-tally__stat-value--short { color: #c62828; }
         .cash-tally__stat-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
-        .cash-tally__grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem; align-items: start; }
+        .cash-tally__grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.25rem; margin-bottom: 1.25rem; align-items: stretch; }
+        .cash-tally__grid > .dashboard-card { height: 100%; }
         .cash-tally__date { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; flex-wrap: wrap; font-size: .88rem; color: var(--text-light); font-weight: 600; }
         .cash-tally__date input { border: 1px solid var(--border); border-radius: 10px; padding: .45rem .65rem; font: inherit; }
-        .cash-tally__form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1rem; }
+        .cash-tally__form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; margin-top: 1rem; }
+        .cash-tally__form input, .cash-tally__form textarea { width: 100%; min-width: 0; box-sizing: border-box; }
         .cash-tally__form input, .cash-tally__form textarea { border: 1px solid var(--border); border-radius: 10px; padding: .55rem .7rem; font: inherit; font-size: .88rem; background: #fff; color: var(--text); }
         .cash-tally__form textarea { grid-column: 1 / -1; min-height: 56px; resize: vertical; }
         .cash-tally__form label { display: flex; flex-direction: column; gap: .25rem; font-size: .74rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .3px; }
@@ -159,13 +161,10 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
       {error && <div className="cash-tally__error">{error}</div>}
 
       <div className="cash-tally__stats">
-        <div className="cash-tally__stat"><div className="cash-tally__stat-value">{peso(dayCashIn)}</div><div className="cash-tally__stat-label">Cash In ({formatDate(selectedDate)})</div></div>
-        <div className="cash-tally__stat"><div className="cash-tally__stat-value">{tallies.length}</div><div className="cash-tally__stat-label">Days Tallied</div></div>
-        <div className="cash-tally__stat">
-          <div className={`cash-tally__stat-value ${totalVariance < 0 ? 'cash-tally__stat-value--short' : ''}`}>{totalVariance > 0 ? '+' : ''}{peso(totalVariance)}</div>
-          <div className="cash-tally__stat-label">Total Over/Short</div>
-        </div>
-        <div className="cash-tally__stat"><div className="cash-tally__stat-value">{unreviewed}</div><div className="cash-tally__stat-label">Discrepancies to Review</div></div>
+        <MetricCard label={`Cash In (${formatDate(selectedDate)})`} value={peso(dayCashIn)} iconType="node" iconColor="green" icon={<Banknote size={22} />} />
+        <MetricCard label="Days Tallied" value={tallies.length} iconType="node" iconColor="blue" icon={<CalendarCheck size={22} />} />
+        <MetricCard label="Total Over/Short" value={`${totalVariance > 0 ? '+' : ''}${peso(totalVariance)}`} iconType="node" iconColor={totalVariance < 0 ? 'red' : 'amber'} icon={<Scale size={22} />} />
+        <MetricCard label="Discrepancies to Review" value={unreviewed} iconType="node" iconColor="red" icon={<TriangleAlert size={22} />} />
       </div>
 
       <div className="cash-tally__date">
@@ -195,7 +194,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
                 <CustomSelect variant="compact" value={txForm.type} options={CASH_TYPES} onChange={(type) => setTxForm((f) => ({ ...f, type }))} hidePlaceholderOption />
               </label>
               <label>Amount (₱)
-                <input type="number" min="0" step="0.01" value={txForm.amount} onChange={(e) => setTxForm((f) => ({ ...f, amount: e.target.value }))} />
+                <input type="number" min="0" step="0.01" inputMode="decimal" onKeyDown={numbersOnlyKeyDown} onPaste={numbersOnlyPaste} value={txForm.amount} onChange={(e) => setTxForm((f) => ({ ...f, amount: e.target.value }))} />
               </label>
               <label>Reference (booking/order #)
                 <input type="text" value={txForm.reference} onChange={(e) => setTxForm((f) => ({ ...f, reference: e.target.value }))} />
@@ -223,7 +222,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
                   colorOverride={VARIANCE_COLORS[varianceLabel(dayTally.countedCash - dayTally.expectedCash)]}
                 />
               </div>
-              <span className="cash-tally__muted">Counted by {nameById[dayTally.countedBy] || dayTally.countedBy}{dayTally.notes ? ` — "${dayTally.notes}"` : ''}</span>
+              <span className="cash-tally__muted">Counted by {nameById[dayTally.countedBy] || dayTally.countedBy || userName || 'Frontdesk'}{dayTally.notes ? ` — "${dayTally.notes}"` : ''}</span>
             </div>
           ) : (
             <p className="cash-tally__muted">No drawer count submitted for this day yet.</p>
@@ -231,10 +230,10 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
           {canRecord && (
             <form className="cash-tally__form" onSubmit={submitTally}>
               <label>Opening Float (₱)
-                <input type="number" min="0" step="0.01" value={tallyForm.openingFloat} onChange={(e) => setTallyForm((f) => ({ ...f, openingFloat: e.target.value }))} />
+                <input type="number" min="0" step="0.01" inputMode="decimal" onKeyDown={numbersOnlyKeyDown} onPaste={numbersOnlyPaste} value={tallyForm.openingFloat} onChange={(e) => setTallyForm((f) => ({ ...f, openingFloat: e.target.value }))} />
               </label>
               <label>Counted Cash (₱)
-                <input type="number" min="0" step="0.01" value={tallyForm.countedCash} onChange={(e) => setTallyForm((f) => ({ ...f, countedCash: e.target.value }))} />
+                <input type="number" min="0" step="0.01" inputMode="decimal" onKeyDown={numbersOnlyKeyDown} onPaste={numbersOnlyPaste} value={tallyForm.countedCash} onChange={(e) => setTallyForm((f) => ({ ...f, countedCash: e.target.value }))} />
               </label>
               <textarea placeholder="Notes (explain any over/short)" value={tallyForm.notes} onChange={(e) => setTallyForm((f) => ({ ...f, notes: e.target.value }))} />
               <span className="cash-tally__muted" style={{ gridColumn: '1 / -1' }}>Expected in drawer: {peso(expectedPreview)}</span>
@@ -259,7 +258,7 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
                 <td>{peso(t.expectedCash)}</td>
                 <td>{peso(t.countedCash)}</td>
                 <td><StatusBadge status={variance === 0 ? label : `${label} ${peso(Math.abs(variance))}`} colorOverride={VARIANCE_COLORS[label]} /></td>
-                <td>{nameById[t.countedBy] || t.countedBy}</td>
+                <td>{nameById[t.countedBy] || t.countedBy || userName || 'Frontdesk'}</td>
                 <td className="cash-tally__muted">{t.notes || '—'}</td>
                 <td>
                   {t.reviewed

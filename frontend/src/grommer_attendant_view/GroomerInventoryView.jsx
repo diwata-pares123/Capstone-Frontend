@@ -79,7 +79,7 @@ const GroomerInventoryView = ({ userName, role, token }) => {
       `}</style>
 
       <DashboardCard title="Grooming Supplies (Not for Sale)">
-        <p className="groomer-inv__intro">Supplies used during grooming sessions only. Shop items are managed separately by Front Desk.</p>
+        <p className="groomer-inv__intro">Supplies used during grooming sessions only. Shop items are managed separately by Frontdesk.</p>
         <div className="groomer-inv__tabs">
           <button type="button" className={`groomer-inv__tab ${section === 'consumable' ? 'groomer-inv__tab--active' : ''}`} onClick={() => setSection('consumable')}>
             Consumables{lowCount > 0 && <span className="groomer-inv__count">{lowCount}</span>}

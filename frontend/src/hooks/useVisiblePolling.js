@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react'
 // backgrounded -- so switching back to this tab always shows fresh data
 // without waiting out a full interval. Paused entirely while hidden, so it
 // never competes with the shared rate limit for a tab nobody's looking at.
-// Used by the Payments views (Front Desk queue, Manager/BO/FD history) so
+// Used by the Payments views (Frontdesk queue, Manager/BO/FD history) so
 // new payment activity shows up without a manual page reload.
 export function useVisiblePolling(callback, intervalMs) {
   const callbackRef = useRef(callback)

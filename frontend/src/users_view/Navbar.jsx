@@ -130,12 +130,12 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           font-family: inherit;
           padding: 0.25rem 0.5rem;
           border-radius: 999px;
-          transition: background 0.2s, color 0.2s;
+          transition: color 0.2s;
         }
 
+        /* Same as the other nav links: only the text and icon change color */
         .navbar__user:hover {
           color: #c9a96e;
-          background: rgba(255, 255, 255, 0.1);
         }
 
         .navbar__user-name {

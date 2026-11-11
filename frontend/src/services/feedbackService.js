@@ -2,7 +2,7 @@ import { apiClient } from './apiClient';
 
 /**
  * Feedback service.
- * Submit: Pet Owner (self only) or Front Desk/Business Owner
+ * Submit: Pet Owner (self only) or Frontdesk/Business Owner
  * (on_behalf_of_owner_id, must match the real booking owner).
  */
 

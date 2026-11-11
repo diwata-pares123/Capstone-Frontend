@@ -53,7 +53,7 @@ import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { listFoodAlerts } from '../services/petCareService.js'
 import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck } from 'lucide-react'
 
-const STAFF_ROLE_LABEL = { 2: 'Front Desk', 3: 'Attendant/Groomer', 5: 'Manager' }
+const STAFF_ROLE_LABEL = { 2: 'Frontdesk', 3: 'Attendant/Groomer', 5: 'Manager' }
 
 // Bookings carry 12-hour times like "09:00 AM" / "01:00 PM" — plain string
 // sorting puts "01:00 PM" before "09:00 AM" (comparing the leading digit),
@@ -132,7 +132,7 @@ const MANAGER_TAB_ICONS = {
   ),
 }
 
-// Same purchase request / delivery slip mapping as Front Desk's inventory,
+// Same purchase request / delivery slip mapping as Frontdesk's inventory,
 // for the Requested vs Delivered tally
 const mapSlips = (item) => ({
   purchaseRequest: item.purchase_request ? {

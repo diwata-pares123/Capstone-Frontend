@@ -302,68 +302,6 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
           transform: translateX(5px);
         }
 
-        /* ========== CTA ========== */
-        .services-cta {
-          background: linear-gradient(135deg, var(--teal), var(--teal-light));
-          color: var(--white);
-          text-align: center;
-          padding: 4rem 2rem;
-          position: relative;
-          overflow: hidden;
-        }
-
-        .services-cta::before {
-          content: '';
-          position: absolute;
-          top: -30%;
-          left: -10%;
-          width: 400px;
-          height: 400px;
-          background: radial-gradient(circle, rgba(201,169,110,0.1) 0%, transparent 70%);
-          pointer-events: none;
-        }
-
-        .services-cta__content {
-          position: relative;
-          z-index: 1;
-          max-width: 600px;
-          margin: 0 auto;
-        }
-
-        .services-cta__title {
-          font-size: 2.2rem;
-          font-weight: 800;
-          margin-bottom: 0.75rem;
-        }
-
-        .services-cta__text {
-          font-size: 1.05rem;
-          color: rgba(255,255,255,0.8);
-          margin-bottom: 1.75rem;
-          line-height: 1.6;
-        }
-
-        .services-cta__btn {
-          background: var(--gold);
-          color: var(--teal-dark);
-          border: none;
-          border-radius: 999px;
-          padding: 0.9rem 2.5rem;
-          font-size: 1rem;
-          font-weight: 700;
-          cursor: pointer;
-          font-family: inherit;
-          transition: all 0.3s;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.5rem;
-        }
-
-        .services-cta__btn:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 12px 30px rgba(201, 169, 110, 0.4);
-        }
-
         /* ========== RESPONSIVE ========== */
         @media (max-width: 1100px) {
           .services-grid {
@@ -387,14 +325,6 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
           .services-grid {
             grid-template-columns: 1fr;
             gap: 1.5rem;
-          }
-
-          .services-cta {
-            padding: 3rem 1.5rem;
-          }
-
-          .services-cta__title {
-            font-size: 1.8rem;
           }
         }
       `}</style>
@@ -443,20 +373,6 @@ const ServicesPage = ({ onSwitchToLanding, onGoToService, isAuthenticated, onBoo
           </div>
         </main>
 
-        {/* ========== CTA ========== */}
-        <section className="services-cta">
-          <div className="services-cta__content">
-            <h2 className="services-cta__title">Not sure which service?</h2>
-            <p className="services-cta__text">Our team is happy to help you find the perfect care plan for your beloved companion.</p>
-            <button className="services-cta__btn" data-require-auth="true">
-              Book a Consultation
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </button>
-          </div>
-        </section>
       </div>
     </>
   )

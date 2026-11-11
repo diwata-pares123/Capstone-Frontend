@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import MetricCard from '../dashboard/MetricCard.jsx'
+import { CircleCheck, CircleX, Clock, Receipt } from 'lucide-react'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { listPayments } from '../services/paymentsService.js'
 
@@ -21,7 +23,7 @@ const formatDate = (iso) => {
 }
 
 // Manager/Business Owner's full payment history -- every payment proof
-// across every status, read-only (approving/rejecting is Front Desk's
+// across every status, read-only (approving/rejecting is Frontdesk's
 // job, via FrontdeskPaymentsPage.jsx's queue). Reused as-is by both roles
 // since they hit the exact same GET /payments endpoint and see the same data.
 const REFERENCE_FILTERS = [
@@ -178,22 +180,10 @@ const ManagerPaymentsPage = ({ token }) => {
         </div>
 
         <div className="mgr-payments-page__stats">
-          <DashboardCard>
-            <div className="mgr-payments-page__stat-value">{stats.total}</div>
-            <div className="mgr-payments-page__stat-label">This Page</div>
-          </DashboardCard>
-          <DashboardCard>
-            <div className="mgr-payments-page__stat-value">{stats.pending}</div>
-            <div className="mgr-payments-page__stat-label">Pending Review</div>
-          </DashboardCard>
-          <DashboardCard>
-            <div className="mgr-payments-page__stat-value">{stats.approved}</div>
-            <div className="mgr-payments-page__stat-label">Approved</div>
-          </DashboardCard>
-          <DashboardCard>
-            <div className="mgr-payments-page__stat-value">{stats.rejected}</div>
-            <div className="mgr-payments-page__stat-label">Rejected</div>
-          </DashboardCard>
+          <MetricCard label="This Page" value={stats.total} iconType="node" iconColor="blue" icon={<Receipt size={22} />} />
+          <MetricCard label="Pending Review" value={stats.pending} iconType="node" iconColor="yellow" icon={<Clock size={22} />} />
+          <MetricCard label="Approved" value={stats.approved} iconType="node" iconColor="green" icon={<CircleCheck size={22} />} />
+          <MetricCard label="Rejected" value={stats.rejected} iconType="node" iconColor="red" icon={<CircleX size={22} />} />
         </div>
 
         <div className="mgr-payments-page__controls">
@@ -207,7 +197,7 @@ const ManagerPaymentsPage = ({ token }) => {
             <input
               className="mgr-payments-page__search"
               type="text"
-              placeholder="Search by customer, reference number, or booking/order ID"
+              placeholder="Search"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             />

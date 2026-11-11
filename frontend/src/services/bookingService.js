@@ -1,4 +1,11 @@
 import { apiClient } from './apiClient';
+import { createLocalStore } from '../utils/localStore.js';
+import { discountRequestStore } from '../utils/operationsStore.js';
+
+// With no token (staff demo sign-in) these actions are kept in localStorage,
+// in the same shape the API returns, instead of failing with "No token provided".
+const localAvailabilityBlocks = createLocalStore('pawsitive_local_availability_blocks', []);
+const SERVICE_TYPE_ID = { grooming: 1, boarding: 2, daycare: 3, training: 4, vet_consultations: 5 };
 
 /**
  * Booking service
@@ -17,7 +24,7 @@ export async function submitWaiver({ token, booking_id, pet_id, waiver_content, 
   });
 }
 
-// Staff-only (Front Desk/Manager/Business Owner) review queue. scan_url on
+// Staff-only (Frontdesk/Manager/Business Owner) review queue. scan_url on
 // each record is a signed URL, valid 10 minutes.
 export async function listWaivers({ token, status, page, pageSize }) {
   const query = {};
@@ -113,10 +120,15 @@ export async function getPricingCatalog({ token }) {
   });
 }
 
-// Front Desk-only: request a discretionary discount on a pending/confirmed
+// Frontdesk-only: request a discretionary discount on a pending/confirmed
 // booking, for Business Owner approval. The discount amount is resolved
 // server-side from the booking's real total_price -- never self-reported.
 export async function requestDiscount({ token, booking_id, percent, reason }) {
+  if (!token) {
+    const request = { id: `disc-${Date.now()}`, bookingId: booking_id, percent, reason, requestedAt: new Date().toISOString(), status: 'pending' };
+    discountRequestStore.update((all) => [request, ...all]);
+    return { success: true, data: request };
+  }
   return apiClient(`booking/manage/${booking_id}/discount/request`, {
     method: 'PATCH',
     token,
@@ -137,6 +149,8 @@ export async function reviewDiscount({ token, booking_id, decision, note }) {
 // handling a confirmed booking, overriding the auto-balanced pick. Pass
 // staff_id: null (or omit) to unassign. Locked once the booking is completed.
 export async function reassignStaff({ token, booking_id, staff_id }) {
+  // The assignment itself is already kept locally by the caller
+  if (!token) return { success: true, data: { booking_id, staff_id } };
   return apiClient(`booking/manage/${booking_id}/assign-staff`, {
     method: 'PATCH',
     token,
@@ -148,6 +162,11 @@ export async function reassignStaff({ token, booking_id, staff_id }) {
 // (pass `time`), for one service (pass `service`) or all of them (omit it).
 // Never touches a booking already confirmed in a blocked slot.
 export async function createAvailabilityBlock({ token, date, service, time, reason }) {
+  if (!token) {
+    const block = { block_id: `blk-${Date.now()}`, block_date: date, service_type_id: service ? SERVICE_TYPE_ID[service] ?? null : null, time_slot: time || null, reason: reason || null };
+    localAvailabilityBlocks.update((all) => [...all, block]);
+    return { success: true, data: block };
+  }
   return apiClient('booking/availability/block', {
     method: 'POST',
     token,
@@ -157,6 +176,7 @@ export async function createAvailabilityBlock({ token, date, service, time, reas
 
 // Staff-only: every current/future block, across all services/dates.
 export async function listAvailabilityBlocks({ token }) {
+  if (!token) return { success: true, data: localAvailabilityBlocks.get() };
   return apiClient('booking/availability/blocks', {
     method: 'GET',
     token,
@@ -165,6 +185,10 @@ export async function listAvailabilityBlocks({ token }) {
 
 // Reopens a day or time slot by removing its block.
 export async function removeAvailabilityBlock({ token, block_id }) {
+  if (!token) {
+    localAvailabilityBlocks.update((all) => all.filter((b) => b.block_id !== block_id));
+    return { success: true };
+  }
   return apiClient(`booking/availability/block/${block_id}`, {
     method: 'DELETE',
     token,

@@ -18,7 +18,7 @@ export const CARE_TYPES = {
   cctv_checkin: { label: 'CCTV Check-in', color: '#0b7f84', bg: '#e1f3f3' },
 }
 
-export const ASSIGNEES = ['Pet Attendant', 'Pet Groomer', 'Front Desk', 'All Staff', 'Aircon Technician']
+export const ASSIGNEES = ['Pet Attendant', 'Pet Groomer', 'Frontdesk', 'All Staff', 'Aircon Technician']
 
 export const AREAS = [
   'Pawtel Suites', 'Pawtect Play Area', 'Grooming Room', 'Reception & Waiting Area', 'Kennels', 'Feeding Station', 'Whole Facility',
@@ -30,7 +30,7 @@ export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const ROLE_ASSIGNEE = {
   pet_attendant: 'Pet Attendant',
   pet_groomer: 'Pet Groomer',
-  frontdesk: 'Front Desk',
+  frontdesk: 'Frontdesk',
 }
 
 /* ─── Date helpers ─── */
@@ -106,7 +106,8 @@ export const taskFromApi = (t) => ({
   type: t.type,
   title: t.title,
   area: t.area,
-  assignee: t.assignee,
+  // Tasks saved before the "Front Desk" -> "Frontdesk" rename still match
+  assignee: t.assignee === 'Front Desk' ? 'Frontdesk' : t.assignee,
   time: t.time,
   frequency: t.frequency,
   weekdays: t.weekdays || [],

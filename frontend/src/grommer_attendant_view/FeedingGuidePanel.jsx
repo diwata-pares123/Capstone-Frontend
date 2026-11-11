@@ -18,7 +18,7 @@ const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'shor
 // GAP FIX: this used to be entirely local (petCareStore's WEIGHTS_KEY/
 // OWNER_FOOD_KEY/FOOD_KEY) -- a weigh-in or food count recorded on one
 // browser was invisible everywhere else, including the owner's own pet
-// profile and Front Desk's low-food alerts. Real POST/GET
+// profile and Frontdesk's low-food alerts. Real POST/GET
 // /pet-care/:pet_id/weigh-in, /feeding-instructions and /food-supply are
 // now wired in. Confirmed live: Attendant/Groomer gets a real 201 on all
 // three writes; the feeding-guide math itself (computeFeedingGuide,
@@ -28,7 +28,7 @@ const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'shor
 // Pet Attendant's weigh-in, the owner's own food + serving instructions
 // (falling back to a standard weight-based guide), and a count of the
 // owner-supplied food left. Food projected to run out in FOOD_ALERT_DAYS
-// days or fewer shows up on Front Desk's dashboard so they can ask the
+// days or fewer shows up on Frontdesk's dashboard so they can ask the
 // owner to bring more.
 const FeedingGuidePanel = ({ pet, userName, role, token }) => {
   const petId = pet.id
@@ -232,7 +232,7 @@ const FeedingGuidePanel = ({ pet, userName, role, token }) => {
             )}
             {offGuide && (
               <div className="feeding-panel__warn">
-                The owner's amount is quite different from the standard guide for this weight — double-check with the owner or Front Desk.
+                The owner's amount is quite different from the standard guide for this weight — double-check with the owner or Frontdesk.
               </div>
             )}
           </>
@@ -262,8 +262,8 @@ const FeedingGuidePanel = ({ pet, userName, role, token }) => {
             About <strong>{Math.round(projectedFoodLeft(supplyClient))} g</strong> left — enough for <strong>{daysLeft.toFixed(1)} day(s)</strong> at {supply.grams_per_day} g/day
             {' '}(counted {formatWhen(supply.recorded_at)}).
             {isLow && (supply.customer_notified_at
-              ? ` Front Desk notified the owner on ${formatWhen(supply.customer_notified_at)}.`
-              : ' Front Desk has been alerted to ask the owner to bring more food.')}
+              ? ` Frontdesk notified the owner on ${formatWhen(supply.customer_notified_at)}.`
+              : ' Frontdesk has been alerted to ask the owner to bring more food.')}
           </div>
         )}
       </div>

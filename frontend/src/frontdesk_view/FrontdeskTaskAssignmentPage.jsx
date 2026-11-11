@@ -17,7 +17,7 @@ const dateOffset = (days) => {
 // connected yet). Real list = Attendant/Groomer accounts (role_id 3).
 const DEMO_STAFF = ['Anna', 'Carlo', 'Alex Rivera', 'Jamie Santos', 'Morgan Lee']
 
-// Only bookings Front Desk has already confirmed can be assigned — Pending
+// Only bookings Frontdesk has already confirmed can be assigned — Pending
 // ones are confirmed first in Client Bookings.
 const ASSIGNABLE_STATUSES = ['Confirmed', 'In Progress', 'Completed']
 
@@ -37,9 +37,9 @@ const timeToMinutes = (time) => {
   return ((hours % 12) + (period.toUpperCase() === 'PM' ? 12 : 0)) * 60 + minutes
 }
 
-const DATE_FILTERS = ['Upcoming', 'Past 7 days', 'Past 30 days', 'All Dates']
+const DATE_FILTERS = ['All Dates', 'Upcoming', 'Past 7 days', 'Past 30 days']
 
-// readOnly: Manager / Business Owner oversight — assignments are Front Desk's job
+// readOnly: Manager / Business Owner oversight — assignments are Frontdesk's job
 const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, focusBookingId, onClearFocus, onReviewPending, readOnly = false }) => {
   const [staffOptions, setStaffOptions] = useState(DEMO_STAFF)
   // GAP FIX: this used to only track staff NAMES -- fine for pure display,
@@ -92,14 +92,11 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
       if (dateFilter === 'Past 30 days') return date < today && date >= cutoff30
       return true
     })
+    // Most recent appointment first (latest date, then latest time)
     .sort((a, b) => {
-      // Confirmed-but-unassigned first: that's the work left to do
-      const needsStaff = (t) => t.status === 'Confirmed' && !staffFor(t)
-      const needOrder = needsStaff(b) - needsStaff(a)
-      if (needOrder !== 0) return needOrder
       const dateOrder = String(b.date).localeCompare(String(a.date))
       if (dateOrder !== 0) return dateOrder
-      return timeToMinutes(a.time) - timeToMinutes(b.time)
+      return timeToMinutes(b.time) - timeToMinutes(a.time)
     })
 
   const startEditing = (task) => {
@@ -150,7 +147,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
 
       {pendingCount > 0 && (
         <div className="task-assignment-pending">
-          <span>{pendingCount} booking{pendingCount === 1 ? ' is' : 's are'} still pending — {readOnly ? 'waiting for Front Desk to confirm' : `confirm ${pendingCount === 1 ? 'it' : 'them'} first`} before assigning staff.</span>
+          <span>{pendingCount} booking{pendingCount === 1 ? ' is' : 's are'} still pending — {readOnly ? 'waiting for Frontdesk to confirm' : `confirm ${pendingCount === 1 ? 'it' : 'them'} first`} before assigning staff.</span>
           {onReviewPending && <button type="button" className="task-assignment-action task-assignment-action--review" onClick={onReviewPending}>Review in Client Bookings</button>}
         </div>
       )}
@@ -181,7 +178,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
 
       <DashboardCard title="Staff Task Assignments">
         <p className="task-assignment-intro">
-          {readOnly ? 'Staff assigned by Front Desk to confirmed bookings.' : 'Assign staff to confirmed bookings and review assignments from previous days.'}
+          {readOnly ? 'Staff assigned by Frontdesk to confirmed bookings.' : 'Assign staff to confirmed bookings and review assignments from previous days.'}
         </p>
         <div className="task-assignment-controls">
           <div className="task-assignment-filter">
@@ -230,6 +227,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
                           options={staffOptions}
                           onChange={setDraftStaff}
                           placeholder="Unassign"
+                          hidePlaceholderOption={false}
                         />
                       </div>
                       <div className="task-assignment-edit-actions">

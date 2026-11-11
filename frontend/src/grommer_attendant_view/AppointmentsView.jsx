@@ -211,7 +211,7 @@ const AppointmentDetail = ({ appt, isGroomer, pet, request, reference, token }) 
               </div>
             ))}
           </div>
-        ) : <p className="appts__muted">No pet profile found for this booking — check with Front Desk.</p>}
+        ) : <p className="appts__muted">No pet profile found for this booking — check with Frontdesk.</p>}
       </div>
 
       {feeding && (

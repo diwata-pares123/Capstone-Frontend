@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import DashboardTable from './DashboardTable.jsx'
 import StatusBadge from './StatusBadge.jsx'
+import MetricCard from './MetricCard.jsx'
+import { FileCheck, FileClock, FilePen } from 'lucide-react'
 import { listWaivers, reviewWaiver } from '../services/bookingService.js'
 import { notify, userAudience } from '../utils/notificationStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
@@ -18,10 +20,10 @@ const STATUS = {
   rejected: { label: 'Proceeding Manually', style: { bg: '#ffebee', color: '#c62828' } },
 }
 const FILTERS = [
+  { key: 'all', label: 'All' },
   { key: 'pending_review', label: 'Pending' },
   { key: 'verified', label: 'Verified' },
   { key: 'rejected', label: 'Proceeding Manually' },
-  { key: 'all', label: 'All' },
 ]
 
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—')
@@ -131,7 +133,7 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
   return (
     <>
       <style>{`
-        .waivers__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-bottom: 1.25rem; }
+        .waivers__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
         .waivers__stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .9rem 1rem; }
         .waivers__stat-value { font-size: 1.5rem; font-weight: 800; color: var(--teal); }
         .waivers__stat-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
@@ -159,9 +161,9 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
       `}</style>
 
       <div className="waivers__stats">
-        <div className="waivers__stat"><div className="waivers__stat-value">{counts.pending_review || 0}</div><div className="waivers__stat-label">Pending Review</div></div>
-        <div className="waivers__stat"><div className="waivers__stat-value">{counts.verified || 0}</div><div className="waivers__stat-label">Verified</div></div>
-        <div className="waivers__stat"><div className="waivers__stat-value">{counts.rejected || 0}</div><div className="waivers__stat-label">Proceeding Manually</div></div>
+        <MetricCard label="Pending Review" value={counts.pending_review || 0} iconType="node" iconColor="yellow" icon={<FileClock size={22} />} />
+        <MetricCard label="Verified" value={counts.verified || 0} iconType="node" iconColor="green" icon={<FileCheck size={22} />} />
+        <MetricCard label="Proceeding Manually" value={counts.rejected || 0} iconType="node" iconColor="red" icon={<FilePen size={22} />} />
       </div>
 
       <DashboardCard title="Signed Waivers">

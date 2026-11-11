@@ -10,16 +10,16 @@ const POLL_INTERVAL_MS = 30000
 
 const REFERENCE_LABEL = { order: 'Shop Order', booking: 'Booking' }
 
-// Front Desk's approval queue -- review the screenshot a Pet Owner
+// Frontdesk's approval queue -- review the screenshot a Pet Owner
 // uploaded as proof of payment, then approve (marks the order/booking
 // paid) or reject (optionally with a reason the Pet Owner sees so they
-// know to re-upload). Backend now also grants Front Desk read-only access
+// know to re-upload). Backend now also grants Frontdesk read-only access
 // to the full history (GET /payments is @Roles(1,2,5) as of this pass) --
 // the "Payment History" tab below reuses ManagerPaymentsPage.jsx as-is,
 // same component Manager/BO already use, read-only (approve/reject only
 // ever happens from the queue tab, never from here).
 const REFERENCE_FILTERS = [
-  { key: '', label: 'All' },
+  { key: '', label: 'All types' },
   { key: 'booking', label: 'Bookings' },
   { key: 'order', label: 'Orders' },
 ]
@@ -263,7 +263,7 @@ const FrontdeskPaymentsPage = ({ token, userName }) => {
             className={`fd-payments-page__filter ${activeTab === 'queue' ? 'fd-payments-page__filter--active' : ''}`}
             onClick={() => setActiveTab('queue')}
           >
-            Review Queue
+            Review Payments
           </button>
           <button
             type="button"
@@ -288,7 +288,7 @@ const FrontdeskPaymentsPage = ({ token, userName }) => {
         ) : (
           <>
         <div>
-          <h2 className="fd-payments-page__title">Payment Review Queue</h2>
+          <h2 className="fd-payments-page__title">Review Payments</h2>
           <p className="fd-payments-page__subtitle">Review payment screenshots submitted by pet owners, then approve or reject them.</p>
         </div>
 
@@ -309,7 +309,7 @@ const FrontdeskPaymentsPage = ({ token, userName }) => {
             <input
               type="text"
               className="fd-payments-page__search"
-              placeholder="Search by customer, reference number, or booking/order ID"
+              placeholder="Search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

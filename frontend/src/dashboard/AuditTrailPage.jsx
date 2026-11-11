@@ -96,12 +96,16 @@ const isSameDay = (iso, ref) => {
 }
 
 // Real audit trail for Business Owner / Manager (GET /audit-log, every
-// mutating request across every role). Other roles (e.g. Front Desk) aren't
+// mutating request across every role). Other roles (e.g. Frontdesk) aren't
 // granted that endpoint server-side, so they keep the existing local,
 // browser-only log of their own actions — same as before this wiring.
 const AuditTrailPage = ({ canClear = true, token }) => {
   const [entries, setEntries] = useState(() => (token ? [] : getAuditTrail()))
   const [isReal, setIsReal] = useState(false)
+  // With a backend session, show "Loading" until the real log answers --
+  // the browser's local log used to flash first (different numbers and
+  // cards), then get swapped for the real one a moment later
+  const [loading, setLoading] = useState(Boolean(token))
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -110,22 +114,27 @@ const AuditTrailPage = ({ canClear = true, token }) => {
   const [confirmClear, setConfirmClear] = useState(false)
 
   useEffect(() => {
-    if (!token) return
+    if (!token) { setLoading(false); return }
+    setLoading(true)
     listAuditLog({ token, page_size: 500 })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
           setEntries(res.data)
           setIsReal(true)
+        } else {
+          setEntries(getAuditTrail())
         }
       })
-      .catch(() => {})
+      // Real log unavailable: fall back to this browser's own log
+      .catch(() => setEntries(getAuditTrail()))
+      .finally(() => setLoading(false))
   }, [token])
 
   useEffect(() => {
-    if (isReal) return
+    if (isReal || loading) return
     const unsubscribe = subscribeAuditTrail(() => setEntries(getAuditTrail()))
     return unsubscribe
-  }, [isReal])
+  }, [isReal, loading])
 
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim()
@@ -178,7 +187,7 @@ const AuditTrailPage = ({ canClear = true, token }) => {
         .audit-clear-btn { padding: 0.65rem 1.1rem; background: transparent; color: #c62828; border: 1px solid rgba(198,40,40,0.35); border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: background 0.2s; white-space: nowrap; }
         .audit-clear-btn:hover { background: rgba(198,40,40,0.08); }
         .audit-role-badge { display: inline-block; padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
-        .audit-module { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+        .audit-module { font-size: 0.82rem; color: var(--text-muted); font-weight: 600; }
         .audit-action { font-weight: 600; color: var(--text); }
         .audit-details { color: var(--text-light); font-size: 0.85rem; }
         .audit-timestamp { white-space: nowrap; color: var(--text-light); font-size: 0.85rem; }
@@ -187,6 +196,7 @@ const AuditTrailPage = ({ canClear = true, token }) => {
         .audit-pagination__btn:hover:not(:disabled) { background: #f5f5f5; border-color: #999; color: #333; }
         .audit-pagination__btn:disabled { opacity: 0.35; cursor: not-allowed; }
         .audit-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
+        .audit-loading { margin: 0; padding: 1.5rem; text-align: center; color: var(--text-muted); }
         @media (max-width: 1024px) {
           .audit-metrics { grid-template-columns: repeat(2, 1fr); }
         }
@@ -196,6 +206,12 @@ const AuditTrailPage = ({ canClear = true, token }) => {
         }
       `}</style>
 
+      {loading ? (
+        <DashboardCard title="Audit Trail">
+          <p className="audit-loading">Loading audit trail…</p>
+        </DashboardCard>
+      ) : (
+      <>
       <div className="audit-metrics">
         <MetricCard
           label="Total Activities"
@@ -339,6 +355,8 @@ const AuditTrailPage = ({ canClear = true, token }) => {
           </div>
         )}
       </DashboardCard>
+      </>
+      )}
 
       <ConfirmModal
         isOpen={confirmClear}

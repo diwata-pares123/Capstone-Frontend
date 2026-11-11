@@ -52,7 +52,7 @@ export const subscribeToFeedback = (callback) => {
 }
 
 // Client recommendations/suggestions (e.g. "add weekend training slots"),
-// logged by Front Desk from walk-ins, calls or messages. Same localStorage
+// logged by Frontdesk from walk-ins, calls or messages. Same localStorage
 // approach as reviews until a real endpoint exists.
 const RECOMMENDATIONS_KEY = 'pawsitive_client_recommendations'
 export const RECOMMENDATIONS_UPDATED_EVENT = 'pawsitive:recommendations-updated'
@@ -60,9 +60,9 @@ export const RECOMMENDATIONS_UPDATED_EVENT = 'pawsitive:recommendations-updated'
 const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
 
 const DEMO_RECOMMENDATIONS = [
-  { id: 'demo-rec-1', name: 'Vic Aquino', category: 'Services', text: 'Please add weekend slots for dog training classes.', createdAt: daysAgo(1), status: 'new', loggedBy: 'Front Desk' },
-  { id: 'demo-rec-2', name: 'Sally Tsui', category: 'Facility', text: 'A small waiting area for cats, away from the dogs, would help nervous pets.', createdAt: daysAgo(3), status: 'forwarded', loggedBy: 'Front Desk' },
-  { id: 'demo-rec-3', name: 'Patrick Guzman', category: 'Shop', text: 'Stock grain-free cat food in bigger bags.', createdAt: daysAgo(6), status: 'new', loggedBy: 'Front Desk' },
+  { id: 'demo-rec-1', name: 'Vic Aquino', category: 'Services', text: 'Please add weekend slots for dog training classes.', createdAt: daysAgo(1), status: 'new', loggedBy: 'Frontdesk' },
+  { id: 'demo-rec-2', name: 'Sally Tsui', category: 'Facility', text: 'A small waiting area for cats, away from the dogs, would help nervous pets.', createdAt: daysAgo(3), status: 'forwarded', loggedBy: 'Frontdesk' },
+  { id: 'demo-rec-3', name: 'Patrick Guzman', category: 'Shop', text: 'Stock grain-free cat food in bigger bags.', createdAt: daysAgo(6), status: 'new', loggedBy: 'Frontdesk' },
 ]
 
 const writeRecommendations = (entries) => {
@@ -93,7 +93,7 @@ export const addRecommendation = ({ name, category, text, loggedBy }) => {
     text: (text || '').trim(),
     createdAt: new Date().toISOString(),
     status: 'new',
-    loggedBy: loggedBy || 'Front Desk',
+    loggedBy: loggedBy || 'Frontdesk',
   }
   writeRecommendations([entry, ...getRecommendations()])
   return entry

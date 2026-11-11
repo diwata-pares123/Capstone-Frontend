@@ -29,3 +29,64 @@ body, html {
   --radius-md: 16px;
   --radius-lg: 24px;
 }
+
+/* One checkbox look for every page. Native checkboxes go near-black on hover
+   in Chrome, so they're drawn here instead. :where() keeps this at zero
+   specificity, so a page can still set its own size or margin. */
+:where(input[type="checkbox"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #b5bfbf;
+  border-radius: 4px;
+  background: var(--white);
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color .15s, border-color .15s;
+}
+:where(input[type="checkbox"]):hover { border-color: var(--teal); }
+:where(input[type="checkbox"]):checked,
+:where(input[type="checkbox"]):checked:hover { background: var(--teal); border-color: var(--teal); }
+:where(input[type="checkbox"]):checked::before {
+  content: '';
+  width: 0.55em;
+  height: 0.3em;
+  border-left: 2px solid var(--white);
+  border-bottom: 2px solid var(--white);
+  transform: translateY(-1px) rotate(-45deg);
+}
+:where(input[type="checkbox"]):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+:where(input[type="checkbox"]):disabled { opacity: .5; cursor: not-allowed; }
+
+/* One scrollbar look for dropdown menus, the birthdate year picker and the
+   Add Pet form: a slim default-gray thumb set in from the right edge and kept
+   clear of rounded corners. scrollbar-color/width are reset with !important
+   because in Chrome any value there (including one inherited from a page)
+   switches off the ::-webkit-scrollbar styling below. */
+:is(.custom-select__menu, .birthdate-select__years, .pet-form-modal) {
+  scrollbar-color: auto !important;
+  scrollbar-width: auto !important;
+}
+:is(.custom-select__menu, .birthdate-select__years, .pet-form-modal)::-webkit-scrollbar { width: 16px; }
+:is(.custom-select__menu, .birthdate-select__years, .pet-form-modal)::-webkit-scrollbar-button { display: none; height: 0; }
+:is(.custom-select__menu, .birthdate-select__years, .pet-form-modal)::-webkit-scrollbar-track { background: transparent; margin: var(--scroll-inset, 10px) 0; }
+:is(.custom-select__menu, .birthdate-select__years, .pet-form-modal)::-webkit-scrollbar-thumb {
+  background-color: #c9c9c9;
+  border-radius: 999px;
+  border: solid transparent;
+  border-width: 4px 7px 4px 4px;
+  background-clip: padding-box;
+  min-height: 32px;
+}
+:is(.custom-select__menu, .birthdate-select__years, .pet-form-modal)::-webkit-scrollbar-thumb:hover { background-color: #a8a8a8; }
+.pet-form-modal { --scroll-inset: var(--radius-lg); }
+@supports not selector(::-webkit-scrollbar) {
+  :is(.custom-select__menu, .birthdate-select__years, .pet-form-modal) {
+    scrollbar-width: thin !important;
+    scrollbar-color: #c9c9c9 transparent !important;
+  }
+}

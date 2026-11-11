@@ -6,7 +6,7 @@ import PaymentProofModal from './PaymentProofModal.jsx'
 
 // GAP FIX: this used to be a local keyword matcher (ANSWERS/KEYWORD_ANSWERS)
 // with no real backend at all -- anything it couldn't match just got
-// forwarded to Front Desk's local inquiry queue. Real POST /chat (Capstone-
+// forwarded to Frontdesk's local inquiry queue. Real POST /chat (Capstone-
 // AI agent layer, a separate service from the main Gateway, confirmed live
 // with real CORS + the documented {status, reply, interrupt} shape) is now
 // wired in, plus POST /extract/pet-profile for the document/photo pet-
@@ -68,7 +68,7 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
     if (open && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
   }, [messages, open])
 
-  // Front Desk replies to this client's forwarded questions, shown in the
+  // Frontdesk replies to this client's forwarded questions, shown in the
   // chat the next time it's open and then marked as delivered.
   useEffect(() => {
     if (!open) return undefined
@@ -80,7 +80,7 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
       if (!replies.length) return
       setMessages((prev) => [
         ...prev,
-        ...replies.map((inq) => ({ sender: 'bot', text: `Front Desk replied to "${inq.text}": ${inq.reply}` })),
+        ...replies.map((inq) => ({ sender: 'bot', text: `Frontdesk replied to "${inq.text}": ${inq.reply}` })),
       ])
       markInquiriesNotified(replies.map((inq) => inq.id))
     }

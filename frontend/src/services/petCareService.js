@@ -1,7 +1,7 @@
 import { apiClient } from './apiClient';
 
-// Pet Attendant/Groomer read+write (confirmed live: 403 for Front Desk on
-// writes); Front Desk/Manager/BO read-only on food alerts + can mark an
+// Pet Attendant/Groomer read+write (confirmed live: 403 for Frontdesk on
+// writes); Frontdesk/Manager/BO read-only on food alerts + can mark an
 // owner notified. Pet Owner can set feeding instructions for their own pet
 // (verified server-side), confirmed 403 on someone else's.
 export async function recordWeighIn({ token, pet_id, weight_kg }) {

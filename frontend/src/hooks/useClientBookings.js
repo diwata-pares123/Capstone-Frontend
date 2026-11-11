@@ -6,7 +6,7 @@ import { bookingProgressStore, applyBookingProgress } from '../utils/operationsS
 
 // Every client booking (past + upcoming) in Client Bookings' shape — for
 // the Manager / Business Owner views. Falls back to demo bookings until the
-// backend responds. Front Desk's recorded confirm/check-in/check-out steps
+// backend responds. Frontdesk's recorded confirm/check-in/check-out steps
 // are applied so these views follow the same flow.
 // Returns [bookings, refetch] -- refetch lets a caller catch up with server
 // truth right after a mutation (e.g. reassigning staff) instead of waiting

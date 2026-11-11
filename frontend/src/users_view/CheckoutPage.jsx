@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { Check, ClipboardList, Package, ShoppingCart } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import BackButton from '../components/BackButton.jsx'
+import { isServiceItem, cartItemDisplayName, getCartItemImage } from '../utils/cartItems.js'
 import { REAL_ITEM_ID_BY_LOCAL_ID, LOCAL_ID_BY_REAL_ITEM_ID } from '../data/shopData.js'
 import { getCart, checkout } from '../services/shopService.js'
 
@@ -31,7 +32,6 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
   const deliveryFee = deliveryMethod === 'delivery' ? 50 : 0
   const total = subtotal + deliveryFee
 
-  const isServiceItem = (item) => item.category === 'Service'
 
   // Excludes email on purpose: the button stays clickable when only the email is
   // invalid so handlePlaceOrder can show an inline error instead of a silent disable.
@@ -80,7 +80,7 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
     // this used to be discarded entirely in favor of a fake locally-built
     // `ORD-${Date.now()}` id and a locally-recomputed total, so the success
     // screen (and the order pushed into state) never matched the real
-    // order Front Desk/Manager/the owner's own "My Orders" refetch would
+    // order Frontdesk/Manager/the owner's own "My Orders" refetch would
     // show. Confirmed live via a direct checkout call -- the real response
     // is { order_id, subtotal, delivery_fee, total, status, message }.
     let realOrder = null
@@ -350,6 +350,8 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
           font-size: 0.75rem;
           font-weight: 700;
         }
+        /* Same colors as the cart: teal = product, gold = service */
+        .checkout-item__badge--service { background: rgba(201,169,110,0.18); color: #8a6d3b; }
 
         .checkout-item__price {
           font-size: 1.1rem;
@@ -541,12 +543,12 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
           width: auto;
           min-width: 240px;
           margin: 0.5rem auto 0;
-          background: #4caf7f;
+          background: var(--teal);
           color: var(--white);
-          box-shadow: 0 8px 24px rgba(76, 175, 127, 0.3);
+          box-shadow: 0 8px 24px rgba(11, 60, 63, 0.25);
         }
 
-        .checkout-btn--place-order:hover { background: #2e7d52; box-shadow: 0 12px 30px rgba(76, 175, 127, 0.35); }
+        .checkout-btn--place-order:hover { background: var(--teal-light); box-shadow: 0 12px 30px rgba(11, 60, 63, 0.3); }
 
         .checkout-btn--place-order:disabled {
           opacity: 0.5;
@@ -601,11 +603,10 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
           right: 1rem;
           width: 32px;
           height: 32px;
-          border-radius: 50%;
           border: none;
-          background: var(--cream);
-          color: var(--text-light);
-          font-size: 0.9rem;
+          background: none;
+          color: #8a8a8a;
+          font-size: 1.1rem;
           cursor: pointer;
           display: flex;
           align-items: center;
@@ -614,8 +615,7 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
         }
 
         .success-card__close:hover {
-          background: rgba(0,0,0,0.08);
-          color: var(--text);
+          color: var(--teal);
         }
 
         .success-card__icon {
@@ -693,7 +693,7 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
           <div className="checkout-hero__content">
             <div className="checkout-hero__label">Secure Checkout</div>
             <h1 className="checkout-hero__title">Complete Your <span>Order</span></h1>
-            <p className="checkout-hero__subtitle">Review your items, fill in your details, and place your order.</p>
+            <p className="checkout-hero__subtitle">Fill in your details, review your items, and place your order.</p>
           </div>
         </section>
 
@@ -793,19 +793,19 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
                   <div key={item.id} className="checkout-item">
                     <div className="checkout-item__info">
                       <div className="checkout-item__icon">
-                        {isServiceItem(item) ? (
+                        {getCartItemImage(item) ? (
+                          <img
+                            src={getCartItemImage(item)}
+                            alt={item.name}
+                            onError={(e) => { e.target.style.display = 'none' }}
+                          />
+                        ) : isServiceItem(item) ? (
                           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                             <line x1="16" y1="2" x2="16" y2="6" />
                             <line x1="8" y1="2" x2="8" y2="6" />
                             <line x1="3" y1="10" x2="21" y2="10" />
                           </svg>
-                        ) : item.images && item.images.length > 0 ? (
-                          <img
-                            src={item.images[0]}
-                            alt={item.name}
-                            onError={(e) => { e.target.style.display = 'none' }}
-                          />
                         ) : (
                           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
@@ -815,9 +815,9 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
                         )}
                       </div>
                       <div>
-                        <p className="checkout-item__name">{item.name}</p>
+                        <p className="checkout-item__name">{cartItemDisplayName(item)}</p>
                         <p className="checkout-item__meta">
-                          <span className="checkout-item__badge">
+                          <span className={`checkout-item__badge ${isServiceItem(item) ? 'checkout-item__badge--service' : 'checkout-item__badge--product'}`}>
                             {isServiceItem(item) ? 'Service' : 'Product'}
                           </span>
                           <span>Qty: {item.quantity} × ₱{item.price.toFixed(2)}</span>
@@ -866,7 +866,7 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
         message={<>Are you sure you want to place this order for <strong>₱{total.toFixed(2)}</strong>?</>}
         confirmText="Place Order"
         cancelText="Cancel"
-        confirmVariant="success"
+        confirmVariant="teal"
       />
 
       {showSuccess && placedOrder && (
@@ -878,7 +878,7 @@ const CheckoutPage = ({ token, cartItems = [], cartLineIdByLocalId, userName = '
             <div className="success-card__icon"><Check size={40} /></div>
             <h2 className="success-card__title">Order Placed!</h2>
             <p className="success-card__text">
-              Thank you for your order. Visit My Orders to upload your payment proof so Front Desk can confirm it.
+              Thank you for your order. Visit My Orders to upload your payment proof so Frontdesk can confirm it.
             </p>
             <div className="success-card__order">
               <div className="success-card__order-row">

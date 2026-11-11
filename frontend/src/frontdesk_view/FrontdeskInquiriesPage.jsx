@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import MetricCard from '../dashboard/MetricCard.jsx'
+import { Gauge, MessageCircleQuestion, MessageCircleReply, MessagesSquare } from 'lucide-react'
 import { getInquiries, answerInquiry, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
@@ -41,7 +43,7 @@ const FrontdeskInquiriesPage = ({ userName, readOnly = false }) => {
   const sendReply = (inq) => {
     const reply = (drafts[inq.id] || '').trim()
     if (!reply) return
-    answerInquiry(inq.id, { reply, answeredBy: userName || 'Front Desk' })
+    answerInquiry(inq.id, { reply, answeredBy: userName || 'Frontdesk' })
     setDrafts((prev) => ({ ...prev, [inq.id]: '' }))
     logAuditEvent({
       role: 'frontdesk',
@@ -55,7 +57,7 @@ const FrontdeskInquiriesPage = ({ userName, readOnly = false }) => {
   return (
     <>
       <style>{`
-        .inquiries__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin-bottom: 1.25rem; }
+        .inquiries__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
         .inquiries__stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .9rem 1rem; }
         .inquiries__stat-value { font-size: 1.5rem; font-weight: 800; color: var(--teal); }
         .inquiries__stat-value--warn { color: #b8860b; }
@@ -86,22 +88,10 @@ const FrontdeskInquiriesPage = ({ userName, readOnly = false }) => {
       `}</style>
 
       <div className="inquiries__stats">
-        <div className="inquiries__stat">
-          <div className="inquiries__stat-value">{inquiries.length}</div>
-          <div className="inquiries__stat-label">Total Inquiries</div>
-        </div>
-        <div className="inquiries__stat">
-          <div className={`inquiries__stat-value ${unanswered.length ? 'inquiries__stat-value--warn' : ''}`}>{unanswered.length}</div>
-          <div className="inquiries__stat-label">Unanswered</div>
-        </div>
-        <div className="inquiries__stat">
-          <div className="inquiries__stat-value">{answered.length}</div>
-          <div className="inquiries__stat-label">Answered</div>
-        </div>
-        <div className="inquiries__stat">
-          <div className="inquiries__stat-value">{responseRate}%</div>
-          <div className="inquiries__stat-label">Response Rate</div>
-        </div>
+        <MetricCard label="Total Inquiries" value={inquiries.length} iconType="node" iconColor="blue" icon={<MessagesSquare size={22} />} />
+        <MetricCard label="Unanswered" value={unanswered.length} iconType="node" iconColor="amber" icon={<MessageCircleQuestion size={22} />} />
+        <MetricCard label="Answered" value={answered.length} iconType="node" iconColor="green" icon={<MessageCircleReply size={22} />} />
+        <MetricCard label="Response Rate" value={`${responseRate}%`} iconType="node" iconColor="purple" icon={<Gauge size={22} />} />
       </div>
 
       {unanswered.length === 0 ? (
@@ -149,7 +139,7 @@ const FrontdeskInquiriesPage = ({ userName, readOnly = false }) => {
                       {inq.reply}
                     </div>
                   ) : readOnly ? (
-                    <div className="inquiry__reply"><strong>Waiting for Front Desk to reply</strong></div>
+                    <div className="inquiry__reply"><strong>Waiting for Frontdesk to reply</strong></div>
                   ) : (
                     <div className="inquiry__form">
                       <textarea

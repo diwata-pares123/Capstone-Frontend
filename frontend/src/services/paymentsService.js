@@ -2,7 +2,7 @@ import { apiClient } from './apiClient';
 
 /**
  * Payments service — manual proof-of-payment workflow (no payment gateway).
- * Pet Owner uploads a screenshot, Front Desk/Manager/BO review and approve
+ * Pet Owner uploads a screenshot, Frontdesk/Manager/BO review and approve
  * or reject it. Covers both shop orders and service bookings.
  */
 
@@ -32,7 +32,7 @@ export async function getMyPaymentProofs({ token }) {
   });
 }
 
-// Front Desk/Manager/BO: the pending-review queue.
+// Frontdesk/Manager/BO: the pending-review queue.
 export async function getPaymentsQueue({ token, page, page_size }) {
   const query = {};
   if (page) query.page = page;
@@ -44,7 +44,7 @@ export async function getPaymentsQueue({ token, page, page_size }) {
   });
 }
 
-// Manager/BO only -- full history across every status (403 for Front Desk).
+// Manager/BO only -- full history across every status (403 for Frontdesk).
 export async function listPayments({ token, status, page, page_size }) {
   const query = {};
   if (status) query.status = status;

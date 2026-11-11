@@ -6,11 +6,12 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { ATTENDANT_SUPPLY_CATEGORIES, GROOMER_SUPPLY_CATEGORIES, formatStock } from '../data/inventoryData.js'
 import { getWaterSupply, logWaterChange, listGuestItems, moveGuestItemUnit } from '../services/suppliesService.js'
+import { notify } from '../utils/notificationStore.js'
 
 /* ─── Services ─── */
 const SERVICES = {
-  pawtel:  { label: 'Pawtel',  sub: 'Pet Hotel', color: '#3a63c9', bg: '#e8eefb' },
-  pawtect: { label: 'Pawtect', sub: 'Daycare',   color: '#d9731a', bg: '#fff0e2' },
+  pawtel:  { label: 'Pet Hotel',   color: '#3a63c9', bg: '#e8eefb' },
+  pawtect: { label: 'Pet Daycare', color: '#d9731a', bg: '#fff0e2' },
 }
 
 const EMPTY_WATER = { stock: 0, capacity: 0, unit: 'gallons', lowStockThreshold: 0, log: [] }
@@ -43,7 +44,7 @@ const ServiceTags = ({ services }) => (
 )
 
 /* ─── Main view ─── */
-const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
+const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) => {
   const [section, setSection] = useState('water')
   const [serviceFilter, setServiceFilter] = useState('all')
   const [search, setSearch] = useState('')
@@ -157,11 +158,17 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
   // buttons below stay local-only -- no equivalent restock-request endpoint
   // exists for those yet.
   const requestRestock = (id) => {
-    setRequested((r) => (r.includes(id) ? r : [...r, id]))
-    if (id === 'water') {
-      const change = water.capacity - water.stock
-      if (change > 0) logWater(change, 'Refill requested')
-    }
+    if (requested.includes(id)) return
+    setRequested((r) => [...r, id])
+    const item = id === 'water' ? null : consumables.find((c) => c.id === id) || guestItems.find((g) => g.id === id)
+    notify({
+      audience: 'frontdesk',
+      title: id === 'water' ? 'Distilled water refill requested' : 'Restock requested',
+      body: id === 'water'
+        ? `${userName || 'Pet Attendant'} asked for a distilled water delivery (${water.stock} of ${water.capacity} gallons left).`
+        : `${userName || 'Pet Attendant'} asked for a restock of ${item?.name || 'an item'}${item ? ` (${formatStock(item.stock, item.unit)} left)` : ''}.`,
+      link: 'Inventory',
+    })
   }
 
   const lowConsumables = consumables.filter((c) => stockStatus(c) !== 'In Stock')
@@ -261,10 +268,13 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
         .ai-group + .ai-group { margin-top: 1.25rem; }
         .ai-group h4 { margin: 0 0 .5rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); }
         .ai-row {
-          display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 104px 150px; gap: 1rem; align-items: center;
+          display: grid; grid-template-columns: minmax(0, 1.4fr) 170px minmax(0, 1.4fr) 140px; gap: 1rem; align-items: center;
           padding: .75rem 0; border-top: 1px solid var(--border);
         }
-        .ai-name { font-weight: 700; font-size: .9rem; color: var(--text); margin: 0 0 .3rem; }
+        .ai-name { font-weight: 700; font-size: .9rem; color: var(--text); margin: 0; }
+        .ai-row--head { padding: .35rem 0; border-top: none; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--teal); }
+        .ai-row--head span:last-child { text-align: center; }
+        .ai-row .ai-req.ai-btn { white-space: nowrap; padding: .4rem .7rem; font-size: .74rem; justify-self: center; }
         .ai-tags { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
         .ai-tag { font-size: .66rem; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; }
         .ai-level { display: flex; flex-direction: column; gap: .35rem; }
@@ -297,6 +307,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
         @media (max-width: 900px) {
           .ai-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .ai-row { grid-template-columns: 1fr auto; }
+          .ai-row--head { display: none; }
           .ai-row .ai-level { grid-column: 1 / -1; grid-row: 2; }
           .ai-row .ai-req { grid-column: 1 / -1; }
         }
@@ -342,7 +353,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
             <button type="button" className={`ai-chip ${serviceFilter === 'all' ? 'active' : ''}`} onClick={() => setServiceFilter('all')}>All</button>
             {Object.entries(SERVICES).map(([key, svc]) => (
               <button key={key} type="button" className={`ai-chip ${serviceFilter === key ? 'active' : ''}`} onClick={() => setServiceFilter(key)}>
-                <span className="ai-dot" style={{ background: svc.color }} />{svc.label} · {svc.sub}
+                <span className="ai-dot" style={{ background: svc.color }} />{svc.label}
               </button>
             ))}
             <label className="ai-search">
@@ -472,15 +483,16 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
             Object.entries(groupBy(visibleConsumables)).map(([category, items]) => (
               <div key={category} className="ai-group">
                 <h4>{category}</h4>
+                <div className="ai-row ai-row--head" aria-hidden="true">
+                  <span>Item</span><span>Type</span><span>Stock</span><span>Actions</span>
+                </div>
                 {items.map((item) => {
                   const status = stockStatus(item)
                   const pct = Math.min(100, (item.stock / (item.lowStockThreshold * 2.5)) * 100)
                   return (
                     <div key={item.id} className="ai-row">
-                      <div>
-                        <p className="ai-name">{item.name}</p>
-                        <ServiceTags services={item.services} />
-                      </div>
+                      <p className="ai-name">{item.name}</p>
+                      <ServiceTags services={item.services} />
                       <div className="ai-level">
                         <div className="ai-level-top">
                           <strong>{formatStock(item.stock, item.unit)}</strong>
@@ -488,7 +500,6 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [] }) => {
                         </div>
                         <div className="ai-bar"><span style={{ width: `${pct}%`, background: STATUS_COLOR[status] }} /></div>
                       </div>
-                      <span />
                       {status === 'In Stock' ? (
                         <span className="ai-req" />
                       ) : (

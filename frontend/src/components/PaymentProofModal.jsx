@@ -240,7 +240,7 @@ const PaymentProofModal = ({ isOpen, onClose, token, referenceType, referenceId,
 
           <p className="payment-proof-modal__text">
             Step 2 — Upload that screenshot below with your reference number.
-            Front Desk will review it, and you'll see the result right here on your {referenceType === 'booking' ? 'Bookings' : 'Orders'} tab.
+            Frontdesk will review it, and you'll see the result right here on your {referenceType === 'booking' ? 'Bookings' : 'Orders'} tab.
           </p>
           <div className="payment-proof-form">
             {referenceType === 'booking' && (

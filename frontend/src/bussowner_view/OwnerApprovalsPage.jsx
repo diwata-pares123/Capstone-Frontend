@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { fetchStaffPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived, isLocalPromotion } from '../utils/promotionsStore.js'
@@ -22,10 +22,10 @@ const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { month
 
 // Business Owner's approval queue: promotions the Manager created/edited
 // (they only show on the landing page once approved) and discount requests
-// Front Desk raised on client bookings.
+// Frontdesk raised on client bookings.
 //
 // GAP FIX: discount request/review used to be entirely local (a
-// discountRequestStore written by Front Desk and read here) -- real
+// discountRequestStore written by Frontdesk and read here) -- real
 // PATCH .../discount/request and .../discount/review are now wired in, and
 // the discount data itself lives directly on the real booking record (no
 // separate list endpoint), so the "discount requests" are just this role's
@@ -45,9 +45,18 @@ const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsCh
   // Same promotions the Manager edits -- the staff variant (not the public
   // fetchPromotions()) so pending/rejected ones needing a decision actually
   // show up here, not just the ones already live on the landing page.
+  // Only the newest request may update the list, and nothing shows until the
+  // first one answers -- otherwise a fallback copy of the original promos
+  // could appear for a moment and then vanish when the real list arrives
+  const requestSeq = useRef(0)
+  const [promosLoaded, setPromosLoaded] = useState(false)
   const refetchPromotions = () => {
-    if (!token) return
-    fetchStaffPromotions({ token }).then((result) => setPromotions(result.promotions))
+    const seq = ++requestSeq.current
+    fetchStaffPromotions({ token }).then((result) => {
+      if (seq !== requestSeq.current) return
+      setPromotions(result.promotions)
+      setPromosLoaded(true)
+    })
   }
   useEffect(() => {
     refetchPromotions()
@@ -171,8 +180,10 @@ const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsCh
       {section === 'promos' && (
         <DashboardCard title="Promotions">
           {promoError && <p className="approvals__error">{promoError}</p>}
+          {!promosLoaded && <p className="approvals__empty">Loading promotions…</p>}
+          {promosLoaded && promoRows.length === 0 && <p className="approvals__empty">No promotions yet.</p>}
           <div className="approvals__list">
-            {promoRows.map(({ promo, approval }) => {
+            {promosLoaded && promoRows.map(({ promo, approval }) => {
               const label = STATUS_LABEL[approval.status]
               const key = promo.promotion_id || promo.heading
               return (
@@ -203,7 +214,7 @@ const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsCh
       )}
 
       {section === 'discounts' && (
-        <DashboardCard title="Discount Requests from Front Desk">
+        <DashboardCard title="Discount Requests from Frontdesk">
           {discountError && <p className="approvals__error">{discountError}</p>}
           {sortedDiscounts.length === 0 ? (
             <p className="approvals__empty">No discount requests.</p>
@@ -224,7 +235,7 @@ const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsCh
                       <p className="approvals__text">Reason: {d.discountReason}</p>
                       <div><StatusBadge status={label} colorOverride={STATUS_COLORS[label]} /></div>
                       <span className="approvals__meta">
-                        Requested by {nameById[d.discountRequestedBy] || 'Front Desk'}
+                        Requested by {nameById[d.discountRequestedBy] || 'Frontdesk'}
                         {d.discountReviewedBy ? ` · ${label} by ${nameById[d.discountReviewedBy] || 'Business Owner'} ${formatWhen(d.discountReviewedAt)}` : ''}
                         {d.discountDecisionNote ? ` · Note: ${d.discountDecisionNote}` : ''}
                       </span>

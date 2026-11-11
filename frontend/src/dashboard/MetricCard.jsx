@@ -47,6 +47,8 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
   }
 
   const renderIcon = () => {
+    // A ready-made icon element (e.g. a lucide-react icon) is used as is
+    if (iconType === 'node') return icon
     if (iconType === 'image') {
       const filter = getIconFilter(iconColor)
       return <img src={iconSrc} alt={iconAlt} className="metric-card__image" style={{ width: imageSize, height: imageSize, filter: `brightness(0) saturate(100%) ${filter}` }} />

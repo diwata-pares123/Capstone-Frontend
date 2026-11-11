@@ -1,4 +1,4 @@
-// One shared category list, so Manager, Front Desk and every other view group
+// One shared category list, so Manager, Frontdesk and every other view group
 // items the same way. Order follows the store's inventory sheets. "Accessories"
 // isn't on the sheets: it names the unlabelled last page of the general sheet.
 export const INVENTORY_CATEGORIES = [

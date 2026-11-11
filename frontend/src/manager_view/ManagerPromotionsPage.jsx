@@ -43,10 +43,18 @@ const ManagerPromotionsPage = ({ token, userName }) => {
   const archive = useLocalStore(promoArchiveStore)
   const [pageError, setPageError] = useState('')
 
+  // Until the first load finishes, show "Loading" rather than an empty list:
+  // when the backend is slow or offline the request can take seconds to fail,
+  // and "No active promotions" looked like the landing page's promos were gone
+  const [loaded, setLoaded] = useState(false)
+  const requestSeq = useRef(0)
   const refetchPromotions = () => {
+    const seq = ++requestSeq.current
     fetchStaffPromotions({ token }).then((result) => {
+      if (seq !== requestSeq.current) return
       setSource(result.source)
       setPromotions(result.promotions)
+      setLoaded(true)
     })
   }
   useEffect(() => {
@@ -591,14 +599,15 @@ const ManagerPromotionsPage = ({ token, userName }) => {
         </div>
         <div className="promo-page__tabs">
           <button type="button" className={`promo-page__tab ${section === 'active' ? 'promo-page__tab--active' : ''}`} onClick={() => setSection('active')}>
-            Active ({activePromotions.length})
+            Active{loaded ? ` (${activePromotions.length})` : ''}
           </button>
           <button type="button" className={`promo-page__tab ${section === 'archived' ? 'promo-page__tab--active' : ''}`} onClick={() => setSection('archived')}>
-            Archived ({archivedPromotions.length})
+            Archived{loaded ? ` (${archivedPromotions.length})` : ''}
           </button>
         </div>
         {pageError && <p style={{ color: '#c62828', fontSize: '0.9rem', margin: 0 }}>{pageError}</p>}
-        {visiblePromotions.length === 0 && (
+        {!loaded && <p className="promo-page__empty">Loading promotions…</p>}
+        {loaded && visiblePromotions.length === 0 && (
           <p className="promo-page__empty">
             {section === 'archived' ? 'No archived promotions.' : 'No active promotions — the promotions section is hidden on the landing page until one is added or restored.'}
           </p>

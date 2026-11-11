@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import ScheduleView from '../grommer_attendant_view/ScheduleView.jsx'
 import { Pencil } from 'lucide-react'
 // Aliased -- this file already has its own `schedule` state setter named
 // setSchedule; importing the real service function under that same name
@@ -44,7 +45,9 @@ const formatTime = (hhmm) => {
   return `${hour12}:${String(m).padStart(2, '0')} ${period}`
 }
 
-const ManagerStaffProfilePage = ({ staff, token, onBack, canEdit = false }) => {
+// showWorkCalendar: Frontdesk also sees an Attendant/Groomer's own Schedule
+// calendar (their assigned pets + facility tasks), read-only
+const ManagerStaffProfilePage = ({ staff, token, onBack, canEdit = false, showWorkCalendar = false }) => {
   const [schedule, setSchedule] = useState([])
   const [attendance, setAttendance] = useState([])
   const [assignments, setAssignments] = useState([])
@@ -173,6 +176,8 @@ const ManagerStaffProfilePage = ({ staff, token, onBack, canEdit = false }) => {
         .staff-profile-action:disabled { opacity: 0.5; cursor: not-allowed; }
         .staff-profile-action--save { color: #fff; background: var(--teal); }
         .staff-profile-action--cancel { color: var(--text); background: var(--cream); }
+        .staff-profile-calendar { margin-top: 1.5rem; }
+        .staff-profile-calendar__note { margin: 0 0 1rem; font-size: .85rem; color: var(--text-muted); }
         .staff-profile-schedule-error { color: #c62828; font-size: 0.82rem; margin: 0 0 0.5rem; text-align: center; }
         @media (max-width: 900px) {
           .staff-profile-grid { grid-template-columns: 1fr; }
@@ -306,6 +311,15 @@ const ManagerStaffProfilePage = ({ staff, token, onBack, canEdit = false }) => {
           />
         </div>
       </DashboardCard>
+
+      {showWorkCalendar && staff.role === 'Attendant/Groomer' && (
+        <div className="staff-profile-calendar">
+          <DashboardCard title={<span className="staff-profile-card-title"><IconCalendar /> {staff.name}&apos;s Schedule</span>}>
+            <p className="staff-profile-calendar__note">Same calendar {staff.name} sees on their Schedule tab — assigned pets and facility tasks. View only.</p>
+            <ScheduleView isGroomer={Boolean(staff.isGroomer)} userName={staff.name} viewStaffName={staff.name} token={token} readOnly />
+          </DashboardCard>
+        </div>
+      )}
     </>
   )
 }

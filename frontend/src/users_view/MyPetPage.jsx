@@ -9,6 +9,9 @@ import {
   FieldError,
   CustomSelect,
   BirthdatePicker,
+  useAutoClearErrors,
+  numbersOnlyKeyDown,
+  numbersOnlyPaste,
 } from '../components/PetFormFields.jsx'
 
 const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, onViewPet, onBack }) => {
@@ -40,6 +43,7 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
     contactNo: userPhone
   })
   const [fieldErrors, setFieldErrors] = useState({})
+  useAutoClearErrors(fieldErrors, setFieldErrors)
 
   const clearFieldError = (field) => {
     setFieldErrors((prev) => {
@@ -834,28 +838,6 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
           box-shadow: var(--shadow-lg);
           animation: slideUp 0.3s ease-out;
           font-family: 'Poppins', sans-serif;
-          scrollbar-width: thin;
-          scrollbar-color: var(--gold) transparent;
-        }
-
-        .pet-form-modal::-webkit-scrollbar {
-          width: 8px;
-        }
-
-        .pet-form-modal::-webkit-scrollbar-track {
-          background: transparent;
-          margin: 0.5rem 0;
-        }
-
-        .pet-form-modal::-webkit-scrollbar-thumb {
-          background-color: var(--gold);
-          border-radius: 999px;
-          border: 2px solid var(--white);
-          background-clip: padding-box;
-        }
-
-        .pet-form-modal::-webkit-scrollbar-thumb:hover {
-          background-color: var(--teal);
         }
 
         .pet-form-modal__header {
@@ -873,24 +855,21 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
 
         .pet-form-modal__close {
           background: none;
-          border: 1px solid var(--gold);
+          border: none;
           width: 32px;
           height: 32px;
-          border-radius: 50%;
           display: flex;
           align-items: center;
           justify-content: center;
           font-size: 1.1rem;
           line-height: 1;
           cursor: pointer;
-          color: var(--gold);
-          transition: all 0.2s;
+          color: #8a8a8a;
+          transition: color 0.2s;
         }
 
         .pet-form-modal__close:hover {
-          color: var(--white);
-          background: var(--teal);
-          border-color: var(--teal);
+          color: var(--teal);
         }
 
         .pet-form-avatar {
@@ -991,10 +970,6 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
           box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1);
         }
 
-        .form-group.has-error .form-group__label {
-          color: #e53e3e;
-        }
-
         .form-group.has-error .form-group__input,
         .form-group.has-error .custom-select__trigger,
         .form-group.has-error .birthdate-select__trigger {
@@ -1080,26 +1055,11 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
           box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);
           border: 1px solid rgba(11, 60, 63, 0.08);
           animation: breedMenuOpen 0.15s ease-out;
-          scrollbar-width: thin;
-          scrollbar-color: var(--gold) transparent;
         }
 
         @keyframes breedMenuOpen {
           from { opacity: 0; transform: translateY(-6px); }
           to { opacity: 1; transform: translateY(0); }
-        }
-
-        .custom-select__menu::-webkit-scrollbar {
-          width: 7px;
-        }
-
-        .custom-select__menu::-webkit-scrollbar-track {
-          background: transparent;
-        }
-
-        .custom-select__menu::-webkit-scrollbar-thumb {
-          background-color: var(--gold);
-          border-radius: 999px;
         }
 
         .custom-select__option {
@@ -1308,21 +1268,6 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
           gap: 0.35rem;
           max-height: 220px;
           overflow-y: auto;
-          scrollbar-width: thin;
-          scrollbar-color: var(--gold) transparent;
-        }
-
-        .birthdate-select__years::-webkit-scrollbar {
-          width: 7px;
-        }
-
-        .birthdate-select__years::-webkit-scrollbar-track {
-          background: transparent;
-        }
-
-        .birthdate-select__years::-webkit-scrollbar-thumb {
-          background-color: var(--gold);
-          border-radius: 999px;
         }
 
         .birthdate-select__year {
@@ -1587,6 +1532,9 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
                     name="weight"
                     value={formData.weight}
                     onChange={handleFormChange}
+                    onKeyDown={numbersOnlyKeyDown}
+                    onPaste={numbersOnlyPaste}
+                    inputMode="decimal"
                     placeholder="e.g., 8.5"
                   />
                   <FieldError message={fieldErrors.weight} />

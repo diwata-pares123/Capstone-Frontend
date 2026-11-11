@@ -1,46 +1,50 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { isServiceItem, cartItemDisplayName as displayName, getCartItemImage as getItemImage } from '../utils/cartItems.js'
 
 const DELIVERY_FEE = 50
 
-const SERVICE_IMAGES = {
-  'Pet Hotel': '/pethotel.png',
-  'Pet Daycare': '/petdaycare.png',
-  'Pet Grooming': '/petgrooming.png',
-  'Pet Training': '/pettraining.png',
-  'Vet Consultation': '/vetconsultation.png',
-}
-
-const isServiceItem = (item) => item.category === 'Service'
-
-const getItemImage = (item) => {
-  if (item.images && item.images.length > 0) return item.images[0]
-  if (isServiceItem(item)) {
-    const match = Object.keys(SERVICE_IMAGES).find((name) => item.name.startsWith(name))
-    return match ? SERVICE_IMAGES[match] : null
-  }
-  return null
-}
+const CART_SELECTION_KEY = 'pawsitive_cart_selection'
 
 const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToCheckout, cartItems = [], onRemoveFromCart, onUpdateQuantity }) => {
   const [deliveryMethod, setDeliveryMethod] = useState('pickup')
-  const [selectedIds, setSelectedIds] = useState(() => new Set(cartItems.map((item) => item.id)))
+  // Remembers what was ticked, so coming Back from checkout doesn't re-select
+  // everything. Only a first visit (nothing saved yet) starts all selected.
+  // `known` = items the cart has already shown, so only items added since then
+  // start ticked; ones the user unticked stay unticked.
+  const [saved] = useState(() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(CART_SELECTION_KEY) || 'null')
+      if (s && Array.isArray(s.selected) && Array.isArray(s.known)) return s
+    } catch { /* storage unavailable: fall through */ }
+    return null
+  })
+  const [selectedIds, setSelectedIds] = useState(() => new Set(saved ? saved.selected : cartItems.map((item) => item.id)))
+  const knownIdsRef = useRef(new Set(saved ? saved.known : cartItems.map((item) => item.id)))
 
   const sampleItems = cartItems
 
-  // Keep selection in sync as items are added/removed elsewhere (e.g. shop, service booking):
+  // Keep selection in sync as items are added/removed elsewhere (e.g. shop):
   // drop stale ids, default newly-added items to selected.
   const itemIdsKey = sampleItems.map((i) => i.id).join(',')
   useEffect(() => {
+    const known = knownIdsRef.current
     setSelectedIds((prev) => {
       const validIds = new Set(sampleItems.map((item) => item.id))
       const next = new Set([...prev].filter((id) => validIds.has(id)))
       sampleItems.forEach((item) => {
-        if (!prev.has(item.id)) next.add(item.id)
+        if (!known.has(item.id)) next.add(item.id)
       })
       return next
     })
+    knownIdsRef.current = new Set(sampleItems.map((item) => item.id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemIdsKey])
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CART_SELECTION_KEY, JSON.stringify({ selected: [...selectedIds], known: [...knownIdsRef.current] }))
+    } catch { /* ignore */ }
+  }, [selectedIds])
 
   const toggleItem = (id) => {
     setSelectedIds((prev) => {
@@ -635,7 +639,7 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                         {isServiceItem(item) ? 'Service' : 'Product'}
                       </span>
                       <div className="cart-item__name-row">
-                        <p className="cart-item__name">{item.name}</p>
+                        <p className="cart-item__name">{displayName(item)}</p>
                         <div className="cart-item__aside">
                           <span className="cart-item__price">₱{(item.price * item.quantity).toFixed(2)}</span>
                           <button
@@ -652,7 +656,7 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                           type="button"
                           className="cart-item__qty-btn"
                           onClick={() => onUpdateQuantity && onUpdateQuantity(item.id, item.quantity - 1)}
-                          disabled={item.quantity <= 1}
+                          disabled={isServiceItem(item) || item.quantity <= 1}
                           aria-label="Decrease quantity"
                         >
                           −
@@ -662,6 +666,7 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                           type="button"
                           className="cart-item__qty-btn"
                           onClick={() => onUpdateQuantity && onUpdateQuantity(item.id, item.quantity + 1)}
+                          disabled={isServiceItem(item)}
                           aria-label="Increase quantity"
                         >
                           +
@@ -746,7 +751,7 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
                 disabled={selectedItems.length === 0}
                 data-require-auth="true"
               >
-                Checkout{selectedItems.length > 0 ? ` (${selectedItems.length})` : ''}
+                Checkout
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="5" y1="12" x2="19" y2="12" />
                   <polyline points="12 5 19 12 12 19" />

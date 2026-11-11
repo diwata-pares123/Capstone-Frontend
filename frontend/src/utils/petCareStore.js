@@ -9,7 +9,7 @@ export const parseWeightKg = (weight) => {
   return Number.isFinite(value) && value > 0 ? value : null
 }
 
-// Front Desk is alerted once the owner's food is projected to last this many days or fewer
+// Frontdesk is alerted once the owner's food is projected to last this many days or fewer
 export const FOOD_ALERT_DAYS = 2
 
 /* ─── Feeding guide ───

@@ -1241,7 +1241,7 @@ function App() {
       <Suspense fallback={<PageLoadingFallback />}>
       {view === 'landing' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-            <LandingPage isAuthenticated={isAuthenticated} scrollTarget={landingScrollTarget} onGoToServices={() => setView('services')} onGoToAbout={() => { setAboutScrollTarget({ section: 'team' }); setView('about') }} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => openBooking('pawlor')} onGoToGallery={() => setView('gallery')} />
+            <LandingPage isAuthenticated={isAuthenticated} scrollTarget={landingScrollTarget} onGoToServices={() => setView('services')} onGoToAbout={() => { setAboutScrollTarget({ section: 'team' }); setView('about') }} onGoToService={(target) => setView(target || 'services')} onRequireSignUp={() => setView('signup')} onBookVisit={() => setView('services')} onGoToGallery={() => setView('gallery')} />
         </AuthGuard>
       )}
       {view === 'login' && (

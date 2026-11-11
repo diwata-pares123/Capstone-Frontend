@@ -54,7 +54,7 @@ const toBackendTime = (label) => {
 const formatDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 
 // Same pattern as ServiceBookingPage.jsx's own past-time cutoff for the
-// client booking calendar, ported here so Front Desk/Manager can't leave a
+// client booking calendar, ported here so Frontdesk/Manager can't leave a
 // same-day slot that's already passed showing as clickable "Open".
 const parseSlotTime = (dateStr, time) => {
   const match = /^(\d{1,2}):(\d{2})\s?(AM|PM)$/i.exec(time)
@@ -73,7 +73,7 @@ const isSameDay = (d1, d2) =>
   d1.getMonth() === d2.getMonth() &&
   d1.getDate() === d2.getDate()
 
-// Front Desk / Manager control what clients can book: block single time
+// Frontdesk / Manager control what clients can book: block single time
 // slots or close a whole day (for one service or everything). The client
 // booking calendar reads the same real backend blocks and greys these out.
 const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
@@ -84,7 +84,6 @@ const BookingAvailabilityPage = ({ bookings = [], userName, role, token }) => {
   const [closeForm, setCloseForm] = useState({ date: isoDay(1), service: 'all', reason: '' })
 
   const refetchBlocks = useCallback(async () => {
-    if (!token) return
     try {
       const res = await listAvailabilityBlocks({ token })
       setBlocks(res?.data || [])

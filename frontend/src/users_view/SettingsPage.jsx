@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { changePassword } from '../services/authService.js'
 import { demoAccounts } from '../utils/accounts.js'
 import { COUNTRIES } from '../utils/countries.js'
-import { CustomSelect } from '../components/PetFormFields.jsx'
+import { CustomSelect, useAutoClearErrors } from '../components/PetFormFields.jsx'
 import Toast from '../components/Toast.jsx'
 
 const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', onUpdateProfile, onLogout, onBack }) => {
@@ -16,6 +16,7 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
     confirmPassword: '',
   })
   const [passwordErrors, setPasswordErrors] = useState({})
+  useAutoClearErrors(passwordErrors, setPasswordErrors)
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -133,7 +134,6 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
   const tabs = [
     { key: 'userInfo', label: 'User Information' },
     { key: 'privacy', label: 'Privacy' },
-    { key: 'billing', label: 'Billing' },
     { key: 'notifications', label: 'Notifications' },
     { key: 'password', label: 'Change Password' },
   ]
@@ -361,8 +361,9 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
         .settings-section-header__title svg {
           color: var(--gold);
         }
+        /* Room above "Account Settings" so it doesn't sit tight under Account Status */
         .settings-section-header--sub {
-          margin-top: 0.5rem;
+          margin-top: 2rem;
         }
         .settings-status-badge {
           display: inline-flex;
@@ -944,21 +945,6 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
                     <div className="settings-switch__thumb" />
                   </div>
                 </div>
-              </>
-            )}
-
-            {activeTab === 'billing' && (
-              <>
-                <h2 className="settings-main__title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="5" width="20" height="14" rx="2" />
-                    <line x1="2" y1="10" x2="22" y2="10" />
-                  </svg>
-                  Billing
-                </h2>
-                <p className="settings-field__hint">
-                  We don't store card details on your account. You'll choose how to pay &mdash; Cash on Delivery/Pickup, GCash, or Card &mdash; each time you check out.
-                </p>
               </>
             )}
 

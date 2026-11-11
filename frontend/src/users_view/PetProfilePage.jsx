@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Trash2 } from 'lucide-react'
 import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, getPetAgeYears, formatPetWeight } from '../utils/petIcons.jsx'
 import { getLatestWeighIn, resolveLatestWeight } from '../services/petCareService.js'
 
@@ -17,6 +18,9 @@ import {
   FieldError,
   CustomSelect,
   BirthdatePicker,
+  useAutoClearErrors,
+  numbersOnlyKeyDown,
+  numbersOnlyPaste,
 } from '../components/PetFormFields.jsx'
 
 const EDITABLE_REQUIRED_FIELDS = ['name', 'breed', 'birthdate', 'sex', 'weight', 'vaccinationRecords', 'dietaryRestrictions', 'allergies', 'medications', 'disability', 'temperament', 'triggers', 'socialPreference', 'compatibility', 'ownerName', 'contactNo']
@@ -26,6 +30,7 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
   const [isEditing, setIsEditing] = useState(false)
   const [editData, setEditData] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
+  useAutoClearErrors(fieldErrors, setFieldErrors)
   // GAP FIX: pulled from the real backend now (GET /pet-care/:pet_id/
   // weigh-in), not the local-only petCareStore -- a weigh-in Pawsitive staff
   // record is now visible here on its own, from any device.
@@ -152,8 +157,9 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
           --white: #ffffff;
           --text: #333333;
           --text-light: #666666;
-          --danger: #e76f51;
-          --danger-dark: #c0532f;
+          /* Same red as the app's other delete/confirm dialogs */
+          --danger: #c62828;
+          --danger-dark: #a91d2a;
           --shadow-sm: 0 2px 8px rgba(11,60,63,0.08);
           --shadow-lg: 0 16px 40px rgba(11,60,63,0.15);
           --radius-lg: 24px;
@@ -455,10 +461,6 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
           box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1);
         }
 
-        .petprofile-item.has-error .petprofile-item__label {
-          color: #e53e3e;
-        }
-
         .petprofile-item.has-error .petprofile-item__input,
         .petprofile-item.has-error .custom-select__trigger,
         .petprofile-item.has-error .birthdate-select__trigger {
@@ -571,26 +573,11 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
           box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);
           border: 1px solid rgba(11, 60, 63, 0.08);
           animation: petSelectMenuOpen 0.15s ease-out;
-          scrollbar-width: thin;
-          scrollbar-color: var(--gold) transparent;
         }
 
         @keyframes petSelectMenuOpen {
           from { opacity: 0; transform: translateY(-6px); }
           to { opacity: 1; transform: translateY(0); }
-        }
-
-        .custom-select__menu::-webkit-scrollbar {
-          width: 7px;
-        }
-
-        .custom-select__menu::-webkit-scrollbar-track {
-          background: transparent;
-        }
-
-        .custom-select__menu::-webkit-scrollbar-thumb {
-          background-color: var(--gold);
-          border-radius: 999px;
         }
 
         .custom-select__option {
@@ -799,21 +786,6 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
           gap: 0.35rem;
           max-height: 220px;
           overflow-y: auto;
-          scrollbar-width: thin;
-          scrollbar-color: var(--gold) transparent;
-        }
-
-        .birthdate-select__years::-webkit-scrollbar {
-          width: 7px;
-        }
-
-        .birthdate-select__years::-webkit-scrollbar-track {
-          background: transparent;
-        }
-
-        .birthdate-select__years::-webkit-scrollbar-thumb {
-          background-color: var(--gold);
-          border-radius: 999px;
         }
 
         .birthdate-select__year {
@@ -870,7 +842,7 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
           height: 64px;
           margin: 0 auto 1rem;
           border-radius: 50%;
-          background: rgba(231,111,81,0.1);
+          background: rgba(198,40,40,0.1);
           color: var(--danger);
           display: flex;
           align-items: center;
@@ -920,7 +892,7 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
         .modal-btn--danger:hover {
           background: var(--danger-dark);
           transform: translateY(-2px);
-          box-shadow: 0 8px 20px rgba(231,111,81,0.4);
+          box-shadow: 0 8px 20px rgba(198,40,40,0.3);
         }
 
         .modal-btn--secondary {
@@ -1120,7 +1092,7 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
                   <FieldError message={fieldErrors.sex} />
                 </div>
                 <div className={`petprofile-item${fieldErrors.weight ? ' has-error' : ''}`}>
-                  <span className="petprofile-item__label">Weight</span>
+                  <span className="petprofile-item__label">Weight (kg)</span>
                   {isEditing ? (
                     <input
                       type="number"
@@ -1129,6 +1101,9 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
                       className="petprofile-item__input"
                       value={display.weight}
                       onChange={(e) => handleEditFieldChange('weight', e.target.value)}
+                      onKeyDown={numbersOnlyKeyDown}
+                      onPaste={numbersOnlyPaste}
+                      inputMode="decimal"
                       placeholder="e.g., 8.5"
                     />
                   ) : (
@@ -1341,12 +1316,7 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
         <div className="modal-overlay" onClick={handleCancelDelete}>
           <div className="delete-confirm-modal" onClick={(e) => e.stopPropagation()}>
             <div className="delete-confirm-modal__icon">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                <path d="M10 11v6" />
-                <path d="M14 11v6" />
-              </svg>
+              <Trash2 size={28} strokeWidth={2} />
             </div>
             <h3 className="delete-confirm-modal__title">Delete this profile?</h3>
             <p className="delete-confirm-modal__text">

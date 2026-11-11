@@ -56,6 +56,33 @@ export const PET_FORM_ERROR_MESSAGES = {
   contactNo: 'Please enter a contact number.',
 }
 
+// How long form error messages stay up before clearing themselves
+export const ERROR_DISPLAY_MS = 3000
+
+// Clears a form's error object a few seconds after errors appear
+export const useAutoClearErrors = (errors, setErrors, ms = ERROR_DISPLAY_MS) => {
+  const hasErrors = errors && Object.keys(errors).length > 0
+  useEffect(() => {
+    if (!hasErrors) return undefined
+    const id = setTimeout(() => setErrors({}), ms)
+    return () => clearTimeout(id)
+  }, [errors, hasErrors, setErrors, ms])
+}
+
+// For <input type="number">: browsers still accept e, E, + and - there
+// (e.g. "15.1e"). Blocks those keys so only digits and a decimal point go in.
+export const numbersOnlyKeyDown = (e) => {
+  if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault()
+}
+// Same, for counts (stock, quantities): no decimal point either
+export const wholeNumbersOnlyKeyDown = (e) => {
+  if (['e', 'E', '+', '-', '.'].includes(e.key)) e.preventDefault()
+}
+export const numbersOnlyPaste = (e) => {
+  const text = e.clipboardData?.getData('text') ?? ''
+  if (!/^\d*\.?\d*$/.test(text.trim())) e.preventDefault()
+}
+
 export const FieldError = ({ message }) => {
   if (!message) return null
   return (
@@ -73,7 +100,7 @@ export const FieldError = ({ message }) => {
 // Options are plain strings, or { value, label } when the two differ.
 // variant matches the inputs next to it: 'field' for the larger page and modal
 // inputs, 'compact' for the smaller ones in dense forms.
-export const CustomSelect = ({ value, options, onChange, placeholder = '-- Select a Breed --', hidePlaceholderOption = false, className = '', ariaLabel, variant }) => {
+export const CustomSelect = ({ value, options, onChange, placeholder = '-- Select a Breed --', hidePlaceholderOption = true, className = '', ariaLabel, variant }) => {
   const [open, setOpen] = useState(false)
   const items = options.map((opt) => (typeof opt === 'object' ? opt : { value: opt, label: opt }))
   const selected = items.find((item) => item.value === value)
@@ -119,7 +146,7 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
           align-items: center;
           justify-content: space-between;
           gap: 0.75rem;
-          padding: 0.65rem 1.35rem 0.65rem 1.1rem;
+          padding: 0.65rem 1.6rem 0.65rem 1.1rem;
           border: 1px solid #d0d0d0;
           border-radius: 16px;
           font-family: inherit;
@@ -134,8 +161,8 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
         .custom-select__trigger:hover { border-color: var(--gold, #c9a96e); }
         .custom-select__trigger--open { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1); }
         .custom-select__placeholder { color: #9aa0a6; }
-        .custom-select--field .custom-select__trigger { padding: 0.75rem 1.1rem 0.75rem 1rem; border-radius: var(--radius-sm, 12px); border-color: var(--border, #e5e5e5); }
-        .custom-select--compact .custom-select__trigger { padding: 0.55rem 0.9rem 0.55rem 0.7rem; border-radius: 10px; border-color: var(--border, #e5e5e5); font-size: 0.88rem; }
+        .custom-select--field .custom-select__trigger { padding: 0.75rem 1.4rem 0.75rem 1rem; border-radius: var(--radius-sm, 12px); border-color: var(--border, #e5e5e5); }
+        .custom-select--compact .custom-select__trigger { padding: 0.55rem 1.15rem 0.55rem 0.7rem; border-radius: 10px; border-color: var(--border, #e5e5e5); font-size: 0.88rem; }
         .custom-select--field .custom-select__trigger:hover, .custom-select--compact .custom-select__trigger:hover,
         .custom-select--field .custom-select__trigger--open, .custom-select--compact .custom-select__trigger--open { border-color: var(--gold, #c9a96e); }
         .custom-select__chevron { flex-shrink: 0; color: var(--teal, #0b3c3f); transition: transform 0.2s ease; }
@@ -157,31 +184,10 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
           border: 1px solid rgba(11, 60, 63, 0.08);
           animation: customSelectOpen 0.15s ease-out;
         }
-        /* Firefox only: Chrome ignores the ::-webkit-scrollbar styling below
-           whenever these standard properties are set, and falls back to a
-           plain bar with arrow buttons that runs into the rounded corners. */
-        @supports not selector(::-webkit-scrollbar) {
-          .custom-select__menu {
-            scrollbar-width: thin;
-            scrollbar-color: var(--gold, #c9a96e) transparent;
-          }
-        }
         @keyframes customSelectOpen {
           from { opacity: 0; transform: translateY(-6px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        /* Slim rounded thumb that stays clear of the menu's rounded corners */
-        .custom-select__menu::-webkit-scrollbar { width: 12px; }
-        .custom-select__menu::-webkit-scrollbar-button { display: none; height: 0; }
-        .custom-select__menu::-webkit-scrollbar-track { background: transparent; margin: 12px 0; }
-        .custom-select__menu::-webkit-scrollbar-thumb {
-          background-color: var(--gold, #c9a96e);
-          border-radius: 999px;
-          border: 4px solid transparent;
-          background-clip: padding-box;
-          min-height: 36px;
-        }
-        .custom-select__menu::-webkit-scrollbar-thumb:hover { background-color: #b8955a; }
         .custom-select__option {
           display: flex;
           align-items: center;

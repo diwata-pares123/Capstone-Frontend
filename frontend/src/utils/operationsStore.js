@@ -1,4 +1,4 @@
-// Demo data stores for Front Desk / Manager / Business Owner features that
+// Demo data stores for Frontdesk / Manager / Business Owner features that
 // have no backend endpoint yet: staff assignments, cash tally, SOP
 // checklists, the marketing calendar, and promo/discount approvals.
 import { createLocalStore, isoDay } from './localStore.js'
@@ -9,7 +9,7 @@ const hoursAgo = (hours) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOS
 export const staffAssignmentStore = createLocalStore('pawsitive_staff_assignments', {})
 
 /* ─── Cash tally ───
-   Cash transactions are what the system expects in the drawer; Front Desk
+   Cash transactions are what the system expects in the drawer; Frontdesk
    counts the drawer at closing and the difference is over/short. */
 const DEMO_CASH_TRANSACTIONS = () => [
   ...[-3, -2, -1, 0].flatMap((d, i) => [
@@ -31,7 +31,7 @@ export const cashTallyStore = createLocalStore('pawsitive_cash_tallies', DEMO_TA
 
 /* ─── SOP checklists ─── */
 export const SOP_ROLES = {
-  frontdesk: 'Front Desk',
+  frontdesk: 'Frontdesk',
   pet_attendant: 'Pet Attendant',
   pet_groomer: 'Pet Groomer',
 }
@@ -87,6 +87,19 @@ const DEMO_SOP_COMPLETIONS = () => {
   return done
 }
 
+// Without a backend session (demo logins) SOP ticks are kept in this browser,
+// per role and per day: { [item_id]: { by, at } }. Read by the checklist
+// itself and by the Manager's SOP Compliance and Summary Reports.
+export const sopLocalKey = (sopRole, day) => `pawsitive_sop_local_${sopRole}_${day}`
+export const readLocalSop = (sopRole, day) => {
+  try { return JSON.parse(localStorage.getItem(sopLocalKey(sopRole, day)) || '{}') || {} } catch { return {} }
+}
+export const writeLocalSop = (sopRole, day, completions) => {
+  try { localStorage.setItem(sopLocalKey(sopRole, day), JSON.stringify(completions)) } catch { /* ignore */ }
+}
+// Every role's local ticks for one day, merged (item ids are unique per role)
+export const readLocalSopDay = (day) => Object.assign({}, ...Object.keys(SOP_ITEMS).map((role) => readLocalSop(role, day)))
+
 export const sopCompletionStore = createLocalStore('pawsitive_sop_completions', DEMO_SOP_COMPLETIONS)
 
 /* ─── Marketing & digital content calendar ─── */
@@ -98,7 +111,7 @@ const DEMO_MARKETING = () => [
   { id: 'mk-1', date: isoDay(-5), title: 'Customer of the week: Bella', platform: 'Instagram', type: 'Pet Feature', status: 'Posted', owner: 'Manager', notes: '' },
   { id: 'mk-2', date: isoDay(-2), title: '5 signs your dog needs grooming', platform: 'Facebook', type: 'Educational', status: 'Posted', owner: 'Manager', notes: '' },
   { id: 'mk-3', date: isoDay(1), title: 'Weekend daycare promo — 10% off', platform: 'Facebook', type: 'Promo', status: 'Scheduled', owner: 'Manager', notes: 'Waiting for promo approval.' },
-  { id: 'mk-4', date: isoDay(3), title: 'Behind the scenes at Pawtel', platform: 'TikTok', type: 'Pet Feature', status: 'Drafting', owner: 'Front Desk', notes: 'Short video tour of the kennels.' },
+  { id: 'mk-4', date: isoDay(3), title: 'Behind the scenes at Pawtel', platform: 'TikTok', type: 'Pet Feature', status: 'Drafting', owner: 'Frontdesk', notes: 'Short video tour of the kennels.' },
   { id: 'mk-5', date: isoDay(6), title: 'Client review highlight', platform: 'Instagram', type: 'Testimonial', status: 'Idea', owner: 'Manager', notes: '' },
   { id: 'mk-6', date: isoDay(10), title: 'Training class schedule for next month', platform: 'Website', type: 'Announcement', status: 'Idea', owner: 'Manager', notes: '' },
 ]
@@ -115,7 +128,7 @@ export const discountRequestStore = createLocalStore('pawsitive_discount_request
 
 /* ─── Waivers ───
    The signed waiver a client uploads when booking (no backend upload yet).
-   Front Desk verifies it at check-in; Manager can review. */
+   Frontdesk verifies it at check-in; Manager can review. */
 const DEMO_WAIVERS = () => [
   { id: 'wv-1', bookingId: 1, reference: 'BK-0001', customer: 'Irene Kim', pet: 'Bella', service: 'Pet Grooming', date: isoDay(0), fileName: 'Bella_signed_waiver.pdf', fileUrl: '', uploadedAt: hoursAgo(30), status: 'verified', reviewedBy: 'Jen', reviewedAt: hoursAgo(26), note: '' },
   { id: 'wv-2', bookingId: 3, reference: 'BK-0003', customer: 'Sam Dela Cruz', pet: 'Luna', service: 'Pet Hotel', date: isoDay(0), fileName: 'waiver_luna.jpg', fileUrl: '', uploadedAt: hoursAgo(8), status: 'pending' },
@@ -175,9 +188,9 @@ export const findBookingRequest = (requests, booking) => (
   (booking?.id != null && requests[`booking:${booking.id}`]) || requests[requestDateKey(booking?.pet, booking?.date)] || null
 )
 
-/* ─── Booking progress (Front Desk flow) ───
-   Pending → Confirmed (Front Desk confirms) → In Progress (checked in) →
-   Completed (checked out). Front Desk records each step here so every
+/* ─── Booking progress (Frontdesk flow) ───
+   Pending → Confirmed (Frontdesk confirms) → In Progress (checked in) →
+   Completed (checked out). Frontdesk records each step here so every
    other view (Attendant/Groomer, Manager) follows the same flow even
    before the backend is connected. A recorded step only ever moves a
    booking forward, never back to an earlier status. */
@@ -189,7 +202,7 @@ export const recordBookingProgress = (bookingId, status) => {
   bookingProgressStore.update((all) => ({ ...all, [bookingId]: { status, at: new Date().toISOString() } }))
 }
 
-// The later of the booking's own status and what Front Desk recorded
+// The later of the booking's own status and what Frontdesk recorded
 export const applyBookingProgress = (booking, progress = bookingProgressStore.get()) => {
   const recorded = progress[booking.id]
   if (!recorded || booking.status === 'Cancelled') return booking

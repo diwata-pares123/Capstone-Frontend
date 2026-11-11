@@ -104,10 +104,28 @@ const TAB_ICONS = {
 // Appointments' Status column reuses the exact colors from the Today's Overview
 // pie chart below (and Service reuses SERVICE_COLORS from Services Breakdown),
 // so a glance at either table column matches its corresponding chart slice.
+// Belongings recorded while signed in without a backend session (demo login)
+const DEMO_BELONGINGS_KEY = 'pawsitive_demo_belongings'
+const loadDemoBelongings = () => {
+  try { return JSON.parse(localStorage.getItem(DEMO_BELONGINGS_KEY) || '{}') || {} } catch { return {} }
+}
+const saveDemoBelongings = (map) => {
+  try { localStorage.setItem(DEMO_BELONGINGS_KEY, JSON.stringify(map)) } catch { /* ignore */ }
+}
+
+// "07:30 AM" / "1:00 PM" -> minutes since midnight, for sorting by time
+const timeToMinutes = (time) => {
+  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(String(time || '').trim())
+  if (!m) return -1
+  let h = Number(m[1]) % 12
+  if ((m[3] || '').toUpperCase() === 'PM') h += 12
+  return h * 60 + Number(m[2])
+}
+
 const STATUS_TAG_COLORS = {
-  Completed:     { bg: '#6c757d20', color: '#6c757d' },
+  Completed:     { bg: '#2e7d3220', color: '#2e7d32' },
   'In Progress': { bg: '#1565c020', color: '#1565c0' },
-  Upcoming:      { bg: '#e6a81720', color: '#b8860b' },
+  Upcoming:      { bg: '#88888820', color: '#6c757d' },
   Confirmed:     { bg: `${OTHERS_COLOR}20`, color: OTHERS_COLOR },
 }
 
@@ -159,7 +177,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   // Keyed by booking id. Fetched for every currently-checked-in booking (not
   // per-click) so the "Basket X" button label and the taken-baskets check in
   // the modal both have real data without a separate request per interaction.
-  const [belongingsMap, setBelongingsMap] = useState({})
+  const [belongingsMap, setBelongingsMap] = useState(() => (token ? {} : loadDemoBelongings()))
   const [selectedStaff, setSelectedStaff] = useState(null)
   // Demo schedule picks up any confirm/check-in/check-out already recorded
   // (Dashboard uses 'Upcoming' + confirmed flag and 'Checked Out' wording)
@@ -174,7 +192,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   )
   const [apiInventory, setApiInventory] = useState(null)
   // Every booking (past + upcoming) for Client Bookings and Staff
-  // Assignments. Front Desk confirms Pending ones first, then assigns staff.
+  // Assignments. Frontdesk confirms Pending ones first, then assigns staff.
   const [clientBookings, setClientBookings] = useState(() => demoClientBookings.map((b) => applyBookingProgress(b)))
   // No staff-assignment endpoint exists yet, so assignments made here are
   // kept in localStorage on top of the real assigned_staff_name (shared with
@@ -189,7 +207,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   // (listAllPets) and the account list, rather than re-fetching per alert.
   //
   // Boarding pets whose owner-supplied food runs out in 2 days or less,
-  // recorded by Pet Attendants — Front Desk calls the owner to restock.
+  // recorded by Pet Attendants — Frontdesk calls the owner to restock.
   const [rawFoodAlerts, setRawFoodAlerts] = useState([])
   const refetchFoodAlerts = () => {
     if (!token) return
@@ -364,13 +382,14 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const upcoming  = schedule.filter((b) => b.status === 'Upcoming').length
   const total     = schedule.length
 
-  // Mini stats derived data
-  const completionRate = total > 0 ? Math.round(((checkIns + checkOuts) / total) * 100) : 0
+  // Completion rate = share of today's appointments that are completed, so it
+  // matches the Completed % in the legend beside it
+  const completionRate = total > 0 ? Math.round((checkOuts / total) * 100) : 0
 
   const statusSegments = [
-    { label: 'Completed',   count: checkOuts, color: '#6c757d' },
+    { label: 'Completed',   count: checkOuts, color: '#2e7d32' },
     { label: 'In Progress', count: checkIns,  color: '#1565c0' },
-    { label: 'Upcoming',    count: upcoming,   color: '#e6a817' },
+    { label: 'Upcoming',    count: upcoming,   color: '#9e9e9e' },
     { label: 'Others',      count: schedule.filter(b => !['In Progress','Checked Out','Upcoming'].includes(b.status)).length, color: OTHERS_COLOR },
   ].filter(s => s.count > 0)
 
@@ -386,7 +405,8 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     ...(SERVICE_COLORS[type] || { color: OTHERS_COLOR, label: 'Others' }),
   })).sort((a, b) => b.count - a.count)
 
-  const recentActivitySorted = [...schedule].sort((a, b) => a.time.localeCompare(b.time))
+  // Most recent time first ("01:00 PM" before "09:00 AM")
+  const recentActivitySorted = [...schedule].sort((a, b) => timeToMinutes(b.time) - timeToMinutes(a.time))
   const activityPerPage = 6
   const totalActivityPages = Math.max(1, Math.ceil(recentActivitySorted.length / activityPerPage))
   const recentActivity = recentActivitySorted.slice(
@@ -445,7 +465,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     })
   }
 
-  // Every Front Desk step (confirm → check in → check out) is recorded so the
+  // Every Frontdesk step (confirm → check in → check out) is recorded so the
   // Attendant/Groomer and Manager views follow the same booking flow
   const markProgress = (id, status) => {
     recordBookingProgress(id, status)
@@ -534,7 +554,24 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     // Confirm can come from the Dashboard (today onward) or Client Bookings
     // (any date), so look in both.
     const booking = schedule.find((b) => b.id === id) || clientBookings.find((b) => b.id === id)
-    if (!token) { setConfirmingId(null); return }
+    if (!token) {
+      // No backend session (demo login): confirm locally, the same way
+      // check-in and check-out already fall back
+      setSchedule((prev) => prev.map((b) => (b.id === id ? { ...b, confirmed: true } : b)))
+      markProgress(id, 'Confirmed')
+      if (booking) {
+        logAuditEvent({
+          role: 'frontdesk',
+          actor: userName,
+          module: 'Appointments',
+          action: 'Confirmed booking',
+          details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
+        })
+        setPendingAction({ type: 'assign', booking })
+      }
+      setConfirmingId(null)
+      return
+    }
     try {
       const response = await confirmBooking({ token, booking_id: id })
       setSchedule((prev) =>
@@ -574,7 +611,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
   // GAP FIX: this used to only write to a local, per-browser store -- the
   // real assigned_staff_name on the booking never changed, so the
-  // reassignment was invisible to anyone else (another Front Desk session,
+  // reassignment was invisible to anyone else (another Frontdesk session,
   // Manager, or the actual attendant/groomer). Real PATCH
   // booking/manage/:id/assign-staff is now wired in; the optimistic local
   // update still gives instant feedback, and refetchBookings() catches the
@@ -659,7 +696,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       token={token}
       onNotificationNavigate={setActiveTab}
       navItems={[
-        // Grouped by how often Front Desk uses them: the daily client flow
+        // Grouped by how often Frontdesk uses them: the daily client flow
         // first (confirm → assign → collect payment → answer questions)
         { section: 'Daily', label: 'Dashboard', icon: TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard'), badge: openFoodAlerts.length },
         { section: 'Daily', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: clientBookings.filter((b) => b.status === 'Pending').length },
@@ -688,6 +725,8 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         .frontdesk-btn--out { background: #fff; color: #1a6b3c; border: 2px solid #1a6b3c; }
         .frontdesk-btn--basket { background: #e1f3f3; color: #0b3c3f; border: 2px solid #b5dcdc; }
         .frontdesk-btn--done { background: #f0f0f0; color: #aaa; border: 2px solid #ddd; cursor: not-allowed; opacity: 0.65; }
+        /* e.g. Check In before the booking is confirmed */
+        .frontdesk-btn:disabled:not(.frontdesk-btn--done) { opacity: 0.4; cursor: not-allowed; }
         .frontdesk-service-tag { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; }
 
         /* Pet food alerts */
@@ -711,11 +750,11 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         /* Mini stats grid — bigger graphs, now the only cards in this row */
         .fd-graph-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; align-items: stretch; }
         .fd-graph-card { display: flex; flex-direction: column; }
-        .fd-graph-card .dashboard-card__body { flex: 1; min-height: 400px; display: flex; flex-direction: column; justify-content: center; }
-        .fd-activity-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; align-items: start; }
+        .fd-graph-card .dashboard-card__body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+        .fd-activity-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; align-items: stretch; }
 
         /* Today's overview */
-        .fd-overview-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; }
+        .fd-overview-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; }
         .fd-overview-title { font-size: 0.85rem; color: var(--text-light); font-weight: 500; }
         .fd-overview-rate { font-size: 1.8rem; font-weight: 800; color: var(--teal); }
         .fd-overview-sub { font-size: 0.75rem; color: var(--text-muted); }
@@ -729,7 +768,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         .fd-legend-count { font-size: 1rem; font-weight: 700; color: var(--text); }
 
         /* Services breakdown */
-        .fd-svc-list { display: flex; flex-direction: column; gap: 2.25rem; }
+        .fd-svc-list { display: flex; flex-direction: column; gap: 1.5rem; }
         .fd-svc-row { display: flex; align-items: center; gap: 0.85rem; }
         .fd-svc-label { width: 120px; flex-shrink: 0; font-size: 0.95rem; font-weight: 600; color: var(--text); }
         .fd-svc-bar-track { flex: 1; height: 32px; background: var(--bg, #f4f6f8); border-radius: 8px; overflow: hidden; }
@@ -1052,7 +1091,14 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                             >
                               {confirmingId === item.id ? 'Confirming…' : isConfirmed ? 'Confirmed ✓' : 'Confirm'}
                             </button>
-                            <button className="frontdesk-btn" onClick={() => setBelongingsFor({ id: item.id, mode: 'checkin' })}>Check In</button>
+                            <button
+                              className="frontdesk-btn"
+                              onClick={() => setBelongingsFor({ id: item.id, mode: 'checkin' })}
+                              disabled={!isConfirmed}
+                              title={isConfirmed ? undefined : 'Confirm the booking first'}
+                            >
+                              Check In
+                            </button>
                           </>
                         )
                       })()}
@@ -1062,7 +1108,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                           <button
                             className="frontdesk-btn frontdesk-btn--basket"
                             onClick={() => setBelongingsFor({ id: item.id, mode: 'edit' })}
-                            title="View or edit belongings"
+                            title={belongingsMap[item.id]?.items?.length ? `Inside: ${belongingsMap[item.id].items.join(', ')}` : 'View or edit belongings'}
                           >
                             {belongingsMap[item.id]?.basket ? `Basket ${belongingsMap[item.id].basket}` : '+ Belongings'}
                           </button>
@@ -1133,6 +1179,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         <ManagerStaffProfilePage
           staff={selectedStaff}
           token={token}
+          showWorkCalendar
           onBack={() => {
             setSelectedStaff(null)
             setActiveTab('Staff')
@@ -1198,7 +1245,18 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
             takenBaskets={takenBaskets}
             onCancel={() => setBelongingsFor(null)}
             onSave={(belongings) => {
-              if (!token) { setBelongingsFor(null); return }
+              if (!token) {
+                // No backend session (demo login): keep the record locally so the
+                // basket shows as taken for other pets and Edit shows what's inside
+                setBelongingsMap((prev) => {
+                  const next = { ...prev, [booking.id]: { ...belongings, booking_id: booking.id } }
+                  saveDemoBelongings(next)
+                  return next
+                })
+                setBelongingsFor(null)
+                if (belongingsFor.mode === 'checkin') handleCheckIn(booking.id)
+                return
+              }
               saveBelongings({ token, booking_id: booking.id, ...belongings })
                 .then((res) => {
                   if (!res?.success) {

@@ -33,7 +33,7 @@ const write = (entries) => {
   window.dispatchEvent(new Event(UPDATE_EVENT))
 }
 
-// Only relevant to Front Desk, Pet Attendant, and Pet Groomer views.
+// Only relevant to Frontdesk, Pet Attendant, and Pet Groomer views.
 export const logAuditEvent = ({ role, actor, module, action, details = '' }) => {
   if (!Object.keys(AUDIT_ROLES).includes(role)) return
   const entries = read() || []

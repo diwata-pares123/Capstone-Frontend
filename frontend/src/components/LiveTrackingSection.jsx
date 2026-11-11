@@ -94,7 +94,7 @@ const LiveTrackingSection = ({ pet, onTrack, showTitle = true }) => {
       `}</style>
 
       <div className={`live-tracking${showTitle ? '' : ' live-tracking--compact'}`}>
-        {showTitle && <h2 className="live-tracking__title">Live tracking</h2>}
+        {showTitle && <h2 className="live-tracking__title">Live Tracking</h2>}
         <div className="live-tracking__row">
           <div className="live-tracking__status">
             <span className={`live-tracking__dot${hasTrackingActivity ? '' : ' live-tracking__dot--idle'}`} />

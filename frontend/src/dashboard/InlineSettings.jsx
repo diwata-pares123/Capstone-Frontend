@@ -262,7 +262,14 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
                 <span className="inline-settings__status-badge">Active</span>
               </div>
 
-              <h3 className="inline-settings__title inline-settings__subheader">Account Settings</h3>
+              <h3 className="inline-settings__title inline-settings__subheader">
+                {/* Same icon as the user view's Account Settings header */}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                  <line x1="2" y1="10" x2="22" y2="10" />
+                </svg>
+                Account Settings
+              </h3>
 
               <div className="inline-settings__field--inline">
                 <span className="inline-settings__label">Display Name</span>

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import { isoDay } from '../utils/localStore.js'
-import { SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
+import { SOP_ITEMS, SOP_ROLES, readLocalSopDay } from '../utils/operationsStore.js'
 import { listSopCompletions } from '../services/sopService.js'
 import { listAccounts } from '../services/accountsService.js'
 
@@ -28,7 +28,11 @@ const SopCompliancePage = ({ token }) => {
   const [nameById, setNameById] = useState({})
 
   useEffect(() => {
-    if (!token) return
+    if (!token) {
+      // Demo logins: staff ticks are kept in this browser
+      setCompletionsByDay(Object.fromEntries(days.map((d) => [d, readLocalSopDay(d)])))
+      return
+    }
     Promise.all(days.map((d) => listSopCompletions({ token, date: d }).then((res) => [d, res]).catch(() => [d, null])))
       .then((results) => {
         setCompletionsByDay(Object.fromEntries(results.map(([d, res]) => [

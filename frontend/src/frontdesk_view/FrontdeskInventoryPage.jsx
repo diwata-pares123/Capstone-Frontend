@@ -3,7 +3,8 @@ import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { CustomSelect } from '../components/PetFormFields.jsx'
+import { CustomSelect, wholeNumbersOnlyKeyDown, numbersOnlyPaste } from '../components/PetFormFields.jsx'
+import Toast from '../components/Toast.jsx'
 import { INVENTORY_CATEGORIES, formatItemCategory, getInventoryStatus, orderInventoryCategories } from '../data/inventoryData.js'
 import { USE_LOCAL_INVENTORY, setPurchaseRequest, clearPurchaseRequest, setDelivery, clearDelivery } from '../services/inventoryService.js'
 
@@ -46,6 +47,8 @@ const REQUEST_STATUSES = ['Pending', 'Approved', 'Rejected', 'Fulfilled']
 const DELIVERY_STATUSES = ['Pending', 'Partial', 'Received']
 
 const emptyRequestForm = { quantityRequested: '', requestedBy: '', dateRequested: '', status: 'Pending', notes: '' }
+const capitalize = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '—')
+
 const emptyDeliveryForm = { quantityReceived: '', supplier: '', receivedBy: '', dateDelivered: '', status: 'Received', notes: '' }
 const emptyItemForm = { name: '', category: '', stock: '', unit: '', lowStockThreshold: '', barcode: '', expiryDate: '' }
 
@@ -237,6 +240,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
   }
 
   const closeAddItem = () => setIsAddItemOpen(false)
+  const [toast, setToast] = useState(null)
 
   const handleSubmitItem = (e) => {
     e.preventDefault()
@@ -258,6 +262,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
       deliverySlip: null,
     })
     closeAddItem()
+    setToast({ message: `${itemForm.name.trim()} was added to the inventory.`, type: 'success' })
   }
 
   const renderSlipCell = (label, slip, onOpen) => (
@@ -271,7 +276,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
 
   const renderTable = (items) => (
     <DashboardTable
-      columns={['Item', 'Category', 'Stock', 'Unit', 'Status', 'Expiry', 'Purchase Request', 'Delivery Slip']}
+      columns={['Item', 'Barcode ID', 'Category', 'Stock', 'Unit', 'Status', 'Expiry', 'Purchase Request', 'Delivery Slip']}
       data={items}
       renderRow={(item) => {
         const status = getInventoryStatus(item)
@@ -279,9 +284,10 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
         return (
           <>
             <td>{item.name}</td>
+            <td>{item.barcode || '—'}</td>
             <td>{formatItemCategory(item)}</td>
             <td>{item.stock}</td>
-            <td>{item.unit}</td>
+            <td>{capitalize(item.unit)}</td>
             <td><StatusBadge status={status} /></td>
             <td>
               {item.expiryDate ? (
@@ -338,7 +344,8 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
         .fd-inv-modal__body { padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; overflow-y: auto; flex: 1; min-height: 0; }
         .fd-inv-field { display: flex; flex-direction: column; gap: 0.25rem; }
         .fd-inv-field label { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
-        .fd-inv-field input, .fd-inv-field select, .fd-inv-field textarea { padding: 0.55rem 0.65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--text); font-family: inherit; outline: none; transition: border-color 0.15s; }
+        .fd-inv-field .custom-select__trigger { border-color: #dcdcdc; }
+        .fd-inv-field input, .fd-inv-field select, .fd-inv-field textarea { padding: 0.55rem 0.65rem; border: 1px solid #dcdcdc; border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--text); font-family: inherit; outline: none; transition: border-color 0.15s; }
         .fd-inv-field input:focus, .fd-inv-field select:focus, .fd-inv-field textarea:focus { border-color: var(--gold); }
         .fd-inv-field input[type="date"]::-webkit-calendar-picker-indicator {
           cursor: pointer;
@@ -409,7 +416,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
           <input
             className="fd-inv-search"
             type="text"
-            placeholder="Search item, barcode, or category"
+            placeholder="Search"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
@@ -463,7 +470,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
                 <div className="fd-inv-field__row">
                   <div className="fd-inv-field">
                     <label htmlFor="req-qty">Quantity Requested</label>
-                    <input id="req-qty" type="number" min="1" value={requestForm.quantityRequested} onChange={(e) => setRequestForm({ ...requestForm, quantityRequested: e.target.value })} required />
+                    <input id="req-qty" type="number" inputMode="numeric" onKeyDown={wholeNumbersOnlyKeyDown} onPaste={numbersOnlyPaste} min="1" value={requestForm.quantityRequested} onChange={(e) => setRequestForm({ ...requestForm, quantityRequested: e.target.value })} required />
                   </div>
                   <div className="fd-inv-field">
                     <label htmlFor="req-date">Date Requested</label>
@@ -523,7 +530,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
                 <div className="fd-inv-field__row">
                   <div className="fd-inv-field">
                     <label htmlFor="del-qty">Quantity Received</label>
-                    <input id="del-qty" type="number" min="0" value={deliveryForm.quantityReceived} onChange={(e) => setDeliveryForm({ ...deliveryForm, quantityReceived: e.target.value })} required />
+                    <input id="del-qty" type="number" inputMode="numeric" onKeyDown={wholeNumbersOnlyKeyDown} onPaste={numbersOnlyPaste} min="0" value={deliveryForm.quantityReceived} onChange={(e) => setDeliveryForm({ ...deliveryForm, quantityReceived: e.target.value })} required />
                   </div>
                   <div className="fd-inv-field">
                     <label htmlFor="del-date">Date Delivered</label>
@@ -569,6 +576,8 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
         </div>
       )}
 
+      <Toast toast={toast} onClose={() => setToast(null)} />
+
       {/* ── Add new item modal ── */}
       {isAddItemOpen && (
         <div className="fd-inv-modal-overlay" onClick={closeAddItem}>
@@ -600,7 +609,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
                 <div className="fd-inv-field__row">
                   <div className="fd-inv-field">
                     <label htmlFor="item-stock">Starting Stock</label>
-                    <input id="item-stock" type="number" min="0" value={itemForm.stock} onChange={(e) => setItemForm({ ...itemForm, stock: e.target.value })} placeholder="0" />
+                    <input id="item-stock" type="number" inputMode="numeric" onKeyDown={wholeNumbersOnlyKeyDown} onPaste={numbersOnlyPaste} min="0" value={itemForm.stock} onChange={(e) => setItemForm({ ...itemForm, stock: e.target.value })} placeholder="0" />
                   </div>
                   <div className="fd-inv-field">
                     <label htmlFor="item-unit">Unit</label>
@@ -610,7 +619,7 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
                 <div className="fd-inv-field__row">
                   <div className="fd-inv-field">
                     <label htmlFor="item-threshold">Low Stock Threshold</label>
-                    <input id="item-threshold" type="number" min="0" value={itemForm.lowStockThreshold} onChange={(e) => setItemForm({ ...itemForm, lowStockThreshold: e.target.value })} placeholder="0" required />
+                    <input id="item-threshold" type="number" inputMode="numeric" onKeyDown={wholeNumbersOnlyKeyDown} onPaste={numbersOnlyPaste} min="0" value={itemForm.lowStockThreshold} onChange={(e) => setItemForm({ ...itemForm, lowStockThreshold: e.target.value })} placeholder="0" required />
                   </div>
                   <div className="fd-inv-field">
                     <label htmlFor="item-expiry">Expiry Date (optional)</label>

@@ -10,9 +10,9 @@ import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 
 const POLL_INTERVAL_MS = 30000
 
-// Real staff directory is Front Desk, Attendant/Groomer, Manager only —
+// Real staff directory is Frontdesk, Attendant/Groomer, Manager only —
 // no Veterinarian/Trainer role_id exists in the real system.
-const ROLE_LABEL = { 2: 'Front Desk', 3: 'Attendant/Groomer', 5: 'Manager' }
+const ROLE_LABEL = { 2: 'Frontdesk', 3: 'Attendant/Groomer', 5: 'Manager' }
 
 const ATTENDANCE_LABEL = { on_time: 'On Time', late: 'Late', absent: 'Absent', on_leave: 'On Leave' }
 
@@ -32,6 +32,8 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
   const [attendanceById, setAttendanceById] = useState({})
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  // Deactivated accounts (old test accounts included) stay hidden unless asked for
+  const [showInactive, setShowInactive] = useState(false)
 
   const refetch = () => {
     listAccounts({ token })
@@ -46,6 +48,9 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
             status: acc.is_active ? 'Active' : 'Inactive',
             email: acc.email,
             hireDate: (acc.created_at || '').slice(0, 10),
+            // Attendant vs groomer (local accounts say so; real ones share role 3)
+            roleKey: acc.role,
+            isGroomer: acc.role === 'pet_groomer' || /groom/i.test(`${acc.name} ${acc.email}`),
           }))
         setStaffList(staff)
         if (!token) return // schedules and attendance only exist on the backend
@@ -93,15 +98,19 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
     return staffList.filter((s) => {
       const matchesTerm = !term || s.name.toLowerCase().includes(term) || s.role.toLowerCase().includes(term) || s.email.toLowerCase().includes(term)
       const matchesRole = !roleFilter || s.role === roleFilter
-      return matchesTerm && matchesRole
+      const matchesActive = showInactive || s.status !== 'Inactive'
+      return matchesTerm && matchesRole && matchesActive
     })
-  }, [search, roleFilter, staffList])
+  }, [search, roleFilter, staffList, showInactive])
+  const inactiveCount = staffList.filter((s) => s.status === 'Inactive').length
 
   return (
     <>
       <style>{`
         .staff-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
         .staff-role-select { min-width: 200px; }
+        .staff-search { flex: 1; }
+        .staff-inactive-toggle { display: inline-flex; align-items: center; gap: .45rem; font-size: .85rem; color: var(--text-light); cursor: pointer; white-space: nowrap; }
         .staff-view-btn { padding: 0.5rem 1rem; background: var(--teal); color: #fff; border: none; border-radius: 999px; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: background 0.2s, transform 0.15s; }
         .staff-view-btn:hover { background: var(--teal-light); transform: translateY(-1px); }
         .staff-name-cell { display: flex; align-items: center; gap: 0.6rem; justify-content: center; }
@@ -130,6 +139,12 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
             onChange={setRoleFilter}
             hidePlaceholderOption
           />
+          {inactiveCount > 0 && (
+            <label className="staff-inactive-toggle">
+              <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+              Show inactive ({inactiveCount})
+            </label>
+          )}
         </div>
 
         <div className="staff-table">

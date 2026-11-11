@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Calendar, Cat, ClipboardList, Dog, Download, FileText, ImagePlus, Info, MessageSquareText, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
+import { Calendar, Cat, CheckCircle2, ClipboardList, Dog, Download, FileText, ImagePlus, Info, MessageSquareText, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability, getPricingCatalog } from '../services/bookingService.js'
 import PaymentCountdown from '../components/PaymentCountdown.jsx'
@@ -466,7 +466,7 @@ const ServiceBookingPage = ({ token, serviceType = 'pawlor', pets = [], existing
   // signals it already had (this owner's own bookings, past-time cutoff)
   // instead of wrongly blocking every slot on a slow network or an error.
   const [availableSlots, setAvailableSlots] = useState(null)
-  // Whole-day closure for the selected date, set by Front Desk/Manager --
+  // Whole-day closure for the selected date, set by Frontdesk/Manager --
   // comes from the same real availability call, no extra request needed.
   const [closure, setClosure] = useState(null)
   useEffect(() => {
@@ -613,7 +613,7 @@ Date Signed: _______________________
   // "upload now" -- only reachable with a real session/booking, same as
   // every other real call in this form. Choosing "sign manually at
   // check-in" submits no waiver at all, which is exactly what manual means
-  // server-side. Either way the Front Desk "new booking" notice still fires.
+  // server-side. Either way the Frontdesk "new booking" notice still fires.
   const recordBookingExtras = async (bookingId) => {
     if (token && waiverMode === 'upload' && signedWaiverFile) {
       try {
@@ -717,7 +717,7 @@ Date Signed: _______________________
     // complete action (and payment is handled separately via the proof-upload
     // flow on My Bookings), routing through the cart/checkout at all caused a
     // real booking to also surface as a fake local "order" -- confirmed live:
-    // it showed up on the Orders tab instead of Bookings, and Front Desk's
+    // it showed up on the Orders tab instead of Bookings, and Frontdesk's
     // Payments queue treated it as reference_type "order" instead of
     // "booking". A booking is complete and real the moment submitBooking
     // succeeds; nothing downstream should route it through Orders at all.
@@ -1107,7 +1107,7 @@ Date Signed: _______________________
           gap: 0.5rem;
           background: var(--teal);
           color: var(--white);
-          border: none;
+          border: 2px solid var(--teal);
           border-radius: 999px;
           padding: 0.75rem 1rem;
           font-family: inherit;
@@ -1117,15 +1117,16 @@ Date Signed: _______________________
           transition: all 0.2s;
           margin-bottom: 1rem;
         }
-        .waiver-download-btn:hover { background: var(--teal-light); }
+        .waiver-download-btn:hover { background: var(--teal-light); border-color: var(--teal-light); }
         .waiver-upload-label {
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 0.5rem;
-          border: 2px dashed var(--border);
-          border-radius: var(--radius-sm);
-          padding: 1rem;
+          /* Same size and pill shape as the Download Temporary Waiver button */
+          border: 2px dashed #d6d6d6;
+          border-radius: 999px;
+          padding: 0.75rem 1rem;
           text-align: center;
           cursor: pointer;
           color: var(--text-light);
@@ -1135,6 +1136,9 @@ Date Signed: _______________________
         }
         .waiver-upload-label:hover { border-color: var(--gold); color: var(--teal); }
         .waiver-upload-input { display: none; }
+        /* A signed waiver is attached: solid green so it's clearly done */
+        .waiver-upload-label--done { border-style: solid; border-color: #2e7d32; background: #e6f6e8; color: #2e7d32; }
+        .waiver-upload-label--done:hover { border-color: #2e7d32; color: #1b5e20; }
         .slots-closed { margin: 0 0 0.75rem; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); background: #fff3e0; color: #8a4a00; font-size: 0.88rem; font-weight: 600; }
         .style-ref-hint { margin: 0 0 0.85rem; font-size: 0.9rem; color: var(--text-light); }
         .style-ref-preview { display: flex; align-items: flex-end; gap: 0.85rem; flex-wrap: wrap; }
@@ -1576,8 +1580,8 @@ Date Signed: _______________________
                   <Download size={18} /> Download {config.waiver?.title || 'Temporary Waiver'}
                 </button>
 
-                <label className="waiver-upload-label">
-                  {signedWaiverFile ? <><FileText size={18} /> Replace Signed Waiver</> : <><Paperclip size={18} /> Upload Signed Waiver</>}
+                <label className={`waiver-upload-label ${signedWaiverFile ? 'waiver-upload-label--done' : ''}`}>
+                  {signedWaiverFile ? <><CheckCircle2 size={18} /> Signed Waiver Uploaded · Click to Replace</> : <><Paperclip size={18} /> Upload Signed Waiver</>}
                   <input
                     type="file"
                     className="waiver-upload-input"

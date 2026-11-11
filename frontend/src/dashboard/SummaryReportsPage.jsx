@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import { isoDay } from '../utils/localStore.js'
-import { SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
+import { SOP_ITEMS, SOP_ROLES, readLocalSopDay } from '../utils/operationsStore.js'
 import { listWaivers } from '../services/bookingService.js'
 import { listSopCompletions } from '../services/sopService.js'
 import { listCashTallies, toClientCashTally } from '../services/cashTallyService.js'
@@ -11,6 +11,30 @@ import { getInquiries } from '../utils/inquiryStore.js'
 import { getInventoryStatus } from '../data/inventoryData.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
 import { newCustomersInMonth } from '../hooks/useClientBookings.js'
+
+const isoOf = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+
+// Single-series column chart: one teal column per bucket, hover shows the exact
+// count. Only every Nth label is drawn so dates never collide.
+const TrendChart = ({ data }) => {
+  const max = Math.max(1, ...data.map((d) => d.count))
+  const every = Math.max(1, Math.ceil(data.length / 8))
+  return (
+    <div className="reports__trend" role="img" aria-label={`Bookings over time: ${data.map((d) => `${d.label} ${d.count}`).join(', ')}`}>
+      <div className="reports__trend-plot">
+        <span className="reports__trend-max">{max}</span>
+        {data.map((d) => (
+          <div key={d.key} className="reports__trend-col" data-tip={`${d.label}: ${d.count} booking${d.count === 1 ? '' : 's'}`}>
+            <div className="reports__trend-bar" style={{ height: `${(d.count / max) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="reports__trend-axis">
+        {data.map((d, i) => <span key={d.key}>{i % every === 0 ? d.label : ''}</span>)}
+      </div>
+    </div>
+  )
+}
 
 const peso = (n) => `₱${Math.round(Number(n || 0)).toLocaleString()}`
 
@@ -62,7 +86,10 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
   const [sopByDay, setSopByDay] = useState({})
   const sopDays = Array.from({ length: 7 }, (_, i) => isoDay(i - 6))
   useEffect(() => {
-    if (!token) return
+    if (!token) {
+      setSopByDay(Object.fromEntries(sopDays.map((d) => [d, readLocalSopDay(d)])))
+      return
+    }
     Promise.all(sopDays.map((d) => listSopCompletions({ token, date: d }).then((res) => [d, res]).catch(() => [d, null])))
       .then((results) => {
         setSopByDay(Object.fromEntries(results.map(([d, res]) => [
@@ -90,6 +117,25 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
     .map(([type, count]) => ({ ...getServiceInfo(type, type), count }))
     .sort((a, b) => b.count - a.count)
   const maxService = Math.max(1, ...byService.map((s) => s.count))
+  // Bookings over time: one column per day in the period (per month for All Time)
+  const trend = (() => {
+    const countBy = (keyOf) => periodBookings.reduce((acc, b) => { const k = keyOf(String(b.date).slice(0, 10)); acc[k] = (acc[k] || 0) + 1; return acc }, {})
+    if (period === 'all') {
+      const counts = countBy((d) => d.slice(0, 7))
+      return Object.keys(counts).sort().map((m) => ({
+        key: m,
+        label: new Date(`${m}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+        count: counts[m],
+      }))
+    }
+    const counts = countBy((d) => d)
+    const out = []
+    for (let d = new Date(`${range[0]}T00:00:00`); isoOf(d) <= range[1]; d.setDate(d.getDate() + 1)) {
+      const k = isoOf(d)
+      out.push({ key: k, label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), count: counts[k] || 0 })
+    }
+    return out
+  })()
   const completionRate = periodBookings.length ? Math.round(((byStatus.Completed || 0) / periodBookings.length) * 100) : 0
   const cancelRate = periodBookings.length ? Math.round(((byStatus.Cancelled || 0) / periodBookings.length) * 100) : 0
 
@@ -152,6 +198,16 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
     ['Waivers pending review', pendingWaivers],
   ]
 
+  // Browsers name a "Save as PDF" file after the page title, so set it for
+  // the print and put it back afterwards
+  const printReport = () => {
+    const previous = document.title
+    document.title = `Pawsitive Summary Report - ${PERIODS[period].label} - ${isoDay(0)}`
+    const restore = () => { document.title = previous; window.removeEventListener('afterprint', restore) }
+    window.addEventListener('afterprint', restore)
+    window.print()
+  }
+
   const exportCsv = () => {
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
@@ -199,10 +255,32 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
         .reports__list-row:last-child { border-bottom: none; }
         .reports__list-row strong { color: var(--teal); white-space: nowrap; }
         .reports__empty { color: var(--text-muted); font-size: .85rem; margin: 0; }
+        .reports__bar-value--wide { width: 70px; }
+        .reports__bar-fill--teal { background: var(--teal); }
+        .reports__subhead { margin: 1rem 0 .6rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); }
+        .reports__trend-plot { position: relative; height: 180px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid #d9dede; padding-top: 1.1rem; }
+        .reports__trend-max { position: absolute; top: 0; left: 0; font-size: .7rem; color: var(--text-muted); }
+        .reports__trend-col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; }
+        .reports__trend-bar { width: 100%; max-width: 28px; margin: 0 auto; background: var(--teal); border-radius: 4px 4px 0 0; }
+        .reports__trend-col:hover .reports__trend-bar { background: var(--teal-light); }
+        .reports__trend-col:hover::after {
+          content: attr(data-tip); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+          background: var(--teal-dark); color: #fff; font-size: .72rem; font-weight: 600; padding: .3rem .5rem; border-radius: 6px; white-space: nowrap; z-index: 2; pointer-events: none;
+        }
+        .reports__trend-axis { display: flex; gap: 2px; margin-top: .35rem; }
+        .reports__trend-axis span { flex: 1; text-align: center; font-size: .68rem; color: var(--text-muted); white-space: nowrap; }
+        .reports__print-head { display: none; }
         @media (max-width: 1000px) { .reports__tiles { grid-template-columns: repeat(2, 1fr); } .reports__grid { grid-template-columns: 1fr; } }
         @media print {
-          .sidebar, .sidebar-topbar, .reports__toolbar .reports__actions { display: none !important; }
-          .sidebar-main { margin-left: 0 !important; height: auto !important; overflow: visible !important; }
+          @page { margin: 14mm; }
+          .sidebar, .sidebar-topbar, .sidebar-overlay, .pawbot-fab, .reports__toolbar { display: none !important; }
+          .sidebar-main { margin-left: 0 !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
+          .reports { gap: .8rem; }
+          .reports__print-head { display: block; margin-bottom: .25rem; }
+          .reports__print-head h2 { margin: 0; color: var(--teal); }
+          .reports__print-head p { margin: .15rem 0 0; color: #555; font-size: .85rem; }
+          .dashboard-card, .reports__tile { break-inside: avoid; box-shadow: none !important; }
+          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
 
@@ -213,9 +291,14 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
           ))}
         </div>
         <div className="reports__actions">
-          <button type="button" className="reports__btn reports__btn--ghost" onClick={() => window.print()}>Print</button>
+          <button type="button" className="reports__btn reports__btn--ghost" onClick={printReport} title="Opens the print dialog. Choose Save as PDF to download a PDF.">Print / Save as PDF</button>
           <button type="button" className="reports__btn" onClick={exportCsv}>Export CSV</button>
         </div>
+      </div>
+
+      <div className="reports__print-head">
+        <h2>Pawsitive Summary Report</h2>
+        <p>{PERIODS[period].label} · {range[0] === '0000-01-01' ? 'All time' : `${range[0]} to ${range[1]}`} · generated {isoDay(0)}</p>
       </div>
 
       <div className="reports__tiles">
@@ -229,6 +312,10 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
         <Tile label="Inquiries Answered" value={`${answeredRate}%`} tone={answeredRate < 90 ? 'warn' : ''} />
       </div>
 
+      <DashboardCard title={`Bookings ${period === 'all' ? 'per Month' : 'per Day'}`}>
+        {periodBookings.length === 0 ? <p className="reports__empty">No bookings in this period.</p> : <TrendChart data={trend} />}
+      </DashboardCard>
+
       <div className="reports__grid">
         <DashboardCard title="Bookings by Service">
           {byService.length === 0 ? <p className="reports__empty">No bookings in this period.</p> : byService.map((s) => (
@@ -241,11 +328,17 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
         </DashboardCard>
 
         <DashboardCard title="Bookings by Status">
-          <div className="reports__list">
-            {['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map((s) => (
-              <div key={s} className="reports__list-row"><span>{s}</span><strong>{byStatus[s] || 0}</strong></div>
-            ))}
-          </div>
+          {['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map((s) => {
+            const n = byStatus[s] || 0
+            const pct = periodBookings.length ? Math.round((n / periodBookings.length) * 100) : 0
+            return (
+              <div key={s} className="reports__bar-row" title={`${s}: ${n} (${pct}%)`}>
+                <span className="reports__bar-label">{s}</span>
+                <div className="reports__bar-track"><div className="reports__bar-fill reports__bar-fill--teal" style={{ width: `${pct}%` }} /></div>
+                <span className="reports__bar-value reports__bar-value--wide">{n} · {pct}%</span>
+              </div>
+            )
+          })}
         </DashboardCard>
 
         <DashboardCard title="Money">
@@ -258,10 +351,15 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
         </DashboardCard>
 
         <DashboardCard title="Team & Operations">
+          <div className="reports__subhead" style={{ marginTop: 0 }}>SOP compliance, last 7 days</div>
+          {Object.entries(SOP_ROLES).map(([k, label]) => (
+            <div key={k} className="reports__bar-row" title={`${label}: ${sopRate(k)}%`}>
+              <span className="reports__bar-label">{label}</span>
+              <div className="reports__bar-track"><div className="reports__bar-fill reports__bar-fill--teal" style={{ width: `${sopRate(k)}%` }} /></div>
+              <span className="reports__bar-value reports__bar-value--wide">{sopRate(k)}%</span>
+            </div>
+          ))}
           <div className="reports__list">
-            {Object.entries(SOP_ROLES).map(([k, label]) => (
-              <div key={k} className="reports__list-row"><span>SOP compliance (7 days) — {label}</span><strong>{sopRate(k)}%</strong></div>
-            ))}
             <div className="reports__list-row"><span>Items low or out of stock</span><strong>{lowStock.length}</strong></div>
             <div className="reports__list-row"><span>Purchase requests awaiting delivery</span><strong>{awaitingDelivery}</strong></div>
             <div className="reports__list-row"><span>Waivers pending review</span><strong>{pendingWaivers}</strong></div>

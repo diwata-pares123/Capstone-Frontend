@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Camera, RefreshCw } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
+import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { isoDay } from '../utils/localStore.js'
@@ -12,7 +13,7 @@ import { logAuditEvent } from '../utils/auditLog.js'
 const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const formatDate = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-// Live = Front Desk has checked the pet in and not checked it out yet.
+// Live = Frontdesk has checked the pet in and not checked it out yet.
 // Upcoming pets aren't here yet; Completed means checked out (pet has left),
 // so neither gets live updates. ('Checked In' is the demo wording.)
 const isLive = (appt) => ['In Progress', 'Checked In'].includes(appt.status)
@@ -65,7 +66,7 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
 
   const updatesForBooking = (appt) => (updatesByPet[appt.petId] || []).filter((u) => String(u.booking_id) === String(appt.id))
   // sent_by is a raw UUID with no name-resolution endpoint this role can
-  // call (GET /auth/accounts is Business Owner/Front Desk/Manager only) --
+  // call (GET /auth/accounts is Business Owner/Frontdesk/Manager only) --
   // this is the only identity this view can actually confirm.
   const senderName = (sentBy) => (String(sentBy) === String(currentUserId) ? userName : 'Pawsitive staff')
   const sentToday = live.reduce((sum, appt) => sum + updatesForBooking(appt).filter((u) => String(u.created_at).slice(0, 10) === today).length, 0)
@@ -113,7 +114,7 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
     <>
       <style>{`
         .appt-updates__intro { color: var(--text-muted); margin: 0 0 1rem; line-height: 1.6; }
-        .appt-updates__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-bottom: 1.25rem; }
+        .appt-updates__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
         .appt-updates__stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .9rem 1rem; }
         .appt-updates__stat-value { font-size: 1.5rem; font-weight: 800; color: var(--teal); }
         .appt-updates__stat-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
@@ -151,9 +152,25 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
       `}</style>
 
       <div className="appt-updates__stats">
-        <div className="appt-updates__stat"><div className="appt-updates__stat-value">{live.length}</div><div className="appt-updates__stat-label">Checked In Now</div></div>
-        <div className="appt-updates__stat"><div className="appt-updates__stat-value">{sentToday}</div><div className="appt-updates__stat-label">Live Updates Sent Today</div></div>
-        <div className="appt-updates__stat"><div className="appt-updates__stat-value">{upcomingToday}</div><div className="appt-updates__stat-label">Arriving Later Today</div></div>
+        {/* Same cards as the other dashboards: icon + color per stat */}
+        <MetricCard
+          label="Checked In Now"
+          value={live.length}
+          iconColor="green"
+          icon={<><rect x="3" y="3" width="18" height="18" rx="3" ry="3" /><path d="M7 13l3.5 3.5L17 9" /></>}
+        />
+        <MetricCard
+          label="Live Updates Sent Today"
+          value={sentToday}
+          iconColor="blue"
+          icon={<><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" /></>}
+        />
+        <MetricCard
+          label="Arriving Later Today"
+          value={upcomingToday}
+          iconColor="amber"
+          icon={<><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>}
+        />
       </div>
 
       <DashboardCard title="Send Live Updates">
@@ -161,7 +178,7 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
           Take a photo of the pet right now with your phone camera. It shows up instantly on the owner's Live Pet Tracking page and they get a notification.
         </p>
         <p className="appt-updates__note">
-          Only pets that are checked in are listed. Arriving pets appear once Front Desk checks them in, and they drop off once they're checked out.
+          Only pets that are checked in are listed. Arriving pets appear once Frontdesk checks them in, and they drop off once they're checked out.
         </p>
         {live.length === 0 ? (
           <div className="appt-updates__empty">No pets of yours are checked in right now.</div>

@@ -36,6 +36,7 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
           color: var(--text, #333333);
           line-height: 1.5;
           margin: 0 0 1.5rem;
+          text-align: center;
         }
         .confirm-modal__actions {
           display: flex;
@@ -76,6 +77,14 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
           background: #2e7d52;
           opacity: 1;
         }
+        .confirm-modal__btn--teal {
+          background: var(--teal, #0b3c3f);
+          color: #ffffff;
+        }
+        .confirm-modal__btn--teal:hover {
+          background: var(--teal-light, #164f52);
+          opacity: 1;
+        }
         .confirm-modal__btn--secondary {
           background: transparent;
           border: 1.5px solid var(--teal, #0b3c3f);
@@ -104,7 +113,9 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title = 'Confirm', message, 
                   ? 'confirm-modal__btn--danger'
                   : confirmVariant === 'success'
                     ? 'confirm-modal__btn--success'
-                    : 'confirm-modal__btn--primary'
+                    : confirmVariant === 'teal'
+                      ? 'confirm-modal__btn--teal'
+                      : 'confirm-modal__btn--primary'
               }`}
               onClick={onConfirm}
             >

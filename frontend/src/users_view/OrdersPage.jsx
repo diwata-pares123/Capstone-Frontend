@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import BackButton from '../components/BackButton.jsx'
 import PaymentProofModal from '../components/PaymentProofModal.jsx'
 
 const PAYMENT_LABELS = { cash: 'Cash', gcash: 'GCash', card: 'Credit/Debit Card' }
@@ -10,7 +9,7 @@ const formatDate = (iso) => {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
-const OrdersPage = ({ orders = [], onBack, token, paymentProofs = [], onProofUploaded }) => {
+const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded }) => {
   const [uploadFor, setUploadFor] = useState(null)
   return (
     <>
@@ -225,7 +224,6 @@ const OrdersPage = ({ orders = [], onBack, token, paymentProofs = [], onProofUpl
 
       <div className="orders-page">
         <header className="orders-hero">
-          <BackButton onClick={onBack} />
           <h1 className="orders-hero__title">My <span>Orders</span></h1>
           <p className="orders-hero__subtitle">Track the shop orders and service purchases you've placed.</p>
         </header>

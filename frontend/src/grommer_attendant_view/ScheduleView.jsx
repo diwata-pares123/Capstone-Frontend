@@ -11,7 +11,7 @@ import {
   CARE_TYPES, careDoneEntry, completionsToMap, describeFrequency, formatClock, occursOn, taskFromApi,
 } from '../utils/facilityCareStore.js'
 import { getBelongings, listCareTasks, listCareCompletions, setCareCompletion, listRoutineCompletions, setRoutineCompletion } from '../services/facilityService.js'
-import { listBookings } from '../services/bookingService.js'
+import { listBookings, listAllBookings } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 // Same mapping GrommerAttendantView.jsx's Dashboard uses for the real
@@ -51,10 +51,10 @@ const CATEGORIES = {
 
 // Service types used to color-code the pet cards.
 const SERVICE_TYPES = {
-  grooming: { label: 'Grooming',  color: '#cc3f78', bg: '#fce8f0' },
-  daycare:  { label: 'Daycare',   color: '#d9731a', bg: '#fff0e2' },
-  hotel:    { label: 'Pet Hotel', color: '#3a63c9', bg: '#e8eefb' },
-  training: { label: 'Training',  color: '#2e8b4a', bg: '#e5f5ea' },
+  grooming: { label: 'Pet Grooming', color: '#cc3f78', bg: '#fce8f0' },
+  daycare:  { label: 'Pet Daycare',  color: '#d9731a', bg: '#fff0e2' },
+  hotel:    { label: 'Pet Hotel',    color: '#3a63c9', bg: '#e8eefb' },
+  training: { label: 'Pet Training', color: '#2e8b4a', bg: '#e5f5ea' },
   vet:      { label: 'Vet Consultation', color: '#c93a3a', bg: '#fcebeb' },
 }
 
@@ -302,12 +302,14 @@ const DayStrip = ({ routine, done, showTicks = false }) => {
 }
 
 /* ─── Main view ─── */
-const ScheduleView = ({ isGroomer, userName, token }) => {
+// viewStaffName + readOnly: Frontdesk opening a staff member's profile sees
+// exactly what that person sees on their own Schedule tab, without the
+// Mark done / Send update actions (those stay the staff member's job).
+const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaffName, readOnly = false }) => {
   const role = isGroomer ? 'pet_groomer' : 'pet_attendant'
   const myAssignee = isGroomer ? 'Pet Groomer' : 'Pet Attendant'
   const [careTasks, setCareTasks] = useState([])
   const [careDone, setCareDoneMap] = useState({})
-  const [showCare, setShowCare] = useState(true)
   const [selectedCare, setSelectedCare] = useState(null) // { taskId, iso }
 
   useEffect(() => {
@@ -317,7 +319,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   }, [token])
 
   const myCareTasks = careTasks.filter((t) => t.assignee === myAssignee || t.assignee === 'All Staff')
-  const staffDemoBookings = useStaffDemoBookings([userName, demoStaffName(isGroomer)])
+  const staffDemoBookings = useStaffDemoBookings([viewStaffName || userName, demoStaffName(isGroomer)])
 
   // Real booking/manage/list, scoped server-side (RLS) to this staff
   // member's own assigned bookings for role 3 — same endpoint/scoping the
@@ -327,7 +329,12 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   const [apiBookings, setApiBookings] = useState(null)
   useEffect(() => {
     if (!token) return
-    listBookings({ token, page_size: 200 })
+    // Viewing someone else: every booking, narrowed to the ones assigned to
+    // them (their own list is already scoped to them server-side)
+    const request = viewStaffName
+      ? listAllBookings({ token }).then((res) => ({ ...res, bookings: (res.bookings || []).filter((b) => (b.assigned_staff_name || '') === viewStaffName) }))
+      : listBookings({ token, page_size: 200 })
+    request
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
           setApiBookings(res.bookings.map((b) => ({
@@ -338,7 +345,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
             service: API_SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
             pet: b.pet_name,
             customer: b.owner_name || 'Customer',
-            // Not yet confirmed by Front Desk → 'Pending' (filtered out below)
+            // Not yet confirmed by Frontdesk → 'Pending' (filtered out below)
             status: b.status === 'cancelled'
               ? 'Cancelled'
               : API_STATUS_LABEL[b.service_request_status] || (b.status === 'confirmed' ? 'Upcoming' : 'Pending'),
@@ -347,7 +354,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
         }
       })
       .catch(() => {})
-  }, [token])
+  }, [token, viewStaffName])
 
   // Real per-step routine completions (see buildRoutine's stepKey above).
   // GAP FIX: this used to be entirely local (doneMap, pure React state,
@@ -357,7 +364,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   const [routineError, setRoutineError] = useState('')
 
   const schedule = useMemo(() => (
-    // Same Front Desk flow as the Dashboard: only confirmed bookings
+    // Same Frontdesk flow as the Dashboard: only confirmed bookings
     // assigned to this staff member, with check-in/check-out applied
     (apiBookings ? apiBookings.filter((b) => b.status !== 'Pending') : staffDemoBookings)
       .slice()
@@ -460,6 +467,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
   const [hiddenCategories, setHiddenCategories] = useState([])
 
   const toggleDone = (bookingId, stepKey, currentlyDone) => {
+    if (readOnly) return
     const next = !currentlyDone
     const key = `${bookingId}@${stepKey}`
     setRoutineError('')
@@ -493,7 +501,10 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
     setHiddenCategories((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
 
   const serviceTypesPresent = [...new Set(schedule.map((s) => s.booking.type))]
+  // 'care' = the Facility tasks chip: show only facility tasks, no pets
+  const showCare = serviceFilter === 'all' || serviceFilter === 'care'
   const visible = schedule.filter(({ booking, pet }) => {
+    if (serviceFilter === 'care') return false
     if (serviceFilter !== 'all' && booking.type !== serviceFilter) return false
     const q = search.trim().toLowerCase()
     if (!q) return true
@@ -722,9 +733,10 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
         .gs-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .9rem; }
         .gs-summary h3 { margin: 0; }
         .gs-summary-count { font-size: .82rem; color: var(--text-light); font-weight: 600; }
+        .gs-send-btn { margin-right: .4rem; }
         .gs-legend { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .9rem; }
         .gs-legend .gs-chip { font-size: .74rem; padding: .3rem .7rem; }
-        .gs-legend .gs-chip.off { opacity: .4; text-decoration: line-through; }
+        .gs-legend .gs-chip.off { opacity: .4; }
 
         /* timeline */
         .gs-timeline { display: flex; flex-direction: column; }
@@ -782,6 +794,8 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
           onToggleCategory={toggleCategory}
           error={routineError}
           token={token}
+          onOpenLiveUpdates={readOnly ? undefined : onOpenLiveUpdates}
+          readOnly={readOnly}
         />
       ) : (
         <>
@@ -802,16 +816,16 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
               })}
               <button
                 type="button"
-                className={`gs-chip care ${showCare ? 'active' : ''}`}
-                onClick={() => setShowCare((v) => !v)}
-                title="Disinfection, sanitation and aircon cleaning assigned to you"
+                className={`gs-chip care ${serviceFilter === 'care' ? 'active' : ''}`}
+                onClick={() => setServiceFilter('care')}
+                title="Only the disinfection, sanitation and aircon cleaning assigned to you"
               >
                 <SprayCan size={14} /> Facility tasks
               </button>
             </div>
             <label className="gs-search">
               <Search size={16} color="var(--text-muted)" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search pet, owner or service" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" />
             </label>
           </div>
 
@@ -936,7 +950,9 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
               </div>
             </div>
           </div>
-          {visible.length === 0 ? (
+          {serviceFilter === 'care' ? (
+            careEntries.length === 0 && <p className="gs-cal-note">No facility tasks {isWeek ? 'this week' : 'on this day'}.</p>
+          ) : visible.length === 0 ? (
             <p className="gs-cal-note">No scheduled pets match your filter.</p>
           ) : weekEntries.length === 0 && (
             <p className="gs-cal-note">No pets scheduled {isWeek ? 'this week' : 'on this day'}.</p>
@@ -971,7 +987,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
               {task.notes && <p className="gs-care-notes">{task.notes}</p>}
               <div className="gs-care-action">
                 {done && <small>Done by {done.by} · {new Date(done.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</small>}
-                <button
+                {!readOnly && <button
                   type="button"
                   className={`gs-care-btn ${done ? 'done' : ''}`}
                   disabled={isFuture}
@@ -979,7 +995,7 @@ const ScheduleView = ({ isGroomer, userName, token }) => {
                   onClick={() => toggleCareDone(task, selectedCare.iso)}
                 >
                   <Check size={14} strokeWidth={3} /> {done ? 'Done — undo' : 'Mark done'}
-                </button>
+                </button>}
               </div>
             </div>
           </div>
@@ -1022,7 +1038,7 @@ const BelongingsNote = ({ belongings, upcoming }) => {
           <p className="gs-belong-note"><MessageSquareText size={15} /> {belongings.note}</p>
         )}
         <p className="gs-belong-meta">
-          Noted by {belongings.recorded_by || 'Front Desk'}
+          Noted by {belongings.recorded_by || 'Frontdesk'}
           {at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}
         </p>
       </div>
@@ -1031,7 +1047,7 @@ const BelongingsNote = ({ belongings, upcoming }) => {
 }
 
 /* ─── Detail: whole-day routine of one pet ─── */
-const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, onToggleCategory, error, token }) => {
+const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, onToggleCategory, error, token, onOpenLiveUpdates, readOnly = false }) => {
   const { booking, pet, routine } = entry
   const svc = SERVICE_TYPES[booking.type] || SERVICE_TYPES.hotel
   const doneCount = done.filter(Boolean).length
@@ -1155,9 +1171,18 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
                     {s.note && <p className="gs-tl-note">{s.note}</p>}
                     <div className="gs-tl-cat">{cat.label}</div>
                   </div>
-                  <button type="button" className={`gs-done-btn ${isDone ? 'done' : ''}`} onClick={() => onToggle(i)}>
-                    <Check size={13} strokeWidth={3} /> {isDone ? 'Done' : 'Mark done'}
-                  </button>
+                  {s.category === 'update' && !isDone && onOpenLiveUpdates && (
+                    <button type="button" className="gs-done-btn gs-send-btn" onClick={onOpenLiveUpdates}>
+                      <Camera size={13} /> Send update
+                    </button>
+                  )}
+                  {readOnly ? (
+                    isDone && <span className="gs-done-btn done" style={{ cursor: 'default' }}><Check size={13} strokeWidth={3} /> Done</span>
+                  ) : (
+                    <button type="button" className={`gs-done-btn ${isDone ? 'done' : ''}`} onClick={() => onToggle(i)}>
+                      <Check size={13} strokeWidth={3} /> {isDone ? 'Done' : 'Mark done'}
+                    </button>
+                  )}
                 </div>
               </div>
             )

@@ -1818,7 +1818,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                     <polyline points="12 5 19 12 12 19" />
                   </svg>
                 </button>
-                <button className="landing-hero__btn landing-hero__btn--outline" onClick={onBookVisit} data-require-auth="true">
+                <button className="landing-hero__btn landing-hero__btn--outline" onClick={onBookVisit}>
                   Book a Visit
                 </button>
               </div>

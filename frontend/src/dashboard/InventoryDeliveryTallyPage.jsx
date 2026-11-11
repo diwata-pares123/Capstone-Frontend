@@ -2,6 +2,8 @@ import { useState } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import DashboardTable from './DashboardTable.jsx'
 import StatusBadge from './StatusBadge.jsx'
+import MetricCard from './MetricCard.jsx'
+import { Boxes, ClipboardList, PackageCheck, TriangleAlert, Truck } from 'lucide-react'
 
 const formatDate = (date) => (date
   ? new Date(`${String(date).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -25,7 +27,7 @@ const tallyStatus = (row) => {
 const FILTERS = ['All', 'Awaiting Delivery', 'Short Delivery', 'Over Delivery', 'Complete']
 
 // Purchase request quantities vs what the delivery slip says was received,
-// built from the purchase request / delivery slip Front Desk records on each
+// built from the purchase request / delivery slip Frontdesk records on each
 // inventory item.
 const InventoryDeliveryTallyPage = ({ inventory = [] }) => {
   const [filter, setFilter] = useState('All')
@@ -68,18 +70,22 @@ const InventoryDeliveryTallyPage = ({ inventory = [] }) => {
         .inv-tally__filter { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: .35rem .85rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
         .inv-tally__filter--active { background: var(--teal); border-color: var(--teal); color: #fff; }
         .inv-tally__name { font-weight: 600; color: var(--text); }
-        .inv-tally__sub { display: block; font-size: .75rem; color: var(--text-muted); }
+        .inv-tally__sub { display: block; font-size: .75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+        .inv-tally__table td { white-space: nowrap; vertical-align: middle; }
+        .inv-tally__table td:first-child { white-space: normal; min-width: 180px; }
+        .inv-tally__table .status-badge { white-space: nowrap; }
+        .inv-tally__stats .metric-card { padding: 1rem; gap: .75rem; }
         .inv-tally__variance--short { color: #c62828; font-weight: 700; }
         .inv-tally__variance--over { color: #1565c0; font-weight: 700; }
         @media (max-width: 1000px) { .inv-tally__stats { grid-template-columns: repeat(2, 1fr); } }
       `}</style>
 
       <div className="inv-tally__stats">
-        <div className="inv-tally__stat"><div className="inv-tally__stat-value">{rows.length}</div><div className="inv-tally__stat-label">Purchase Requests</div></div>
-        <div className="inv-tally__stat"><div className="inv-tally__stat-value">{count('Awaiting Delivery')}</div><div className="inv-tally__stat-label">Awaiting Delivery</div></div>
-        <div className="inv-tally__stat"><div className="inv-tally__stat-value">{count('Short Delivery') + count('Over Delivery')}</div><div className="inv-tally__stat-label">Delivery Mismatches</div></div>
-        <div className="inv-tally__stat"><div className="inv-tally__stat-value">{count('Complete')}</div><div className="inv-tally__stat-label">Completed</div></div>
-        <div className="inv-tally__stat"><div className="inv-tally__stat-value">{totalReceived}/{totalRequested}</div><div className="inv-tally__stat-label">Units Delivered / Requested</div></div>
+        <MetricCard label="Purchase Requests" value={rows.length} iconType="node" iconColor="blue" icon={<ClipboardList size={22} />} />
+        <MetricCard label="Awaiting Delivery" value={count('Awaiting Delivery')} iconType="node" iconColor="yellow" icon={<Truck size={22} />} />
+        <MetricCard label="Delivery Mismatches" value={count('Short Delivery') + count('Over Delivery')} iconType="node" iconColor="red" icon={<TriangleAlert size={22} />} />
+        <MetricCard label="Completed" value={count('Complete')} iconType="node" iconColor="green" icon={<PackageCheck size={22} />} />
+        <MetricCard label="Units Delivered / Requested" value={`${totalReceived}/${totalRequested}`} iconType="node" iconColor="purple" icon={<Boxes size={22} />} />
       </div>
 
       <DashboardCard title="Requested vs Delivered">
@@ -90,6 +96,7 @@ const InventoryDeliveryTallyPage = ({ inventory = [] }) => {
             </button>
           ))}
         </div>
+        <div className="inv-tally__table">
         <DashboardTable
           columns={['Item', 'Purchase Request', 'Requested', 'Delivery Slip', 'Delivered', 'Difference', 'Status']}
           data={visible}
@@ -100,7 +107,7 @@ const InventoryDeliveryTallyPage = ({ inventory = [] }) => {
                 <td><span className="inv-tally__name">{r.name}</span><span className="inv-tally__sub">{r.category}</span></td>
                 <td>{r.prId}<span className="inv-tally__sub">{formatDate(r.dateRequested)} · {r.requestedBy || '—'}</span></td>
                 <td>{r.requested} {r.unit}</td>
-                <td>{r.drId || '—'}<span className="inv-tally__sub">{r.dateDelivered ? `${formatDate(r.dateDelivered)} · ${r.supplier || ''}` : 'Not delivered yet'}</span></td>
+                <td>{r.drId || '—'}<span className="inv-tally__sub" title={r.supplier || undefined}>{r.dateDelivered ? `${formatDate(r.dateDelivered)} · ${r.supplier || ''}` : 'Not delivered yet'}</span></td>
                 <td>{r.received == null ? '—' : `${r.received} ${r.unit}`}</td>
                 <td>
                   {diff == null || diff === 0
@@ -112,6 +119,7 @@ const InventoryDeliveryTallyPage = ({ inventory = [] }) => {
             )
           }}
         />
+        </div>
       </DashboardCard>
     </>
   )

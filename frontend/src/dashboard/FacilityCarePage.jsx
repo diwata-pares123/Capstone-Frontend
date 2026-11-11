@@ -211,7 +211,6 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
   const [typeFilter, setTypeFilter] = useState('all')
   const myAssignee = ROLE_ASSIGNEE[role]
-  const [mineOnly, setMineOnly] = useState(false)
   const [editing, setEditing] = useState(null) // task object, or {} for new
   const [confirmDelete, setConfirmDelete] = useState(null)
   const [pendingDone, setPendingDone] = useState(null) // { task, iso }
@@ -255,7 +254,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
 
   const isMine = (t) => t.assignee === myAssignee || t.assignee === 'All Staff'
   const visibleTasks = tasks.filter((t) =>
-    (typeFilter === 'all' || t.type === typeFilter) && (!mineOnly || isMine(t)))
+    typeFilter === 'all' || t.type === typeFilter)
 
   const occurrencesOn = (date) =>
     visibleTasks.filter((t) => occursOn(t, date)).sort((a, b) => minutesOf(a.time) - minutesOf(b.time))
@@ -477,11 +476,6 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
               <span className="fc-dot" style={{ background: t.color }} />{t.label}
             </button>
           ))}
-          {myAssignee && (
-            <button type="button" className={`fc-chip ${mineOnly ? 'active' : ''}`} onClick={() => setMineOnly((v) => !v)}>
-              <UserRound size={14} /> My tasks
-            </button>
-          )}
           {canEdit && (
             <button type="button" className="fc-btn fc-add-btn" onClick={() => setEditing({})}><Plus size={16} /> Add task</button>
           )}

@@ -33,6 +33,7 @@ import { getCatalog } from '../services/inventoryService.js'
 import { listBookings, listAllBookings } from '../services/bookingService.js'
 import { listAllPets, lookupQrCode } from '../services/qrTrackingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 
 // Real booking/manage/list returns the backend's lowercase service_type
 // enum — maps to the same display labels ServiceBookingPage.jsx uses, and
@@ -40,7 +41,10 @@ import { logAuditEvent } from '../utils/auditLog.js'
 // modal below already branches on (e.g. HOTEL_INCLUSIONS for 'hotel').
 const SERVICE_TYPE_LABEL = { grooming: 'Pet Grooming', boarding: 'Pet Hotel', training: 'Pet Training', vet_consultations: 'Vet Consultation', daycare: 'Pet Daycare' }
 const SERVICE_TYPE_KEY = { grooming: 'grooming', boarding: 'hotel', training: 'training', vet_consultations: 'vet', daycare: 'daycare' }
-const SERVICE_REQUEST_STATUS_LABEL = { pending: 'Upcoming', checked_in: 'In Progress', 'Under Care': 'In Progress', 'Closed': 'Completed', completed: 'Completed' }
+// Dashboard lists show the official service name (Pet Hotel, not the demo
+// data's "Hourly Stay" / "Weekday Stay" package names).
+const officialServiceName = (booking) => SERVICE_COLORS[booking.type]?.label || booking.service
+const SERVICE_REQUEST_STATUS_LABEL ={ pending: 'Upcoming', checked_in: 'In Progress', 'Under Care': 'In Progress', 'Closed': 'Completed', completed: 'Completed' }
 
 // Real appointment_time comes back as raw 24-hour "HH:MM:SS" (Postgres time
 // type) — reformat to the same "H:MM AM/PM" style the rest of the UI uses.
@@ -62,7 +66,7 @@ const mapStaffBooking = (b) => ({
   type: SERVICE_TYPE_KEY[b.service_type] || b.service_type,
   pet: b.pet_name,
   customer: b.owner_name || 'Customer',
-  // Not yet confirmed by Front Desk → 'Pending' (filtered out of staff lists)
+  // Not yet confirmed by Frontdesk → 'Pending' (filtered out of staff lists)
   status: b.status === 'cancelled'
     ? 'Cancelled'
     : SERVICE_REQUEST_STATUS_LABEL[b.service_request_status] || (b.status === 'confirmed' ? 'Upcoming' : 'Pending'),
@@ -872,13 +876,13 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
         )}
       </div>
 
+      {/* Wraps around: Next on the last page goes back to the first records */}
       {totalProfilesPages > 1 && (
         <div className="records-pagination" aria-label="Pet profile pages">
           <button
             className="records-pagination__btn"
             type="button"
-            disabled={profilesPage === 1}
-            onClick={() => setProfilesPage((p) => Math.max(1, p - 1))}
+            onClick={() => setProfilesPage((p) => (p <= 1 ? totalProfilesPages : p - 1))}
             aria-label="Previous page"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
@@ -887,8 +891,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
           <button
             className="records-pagination__btn"
             type="button"
-            disabled={profilesPage >= totalProfilesPages}
-            onClick={() => setProfilesPage((p) => Math.min(totalProfilesPages, p + 1))}
+            onClick={() => setProfilesPage((p) => (p >= totalProfilesPages ? 1 : p + 1))}
             aria-label="Next page"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
@@ -900,6 +903,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
         <div className="pet-modal-overlay" onClick={() => setSelectedPet(null)}>
           <div className="pet-modal-content" onClick={e => e.stopPropagation()}>
             <button className="pet-modal-close" onClick={() => setSelectedPet(null)}>✕</button>
+            <div className="pet-modal-scroll">
             <div className="pet-modal-header">
               <div className="pet-modal-avatar" style={selectedPet.image ? { border: '1px solid #eaeaea' } : { ...getPetTypeStyle(selectedPet.type), border: '1px solid #eaeaea' }}>
                 {selectedPet.image ? <img src={selectedPet.image} alt="Pet Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <PetIcon type={selectedPet.type} breed={selectedPet.breed} size={36} />}
@@ -907,19 +911,19 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h3 className="pet-modal-title">{selectedPet.name} <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', background: '#f0f0f0', padding: '0.2rem 0.5rem', borderRadius: '6px', marginLeft: '0.25rem', fontWeight: 'normal' }}>ID: {selectedPet.id}</span></h3>
                 <p className="pet-modal-subtitle">{selectedPet.breed} • {getPetAge(selectedPet)}</p>
-                <div className="pet-modal-qr-row">
-                  {selectedPet.qrCode ? (
-                    <div className="pet-modal-qr">
-                      <img src={selectedPet.qrCode} alt="QR Code" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                    </div>
-                  ) : (
-                    <div className="pet-modal-qr pet-modal-qr--placeholder">
-                      <QrCode size={28} style={{ opacity: 0.35 }} />
-                      <span className="pet-modal-qr-label">No QR</span>
-                    </div>
-                  )}
-                  <span className="pet-modal-qr-caption">QR Code</span>
-                </div>
+              </div>
+              <div className="pet-modal-qr-row">
+                {selectedPet.qrCode ? (
+                  <div className="pet-modal-qr">
+                    <img src={selectedPet.qrCode} alt="QR Code" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                  </div>
+                ) : (
+                  <div className="pet-modal-qr pet-modal-qr--placeholder">
+                    <QrCode size={28} style={{ opacity: 0.35 }} />
+                    <span className="pet-modal-qr-label">No QR</span>
+                  </div>
+                )}
+                <span className="pet-modal-qr-caption">QR Code</span>
               </div>
             </div>
             <div className="pet-modal-body">
@@ -1015,6 +1019,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
                   <input id="pm-contact" type="text" readOnly value={selectedPet.contactNo || '09123456789'} />
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </div>
@@ -1187,8 +1192,8 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
     return h * 60 + Number.parseInt(m, 10)
   }
 
-  // Follows the Front Desk flow: staff only get bookings Front Desk has
-  // confirmed and assigned to them, and statuses move with Front Desk's
+  // Follows the Frontdesk flow: staff only get bookings Frontdesk has
+  // confirmed and assigned to them, and statuses move with Frontdesk's
   // check-in (In Progress) and check-out (Completed). Backend lists are
   // already scoped to this staff member; Pending ones are dropped.
   const staffDemoBookings = useStaffDemoBookings([userName, demoStaffName(isGroomer)])
@@ -1513,12 +1518,13 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         }
         .ga-schedule-table .dashboard-table th { color: var(--teal); }
         .ga-schedule-table .dashboard-table td { white-space: normal; word-break: break-word; line-height: 1.4; }
-        .ga-schedule-table .dashboard-table th:nth-child(1), .ga-schedule-table .dashboard-table td:nth-child(1) { width: 11%; white-space: nowrap; }
-        .ga-schedule-table .dashboard-table th:nth-child(2), .ga-schedule-table .dashboard-table td:nth-child(2) { width: 27%; }
-        .ga-schedule-table .dashboard-table th:nth-child(3), .ga-schedule-table .dashboard-table td:nth-child(3) { width: 13%; white-space: nowrap; }
-        .ga-schedule-table .dashboard-table th:nth-child(4), .ga-schedule-table .dashboard-table td:nth-child(4) { width: 17%; }
+        /* Even columns, with View Details right after Status, so no wide empty gap */
+        .ga-schedule-table .dashboard-table th:nth-child(1), .ga-schedule-table .dashboard-table td:nth-child(1) { width: 14%; white-space: nowrap; }
+        .ga-schedule-table .dashboard-table th:nth-child(2), .ga-schedule-table .dashboard-table td:nth-child(2) { width: 20%; }
+        .ga-schedule-table .dashboard-table th:nth-child(3), .ga-schedule-table .dashboard-table td:nth-child(3) { width: 16%; white-space: nowrap; }
+        .ga-schedule-table .dashboard-table th:nth-child(4), .ga-schedule-table .dashboard-table td:nth-child(4) { width: 20%; }
         .ga-schedule-table .dashboard-table th:nth-child(5), .ga-schedule-table .dashboard-table td:nth-child(5) { width: 15%; white-space: nowrap; }
-        .ga-schedule-table .dashboard-table th:nth-child(6), .ga-schedule-table .dashboard-table td:nth-child(6) { width: 17%; white-space: nowrap; text-align: right; }
+        .ga-schedule-table .dashboard-table th:nth-child(6), .ga-schedule-table .dashboard-table td:nth-child(6) { width: 15%; white-space: nowrap; text-align: left; }
 
         .ga-view-details-btn {
           background: transparent;
@@ -1609,17 +1615,6 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
         .ga-scanner-toggle { display: inline-flex; background: var(--cream); border: 1px solid var(--border); border-radius: 999px; padding: 4px; margin-bottom: 1rem; }
         .ga-scanner-toggle-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .65rem 1.5rem; font-size: .85rem; font-weight: 700; border-radius: 999px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; transition: all .2s; position: relative; font-family: inherit; }
-        .ga-scanner-toggle-btn:not(:last-child)::after {
-          content: '';
-          position: absolute;
-          right: -1px;
-          top: 20%;
-          bottom: 20%;
-          width: 1px;
-          background: var(--border);
-        }
-        .ga-scanner-toggle-btn.active::after,
-        .ga-scanner-toggle-btn.active + .ga-scanner-toggle-btn::after { display: none; }
         .ga-scanner-toggle-btn.active { background: var(--white); color: var(--teal); box-shadow: var(--shadow-sm); }
         .ga-scanner-toggle-wrap { display: flex; justify-content: center; width: 100%; }
         .ga-scanner-divider { border: none; border-top: 1px solid var(--border); margin: 0 0 1.5rem; }
@@ -1738,7 +1733,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .petprofiles-search { flex: 1; border: none; outline: none; font-size: .88rem; font-family: inherit; background: transparent; color: var(--text); }
         .petprofiles-filter-dropdown-container { position: relative; display: inline-block; }
         .petprofiles-dropdown-trigger { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--white); color: var(--teal); cursor: pointer; outline: none; transition: border-color 0.15s, background-color 0.15s; }
-        .petprofiles-dropdown-trigger:hover { border-color: var(--teal); background-color: var(--cream); }
+        .petprofiles-dropdown-trigger:hover { border-color: var(--teal); background-color: var(--white); }
         .dropdown-arrow-icon { color: var(--text-light); transition: transform 0.2s; }
         .petprofiles-filter-dropdown-container.open .dropdown-arrow-icon { transform: rotate(180deg); }
         .petprofiles-filter-dropdown { position: absolute; right: 0; top: calc(100% + 0.5rem); width: 250px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: 1.25rem; z-index: 100; display: flex; flex-direction: column; gap: 1rem; animation: ga-fade 0.15s ease-out; }
@@ -1817,14 +1812,26 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
         /* ── Pet Profiles Details Modal ── */
         .pet-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: ga-fade .2s ease; }
-        .pet-modal-content { background: var(--white); width: 100%; max-width: 600px; max-height: 90vh; border-radius: var(--radius-md); overflow-y: auto; position: relative; display: flex; flex-direction: column; }
+        .pet-modal-content { background: var(--white); width: 100%; max-width: 600px; max-height: 90vh; border-radius: var(--radius-md); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+        /* The rounded box clips; this inner layer scrolls, so the scrollbar sits
+           inside the curved edges (inset from them) instead of squaring them off */
+        /* scrollbar-color/width reset: the page's main area sets a beige
+           scrollbar-color that this inherits, and in Chrome that switches off the
+           ::-webkit-scrollbar styling below (rounded thumb, no arrow buttons) */
+        .pet-modal-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 6px 4px 6px 0; scrollbar-color: auto; scrollbar-width: auto; }
+        @supports not selector(::-webkit-scrollbar) { .pet-modal-scroll { scrollbar-width: thin; scrollbar-color: #c9c9c9 transparent; } }
+        .pet-modal-scroll::-webkit-scrollbar { width: 8px; }
+        .pet-modal-scroll::-webkit-scrollbar-track { background: transparent; margin: calc(var(--radius-md) - 6px) 0; }
+        .pet-modal-scroll::-webkit-scrollbar-thumb { background: #c9c9c9; border-radius: 999px; border: 2px solid var(--white); }
+        .pet-modal-scroll::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
         .pet-modal-close { position: absolute; top: 0.75rem; right: 0.75rem; background: none; color: #666; border: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10; font-size: 1.25rem; font-weight: 900; line-height: 1; transition: color 0.2s; padding: 0; }
         .pet-modal-close:hover { color: #111; }
         .pet-modal-header { display: flex; align-items: flex-start; gap: 1rem; padding: 1.25rem 1.5rem; padding-right: 3rem; border-bottom: 1px solid var(--border); }
         .pet-modal-avatar { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex-shrink: 0; overflow: hidden; }
         .pet-modal-title { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--teal); word-break: break-all; }
         .pet-modal-subtitle { margin: 0.25rem 0 0.6rem; font-size: 0.85rem; color: var(--text-light); }
-        .pet-modal-qr-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.25rem; }
+        /* QR sits on the right of the header, caption under it */
+        .pet-modal-qr-row { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; flex-shrink: 0; margin-right: 0.75rem; }
         .pet-modal-qr { width: 60px; height: 60px; border-radius: 6px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; background: #fff; gap: 0.15rem; }
         .pet-modal-qr--placeholder { background: #f9f9f9; }
         .pet-modal-qr-label { font-size: 0.6rem; color: #aaa; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
@@ -1858,10 +1865,14 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         <div className="pet-modal-overlay" onClick={() => setDetailsBooking(null)}>
           <div className="pet-modal-content" style={{ maxWidth: isGroomer && detailsBooking.type === 'grooming' ? '640px' : '460px' }} onClick={e => e.stopPropagation()}>
             <button className="pet-modal-close" onClick={() => setDetailsBooking(null)}>✕</button>
+            <div className="pet-modal-scroll">
             <div className="pet-modal-header">
               <div>
-                <h3 className="pet-modal-title">{detailsBooking.service}</h3>
-                <p className="pet-modal-subtitle">{detailsBooking.pet} • {detailsBooking.customer}</p>
+                <h3 className="pet-modal-title">{officialServiceName(detailsBooking)}</h3>
+                <p className="pet-modal-subtitle">
+                  {officialServiceName(detailsBooking) !== detailsBooking.service && `${detailsBooking.service} • `}
+                  {detailsBooking.pet} • {detailsBooking.customer}
+                </p>
               </div>
             </div>
             <div className="ga-booking-modal-body">
@@ -1915,6 +1926,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                 </div>
               )}
             </div>
+            </div>
           </div>
         </div>
       )}
@@ -1957,7 +1969,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                 renderRow={(item) => (
                   <>
                     <td>{item.time}</td>
-                    <td>{item.service}</td>
+                    <td>{officialServiceName(item)}</td>
                     <td>{item.pet}</td>
                     <td>{item.customer}</td>
                     <td><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></td>
@@ -1980,7 +1992,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                   <div key={booking.id} className="ga-live-task">
                     <div>
                       <span className="ga-live-task__pet">{booking.pet}</span>
-                      <span className="ga-live-task__meta">{booking.service} · {booking.customer}</span>
+                      <span className="ga-live-task__meta">{officialServiceName(booking)} · {booking.customer}</span>
                     </div>
                     <button type="button" className="ga-live-task__button" onClick={() => setActiveTab('Live Updates')}>
                       Open
@@ -2048,7 +2060,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {/* ── Schedule Tab ── */}
       {activeTab === 'Schedule' && (
         <div className="ga-section">
-          <ScheduleView isGroomer={isGroomer} userName={userName} token={token} />
+          <ScheduleView isGroomer={isGroomer} userName={userName} token={token} onOpenLiveUpdates={() => setActiveTab('Live Updates')} />
         </div>
       )}
 
@@ -2057,7 +2069,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         <div className="ga-section">
           {isGroomer
             ? <GroomerInventoryView userName={userName} role={role} token={token} />
-            : <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} />}
+            : <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} userName={userName} />}
         </div>
       )}
 

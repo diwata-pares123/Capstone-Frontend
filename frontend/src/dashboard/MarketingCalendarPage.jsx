@@ -6,6 +6,16 @@ import { MARKETING_PLATFORMS, MARKETING_TYPES, MARKETING_STATUSES } from '../uti
 import { logAuditEvent } from '../utils/auditLog.js'
 import { listMarketingCalendar, createMarketingEntry, updateMarketingEntry, deleteMarketingEntry } from '../services/marketingService.js'
 import { CustomSelect } from '../components/PetFormFields.jsx'
+import MetricCard from './MetricCard.jsx'
+import { CalendarClock, CircleCheck, Lightbulb, PenLine } from 'lucide-react'
+
+// Icon + color per content status (Idea → Drafting → Scheduled → Posted)
+const STATUS_STAT = {
+  Idea: { color: 'yellow', Icon: Lightbulb },
+  Drafting: { color: 'blue', Icon: PenLine },
+  Scheduled: { color: 'purple', Icon: CalendarClock },
+  Posted: { color: 'green', Icon: CircleCheck },
+}
 
 const PLATFORM_COLORS = {
   Facebook: '#1877f2',
@@ -56,7 +66,6 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
   const [platformFilter, setPlatformFilter] = useState('All')
 
   const refetch = () => {
-    if (!token) return
     listMarketingCalendar({ token })
       .then((res) => { if (res?.success && Array.isArray(res.data)) setPosts(res.data.map(toClientEntry)) })
       .catch(() => {})
@@ -110,7 +119,7 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
   return (
     <>
       <style>{`
-        .mk-cal__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin-bottom: 1.25rem; }
+        .mk-cal__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
         .mk-cal__stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .85rem 1rem; }
         .mk-cal__stat-value { font-size: 1.4rem; font-weight: 800; color: var(--teal); }
         .mk-cal__stat-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
@@ -152,12 +161,10 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
       `}</style>
 
       <div className="mk-cal__stats">
-        {MARKETING_STATUSES.map((s) => (
-          <div key={s} className="mk-cal__stat">
-            <div className="mk-cal__stat-value">{counts[s]}</div>
-            <div className="mk-cal__stat-label">{s}</div>
-          </div>
-        ))}
+        {MARKETING_STATUSES.map((s) => {
+          const { color, Icon } = STATUS_STAT[s] || { color: 'gray', Icon: Lightbulb }
+          return <MetricCard key={s} label={s} value={counts[s]} iconType="node" iconColor={color} icon={<Icon size={22} />} />
+        })}
       </div>
 
       <div className="mk-cal__layout">

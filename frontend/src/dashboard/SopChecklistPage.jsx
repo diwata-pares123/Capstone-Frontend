@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import { isoDay } from '../utils/localStore.js'
-import { SOP_ITEMS, SOP_ROLES } from '../utils/operationsStore.js'
+import { SOP_ITEMS, SOP_ROLES, readLocalSop, writeLocalSop } from '../utils/operationsStore.js'
 import { markSopComplete, unmarkSopComplete, listSopCompletions } from '../services/sopService.js'
 import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
@@ -19,10 +19,15 @@ const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'n
 //
 // Today's SOP checklist for one staff role. Every tick records who and
 // when, which is what the Manager's SOP Compliance page reports on.
+
 const SopChecklistPage = ({ sopRole, userName, role, token }) => {
-  const [completions, setCompletions] = useState({})
-  const [nameById, setNameById] = useState({})
   const today = isoDay(0)
+  const [completions, setCompletions] = useState(() => (token ? {} : readLocalSop(sopRole, today)))
+  const [nameById, setNameById] = useState({})
+  useEffect(() => {
+    if (token) return
+    writeLocalSop(sopRole, today, completions)
+  }, [token, completions, sopRole, today])
   const items = SOP_ITEMS[sopRole] || []
   const doneCount = items.filter((item) => completions[item.id]).length
   const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0
@@ -55,8 +60,10 @@ const SopChecklistPage = ({ sopRole, userName, role, token }) => {
       else next[item.id] = { by: userName || SOP_ROLES[sopRole], at: new Date().toISOString() }
       return next
     })
-    const request = wasDone ? unmarkSopComplete({ token, item_id: item.id }) : markSopComplete({ token, item_id: item.id })
-    request.then(() => refetch()).catch(() => refetch())
+    if (token) {
+      const request = wasDone ? unmarkSopComplete({ token, item_id: item.id }) : markSopComplete({ token, item_id: item.id })
+      request.then(() => refetch()).catch(() => refetch())
+    }
     logAuditEvent({
       role,
       actor: userName,
