@@ -114,7 +114,7 @@ test('an auto-released (expired) booking reads as "Expired", not "Upcoming"/"Pen
   // Client Bookings tab (shares deriveStatus with Manager's own view) --
   // has its own separate search box, distinct from the Appointments one.
   await page.getByRole('button', { name: /^Client Bookings/ }).click({ timeout: 15000 });
-  await page.getByPlaceholder('Search client, pet, reference or staff').fill(petName);
+  await page.getByPlaceholder('Search').fill(petName);
   const cbRow = page.locator('tr', { hasText: petName });
   await expect(cbRow).toBeVisible({ timeout: 40000 });
   await expect(cbRow.getByText('Expired', { exact: true })).toBeVisible();

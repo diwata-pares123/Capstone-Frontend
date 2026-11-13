@@ -156,11 +156,18 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
   // Only the water case has a real backend action to fire (PATCH
   // /supplies/water, a positive change). Consumables/guest-item "request"
   // buttons below stay local-only -- no equivalent restock-request endpoint
-  // exists for those yet.
+  // exists for those yet. GAP FIX: a prior pass dropped the real logWater()
+  // call in favor of the notify()-only path below -- restored so the real
+  // backend write still happens, with the notification as an addition, not
+  // a replacement.
   const requestRestock = (id) => {
     if (requested.includes(id)) return
     setRequested((r) => [...r, id])
     const item = id === 'water' ? null : consumables.find((c) => c.id === id) || guestItems.find((g) => g.id === id)
+    if (id === 'water') {
+      const change = water.capacity - water.stock
+      if (change > 0) logWater(change, 'Refill requested')
+    }
     notify({
       audience: 'frontdesk',
       title: id === 'water' ? 'Distilled water refill requested' : 'Restock requested',

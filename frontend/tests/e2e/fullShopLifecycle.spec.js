@@ -77,7 +77,7 @@ test.describe('The complete real shop order journey: order, pay, approve, revenu
     await page.getByRole('button', { name: /checkout/i }).first().click({ timeout: 8000 });
     await page.locator('input[name="phone"]').fill('09171234567');
     await page.getByRole('button', { name: 'Place Order', exact: true }).click();
-    await page.locator('.confirm-modal__btn--success').click();
+    await page.locator('.confirm-modal__btn--teal').click();
     await expect(page.locator('.success-card__title')).toHaveText('Order Placed!', { timeout: 10000 });
     const orderId = await page.locator('.success-card__order-row strong').first().textContent();
 

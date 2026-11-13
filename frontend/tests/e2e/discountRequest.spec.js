@@ -93,11 +93,14 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
     // Thousands of real bookings exist (documented, no server-side date
     // filter) -- the default 10-per-page view won't show a freshly
     // created one, so search for it by name first.
-    await fdPage.getByPlaceholder('Search client, pet, reference or staff').fill(petName);
+    await fdPage.getByPlaceholder('Search').fill(petName);
     await fdPage.waitForTimeout(500);
 
+    // Same documented Front Desk list-settle-time pattern as the waits
+    // bumped elsewhere in this file -- 20s is no longer reliable headroom
+    // against the real dataset's current size.
     const row = fdPage.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 20000 });
+    await expect(row).toBeVisible({ timeout: 40000 });
     await row.getByRole('button', { name: 'Request Discount' }).click({ timeout: 10000 });
 
     const modal = fdPage.locator('.client-bookings__modal-card');
@@ -111,13 +114,25 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
     // 15% of 600 is a clean 90, confirming the server (not the FE) did
     // the math.
     await expect(async () => {
-      const list = await fetch(`${BASE}/booking/manage/list?page_size=2000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
-      const booking = list.bookings.find((b) => b.booking_id === bookingId);
+      // The backend caps page_size at 500 regardless of what's requested
+      // (confirmed live: ~3,900 real bookings now exist across 8 pages) --
+      // same pagination-walk already used by this app's own
+      // listAllBookings(), so a freshly created booking isn't missed just
+      // because it didn't land on page 1.
+      let page = 1;
+      let booking;
+      for (let i = 0; i < 20 && !booking; i += 1) {
+        const list = await fetch(`${BASE}/booking/manage/list?page=${page}&page_size=500`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+        booking = (list.bookings || []).find((b) => b.booking_id === bookingId);
+        const totalPages = list.pagination?.total_pages || 1;
+        if (page >= totalPages) break;
+        page += 1;
+      }
       expect(booking).toBeTruthy();
       expect(booking.discount_status).toBe('pending');
       expect(booking.discount_percent).toBe(15);
       expect(booking.discount_amount).toBe(90);
-    }).toPass({ timeout: 10000 });
+    }).toPass({ timeout: 15000 });
 
     // The row now shows a real "Discount pending" badge with the right %.
     await expect(fdPage.locator('tr', { hasText: petName })).toContainText('Discount pending · 15%');
@@ -138,20 +153,34 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
     await boPage.getByRole('button', { name: /Discount Requests/ }).click({ timeout: 10000 });
     await boPage.waitForTimeout(1500);
 
+    // This view's own useClientBookings() walks every page of the real
+    // booking list on mount (documented, pre-existing slowness -- now ~3,900
+    // real bookings across 8 pages), so 20s is no longer enough headroom.
     const item = boPage.locator('.approvals__item', { hasText: petName });
-    await expect(item).toBeVisible({ timeout: 20000 });
+    await expect(item).toBeVisible({ timeout: 60000 });
     await expect(item).toContainText(reasonText);
     await item.locator('input').fill(approveNote);
     await item.getByRole('button', { name: 'Approve' }).click({ timeout: 10000 });
-    await expect(item.getByRole('button', { name: 'Approve' })).toHaveCount(0, { timeout: 10000 });
+    // Same growing-dataset refetch slowness as the other waits bumped in
+    // this file -- the list refetch after approving needs more headroom now.
+    await expect(item.getByRole('button', { name: 'Approve' })).toHaveCount(0, { timeout: 40000 });
   } finally {
     await boContext.close();
   }
 
   // Ground truth: approved, with the real discounted_total (600 - 90 = 510).
   await expect(async () => {
-    const list = await fetch(`${BASE}/booking/manage/list?page_size=2000`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
-    const booking = list.bookings.find((b) => b.booking_id === bookingId);
+    // Same page_size cap as the ground-truth check above -- walk every page.
+    let page = 1;
+    let booking;
+    for (let i = 0; i < 20 && !booking; i += 1) {
+      const list = await fetch(`${BASE}/booking/manage/list?page=${page}&page_size=500`, { headers: { Authorization: `Bearer ${fdToken}` } }).then((r) => r.json());
+      booking = (list.bookings || []).find((b) => b.booking_id === bookingId);
+      const totalPages = list.pagination?.total_pages || 1;
+      if (page >= totalPages) break;
+      page += 1;
+    }
+    expect(booking).toBeTruthy();
     expect(booking.discount_status).toBe('approved');
     expect(booking.discounted_total).toBe(510);
     expect(booking.discount_decision_note).toBe(approveNote);
@@ -166,9 +195,11 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
     await fdPage2.reload();
     await fdPage2.getByRole('button', { name: /^Client Bookings/ }).click({ timeout: 20000 });
     await fdPage2.waitForTimeout(1500);
-    await fdPage2.getByPlaceholder('Search client, pet, reference or staff').fill(petName);
+    await fdPage2.getByPlaceholder('Search').fill(petName);
     await fdPage2.waitForTimeout(500);
-    await expect(fdPage2.locator('tr', { hasText: petName })).toContainText('Discount approved · 15%');
+    // Matches the documented Front Desk list-settle-time pattern used
+    // elsewhere in this suite for the same growing real dataset.
+    await expect(fdPage2.locator('tr', { hasText: petName })).toContainText('Discount approved · 15%', { timeout: 40000 });
   } finally {
     await fdContext2.close();
   }
