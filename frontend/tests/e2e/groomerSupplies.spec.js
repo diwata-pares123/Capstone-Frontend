@@ -43,9 +43,17 @@ test('Groomer uses a consumable, requests a restock, and updates equipment condi
 
   const list = await fetch(`${BASE}/inventory/grooming-supplies`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
   const supplies = list.data;
-  const useTarget = supplies.find((s) => s.kind === 'consumable' && s.stock > (s.low_stock_threshold ?? 0) + 1);
-  const restockTarget = supplies.find((s) => s.kind === 'consumable' && !s.restock_requested_at && s.supply_id !== useTarget?.supply_id);
-  const conditionTarget = supplies.find((s) => s.kind === 'equipment');
+  // GAP FIX: the real catalog has accumulated both exact duplicate names
+  // (confirmed live -- e.g. "Behavior Test Conditioner" x4) and distinct
+  // names that are substrings of one another (e.g. "Debug Conditioner" vs
+  // "Debug Conditioner 4") -- the latter still breaks a name-based `hasText`
+  // row locator (substring match), even though the names aren't identical.
+  // A target is only safe to pick if no other row's name contains it, or is
+  // contained by it, so the row locator below always resolves to exactly one row.
+  const isUniquelyNamed = (s) => supplies.every((other) => other === s || (!other.name.includes(s.name) && !s.name.includes(other.name)));
+  const useTarget = supplies.find((s) => s.kind === 'consumable' && s.stock > (s.low_stock_threshold ?? 0) + 1 && isUniquelyNamed(s));
+  const restockTarget = supplies.find((s) => s.kind === 'consumable' && !s.restock_requested_at && s.supply_id !== useTarget?.supply_id && isUniquelyNamed(s));
+  const conditionTarget = supplies.find((s) => s.kind === 'equipment' && isUniquelyNamed(s));
   expect(useTarget, 'a real consumable with headroom to safely decrement').toBeTruthy();
   expect(restockTarget, 'a real consumable with no pending restock request').toBeTruthy();
   expect(conditionTarget, 'at least one real equipment row').toBeTruthy();
@@ -59,7 +67,10 @@ test('Groomer uses a consumable, requests a restock, and updates equipment condi
     await page.goto('/');
     await page.evaluate(() => localStorage.setItem('currentView', 'grommer_attendant'));
     await page.reload();
-    await page.getByRole('button', { name: 'Inventory', exact: true }).click({ timeout: 15000 });
+    // GAP FIX: the Inventory nav button's accessible name includes its
+    // low-stock badge count (e.g. "Inventory 9") whenever one is showing, so
+    // an exact match on "Inventory" alone stops matching.
+    await page.getByRole('button', { name: /^Inventory/ }).click({ timeout: 15000 });
     await page.waitForTimeout(800);
 
     const useRow = page.locator('tr.dashboard-table__row', { hasText: useTarget.name });
@@ -99,7 +110,7 @@ test('Groomer uses a consumable, requests a restock, and updates equipment condi
       await freshPage.goto('/');
       await freshPage.evaluate(() => localStorage.setItem('currentView', 'grommer_attendant'));
       await freshPage.reload();
-      await freshPage.getByRole('button', { name: 'Inventory', exact: true }).click({ timeout: 15000 });
+      await freshPage.getByRole('button', { name: /^Inventory/ }).click({ timeout: 15000 });
       await freshPage.waitForTimeout(800);
       const freshUseRow = freshPage.locator('tr.dashboard-table__row', { hasText: useTarget.name });
       await expect(freshUseRow).toContainText(`${useTarget.stock - 1} ${useTarget.unit}`, { timeout: 10000 });

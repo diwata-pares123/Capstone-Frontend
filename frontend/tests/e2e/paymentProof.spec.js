@@ -35,13 +35,24 @@ async function registerRealPet(token, name) {
 }
 
 async function createRealBooking(token, petId) {
-  const day = 2 + Math.floor(Math.random() * 25);
   const hours = ['09:00 AM', '10:00 AM', '11:00 AM', '01:00 PM', '02:00 PM', '03:00 PM'];
-  const time = hours[Math.floor(Math.random() * hours.length)];
-  return fetch(`${BASE}/booking/submit`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: `2027-06-${String(day).padStart(2, '0')}`, time_slot: time, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Full Grooming' }),
-  }).then((r) => r.json());
+  // GAP FIX: this fixed day/time pool (25 days x 6 times) has accumulated
+  // enough real bookings from repeated test runs that a single random pick
+  // can now collide with an already-booked slot (confirmed live: a real
+  // 409 "This time slot is already booked"), which this function used to
+  // return as a silent success:false -- same pagination/finite-pool class
+  // of issue already fixed elsewhere in this suite (discountRequest.spec.js),
+  // fixed the same way: retry with a fresh random slot on conflict.
+  let res;
+  for (let attempt = 0; attempt < 8 && !res?.success; attempt += 1) {
+    const day = 2 + Math.floor(Math.random() * 25);
+    const time = hours[Math.floor(Math.random() * hours.length)];
+    res = await fetch(`${BASE}/booking/submit`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ pet_id: petId, service_type: 'grooming', booking_date: `2027-06-${String(day).padStart(2, '0')}`, time_slot: time, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Full Grooming' }),
+    }).then((r) => r.json());
+  }
+  return res;
 }
 
 async function createRealOrder(token) {
@@ -166,7 +177,10 @@ test.describe('Payment proof -- Front Desk review', () => {
     await page.evaluate(() => localStorage.setItem('currentView', 'frontdesk'));
     await page.reload();
     await page.waitForTimeout(1500);
-    await page.getByRole('button', { name: 'Payments', exact: true }).click({ timeout: 8000 });
+    // GAP FIX: Front Desk's nav button for this is labeled "Client Payments",
+    // not "Payments" -- confirmed live in FrontdeskView.jsx (the exact-match
+    // selector here was stale and never matched the real button).
+    await page.getByRole('button', { name: 'Client Payments', exact: true }).click({ timeout: 8000 });
     await page.waitForTimeout(1500);
 
     const card = page.locator('.fd-payment-card', { hasText: uniqueRef });
@@ -192,7 +206,7 @@ test.describe('Payment proof -- Front Desk review', () => {
     await page.evaluate(() => localStorage.setItem('currentView', 'frontdesk'));
     await page.reload();
     await page.waitForTimeout(1500);
-    await page.getByRole('button', { name: 'Payments', exact: true }).click({ timeout: 8000 });
+    await page.getByRole('button', { name: 'Client Payments', exact: true }).click({ timeout: 8000 });
     await page.waitForTimeout(1500);
 
     const card = page.locator('.fd-payment-card', { hasText: uniqueRef });
@@ -223,7 +237,9 @@ test.describe('Payment proof -- Manager and Business Owner full history', () => 
     await page.evaluate(() => localStorage.setItem('currentView', 'manager'));
     await page.reload();
     await page.waitForTimeout(1500);
-    await page.getByRole('button', { name: 'Payments', exact: true }).click({ timeout: 8000 });
+    // GAP FIX: the real nav button is labeled "Client Payments" (ManagerView.jsx),
+    // not "Payments" -- stale exact-match selector updated to match.
+    await page.getByRole('button', { name: 'Client Payments', exact: true }).click({ timeout: 8000 });
     await page.waitForTimeout(1500);
     await expect(page.locator('.mgr-payments-page__title')).toHaveText('Payments');
   });
@@ -235,7 +251,10 @@ test.describe('Payment proof -- Manager and Business Owner full history', () => 
     await page.evaluate(() => localStorage.setItem('currentView', 'bussowner'));
     await page.reload();
     await page.waitForTimeout(1500);
-    await page.getByRole('button', { name: 'Payments', exact: true }).click({ timeout: 8000 });
+    // Business Owner's view renders ManagerView internally (BussOwnerView.jsx
+    // -> <ManagerView isOwner ... />), so it shares the exact same "Client
+    // Payments" nav label and .mgr-payments-page__title markup as Manager.
+    await page.getByRole('button', { name: 'Client Payments', exact: true }).click({ timeout: 8000 });
     await page.waitForTimeout(1500);
     await expect(page.locator('.mgr-payments-page__title')).toHaveText('Payments');
   });
@@ -290,7 +309,7 @@ test.describe('Payment proof -- full real-world loop reflected in revenue', () =
     await fdPage.evaluate(() => localStorage.setItem('currentView', 'frontdesk'));
     await fdPage.reload();
     await fdPage.waitForTimeout(1500);
-    await fdPage.getByRole('button', { name: 'Payments', exact: true }).click({ timeout: 8000 });
+    await fdPage.getByRole('button', { name: 'Client Payments', exact: true }).click({ timeout: 8000 });
     await fdPage.waitForTimeout(1500);
     const card = fdPage.locator('.fd-payment-card', { hasText: uniqueRef });
     await expect(card).toHaveCount(1);

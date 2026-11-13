@@ -39,10 +39,13 @@ test('a task Front Desk creates and an Attendant marks done through the real UI 
   await fdPage.waitForTimeout(1500);
 
   const taskTitle = `Cross-View Task ${Date.now()}`;
-  // Two different buttons share the exact text "Add task" -- the header
-  // button that opens the form (.fc-btn.ghost) and the form's own submit
-  // button -- so each needs its own scoped locator.
-  await fdPage.locator('.fc-panel-head').getByRole('button', { name: 'Add task', exact: true }).click();
+  // GAP FIX: two different buttons share the exact text "Add task" -- the
+  // toolbar button that opens the form and the form's own submit button --
+  // so each needs its own scoped locator. The opener now lives in
+  // FacilityCarePage.jsx's .fc-filters toolbar with a distinct .fc-add-btn
+  // class (confirmed live in source; it's no longer inside .fc-panel-head),
+  // which also uniquely distinguishes it from the form's plain .fc-btn submit.
+  await fdPage.locator('.fc-add-btn').click();
   await fdPage.waitForTimeout(400);
   const form = fdPage.locator('form.fc-modal');
   await form.locator('.fc-input').first().fill(taskTitle);

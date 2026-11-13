@@ -1,9 +1,10 @@
 // Phase 4 / Section 7 close-out: the one remaining flow that was blocked on
-// a credential, not on code -- AttendantInventoryView.jsx's "Inventory" tab
-// (guest-item lend/return/clean/damage) only renders when
-// specialization === 'attendant' (GrommerAttendantView.jsx:
-// `...(isGroomer ? [] : ['Inventory'])`). The shared 'attendant' credential
-// used everywhere else this session is actually specialization: 'groomer' --
+// a credential, not on code -- AttendantInventoryView.jsx's guest-item
+// lend/return/clean/damage tab only renders its guest-item UI when
+// specialization === 'attendant' (both attendant and groomer share the same
+// "Inventory" nav tab in GrommerAttendantView.jsx, which switches content
+// internally based on isGroomer). The shared 'attendant' credential used
+// everywhere else this session is actually specialization: 'groomer' --
 // this uses the new, separate ATTENDANT2_TEST_EMAIL/PASSWORD credential,
 // created specifically with specialization: 'attendant'.
 import { test, expect } from '@playwright/test';
@@ -53,7 +54,11 @@ test('Attendant can lend, return, clean, and report damage on a real guest item 
   await page.reload();
   await page.waitForTimeout(1000);
 
-  await page.getByRole('button', { name: 'Inventory', exact: true }).click();
+  // GAP FIX: the Inventory nav button's accessible name includes its
+  // low-stock badge count (e.g. "Inventory 9") whenever one is showing, so
+  // an exact match on "Inventory" alone stops matching -- same pattern
+  // already handled this way in managerBoFixesNov01.spec.js.
+  await page.getByRole('button', { name: /^Inventory/ }).click({ timeout: 20000 });
   await page.getByRole('tab', { name: /Guest Items/i }).click();
   await page.getByPlaceholder('Search items').fill(itemName);
 
