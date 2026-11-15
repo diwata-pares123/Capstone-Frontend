@@ -351,6 +351,8 @@ body.lightbox-open .pawbot-chat {
 
 .pawbot-input {
   flex: 1;
+  /* lets the text box shrink on narrow phones instead of pushing Send off-screen */
+  min-width: 0;
   padding: 12px 16px;
   border: 1px solid #e5e5e5;
   border-radius: 24px;
@@ -434,6 +436,10 @@ body.lightbox-open .pawbot-chat {
 
   .pawbot-header-text {
     font-size: 14px;
+  }
+
+  .pawbot-chat-footer {
+    padding: 4px 12px 12px;
   }
 
   .pawbot-chat-body {

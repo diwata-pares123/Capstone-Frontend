@@ -84,7 +84,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
   // clicking it would just land on an empty list. Toggling "Show inactive
   // items" back on brings it back, same as any other now-visible category.
   const realCategories = useMemo(
-    () => orderInventoryCategories(inventory.filter((item) => showInactive || isItemActive(item))),
+    () => orderInventoryCategories(inventory.filter((item) => (showInactive ? !isItemActive(item) : isItemActive(item)))),
     [inventory, showInactive]
   )
   const categoryOptions = [...new Set([...INVENTORY_CATEGORIES, ...realCategories])]
@@ -106,7 +106,9 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
           item.name.toLowerCase().includes(term) ||
           formatItemCategory(item).toLowerCase().includes(term) ||
           (item.barcode || '').toLowerCase().includes(term)
-        const matchesActive = showInactive || isItemActive(item)
+        // Checked: only the inactive items (the table says "No data
+        // available" when there are none); unchecked: only active ones
+        const matchesActive = showInactive ? !isItemActive(item) : isItemActive(item)
         return matchesCategory && matchesSearch && matchesActive
       })
       .sort((a, b) => Number(isItemActive(b)) - Number(isItemActive(a)))
@@ -524,7 +526,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
             <input
               type="checkbox"
               checked={showInactive}
-              onChange={(e) => { setShowInactive(e.target.checked); setPage(1) }}
+              onChange={(e) => { setShowInactive(e.target.checked); setActiveCategory('All'); setPage(1) }}
             />
             Show inactive items
           </label>

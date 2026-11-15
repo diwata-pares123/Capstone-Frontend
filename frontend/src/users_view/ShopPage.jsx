@@ -33,7 +33,7 @@ const StarRating = ({ rating }) => (
   </div>
 )
 
-const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleWishlist, onGoToCart, onRemoveFromCart }) => {
+const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleWishlist, onGoToCart, onRemoveFromCart, inventory = [] }) => {
   const [activeCategory, setActiveCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [priceMin, setPriceMin] = useState('')
@@ -81,10 +81,22 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
     return () => { cancelled = true }
   }, [])
 
-  const liveProducts = useMemo(() => {
-    if (Object.keys(liveById).length === 0) return products
-    return products.map((p) => (liveById[p.id] ? { ...p, price: liveById[p.id].price, originalPrice: liveById[p.id].originalPrice, stock_quantity: liveById[p.id].stock_quantity } : p))
-  }, [liveById])
+  // Without live backend data, stock comes from the same item on the
+  // Inventory page (shop-<product id>), so the shop and the inventory always
+  // show the same count.
+  const inventoryStock = useMemo(() => {
+    const byId = {}
+    inventory.forEach((item) => {
+      const match = /^shop-(\d+)$/.exec(String(item.id))
+      if (match) byId[Number(match[1])] = Math.max(0, Number(item.stock) || 0)
+    })
+    return byId
+  }, [inventory])
+  const liveProducts = useMemo(() => products.map((p) => {
+    if (liveById[p.id]) return { ...p, price: liveById[p.id].price, originalPrice: liveById[p.id].originalPrice, stock_quantity: liveById[p.id].stock_quantity }
+    if (inventoryStock[p.id] !== undefined) return { ...p, stock_quantity: inventoryStock[p.id] }
+    return p
+  }), [liveById, inventoryStock])
 
   const getQuantity = (productId) => quantities[productId] || 1
 
@@ -806,6 +818,7 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
           margin-left: 0.25rem;
         }
 
+        .product-card__stock { font-size: .75rem; color: var(--text-muted); font-weight: 600; margin-top: -.15rem; }
         .product-card__price {
           font-size: 1.1rem;
           font-weight: 800;
@@ -1381,6 +1394,9 @@ const ShopPage = ({ cartItems = [], wishlist = new Set(), onAddToCart, onToggleW
                           )}
                           ₱{product.price.toFixed(2)}
                         </span>
+                        {typeof product.stock_quantity === 'number' && product.stock_quantity > 0 && (
+                          <span className="product-card__stock">{product.stock_quantity} in stock</span>
+                        )}
                         <div className="product-card__qty">
                           <button
                             type="button"

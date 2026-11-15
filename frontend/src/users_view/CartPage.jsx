@@ -572,8 +572,17 @@ const CartPage = ({ onSwitchToLanding, onSwitchToServices, onGoToShop, onGoToChe
         }
 
         @media (max-width: 480px) {
-          .cart-item__icon { width: 76px; height: 76px; }
+          /* Small phones: tighter spacing, and the quantity row may wrap, so
+             nothing in a cart item spills past the card's edge */
+          .cart-card, .cart-summary { padding: 1.1rem; }
+          .cart-content { padding: 1.5rem 1rem 2.5rem; }
+          .cart-item { gap: .65rem; padding: 1.1rem 0; }
+          .cart-item__info { gap: .7rem; }
+          .cart-item__icon { width: 64px; height: 64px; }
           .cart-item__name-row { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+          .cart-item__name { font-size: .92rem; overflow-wrap: anywhere; }
+          .cart-item__qty-control { flex-wrap: wrap; row-gap: .25rem; }
+          .cart-item__qty-unit { margin-left: 0; font-size: .82rem; }
         }
       `}</style>
 

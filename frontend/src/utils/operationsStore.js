@@ -21,9 +21,9 @@ const DEMO_CASH_TRANSACTIONS = () => [
 ]
 
 const DEMO_TALLIES = () => [
-  { id: 'tally-3', date: isoDay(-3), openingFloat: 2000, expectedCash: 4735, countedCash: 4735, countedBy: 'Jen', notes: '', reviewed: true, reviewedBy: 'Manager' },
-  { id: 'tally-2', date: isoDay(-2), openingFloat: 2000, expectedCash: 4765, countedCash: 4715, countedBy: 'Jen', notes: '₱50 short — possible change error on a shop sale.', reviewed: false },
-  { id: 'tally-1', date: isoDay(-1), openingFloat: 2000, expectedCash: 4795, countedCash: 4815, countedBy: 'Jen', notes: '₱20 over.', reviewed: false },
+  { id: 'tally-3', date: isoDay(-3), openingFloat: 2000, expectedCash: 4735, countedCash: 4735, countedBy: 'Frontdesk', notes: '', reviewed: true, reviewedBy: 'Manager' },
+  { id: 'tally-2', date: isoDay(-2), openingFloat: 2000, expectedCash: 4765, countedCash: 4715, countedBy: 'Frontdesk', notes: '₱50 short — possible change error on a shop sale.', reviewed: false },
+  { id: 'tally-1', date: isoDay(-1), openingFloat: 2000, expectedCash: 4795, countedCash: 4815, countedBy: 'Frontdesk', notes: '₱20 over.', reviewed: false },
 ]
 
 export const cashTransactionStore = createLocalStore('pawsitive_cash_transactions', DEMO_CASH_TRANSACTIONS)
@@ -70,7 +70,7 @@ export const SOP_ITEMS = {
   ],
 }
 
-const DEMO_STAFF_BY_ROLE = { frontdesk: 'Jen', pet_attendant: 'Carlo', pet_groomer: 'Anna' }
+const DEMO_STAFF_BY_ROLE = { frontdesk: 'Frontdesk', pet_attendant: 'Pet Attendant', pet_groomer: 'Pet Groomer' }
 
 // Deterministic demo history for the past 6 days (mostly done, a few misses)
 const DEMO_SOP_COMPLETIONS = () => {
@@ -119,9 +119,9 @@ const DEMO_MARKETING = () => [
 export const marketingStore = createLocalStore('pawsitive_marketing_calendar', DEMO_MARKETING)
 
 const DEMO_DISCOUNTS = () => [
-  { id: 'disc-1', customer: 'Irene Kim', pet: 'Bella', booking: 'BK-0001', service: 'Pet Grooming', amount: 1200, percent: 10, reason: 'Loyal client — 10th grooming visit', requestedBy: 'Jen', requestedAt: hoursAgo(3), status: 'pending' },
-  { id: 'disc-2', customer: 'Kevin Sy', pet: 'Nala', booking: 'BK-0007', service: 'Pet Daycare', amount: 900, percent: 15, reason: 'Booked daycare for 2 dogs', requestedBy: 'Jen', requestedAt: hoursAgo(20), status: 'pending' },
-  { id: 'disc-3', customer: 'Mei Huang', pet: 'Tofu', booking: 'BK-0011', service: 'Pet Daycare', amount: 900, percent: 20, reason: 'Service delay last visit', requestedBy: 'Jen', requestedAt: hoursAgo(50), status: 'approved', decidedBy: 'Business Owner', decidedAt: hoursAgo(46) },
+  { id: 'disc-1', customer: 'Irene Kim', pet: 'Bella', booking: 'BK-0001', service: 'Pet Grooming', amount: 1200, percent: 10, reason: 'Loyal client — 10th grooming visit', requestedBy: 'Frontdesk', requestedAt: hoursAgo(3), status: 'pending' },
+  { id: 'disc-2', customer: 'Kevin Sy', pet: 'Nala', booking: 'BK-0007', service: 'Pet Daycare', amount: 900, percent: 15, reason: 'Booked daycare for 2 dogs', requestedBy: 'Frontdesk', requestedAt: hoursAgo(20), status: 'pending' },
+  { id: 'disc-3', customer: 'Mei Huang', pet: 'Tofu', booking: 'BK-0011', service: 'Pet Daycare', amount: 900, percent: 20, reason: 'Service delay last visit', requestedBy: 'Frontdesk', requestedAt: hoursAgo(50), status: 'approved', decidedBy: 'Business Owner', decidedAt: hoursAgo(46) },
 ]
 
 export const discountRequestStore = createLocalStore('pawsitive_discount_requests', DEMO_DISCOUNTS)
@@ -130,10 +130,10 @@ export const discountRequestStore = createLocalStore('pawsitive_discount_request
    The signed waiver a client uploads when booking (no backend upload yet).
    Frontdesk verifies it at check-in; Manager can review. */
 const DEMO_WAIVERS = () => [
-  { id: 'wv-1', bookingId: 1, reference: 'BK-0001', customer: 'Irene Kim', pet: 'Bella', service: 'Pet Grooming', date: isoDay(0), fileName: 'Bella_signed_waiver.pdf', fileUrl: '', uploadedAt: hoursAgo(30), status: 'verified', reviewedBy: 'Jen', reviewedAt: hoursAgo(26), note: '' },
+  { id: 'wv-1', bookingId: 1, reference: 'BK-0001', customer: 'Irene Kim', pet: 'Bella', service: 'Pet Grooming', date: isoDay(0), fileName: 'Bella_signed_waiver.pdf', fileUrl: '', uploadedAt: hoursAgo(30), status: 'verified', reviewedBy: 'Frontdesk', reviewedAt: hoursAgo(26), note: '' },
   { id: 'wv-2', bookingId: 3, reference: 'BK-0003', customer: 'Sam Dela Cruz', pet: 'Luna', service: 'Pet Hotel', date: isoDay(0), fileName: 'waiver_luna.jpg', fileUrl: '', uploadedAt: hoursAgo(8), status: 'pending' },
   { id: 'wv-3', bookingId: 5, reference: 'BK-0005', customer: 'Pedro Lim', pet: 'Bruno', service: 'Pet Hotel', date: isoDay(0), fileName: 'IMG_2231.png', fileUrl: '', uploadedAt: hoursAgo(5), status: 'pending' },
-  { id: 'wv-4', bookingId: 6, reference: 'BK-0006', customer: 'Grace Tan', pet: 'Mochi', service: 'Pet Daycare', date: isoDay(0), fileName: 'scan.pdf', fileUrl: '', uploadedAt: hoursAgo(20), status: 'rejected', reviewedBy: 'Jen', reviewedAt: hoursAgo(18), note: 'Signature missing on page 2 — please re-upload.' },
+  { id: 'wv-4', bookingId: 6, reference: 'BK-0006', customer: 'Grace Tan', pet: 'Mochi', service: 'Pet Daycare', date: isoDay(0), fileName: 'scan.pdf', fileUrl: '', uploadedAt: hoursAgo(20), status: 'rejected', reviewedBy: 'Frontdesk', reviewedAt: hoursAgo(18), note: 'Signature missing on page 2 — please re-upload.' },
 ]
 
 export const waiverStore = createLocalStore('pawsitive_waivers', DEMO_WAIVERS)

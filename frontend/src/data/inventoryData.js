@@ -244,7 +244,7 @@ export const defaultInventory = [
   ...section('Grooming', 'Hyponic', [
     ['White Coat 300ML', 1],
     ['White Coat 500ML', 1],
-    ['All cats', 1],
+    ['All Cats (Hyponic)', 1],
   ]),
   ...section('Grooming', 'Scissors', [
     ['Scissors Set', 1, 'set'],
@@ -266,11 +266,11 @@ export const defaultInventory = [
     ['Comb', 1],
   ]),
   ...section('Grooming', 'Blade', [
-    ['#10', 2],
-    ['#40', 1],
-    ['#30', 1],
-    ['#7', 2],
-    ['#4', 3],
+    ['Blade #10', 2],
+    ['Blade #40', 1],
+    ['Blade #30', 1],
+    ['Blade #7', 2],
+    ['Blade #4', 3],
   ]),
   // Products sold in the shop (src/data/shopData.js), so they show up in
   // every inventory view. Kept last, with their own fixed ids (shop-<shop id>),

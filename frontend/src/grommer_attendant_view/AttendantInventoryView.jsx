@@ -1,12 +1,29 @@
 import { useState, useEffect } from 'react'
 import {
-  Droplets, Minus, PackageOpen, Plus, RotateCcw, Search, Send, Sparkles, TriangleAlert, Undo2, Hand,
+  ChevronLeft, ChevronRight, Droplets, Minus, PackageOpen, Plus, RotateCcw, Search, Send, TriangleAlert, Undo2, Hand,
 } from 'lucide-react'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
-import { ATTENDANT_SUPPLY_CATEGORIES, GROOMER_SUPPLY_CATEGORIES, formatStock } from '../data/inventoryData.js'
+import { ATTENDANT_SUPPLY_CATEGORIES, GROOMER_SUPPLY_CATEGORIES, formatStock, orderInventoryCategories } from '../data/inventoryData.js'
 import { getWaterSupply, logWaterChange, listGuestItems, moveGuestItemUnit } from '../services/suppliesService.js'
 import { notify } from '../utils/notificationStore.js'
+import { setPurchaseRequest } from '../services/inventoryService.js'
+import { createLocalStore, useLocalStore, isoDay } from '../utils/localStore.js'
+
+// Restock / refill / replacement requests sent from this tab, saved so the
+// "Requested" state survives a refresh. { [itemId]: ISO time requested }.
+// A request stops showing once the item is back in stock.
+const restockRequestStore = createLocalStore('pawsitive:attendantRestockRequests', {})
+
+const PAGE_SIZE = 10
+const CARD_PAGE_SIZE = 8 // guest item cards: two full rows, no lone card
+export const Pager = ({ page, pages, onChange }) => (pages <= 1 ? null : (
+  <div className="ai-pager">
+    <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft size={18} /></button>
+    <span>{page} of {pages}</span>
+    <button type="button" aria-label="Next page" disabled={page >= pages} onClick={() => onChange(page + 1)}><ChevronRight size={18} /></button>
+  </div>
+))
 
 /* ─── Services ─── */
 const SERVICES = {
@@ -14,16 +31,65 @@ const SERVICES = {
   pawtect: { label: 'Pet Daycare', color: '#d9731a', bg: '#fff0e2' },
 }
 
-// Which service uses each consumable category (the inventory has no
-// per-item service field): Food for overnight Pet Hotel meals, Treats for
-// Pet Daycare play, the rest shared by both.
+// Which service each consumable is for, so the Pet Hotel / Pet Daycare
+// filters actually split the list:
+// - Pet Hotel (overnight stays): meals, supplements and medicine given
+//   during a stay, bath/coat care, bedding and its laundry.
+// - Pet Daycare (day play): treats, play toys, potty-training sprays.
+// - Both: potty and cleanup supplies every pet needs (pee pads, diapers,
+//   poop/trash bags, carpet cleaner) and drinking water.
+const HOTEL = ['pawtel']
+const DAYCARE = ['pawtect']
+const BOTH = ['pawtel', 'pawtect']
 const CATEGORY_SERVICES = {
-  Food: ['pawtel'],
-  Treats: ['pawtect'],
-  'Pee Pads & Diapers': ['pawtel', 'pawtect'],
-  'General Inventory': ['pawtel', 'pawtect'],
+  Food: HOTEL,
+  Treats: DAYCARE,
+  'Pee Pads & Diapers': BOTH,
 }
-const servicesForCategory = (category) => CATEGORY_SERVICES[category] || ['pawtel', 'pawtect']
+const ITEM_SERVICES = {
+  // Pet Hotel
+  'Dry Shampoo Powder': HOTEL,
+  'Bioline Toothpaste w/ Beef Flavor': HOTEL,
+  'Hairball Solution for Cats': HOTEL,
+  'Nutr-Plus': HOTEL,
+  'Furrywell Pre & Probiotic': HOTEL,
+  'Arctic Salmon Oil': HOTEL,
+  'Natural Cat Wash': HOTEL,
+  'LC Vit Plus Multi Vitamins': HOTEL,
+  'Collagen Ear Cleaner': HOTEL,
+  'Pet Towel': HOTEL,
+  'Groomline Premium Slicker Brush': HOTEL,
+  'Bed sheet': HOTEL,
+  'Spectrum Combs': HOTEL,
+  Downy: HOTEL,
+  Zonrox: HOTEL,
+  Tide: HOTEL,
+  // Pet Daycare
+  'Clever Taji': DAYCARE,
+  'Taji Clever Green': DAYCARE,
+  'Puppy Training Spray (Bioline)': DAYCARE,
+  'Puppy Training Spray (Petsu)': DAYCARE,
+  'Soft Ball Salmon': DAYCARE,
+  // Both
+  'Spot Carpet Cleaner': BOTH,
+  'Poop Bag': BOTH,
+  'Trash bag': BOTH,
+  Water: BOTH,
+}
+// Guest items: bedding and recovery gear are for overnight Pet Hotel stays,
+// play gear for Pet Daycare; towels, bowls, water and walking gear for both
+const GUEST_ITEM_SERVICES = {
+  'Fleece Blanket': HOTEL,
+  'Pet Bed (Small)': HOTEL,
+  'Pet Bed (Medium)': HOTEL,
+  'Pet Bed (Large)': HOTEL,
+  'Crate Mat': HOTEL,
+  'Slow Feeder Bowl': HOTEL,
+  'Cone / E-Collar': HOTEL,
+  'Cooling Mat': DAYCARE,
+  'Play Toy Set': DAYCARE,
+}
+const servicesForItem = (item) => ITEM_SERVICES[item.name] || CATEGORY_SERVICES[item.category] || BOTH
 
 const EMPTY_WATER = { stock: 0, capacity: 0, unit: 'gallons', lowStockThreshold: 0, log: [] }
 
@@ -54,165 +120,8 @@ const ServiceTags = ({ services }) => (
   </span>
 )
 
-/* ─── Main view ─── */
-const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) => {
-  const [section, setSection] = useState('water')
-  const [serviceFilter, setServiceFilter] = useState('all')
-  const [search, setSearch] = useState('')
-  const [water, setWater] = useState(EMPTY_WATER)
-  const [waterLogging, setWaterLogging] = useState(false)
-  const [deliveryQty, setDeliveryQty] = useState('')
-  const [waterNote, setWaterNote] = useState('pawtel')
-  const [guestItems, setGuestItems] = useState([])
-  const [requested, setRequested] = useState([])
-  // Real moves now take a network round-trip — without this, nothing
-  // stopped a fast double-click (or tapping the same button twice while
-  // waiting) from firing two real moves instead of one.
-  const [movingId, setMovingId] = useState(null)
-  const [moveError, setMoveError] = useState(null) // { id, message }
-
-  const mapWater = (data) => ({
-    stock: data.current_gallons,
-    capacity: data.capacity_gallons,
-    unit: 'gallons',
-    lowStockThreshold: data.low_stock_threshold,
-    log: data.log.map((e) => ({ id: e.log_id, time: formatLogTime(e.logged_at), change: e.change, note: `${e.note || ''}${e.note ? ' — ' : ''}${e.logged_by}`.trim() })),
-  })
-
-  const refetchWater = () => {
-    if (!token) return
-    getWaterSupply({ token })
-      .then((res) => { if (res?.success) setWater(mapWater(res.data)) })
-      .catch(() => {})
-  }
-  useEffect(refetchWater, [token])
-
-  const mapGuestItem = (g) => ({
-    id: g.item_id,
-    name: g.name,
-    category: g.category || 'Guest Items',
-    // Real guest items carry no per-service tag — show under every filter
-    // rather than incorrectly hiding items the filter has no data for.
-    services: ['pawtel', 'pawtect'],
-    total: g.total,
-    inUse: g.in_use,
-    toClean: g.to_clean,
-    damaged: g.damaged,
-  })
-
-  const refetchGuestItems = () => {
-    listGuestItems({ token })
-      .then((res) => { if (res?.success) setGuestItems(res.data.map(mapGuestItem)) })
-      .catch(() => {})
-  }
-  useEffect(refetchGuestItems, [token])
-
-  // Real consumables equivalent: the shared inventory catalog, filtered to
-  // this role's categories (same split the Dashboard's supplies card
-  // already uses). No real endpoint lets this role deduct catalog stock
-  // (POST /inventory/restock is Business Owner/Manager + password-gated),
-  // so this section is view-only — no stepper, just real levels.
-  const consumables = inventory
-    .filter((i) => (isGroomer ? GROOMER_SUPPLY_CATEGORIES : ATTENDANT_SUPPLY_CATEGORIES).includes(i.category))
-    .map((i) => ({ id: i.id, name: i.name, category: i.category, services: servicesForCategory(i.category), stock: i.stock, unit: i.unit, lowStockThreshold: i.lowStockThreshold }))
-
-  const matches = (item) => {
-    if (serviceFilter !== 'all' && !item.services.includes(serviceFilter)) return false
-    const q = search.trim().toLowerCase()
-    return !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
-  }
-
-  const logWater = (change, note) => {
-    if (!token || waterLogging) return
-    setWaterLogging(true)
-    // Optimistic, reconciled with the real resolved log (actor name, real
-    // clamped total) once the refetch below lands — same pattern used
-    // everywhere else real data gets mutated in this app.
-    setWater((w) => ({ ...w, stock: Math.max(0, Math.min(w.capacity, w.stock + change)) }))
-    const settle = () => { refetchWater(); setWaterLogging(false) }
-    logWaterChange({ token, change, note }).then(settle).catch(settle)
-  }
-
-  const moveGuestItem = (id, from, to) => {
-    // No token is fine: the service keeps demo guest items locally
-    if (movingId === id) return
-    setMovingId(id)
-    setMoveError(null)
-    setGuestItems((list) => list.map((g) => {
-      if (g.id !== id) return g
-      const fromCount = from === 'available' ? available(g) : g[from]
-      if (fromCount <= 0) return g
-      const next = { ...g }
-      if (from !== 'available') next[from] -= 1
-      if (to !== 'available') next[to] += 1
-      return next
-    }))
-    // Local state uses camelCase (inUse/toClean); the real API validates
-    // against snake_case (in_use/to_clean) — sending the local spelling was
-    // getting rejected by the backend's 400 check, which the optimistic
-    // update then silently masked until the refetch reverted it.
-    const apiState = { available: 'available', inUse: 'in_use', toClean: 'to_clean', damaged: 'damaged' }
-    moveGuestItemUnit({ token, item_id: id, from: apiState[from], to: apiState[to], quantity: 1 })
-      .then(() => { refetchGuestItems(); setMovingId(null) })
-      .catch((err) => {
-        // Surface the real reason instead of silently reverting — a failed
-        // move used to look identical to a succeeded one that got
-        // immediately undone, with no way to tell why.
-        refetchGuestItems()
-        setMovingId(null)
-        setMoveError({ id, message: err?.message || 'Could not complete that action. Please try again.' })
-      })
-  }
-
-  // Only the water case has a real backend action to fire (PATCH
-  // /supplies/water, a positive change). Consumables/guest-item "request"
-  // buttons below stay local-only -- no equivalent restock-request endpoint
-  // exists for those yet. GAP FIX: a prior pass dropped the real logWater()
-  // call in favor of the notify()-only path below -- restored so the real
-  // backend write still happens, with the notification as an addition, not
-  // a replacement.
-  const requestRestock = (id) => {
-    if (requested.includes(id)) return
-    setRequested((r) => [...r, id])
-    const item = id === 'water' ? null : consumables.find((c) => c.id === id) || guestItems.find((g) => g.id === id)
-    if (id === 'water') {
-      const change = water.capacity - water.stock
-      if (change > 0) logWater(change, 'Refill requested')
-    }
-    // Frontdesk files the purchase request; Manager and Business Owner do the
-    // buying, so all three hear about it
-    ;['frontdesk', 'manager', 'bussowner'].forEach((audience) => notify({
-      audience,
-      title: id === 'water' ? 'Distilled water refill requested' : 'Restock requested',
-      body: id === 'water'
-        ? `${userName || 'Pet Attendant'} asked for a distilled water delivery (${water.stock} of ${water.capacity} gallons left).`
-        : `${userName || 'Pet Attendant'} asked for a restock of ${item?.name || 'an item'}${item ? ` (${formatStock(item.stock, item.unit)} left)` : ''}.`,
-      link: 'Inventory',
-    }))
-  }
-
-  const lowConsumables = consumables.filter((c) => stockStatus(c) !== 'In Stock')
-  const guestAvailable = guestItems.reduce((sum, g) => sum + available(g), 0)
-  const guestAttention = guestItems.reduce((sum, g) => sum + g.toClean + g.damaged, 0)
-  const waterStatus = stockStatus(water)
-
-  const sections = [
-    { key: 'water',       label: 'Distilled Water', icon: Droplets },
-    { key: 'consumables', label: 'Consumables',     icon: PackageOpen },
-    { key: 'guest',       label: 'Guest Items',     icon: Hand },
-  ]
-
-  const visibleConsumables = consumables.filter(matches)
-  const visibleGuest = guestItems.filter(matches)
-  const groupBy = (items) => items.reduce((acc, item) => {
-    const list = acc[item.category] ||= []
-    list.push(item)
-    return acc
-  }, {})
-
-  return (
-    <div className="ai-root">
-      <style>{`
+// Shared with the Groomer's Inventory tab, so both look the same
+export const AI_INVENTORY_CSS = `
         .ai-root { display: flex; flex-direction: column; gap: 1.25rem; }
         .ai-panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 1.25rem; }
         .ai-panel h3 { margin: 0; font-size: 1rem; color: var(--teal); }
@@ -313,18 +222,29 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
         .ai-note { font-size: .8rem; color: var(--text-light); background: var(--cream); border-radius: 10px; padding: .65rem .85rem; margin: 0 0 1rem; line-height: 1.5; }
         .ai-note strong { color: var(--text); }
         .ai-steps { margin: .4rem 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .2rem; }
-        .ai-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+        /* 4 across on wide screens, 2 on mid-size, 1 on phones -- with 8 cards a
+           page, every row is full */
+        .ai-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+        @media (max-width: 1200px) { .ai-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 640px) { .ai-cards { grid-template-columns: 1fr; } }
         .ai-card { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: .75rem; background: var(--white); }
         .ai-card-head { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; }
         .ai-card-head small { font-size: .72rem; color: var(--text-muted); white-space: nowrap; }
         .ai-split { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #eee; }
-        .ai-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+        .ai-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; }
         .ai-count { text-align: center; border-radius: 8px; padding: .4rem .2rem; background: var(--cream); }
         .ai-count strong { display: block; font-size: 1.05rem; line-height: 1.2; }
         .ai-count span { font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--text-muted); }
         .ai-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+        .ai-actions .ai-btn.warn { grid-column: 1 / -1; }
         .ai-actions .ai-btn { justify-content: center; padding: .45rem .5rem; font-size: .74rem; }
         .ai-empty { text-align: center; color: var(--text-muted); padding: 2rem 1rem; font-size: .9rem; }
+
+        .ai-pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.25rem; }
+        .ai-pager span { font-weight: 700; color: var(--teal); min-width: 4.5rem; text-align: center; }
+        .ai-pager button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--white); color: var(--teal); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: var(--shadow-sm); }
+        .ai-pager button:hover:not(:disabled) { border-color: var(--gold); }
+        .ai-pager button:disabled { opacity: .4; cursor: not-allowed; }
 
         @media (max-width: 900px) {
           .ai-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -339,7 +259,215 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
           .ai-search { min-width: 0; width: 100%; }
           .ai-log li { grid-template-columns: 64px 1fr auto; }
         }
-      `}</style>
+      `
+
+/* ─── Main view ─── */
+const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName, onUpdateInventoryItem }) => {
+  const [section, setSection] = useState('water')
+  const [serviceFilter, setServiceFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [water, setWater] = useState(EMPTY_WATER)
+  const [waterLogging, setWaterLogging] = useState(false)
+  const [deliveryQty, setDeliveryQty] = useState('')
+  const [waterNote, setWaterNote] = useState('pawtel')
+  const [guestItems, setGuestItems] = useState([])
+  const requestLog = useLocalStore(restockRequestStore)
+  const [consumablesPage, setConsumablesPage] = useState(1)
+  const [guestPage, setGuestPage] = useState(1)
+  useEffect(() => { setConsumablesPage(1); setGuestPage(1) }, [serviceFilter, search, section])
+  // Real moves now take a network round-trip — without this, nothing
+  // stopped a fast double-click (or tapping the same button twice while
+  // waiting) from firing two real moves instead of one.
+  const [movingId, setMovingId] = useState(null)
+  const [moveError, setMoveError] = useState(null) // { id, message }
+
+  const mapWater = (data) => ({
+    stock: data.current_gallons,
+    capacity: data.capacity_gallons,
+    unit: 'gallons',
+    lowStockThreshold: data.low_stock_threshold,
+    log: data.log.map((e) => ({ id: e.log_id, time: formatLogTime(e.logged_at), change: e.change, note: `${e.note || ''}${e.note ? ' — ' : ''}${e.logged_by}`.trim() })),
+  })
+
+  const refetchWater = () => {
+    if (!token) return
+    getWaterSupply({ token })
+      .then((res) => { if (res?.success) setWater(mapWater(res.data)) })
+      .catch(() => {})
+  }
+  useEffect(refetchWater, [token])
+
+  const mapGuestItem = (g) => ({
+    id: g.item_id,
+    name: g.name,
+    category: g.category || 'Guest Items',
+    // Items with no assignment below show under both filters
+    services: GUEST_ITEM_SERVICES[g.name] || BOTH,
+    total: g.total,
+    inUse: g.in_use,
+    toClean: g.to_clean,
+    damaged: g.damaged,
+  })
+
+  const refetchGuestItems = () => {
+    listGuestItems({ token })
+      .then((res) => { if (res?.success) setGuestItems(res.data.map(mapGuestItem)) })
+      .catch(() => {})
+  }
+  useEffect(refetchGuestItems, [token])
+
+  // Real consumables equivalent: the shared inventory catalog, filtered to
+  // this role's categories (same split the Dashboard's supplies card
+  // already uses). No real endpoint lets this role deduct catalog stock
+  // (POST /inventory/restock is Business Owner/Manager + password-gated),
+  // so this section is view-only — no stepper, just real levels.
+  const consumables = inventory
+    .filter((i) => (isGroomer ? GROOMER_SUPPLY_CATEGORIES : ATTENDANT_SUPPLY_CATEGORIES).includes(i.category))
+    .map((i) => ({ id: i.id, name: i.name, category: i.category, services: servicesForItem(i), stock: i.stock, unit: i.unit, lowStockThreshold: i.lowStockThreshold, purchaseRequest: i.purchaseRequest || null }))
+  const orderedCategories = orderInventoryCategories(consumables)
+
+  // Requested = asked from this tab (saved) or an open purchase request on
+  // the inventory item -- until the item is back in stock / replaced.
+  const openRequest = (pr) => Boolean(pr) && !['Fulfilled', 'Received', 'Cancelled'].includes(pr.status)
+  const isRequested = (id) => {
+    if (id === 'water') return Boolean(requestLog.water) && stockStatus(water) !== 'In Stock'
+    const consumable = consumables.find((c) => c.id === id)
+    if (consumable) return stockStatus(consumable) !== 'In Stock' && (Boolean(requestLog[id]) || openRequest(consumable.purchaseRequest))
+    const guest = guestItems.find((g) => g.id === id)
+    return Boolean(guest && guest.damaged > 0 && requestLog[id])
+  }
+
+  const matches = (item) => {
+    if (serviceFilter !== 'all' && !item.services.includes(serviceFilter)) return false
+    const q = search.trim().toLowerCase()
+    return !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
+  }
+
+  const logWater = (change, note) => {
+    if (!token || waterLogging) return
+    setWaterLogging(true)
+    // Optimistic, reconciled with the real resolved log (actor name, real
+    // clamped total) once the refetch below lands — same pattern used
+    // everywhere else real data gets mutated in this app.
+    setWater((w) => ({ ...w, stock: Math.max(0, Math.min(w.capacity, w.stock + change)) }))
+    const settle = () => { refetchWater(); setWaterLogging(false) }
+    logWaterChange({ token, change, note }).then(settle).catch(settle)
+  }
+
+  const moveGuestItem = (id, from, to) => {
+    // No token is fine: the service keeps demo guest items locally
+    if (movingId === id) return
+    setMovingId(id)
+    setMoveError(null)
+    setGuestItems((list) => list.map((g) => {
+      if (g.id !== id) return g
+      const fromCount = from === 'available' ? available(g) : g[from]
+      if (fromCount <= 0) return g
+      const next = { ...g }
+      if (from !== 'available') next[from] -= 1
+      if (to !== 'available') next[to] += 1
+      return next
+    }))
+    // Local state uses camelCase (inUse/toClean); the real API validates
+    // against snake_case (in_use/to_clean) — sending the local spelling was
+    // getting rejected by the backend's 400 check, which the optimistic
+    // update then silently masked until the refetch reverted it.
+    const apiState = { available: 'available', inUse: 'in_use', damaged: 'damaged' }
+    moveGuestItemUnit({ token, item_id: id, from: apiState[from], to: apiState[to], quantity: 1 })
+      .then(() => { refetchGuestItems(); setMovingId(null) })
+      .catch((err) => {
+        // Surface the real reason instead of silently reverting — a failed
+        // move used to look identical to a succeeded one that got
+        // immediately undone, with no way to tell why.
+        refetchGuestItems()
+        setMovingId(null)
+        setMoveError({ id, message: err?.message || 'Could not complete that action. Please try again.' })
+      })
+  }
+
+  // Only the water case has a real backend action to fire (PATCH
+  // /supplies/water, a positive change). Consumables/guest-item "request"
+  // buttons below stay local-only -- no equivalent restock-request endpoint
+  // exists for those yet. GAP FIX: a prior pass dropped the real logWater()
+  // call in favor of the notify()-only path below -- restored so the real
+  // backend write still happens, with the notification as an addition, not
+  // a replacement.
+  const requestRestock = (id) => {
+    if (isRequested(id)) return
+    restockRequestStore.update((log) => ({ ...log, [id]: new Date().toISOString() }))
+    const consumable = consumables.find((c) => c.id === id)
+    const guest = guestItems.find((g) => g.id === id)
+    const item = id === 'water' ? null : consumable || guest
+    // Also files it as a purchase request on the inventory item, so Frontdesk,
+    // Manager and Business Owner see it on their Inventory pages too.
+    const inventoryId = consumable ? id : (guest && !token ? `guest:${id}` : null)
+    if (inventoryId && onUpdateInventoryItem) {
+      const quantity = consumable
+        ? Math.max(1, consumable.lowStockThreshold * 2 - consumable.stock)
+        : guest.damaged
+      setPurchaseRequest({
+        token,
+        item_id: id,
+        quantity_requested: quantity,
+        requested_by: userName || (isGroomer ? 'Pet Groomer' : 'Pet Attendant'),
+        date_requested: isoDay(0),
+        notes: consumable ? 'Restock requested from the staff Inventory tab' : 'Replacement for damaged units',
+        status: 'Pending',
+      })
+        .then((res) => {
+          if (!res?.success || !res.data) return
+          const r = res.data
+          onUpdateInventoryItem(inventoryId, { purchaseRequest: { id: r.request_id, quantityRequested: r.quantity_requested, requestedBy: r.requested_by, dateRequested: r.date_requested, status: r.status || 'Pending', notes: r.notes || '' } })
+        })
+        // The saved request above still shows; the notification still goes out
+        .catch(() => {})
+    }
+    if (id === 'water') {
+      const change = water.capacity - water.stock
+      if (change > 0) logWater(change, 'Refill requested')
+    }
+    // Frontdesk files the purchase request; Manager and Business Owner do the
+    // buying, so all three hear about it
+    ;['frontdesk', 'manager', 'bussowner'].forEach((audience) => notify({
+      audience,
+      title: id === 'water' ? 'Distilled water refill requested' : 'Restock requested',
+      body: id === 'water'
+        ? `${userName || 'Pet Attendant'} asked for a distilled water delivery (${water.stock} of ${water.capacity} gallons left).`
+        : `${userName || 'Pet Attendant'} asked for a restock of ${item?.name || 'an item'}${item ? ` (${formatStock(item.stock, item.unit)} left)` : ''}.`,
+      link: 'Inventory',
+    }))
+  }
+
+  const lowConsumables = consumables.filter((c) => stockStatus(c) !== 'In Stock')
+  const guestAvailable = guestItems.reduce((sum, g) => sum + available(g), 0)
+  const guestDamaged = guestItems.reduce((sum, g) => sum + g.damaged, 0)
+  const waterStatus = stockStatus(water)
+
+  const sections = [
+    { key: 'water',       label: 'Distilled Water', icon: Droplets },
+    { key: 'consumables', label: 'Consumables',     icon: PackageOpen },
+    { key: 'guest',       label: 'Guest Items',     icon: Hand },
+  ]
+
+  // Grouped by category, then split into pages (the pager sits under the list)
+  const visibleConsumables = consumables.filter(matches)
+    .sort((a, b) => orderedCategories.indexOf(a.category) - orderedCategories.indexOf(b.category))
+  const consumablePages = Math.max(1, Math.ceil(visibleConsumables.length / PAGE_SIZE))
+  const consumablePageNow = Math.min(consumablesPage, consumablePages)
+  const pagedConsumables = visibleConsumables.slice((consumablePageNow - 1) * PAGE_SIZE, consumablePageNow * PAGE_SIZE)
+  const visibleGuest = guestItems.filter(matches)
+  const guestPages = Math.max(1, Math.ceil(visibleGuest.length / CARD_PAGE_SIZE))
+  const guestPageNow = Math.min(guestPage, guestPages)
+  const pagedGuest = visibleGuest.slice((guestPageNow - 1) * CARD_PAGE_SIZE, guestPageNow * CARD_PAGE_SIZE)
+  const groupBy = (items) => items.reduce((acc, item) => {
+    const list = acc[item.category] ||= []
+    list.push(item)
+    return acc
+  }, {})
+
+  return (
+    <div className="ai-root">
+      <style>{AI_INVENTORY_CSS}</style>
 
       {/* Summary */}
       <div className="ai-summary">
@@ -356,8 +484,8 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
           <div><strong>{guestAvailable}</strong><span>Guest items available</span></div>
         </button>
         <button type="button" className="ai-stat" onClick={() => setSection('guest')}>
-          <div className="ai-stat-icon" style={{ background: '#fce8f0', color: '#cc3f78' }}><Sparkles size={22} /></div>
-          <div><strong>{guestAttention}</strong><span>To clean or damaged</span></div>
+          <div className="ai-stat-icon" style={{ background: '#fce8f0', color: '#cc3f78' }}><TriangleAlert size={22} /></div>
+          <div><strong>{guestDamaged}</strong><span>Guest items damaged</span></div>
         </button>
       </div>
 
@@ -374,8 +502,14 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
           <div className="ai-filters">
             <button type="button" className={`ai-chip ${serviceFilter === 'all' ? 'active' : ''}`} onClick={() => setServiceFilter('all')}>All</button>
             {Object.entries(SERVICES).map(([key, svc]) => (
-              <button key={key} type="button" className={`ai-chip ${serviceFilter === key ? 'active' : ''}`} onClick={() => setServiceFilter(key)}>
-                <span className="ai-dot" style={{ background: svc.color }} />{svc.label}
+              <button
+                key={key}
+                type="button"
+                className={`ai-chip ${serviceFilter === key ? 'active' : ''}`}
+                style={serviceFilter === key ? { background: svc.color, borderColor: svc.color } : undefined}
+                onClick={() => setServiceFilter(key)}
+              >
+                <span className="ai-dot" style={{ background: serviceFilter === key ? '#fff' : svc.color }} />{svc.label}
               </button>
             ))}
             <label className="ai-search">
@@ -459,10 +593,10 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
                   </button>
                   <button
                     type="button"
-                    className={`ai-btn ${requested.includes('water') ? 'done' : 'warn'}`}
+                    className={`ai-btn ${isRequested('water') ? 'done' : 'warn'}`}
                     onClick={() => requestRestock('water')}
                   >
-                    <Send size={14} /> {requested.includes('water') ? 'Refill requested' : 'Request refill'}
+                    <Send size={14} /> {isRequested('water') ? 'Refill requested' : 'Request refill'}
                   </button>
                 </div>
               </div>
@@ -496,13 +630,13 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
           <div className="ai-panel-head">
             <div>
               <h3>Consumables</h3>
-              <p className="ai-muted">Real stock levels from the shared inventory catalog — view-only here; restocking is done from the Inventory tab by Business Owner/Manager.</p>
+              <p className="ai-muted">{isGroomer ? 'Grooming supplies' : 'Pet Hotel and Pet Daycare supplies'} from the shared inventory. Running low? Request a restock and Frontdesk, the Manager and the Business Owner are notified.</p>
             </div>
           </div>
           {visibleConsumables.length === 0 ? (
             <p className="ai-empty">No consumables match your filter.</p>
           ) : (
-            Object.entries(groupBy(visibleConsumables)).map(([category, items]) => (
+            Object.entries(groupBy(pagedConsumables)).map(([category, items]) => (
               <div key={category} className="ai-group">
                 <h4>{category}</h4>
                 <div className="ai-row ai-row--head" aria-hidden="true">
@@ -525,8 +659,8 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
                       {status === 'In Stock' ? (
                         <span className="ai-req" />
                       ) : (
-                        <button type="button" className={`ai-btn ai-req ${requested.includes(item.id) ? 'done' : 'warn'}`} onClick={() => requestRestock(item.id)}>
-                          <Send size={13} /> {requested.includes(item.id) ? 'Requested' : 'Request restock'}
+                        <button type="button" className={`ai-btn ai-req ${isRequested(item.id) ? 'done' : 'warn'}`} onClick={() => requestRestock(item.id)}>
+                          <Send size={13} /> {isRequested(item.id) ? 'Requested' : 'Request restock'}
                         </button>
                       )}
                     </div>
@@ -535,6 +669,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
               </div>
             ))
           )}
+          <Pager page={consumablePageNow} pages={consumablePages} onChange={setConsumablesPage} />
         </div>
       )}
 
@@ -551,21 +686,20 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
             <strong>How guest items work</strong> — towels, blankets, beds and bowls the hotel lends to pets during their stay (not for sale).
             <ol className="ai-steps">
               <li><strong>Lend out</strong> when a pet starts using one → it moves to <em>In use</em>.</li>
-              <li><strong>Return</strong> when the pet is done with it → it moves to <em>To clean</em>, meaning it was used and must be washed before another pet gets it.</li>
-              <li><strong>Mark cleaned</strong> once it&apos;s washed → it&apos;s back in <em>Available</em>, ready to lend again.</li>
+              <li><strong>Return</strong> once the pet is done and the item is washed → it&apos;s back in <em>Available</em>.</li>
               <li><strong>Report damage</strong> for anything torn or broken → it&apos;s set aside, and you can request a replacement.</li>
             </ol>
+            The Available count is the stock shown for these items on the Inventory page.
           </div>
           {visibleGuest.length === 0 ? (
             <p className="ai-empty">No guest items match your filter.</p>
           ) : (
             <div className="ai-cards">
-              {visibleGuest.map((item) => {
+              {pagedGuest.map((item) => {
                 const free = available(item)
                 const parts = [
                   { key: 'free', value: free, color: '#2e7d32', label: 'Available' },
                   { key: 'inUse', value: item.inUse, color: '#3a63c9', label: 'In use' },
-                  { key: 'toClean', value: item.toClean, color: '#d9a21a', label: 'To clean' },
                   { key: 'damaged', value: item.damaged, color: '#c62828', label: 'Damaged' },
                 ]
                 return (
@@ -597,24 +731,21 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
                       <button type="button" className="ai-btn" disabled={free <= 0 || movingId === item.id} onClick={() => moveGuestItem(item.id, 'available', 'inUse')}>
                         <Hand size={13} /> Lend out
                       </button>
-                      <button type="button" className="ai-btn ghost" disabled={item.inUse <= 0 || movingId === item.id} onClick={() => moveGuestItem(item.id, 'inUse', 'toClean')}>
+                      <button type="button" className="ai-btn ghost" disabled={item.inUse <= 0 || movingId === item.id} onClick={() => moveGuestItem(item.id, 'inUse', 'available')}>
                         <Undo2 size={13} /> Return
                       </button>
-                      <button type="button" className="ai-btn ghost" disabled={item.toClean <= 0 || movingId === item.id} onClick={() => moveGuestItem(item.id, 'toClean', 'available')}>
-                        <Sparkles size={13} /> Mark cleaned
-                      </button>
-                      <button type="button" className="ai-btn warn" disabled={(free <= 0 && item.toClean <= 0) || movingId === item.id} onClick={() => moveGuestItem(item.id, free > 0 ? 'available' : 'toClean', 'damaged')}>
+                      <button type="button" className="ai-btn warn" disabled={(free <= 0 && item.inUse <= 0) || movingId === item.id} onClick={() => moveGuestItem(item.id, free > 0 ? 'available' : 'inUse', 'damaged')}>
                         <TriangleAlert size={13} /> Report damage
                       </button>
                     </div>
                     {item.damaged > 0 && (
                       <button
                         type="button"
-                        className={`ai-btn ${requested.includes(item.id) ? 'done' : 'ghost'}`}
+                        className={`ai-btn ${isRequested(item.id) ? 'done' : 'ghost'}`}
                         style={{ justifyContent: 'center' }}
                         onClick={() => requestRestock(item.id)}
                       >
-                        {requested.includes(item.id) ? <><Send size={13} /> Replacement requested</> : <><RotateCcw size={13} /> Request {item.damaged} replacement{item.damaged > 1 ? 's' : ''}</>}
+                        {isRequested(item.id) ? <><Send size={13} /> Replacement requested</> : <><RotateCcw size={13} /> Request {item.damaged} replacement{item.damaged > 1 ? 's' : ''}</>}
                       </button>
                     )}
                   </div>
@@ -622,6 +753,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
               })}
             </div>
           )}
+          <Pager page={guestPageNow} pages={guestPages} onChange={setGuestPage} />
         </div>
       )}
     </div>

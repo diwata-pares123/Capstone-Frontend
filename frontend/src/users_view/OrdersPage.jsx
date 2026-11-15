@@ -9,8 +9,32 @@ const formatDate = (iso) => {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
+// Shopee-style stage for an order, worked out from what we know about it:
+// payment proof first (To Pay until Frontdesk approves it), then how it's
+// fulfilled (To Ship for delivery, To Pick Up for pickup), unless the order
+// itself says it's done or cancelled.
+const ORDER_FILTERS = ['All', 'To Pay', 'To Ship', 'To Pick Up', 'Completed', 'Cancelled']
+const DONE_STATUSES = ['completed', 'complete', 'delivered', 'picked up', 'picked_up', 'fulfilled', 'done']
+const STAGE_STYLE = {
+  'To Pay': { bg: 'rgba(230,168,23,0.15)', color: '#b8860b' },
+  'To Ship': { bg: '#e3f2fd', color: '#1565c0' },
+  'To Pick Up': { bg: 'rgba(106,27,154,0.1)', color: '#6a1b9a' },
+  Completed: { bg: '#e6f6e8', color: '#2e7d32' },
+  Cancelled: { bg: '#ffebee', color: '#c62828' },
+}
+const orderStage = (order, proof) => {
+  const status = String(order.status || '').toLowerCase()
+  if (status.includes('cancel')) return 'Cancelled'
+  if (DONE_STATUSES.includes(status)) return 'Completed'
+  if (!proof || proof.status !== 'approved') return 'To Pay'
+  return order.deliveryMethod === 'delivery' ? 'To Ship' : 'To Pick Up'
+}
+
 const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded }) => {
   const [uploadFor, setUploadFor] = useState(null)
+  const [filter, setFilter] = useState('All')
+  const proofFor = (order) => paymentProofs.find((p) => p.reference_type === 'order' && p.reference_id === order.id)
+  const visibleOrders = filter === 'All' ? orders : orders.filter((order) => orderStage(order, proofFor(order)) === filter)
   return (
     <>
       <style>{`
@@ -204,6 +228,16 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
 
         .order-card__payment-btn:hover { background: var(--teal); color: var(--white); }
 
+        .orders-filters { display: flex; align-items: center; gap: .75rem; margin-bottom: 2rem; flex-wrap: wrap; }
+        .orders-filter-btn { background: var(--white); border: 1px solid rgba(0,0,0,0.08); border-radius: 999px; padding: .55rem 1.35rem; font-size: .85rem; font-family: inherit; color: var(--text-light); cursor: pointer; transition: all .3s; font-weight: 500; box-shadow: var(--shadow-sm); }
+        .orders-filter-btn:hover { border-color: var(--teal); color: var(--teal); transform: translateY(-2px); }
+        .orders-filter-btn--active, .orders-filter-btn--active:hover { background: var(--teal); border-color: var(--teal); color: var(--white); font-weight: 600; }
+        @media (max-width: 640px) {
+          .orders-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: .5rem; margin-bottom: 1.25rem; }
+          .orders-filters::-webkit-scrollbar { display: none; }
+          .orders-filter-btn { flex-shrink: 0; padding: .5rem 1rem; }
+        }
+
         .orders-empty {
           text-align: center;
           padding: 4rem 1rem;
@@ -229,20 +263,37 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
         </header>
 
         <main className="orders-content">
+          {orders.length > 0 && (
+            <div className="orders-filters">
+              {ORDER_FILTERS.map((f) => (
+                <button key={f} type="button" className={`orders-filter-btn ${filter === f ? 'orders-filter-btn--active' : ''}`} onClick={() => setFilter(f)}>
+                  {f}
+                </button>
+              ))}
+            </div>
+          )}
           {orders.length === 0 ? (
             <div className="orders-empty">
               <p className="orders-empty__title">No orders yet</p>
               <p>Orders you place at checkout will show up here.</p>
             </div>
+          ) : visibleOrders.length === 0 ? (
+            <div className="orders-empty">
+              <p className="orders-empty__title">No orders here</p>
+              <p>You have no orders that are "{filter}".</p>
+            </div>
           ) : (
-            orders.map((order) => (
+            visibleOrders.map((order) => (
               <div key={order.id} className="order-card">
                 <div className="order-card__top">
                   <div>
                     <div className="order-card__id">{order.id}</div>
                     <div className="order-card__date">{formatDate(order.placedAt)}</div>
                   </div>
-                  <span className="order-card__status">{order.status || 'Processing'}</span>
+                  {(() => {
+                    const stage = orderStage(order, proofFor(order))
+                    return <span className="order-card__status" style={{ background: STAGE_STYLE[stage].bg, color: STAGE_STYLE[stage].color }}>{stage}</span>
+                  })()}
                 </div>
 
                 <div className="order-card__items">
@@ -265,7 +316,7 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
                 </div>
 
                 {(() => {
-                  const proof = paymentProofs.find((p) => p.reference_type === 'order' && p.reference_id === order.id)
+                  const proof = proofFor(order)
                   if (!proof) {
                     return (
                       <div className="order-card__payment">

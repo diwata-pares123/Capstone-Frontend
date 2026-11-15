@@ -1177,11 +1177,6 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
                     {s.note && <p className="gs-tl-note">{s.note}</p>}
                     <div className="gs-tl-cat">{cat.label}</div>
                   </div>
-                  {s.category === 'update' && !isDone && onOpenLiveUpdates && (
-                    <button type="button" className="gs-done-btn gs-send-btn" onClick={onOpenLiveUpdates}>
-                      <Camera size={13} /> Send update
-                    </button>
-                  )}
                   {readOnly ? (
                     isDone && <span className="gs-done-btn done" style={{ cursor: 'default' }}><Check size={13} strokeWidth={3} /> Done</span>
                   ) : (

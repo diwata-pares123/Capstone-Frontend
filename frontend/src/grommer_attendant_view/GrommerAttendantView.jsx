@@ -18,7 +18,7 @@ import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
 import FeedingGuidePanel from './FeedingGuidePanel.jsx'
 import GroomingNotesPanel from './GroomingNotesPanel.jsx'
 import GroomerInventoryView from './GroomerInventoryView.jsx'
-import { listGroomingSupplies, toClientGroomingSupply } from '../services/groomingSupplyService.js'
+import { listGroomingSupplies, toClientGroomingSupply, groomingSuppliesFromInventory } from '../services/groomingSupplyService.js'
 import { getLatestWeighIn, resolveLatestWeight } from '../services/petCareService.js'
 import { staffAudience } from '../utils/notificationStore.js'
 import { isoDay } from '../utils/localStore.js'
@@ -1029,7 +1029,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, userCountry, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateProfile }) => {
+const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, userCountry, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateInventoryItem, onUpdateProfile }) => {
   // Real accounts only ever carry the combined 'grommer_attendant' role
   // string — specialization (from the real login response) is what
   // actually distinguishes them. role === 'pet_groomer' is kept as a
@@ -1167,7 +1167,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   }, [isGroomer, token, activeTab === 'Dashboard'])
 
   const suppliesInventory = isGroomer
-    ? groomerSupplies.filter((i) => i.kind === 'consumable')
+    ? (groomerSupplies.length ? groomerSupplies : groomingSuppliesFromInventory(apiInventory || inventory)).filter((i) => i.kind === 'consumable')
     : (apiInventory || inventory).filter(i => ATTENDANT_SUPPLY_CATEGORIES.includes(i.category))
   const suppliesPerPage = 5
   const totalSuppliesPages = Math.max(1, Math.ceil(suppliesInventory.length / suppliesPerPage))
@@ -2097,8 +2097,8 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {activeTab === 'Inventory' && (
         <div className="ga-section">
           {isGroomer
-            ? <GroomerInventoryView userName={userName} role={role} token={token} />
-            : <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} userName={userName} />}
+            ? <GroomerInventoryView userName={userName} role={role} token={token} inventory={apiInventory || inventory} onAdjustInventoryStock={onAdjustInventoryStock} onUpdateInventoryItem={onUpdateInventoryItem} />
+            : <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} userName={userName} onUpdateInventoryItem={onUpdateInventoryItem} />}
         </div>
       )}
 

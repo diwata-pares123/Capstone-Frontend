@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/petIcons.jsx'
-import { getCustomerPetFeed, listLiveUpdates } from '../services/trackingService.js'
+import { getCustomerPetFeed, listLiveUpdates, localLiveUpdatesStore } from '../services/trackingService.js'
 import BackButton from '../components/BackButton.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 
@@ -54,12 +54,16 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
   // /tracking/live-updates/:pet_id now wired in. media_url is a signed URL
   // valid 10 minutes, so this is always refetched fresh, never cached.
   const [staffUpdates, setStaffUpdates] = useState([])
+  // Also includes updates saved on this device when the server couldn't
+  // take them (see trackingService.js), and refreshes when a new one lands.
   useEffect(() => {
-    if (!token || !pet?.id) return
-    listLiveUpdates({ token, pet_id: pet.id })
+    if (!pet?.id && !pet?.name) return undefined
+    const load = () => listLiveUpdates({ token, pet_id: pet.id, pet_name: pet.name })
       .then((res) => { if (res?.success && Array.isArray(res.data)) setStaffUpdates(res.data) })
       .catch(() => {})
-  }, [token, pet?.id])
+    load()
+    return localLiveUpdatesStore.subscribe(load)
+  }, [token, pet?.id, pet?.name])
 
   useEffect(() => {
     if (!token || !pet?.id) return

@@ -1,3 +1,4 @@
+import { canonicalStaffName } from '../hooks/useStaffBookings.js'
 import { useState, useEffect } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
@@ -15,7 +16,9 @@ const dateOffset = (days) => {
 
 // Shown until the real staff directory loads (or when the backend isn't
 // connected yet). Real list = Attendant/Groomer accounts (role_id 3).
-const DEMO_STAFF = ['Anna', 'Carlo', 'Alex Rivera', 'Jamie Santos', 'Morgan Lee']
+// Attendants / Groomers come from the same account list as the Staff page
+// (local accounts without a backend session), so both always match
+const DEMO_STAFF = ['Pet Attendant', 'Pet Groomer']
 
 // Only bookings Frontdesk has already confirmed can be assigned — Pending
 // ones are confirmed first in Client Bookings.
@@ -54,7 +57,6 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
   const [focusDraft, setFocusDraft] = useState('')
 
   useEffect(() => {
-    if (!token) return
     let cancelled = false
     listAccounts({ token })
       .then((res) => {
@@ -71,7 +73,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
 
   const assign = (task, name) => onAssign(task, name, staffIdByName[name] ?? null)
 
-  const staffFor = (task) => assignments[task.id] || task.staff || ''
+  const staffFor = (task) => canonicalStaffName(assignments[task.id] || task.staff || '')
   const pendingCount = bookings.filter((b) => b.status === 'Pending').length
   const focusBooking = bookings.find((b) => b.id === focusBookingId && b.status === 'Confirmed')
 

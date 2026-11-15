@@ -115,7 +115,9 @@ const NotificationBell = ({ audiences = [], token, onNavigate }) => {
                 onClick={() => {
                   markOneRead(n)
                   setOpen(false)
-                  if (n.link && onNavigate) onNavigate(n.link)
+                  // Older "Frontdesk replied" notifications were saved without a link
+                  const link = n.link || (/replied to your question/i.test(n.title || '') ? 'pawbot' : null)
+                  if (link && onNavigate) onNavigate(link)
                 }}
               >
                 <div className="notif-bell__title">{!n.read && <span className="notif-bell__dot" />}{n.title}</div>

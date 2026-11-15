@@ -61,7 +61,7 @@ export const addInquiry = ({ name, email, text }) => {
 export const answerInquiry = (id, { reply, answeredBy }) => {
   const inquiry = getInquiries().find((inq) => inq.id === id)
   if (inquiry) {
-    notify({ audience: `user:${inquiry.clientKey}`, title: 'Frontdesk replied to your question', body: reply.trim(), link: null })
+    notify({ audience: `user:${inquiry.clientKey}`, title: 'Frontdesk replied to your question', body: reply.trim(), link: 'pawbot' })
   }
   write(getInquiries().map((inq) => (inq.id === id ? {
     ...inq,

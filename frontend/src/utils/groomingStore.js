@@ -74,7 +74,7 @@ const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toIS
 
 const DEMO_RECOMMENDATIONS = {
   bella: [
-    { id: 'demo-grec-1', text: 'Coat is thick and sheds a lot — book a de-shedding treatment every 4–6 weeks.', nextVisit: '4–6 weeks', groomer: 'Anna', createdAt: daysAgo(30) },
+    { id: 'demo-grec-1', text: 'Coat is thick and sheds a lot — book a de-shedding treatment every 4–6 weeks.', nextVisit: '4–6 weeks', groomer: 'Pet Groomer', createdAt: daysAgo(30) },
   ],
 }
 

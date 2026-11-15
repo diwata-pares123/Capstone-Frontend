@@ -578,6 +578,13 @@ const SidebarLayout = ({
           padding: 1rem 1.25rem 1.5rem;
         }
 
+        /* Room under the last row so the floating PawBot button (bottom
+           right) never sits on top of buttons like Facility Care's
+           Delete / Keep -- the page can always scroll them clear of it */
+        .sidebar-main .sidebar-content {
+          padding-bottom: 130px;
+        }
+
         .sidebar-overlay {
           display: none;
           position: fixed;

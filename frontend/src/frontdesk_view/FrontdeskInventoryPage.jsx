@@ -351,11 +351,11 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
         .fd-inv-modal__close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.25rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; flex-shrink: 0; transition: background 0.15s, color 0.15s; }
         .fd-inv-modal__close:hover { color: var(--text); background: var(--bg, #f4f6f8); }
         .fd-inv-modal__form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-        .fd-inv-modal__body { padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; overflow-y: auto; flex: 1; min-height: 0; }
-        .fd-inv-field { display: flex; flex-direction: column; gap: 0.25rem; }
+        .fd-inv-modal__body { padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; }
+        .fd-inv-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
         .fd-inv-field label { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
         .fd-inv-field .custom-select__trigger { border-color: #dcdcdc; }
-        .fd-inv-field input, .fd-inv-field select, .fd-inv-field textarea { padding: 0.55rem 0.65rem; border: 1px solid #dcdcdc; border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--text); font-family: inherit; outline: none; transition: border-color 0.15s; }
+        .fd-inv-field input, .fd-inv-field select, .fd-inv-field textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: 0.55rem 0.65rem; border: 1px solid #dcdcdc; border-radius: var(--radius-sm); font-size: 0.88rem; color: var(--text); font-family: inherit; outline: none; transition: border-color 0.15s; }
         .fd-inv-field input:focus, .fd-inv-field select:focus, .fd-inv-field textarea:focus { border-color: var(--gold); }
         .fd-inv-field input[type="date"]::-webkit-calendar-picker-indicator {
           cursor: pointer;

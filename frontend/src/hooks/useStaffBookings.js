@@ -12,7 +12,7 @@ export const STAFF_VISIBLE_STATUSES = ['Upcoming', 'In Progress', 'Completed']
 // Demo-mode bookings for one Attendant/Groomer, following the Frontdesk
 // flow: only bookings Frontdesk confirmed AND assigned to them, with
 // Frontdesk's check-in/check-out applied. `staffNames` covers both the
-// logged-in name and the demo staff name (Anna = groomer, Carlo = attendant).
+// logged-in name and the demo staff account name (Pet Groomer / Pet Attendant).
 // Also includes a few finished bookings from earlier days for history views.
 // (With the backend connected, the server's own scoped list is used instead.)
 export const useStaffDemoBookings = (staffNames) => {
@@ -26,7 +26,7 @@ export const useStaffDemoBookings = (staffNames) => {
       .map((clientBooking) => {
         const raw = demoBookings.find((b) => b.id === clientBooking.id) || {}
         const booking = applyBookingProgress(clientBooking, progress)
-        const staff = Object.prototype.hasOwnProperty.call(assignments, clientBooking.id) ? assignments[clientBooking.id] : clientBooking.staff
+        const staff = canonicalStaffName(Object.prototype.hasOwnProperty.call(assignments, clientBooking.id) ? assignments[clientBooking.id] : clientBooking.staff)
         return { ...raw, ...booking, addOns: raw.addOns || [], staff, status: STAFF_STATUS[booking.status] || booking.status }
       })
       .filter((b) => b.staff && names.includes(b.staff) && STAFF_VISIBLE_STATUSES.includes(b.status))
@@ -40,4 +40,9 @@ export const useStaffDemoBookings = (staffNames) => {
   }, [namesKey, assignments, progress])
 }
 
-export const demoStaffName = (isGroomer) => (isGroomer ? 'Anna' : 'Carlo')
+export const demoStaffName = (isGroomer) => (isGroomer ? 'Pet Groomer' : 'Pet Attendant')
+
+// Older demo data (and assignments saved in a browser before) used made-up
+// staff names; they now use the staff account names everywhere.
+const LEGACY_STAFF_NAMES = { Anna: 'Pet Groomer', Carlo: 'Pet Attendant', Jen: 'Frontdesk' }
+export const canonicalStaffName = (name) => LEGACY_STAFF_NAMES[name] || name

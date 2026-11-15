@@ -33,6 +33,8 @@ import AuthGuard from './users_view/AuthGuard.jsx'
 import PawBotWidget from './components/PawBotWidget.jsx'
 import { userAudience } from './utils/notificationStore.js'
 import { defaultInventory, INVENTORY_DATA_VERSION } from './data/inventoryData.js'
+import { useLocalStore } from './utils/localStore.js'
+import { localGuestItems, migrateGuestItems, guestItemsAsInventory, isGuestInventoryId, updateGuestInventoryItem, adjustGuestInventoryStock } from './services/suppliesService.js'
 import { products as allProducts, REAL_ITEM_ID_BY_LOCAL_ID, LOCAL_ID_BY_REAL_ITEM_ID } from './data/shopData.js'
 
 import { bookings as initialBookings } from './data/dashboardData.js'
@@ -179,6 +181,12 @@ function App() {
     localStorage.setItem('pawsitive_orders', JSON.stringify(orders))
   }, [orders])
   const [wishlist, setWishlist] = useState(new Set())
+  // Items renamed in the catalog (blades now say "Blade #10", the Hyponic
+  // cat shampoo says "All Cats (Hyponic)") -- saved copies get the new name
+  const LEGACY_ITEM_NAMES = {
+    '#10': 'Blade #10', '#40': 'Blade #40', '#30': 'Blade #30', '#7': 'Blade #7', '#4': 'Blade #4',
+    'All cats': 'All Cats (Hyponic)',
+  }
   const LEGACY_CATEGORY_NAMES = {
     'Soaps for dogs and cats': 'Soap',
     'Other essentials': 'Essentials',
@@ -207,7 +215,8 @@ function App() {
         const barcode = item.barcode || defaults?.barcode
         const category = LEGACY_CATEGORY_NAMES[item.category] || item.category
         const unit = LEGACY_UNIT_NAMES[item.unit] || item.unit
-        return { ...defaults, ...item, barcode, category, unit }
+        const name = LEGACY_ITEM_NAMES[item.name] || item.name
+        return { ...defaults, ...item, name, barcode, category, unit }
       })
       const missing = defaultInventory.filter((d) => !parsed.some((item) => item.id === d.id))
       return [...merged, ...missing]
@@ -239,6 +248,14 @@ function App() {
     localStorage.setItem('pawsitive_inventory', JSON.stringify(inventory))
     localStorage.setItem('pawsitive_inventory_version', String(INVENTORY_DATA_VERSION))
   }, [inventory])
+
+  // Guest items (towels, beds, bowls lent to pets) live in their own store.
+  // They're added to the inventory list every view gets, so Lend out /
+  // Return on the Attendant's Inventory tab and restocks or deliveries on
+  // the Inventory pages all move the same counts.
+  useEffect(() => { migrateGuestItems() }, [])
+  const guestStoreItems = useLocalStore(localGuestItems)
+  const inventoryWithGuests = useMemo(() => [...inventory, ...guestItemsAsInventory(guestStoreItems)], [inventory, guestStoreItems])
 
   useEffect(() => {
     localStorage.setItem('pawsitive_bookings', JSON.stringify(bookings))
@@ -705,12 +722,14 @@ function App() {
   }
 
   const handleAdjustInventoryStock = (id, delta) => {
+    if (isGuestInventoryId(id)) { adjustGuestInventoryStock(id, delta); return }
     setInventory(prev =>
       prev.map(i => (i.id === id ? { ...i, stock: Math.max(0, i.stock + delta) } : i))
     )
   }
 
   const handleUpdateInventoryItem = (id, updates) => {
+    if (isGuestInventoryId(id)) { updateGuestInventoryItem(id, updates); return }
     setInventory(prev =>
       prev.map(i => (i.id === id ? { ...i, ...updates } : i))
     )
@@ -1232,7 +1251,11 @@ function App() {
             ? [...new Set([userName, userEmail].filter(Boolean).map(userAudience))]
             : []}
           token={token}
-          onNotificationNavigate={(link) => { if (link) setView(link) }}
+          onNotificationNavigate={(link) => {
+            // Inquiry replies open the PawBot chat on that conversation
+            if (link === 'pawbot') window.dispatchEvent(new CustomEvent('pawsitive:open-pawbot'))
+            else if (link) setView(link)
+          }}
           onSelectPet={(pet) => {
             setSelectedPet(pet)
             setView('petprofile')
@@ -1277,6 +1300,7 @@ function App() {
           onRemoveFromCart={removeFromCart}
           onToggleWishlist={toggleWishlist}
           onGoToCart={() => setView('cart')}
+          inventory={inventory}
         />
       )}
       {view === 'cart' && (
@@ -1317,6 +1341,11 @@ function App() {
               orderedIds.forEach((id) => { delete cartLineIdByLocalId.current[id] })
               setCheckoutItems([])
               setOrders((prev) => [{ ...order, placedAt: new Date().toISOString(), status: 'Processing' }, ...prev])
+              // No backend session: take the sold units off the shop item's
+              // inventory stock here (the backend does this itself at checkout)
+              if (!token) {
+                ;(order?.items || []).forEach((item) => handleAdjustInventoryStock(`shop-${item.id}`, -(Number(item.quantity) || 1)))
+              }
               refetchMyOrders()
             }}
             onContinueShopping={() => setView('shop')}
@@ -1556,7 +1585,7 @@ function App() {
       )}
       {view === 'bussowner' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventory} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} onUpdateInventoryItem={handleUpdateInventoryItem} />
+          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventoryWithGuests} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} onUpdateInventoryItem={handleUpdateInventoryItem} />
         </AuthGuard>
       )}
       {view === 'frontdesk' && (
@@ -1570,7 +1599,7 @@ function App() {
             role={role}
             onLogout={handleLogout}
             onSettings={() => setView('settings')}
-            inventory={inventory}
+            inventory={inventoryWithGuests}
             onAddInventoryItem={handleAddInventoryItem}
             onUpdateInventoryItem={handleUpdateInventoryItem}
             onUpdateProfile={handleUpdateProfile}
@@ -1590,8 +1619,9 @@ function App() {
             specialization={specialization}
             onLogout={handleLogout}
             onSettings={() => setView('grommer_attendant_settings')}
-            inventory={inventory}
+            inventory={inventoryWithGuests}
             onAdjustInventoryStock={handleAdjustInventoryStock}
+            onUpdateInventoryItem={handleUpdateInventoryItem}
             onUpdateProfile={handleUpdateProfile}
           />
         </AuthGuard>
@@ -1607,7 +1637,7 @@ function App() {
             role={role}
             onLogout={handleLogout}
             onSettings={() => setView('settings')}
-            inventory={inventory}
+            inventory={inventoryWithGuests}
             onAddInventoryItem={handleAddInventoryItem}
             onAdjustInventoryStock={handleAdjustInventoryStock}
             onUpdateInventoryItem={handleUpdateInventoryItem}

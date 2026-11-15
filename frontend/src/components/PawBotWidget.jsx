@@ -19,6 +19,9 @@ import PaymentProofModal from './PaymentProofModal.jsx'
 // removed, and that same pill/button pattern is now reused below for a
 // clarification interrupt's `options` (see handleChatResult).
 
+// Fired (e.g. by a notification click) to open the chat
+export const OPEN_PAWBOT_EVENT = 'pawsitive:open-pawbot'
+
 const genThreadId = () => `pawbot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
 export default function PawBotWidget({ userName, userEmail, token, role }) {
@@ -67,25 +70,46 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
     if (open && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
   }, [messages, open, sending])
 
-  // Frontdesk replies to this client's forwarded questions, shown in the
-  // chat the next time it's open and then marked as delivered.
+  // Frontdesk replies to this client's forwarded questions, shown in the chat
+  // as a conversation (their question, then Frontdesk's answer) -- like a
+  // shop's customer-service chat. shownReplyIds keeps each one from repeating.
+  const shownReplyIds = useRef(new Set())
+  const showReplies = (includeDelivered) => {
+    const clientKey = inquiryClientKey(displayName, userEmail)
+    const replies = getInquiries().filter((inq) => (
+      inq.clientKey === clientKey && inq.status === 'answered'
+      && !shownReplyIds.current.has(inq.id)
+      && (includeDelivered || !inq.clientNotified)
+    ))
+    if (!replies.length) return
+    replies.forEach((inq) => shownReplyIds.current.add(inq.id))
+    setMessages((prev) => [
+      ...prev,
+      ...replies.flatMap((inq) => [
+        { sender: 'user', text: inq.text },
+        { sender: 'bot', text: `Frontdesk: ${inq.reply}` },
+      ]),
+    ])
+    markInquiriesNotified(replies.filter((inq) => !inq.clientNotified).map((inq) => inq.id))
+  }
   useEffect(() => {
     if (!open) return undefined
-    const clientKey = inquiryClientKey(displayName, userEmail)
-    const deliverReplies = () => {
-      const replies = getInquiries().filter((inq) => (
-        inq.clientKey === clientKey && inq.status === 'answered' && !inq.clientNotified
-      ))
-      if (!replies.length) return
-      setMessages((prev) => [
-        ...prev,
-        ...replies.map((inq) => ({ sender: 'bot', text: `Frontdesk replied to "${inq.text}": ${inq.reply}` })),
-      ])
-      markInquiriesNotified(replies.map((inq) => inq.id))
-    }
-    deliverReplies()
-    return subscribeToInquiries(deliverReplies)
+    showReplies(false)
+    return subscribeToInquiries(() => showReplies(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, displayName, userEmail])
+
+  // Clicking a "Frontdesk replied" notification opens this chat on that
+  // conversation, even if the reply was already delivered earlier
+  useEffect(() => {
+    const openFromNotification = () => {
+      setOpen(true)
+      showReplies(true)
+    }
+    window.addEventListener(OPEN_PAWBOT_EVENT, openFromNotification)
+    return () => window.removeEventListener(OPEN_PAWBOT_EVENT, openFromNotification)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayName, userEmail])
 
   const toggle = () => setOpen((prev) => !prev)
 

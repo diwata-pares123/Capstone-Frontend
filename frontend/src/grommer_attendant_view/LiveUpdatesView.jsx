@@ -7,8 +7,10 @@ import { CustomSelect } from '../components/PetFormFields.jsx'
 import { isoDay } from '../utils/localStore.js'
 import LiveCameraCapture from './LiveCameraCapture.jsx'
 import { UPDATE_TYPES } from '../utils/trackingUpdateStore.js'
-import { sendLiveUpdate, listLiveUpdates } from '../services/trackingService.js'
+import { sendLiveUpdate, listLiveUpdates, localLiveUpdatesStore } from '../services/trackingService.js'
+import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { notify, userAudience } from '../utils/notificationStore.js'
 
 const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const formatDate = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -16,6 +18,12 @@ const formatDate = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocal
 // Live = Frontdesk has checked the pet in and not checked it out yet.
 // Upcoming pets aren't here yet; Completed means checked out (pet has left),
 // so neither gets live updates. ('Checked In' is the demo wording.)
+// Official service name (Pet Hotel, not the demo's "Hourly Stay")
+const serviceName = (appt) => SERVICE_COLORS[appt.type]?.label || appt.service
+
+// Demo bookings have no real pet id, so they're keyed by pet name
+const petKey = (appt) => String(appt.petId || appt.pet || '')
+
 const isLive = (appt) => ['In Progress', 'Checked In'].includes(appt.status)
 
 // No caption: the photo is taken on the spot and speaks for itself
@@ -50,25 +58,29 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
 
   // media_url on each record is a signed URL valid 10 minutes -- re-fetched
   // fresh every time, per real pet (the endpoint has no bulk variant).
-  const livePetIdsKey = live.map((a) => a.petId).filter(Boolean).join(',')
+  const livePetsKey = live.map((a) => `${petKey(a)}|${a.petId || ''}|${a.pet || ''}`).join(',')
   const refetchUpdates = () => {
-    if (!token || !livePetIdsKey) return
-    livePetIdsKey.split(',').forEach((petId) => {
-      listLiveUpdates({ token, pet_id: petId })
-        .then((res) => { if (res?.success && Array.isArray(res.data)) setUpdatesByPet((prev) => ({ ...prev, [petId]: res.data })) })
+    const seen = new Set()
+    live.forEach((appt) => {
+      const key = petKey(appt)
+      if (!key || seen.has(key)) return
+      seen.add(key)
+      listLiveUpdates({ token, pet_id: appt.petId, pet_name: appt.pet })
+        .then((res) => { if (res?.success && Array.isArray(res.data)) setUpdatesByPet((prev) => ({ ...prev, [key]: res.data })) })
         .catch(() => {})
     })
   }
   useEffect(() => {
     refetchUpdates()
+    return localLiveUpdatesStore.subscribe(refetchUpdates)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, livePetIdsKey])
+  }, [token, livePetsKey])
 
-  const updatesForBooking = (appt) => (updatesByPet[appt.petId] || []).filter((u) => String(u.booking_id) === String(appt.id))
+  const updatesForBooking = (appt) => (updatesByPet[petKey(appt)] || []).filter((u) => String(u.booking_id) === String(appt.id))
   // sent_by is a raw UUID with no name-resolution endpoint this role can
   // call (GET /auth/accounts is Business Owner/Frontdesk/Manager only) --
   // this is the only identity this view can actually confirm.
-  const senderName = (sentBy) => (String(sentBy) === String(currentUserId) ? userName : 'Pawsitive staff')
+  const senderName = (sentBy, sentByName) => sentByName || (String(sentBy) === String(currentUserId) ? userName : 'Pawsitive staff')
   const sentToday = live.reduce((sum, appt) => sum + updatesForBooking(appt).filter((u) => String(u.created_at).slice(0, 10) === today).length, 0)
 
   const openComposer = (appt) => {
@@ -85,6 +97,10 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
       token,
       booking_id: appt.id,
       pet_id: appt.petId,
+      pet_name: appt.pet,
+      owner_name: appt.customer,
+      sent_by: currentUserId,
+      sent_by_name: userName,
       title: draft.title,
       caption: draft.caption.trim() || undefined,
       media: draft.mediaUrl,
@@ -93,6 +109,16 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
       .then((res) => {
         setSending(false)
         if (!res?.success) { setError(res?.message || 'Could not send this update. Please try again.'); return }
+        // Saved on this device (no backend route): ping the owner here too.
+        // With the backend, the server sends the owner's notification.
+        if (res.local) {
+          notify({
+            audience: userAudience(appt.customer),
+            title: `New photo of ${appt.pet}`,
+            body: `${draft.title}${draft.caption.trim() ? ` — ${draft.caption.trim()}` : ''}. See it on ${appt.pet}'s Live Pet Tracking page.`,
+            link: 'mypet',
+          })
+        }
         logAuditEvent({
           role,
           actor: userName,
@@ -193,7 +219,7 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
                   <div className="appt-card__head">
                     <span className="appt-card__time">{appt.time}</span>
                     <div className="appt-card__info">
-                      <div className="appt-card__pet">{appt.pet} · {appt.service}</div>
+                      <div className="appt-card__pet">{appt.pet} · {serviceName(appt)}</div>
                       <div className="appt-card__sub">
                         Owner: {appt.customer}
                         {startedEarlier ? ` · checked in since ${formatDate(appt.date)}` : ''}
@@ -276,7 +302,7 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
       {preview && (
         <div className="appt-preview" onClick={() => setPreview(null)}>
           <img src={preview.media_url} alt={preview.title} />
-          <p>{preview.title}{preview.caption ? ` — ${preview.caption}` : ''} · sent {formatTime(preview.created_at)} by {senderName(preview.sent_by)}</p>
+          <p>{preview.title}{preview.caption ? ` — ${preview.caption}` : ''} · sent {formatTime(preview.created_at)} by {senderName(preview.sent_by, preview.sent_by_name)}</p>
         </div>
       )}
     </>
