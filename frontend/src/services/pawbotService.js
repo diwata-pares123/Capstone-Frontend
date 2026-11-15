@@ -2,7 +2,7 @@
 // backend. Confirmed live: CORS is configured (access-control-allow-origin,
 // allows Authorization + X-Role-Id), and POST /chat returns the documented
 // {status, reply, interrupt} shape for a real Pet Owner token.
-const BASE_URL = 'http://localhost:8000';
+const BASE_URL = import.meta.env.VITE_AI_BASE_URL || 'http://localhost:8000';
 
 // Same role string <-> role_id mapping already used by App.jsx's own
 // mapGoogleRole (role_id -> role string) -- App.jsx only ever keeps the

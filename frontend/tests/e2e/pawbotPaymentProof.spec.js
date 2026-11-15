@@ -37,13 +37,20 @@ async function createRealBookingForToken(page) {
   }).then((r) => r.json());
   expect(petRes.success).toBe(true);
 
-  const day = 2 + Math.floor(Math.random() * 25);
+  // Fixed, small date/time-slot pool on the real backend -- a random pick
+  // can collide with another booking already holding that slot (409).
+  // Retry with a fresh random pick instead of treating one collision as
+  // fatal, same pattern as discountRequest.spec.js/paymentProof.spec.js.
   const hours = ['09:00 AM', '10:00 AM', '11:00 AM', '01:00 PM', '02:00 PM', '03:00 PM'];
-  const time = hours[Math.floor(Math.random() * hours.length)];
-  const bookingRes = await fetch(`${BASE}/booking/submit`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: `2027-07-${String(day).padStart(2, '0')}`, time_slot: time, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Full Grooming' }),
-  }).then((r) => r.json());
+  let bookingRes;
+  for (let attempt = 0; attempt < 8 && !bookingRes?.success; attempt += 1) {
+    const day = 2 + Math.floor(Math.random() * 25);
+    const time = hours[Math.floor(Math.random() * hours.length)];
+    bookingRes = await fetch(`${BASE}/booking/submit`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ pet_id: petRes.pet_id, service_type: 'grooming', booking_date: `2027-07-${String(day).padStart(2, '0')}`, time_slot: time, size: 'Dog Medium (7.01kg - 12kg)', type_option: 'Full Grooming' }),
+    }).then((r) => r.json());
+  }
   expect(bookingRes.success).toBe(true);
   return { token, bookingId: bookingRes.booking_id };
 }
