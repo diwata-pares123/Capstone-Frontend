@@ -14,13 +14,10 @@ import PaymentProofModal from './PaymentProofModal.jsx'
 // real UI (new, per the agent-layer dev's own spec -- not optional
 // renderings): confirmation needs real Confirm/Cancel buttons (not typed
 // yes/no), extraction_review needs an editable field form, and the
-// extraction flow itself needs a real file picker. The existing suggested-
-// questions/Front-Desk-reply-delivery features are untouched.
-const SUGGESTED_QUESTIONS = [
-  'Are you open 24/7?',
-  'Do you have parking available?',
-  'What payment methods do you accept?',
-]
+// extraction flow itself needs a real file picker. The Front-Desk-reply-
+// delivery feature is untouched; the old suggested-questions pills were
+// removed, and that same pill/button pattern is now reused below for a
+// clarification interrupt's `options` (see handleChatResult).
 
 const genThreadId = () => `pawbot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
@@ -100,7 +97,10 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
       if (interrupt.type === 'confirmation') {
         setMessages((prev) => [...prev, { sender: 'bot', kind: 'confirm', text: interrupt.message }])
       } else if (interrupt.type === 'clarification') {
-        setMessages((prev) => [...prev, { sender: 'bot', text: interrupt.question }])
+        // options is present only for a closed, small set of real valid
+        // values (confirmed real by the model, never invented) -- absent
+        // (not []) for anything open-ended, so truthy is a safe check.
+        setMessages((prev) => [...prev, { sender: 'bot', text: interrupt.question, options: interrupt.options || null }])
       } else if (interrupt.type === 'extraction_review') {
         setMessages((prev) => [...prev, { sender: 'bot', kind: 'extraction', fields: interrupt.extracted_fields || {} }])
       } else if (interrupt.type === 'payment_proof_prompt') {
@@ -144,6 +144,15 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
       e.preventDefault()
       handleSend()
     }
+  }
+
+  // Clicking a clarification option sends the exact same resume shape as
+  // typing the answer by hand -- the resume contract is unchanged, this is
+  // just a faster way to send it.
+  const handleOptionPick = (label) => {
+    if (sending) return
+    setMessages((prev) => [...prev, { sender: 'user', text: label }])
+    sendToChat({ resume: { answer: label } })
   }
 
   const handleConfirm = (confirmed) => {
@@ -236,6 +245,21 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
                   {msg.kind === 'extraction' && index === messages.length - 1 && (
                     <ExtractionReviewForm fields={msg.fields} disabled={sending} onSubmit={handleExtractionSubmit} />
                   )}
+                  {msg.options && index === messages.length - 1 && (
+                    <div className="pawbot-suggested-list pawbot-option-list">
+                      {msg.options.map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          className="pawbot-suggested-btn"
+                          disabled={sending}
+                          onClick={() => handleOptionPick(option)}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -249,22 +273,6 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
                 </div>
               </div>
             )}
-          </div>
-
-          <div className="pawbot-suggested">
-            <span className="pawbot-suggested-label">Suggested Questions:</span>
-            <div className="pawbot-suggested-list">
-              {SUGGESTED_QUESTIONS.map((question) => (
-                <button
-                  key={question}
-                  className="pawbot-suggested-btn"
-                  disabled={sending}
-                  onClick={() => { setMessages((prev) => [...prev, { sender: 'user', text: question }]); sendToChat({ message: question }) }}
-                >
-                  {question}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="pawbot-chat-footer">

@@ -205,27 +205,13 @@ body.lightbox-open .pawbot-chat {
   }
 }
 
-.pawbot-suggested {
-  flex-shrink: 0;
-  padding: 12px 20px;
-  border-top: 1px solid #f0f0f0;
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pawbot-suggested-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #0b3c3f;
-  font-style: italic;
-}
-
+/* A clarification interrupt's options, rendered inline in the bot's own
+   bubble -- see PawBotWidget.jsx's handleChatResult/pawbot-option-list. */
 .pawbot-suggested-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-top: 8px;
 }
 
 .pawbot-suggested-btn {
@@ -452,10 +438,6 @@ body.lightbox-open .pawbot-chat {
 
   .pawbot-chat-body {
     padding: 14px 16px;
-  }
-
-  .pawbot-suggested {
-    padding: 0 16px 14px;
   }
 
   .pawbot-chat-footer {
