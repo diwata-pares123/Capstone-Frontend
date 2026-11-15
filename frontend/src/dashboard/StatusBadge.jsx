@@ -1,6 +1,6 @@
 const statusStyles = {
   upcoming:      { bg: 'rgba(200, 200, 200, 0.2)',    color: '#888888',  border: '1px solid rgba(180,180,180,0.4)' },
-  confirmed:     { bg: 'rgba(230, 168, 23, 0.15)',   color: '#b8860b',  border: '1px solid rgba(230,168,23,0.35)' },
+  confirmed:     { bg: 'rgba(106, 27, 154, 0.1)',    color: '#6a1b9a',  border: '1px solid rgba(106,27,154,0.25)' },
   'in progress': { bg: '#e3f2fd',                    color: '#1565c0',  border: '1px solid rgba(21,101,192,0.25)' },
   completed:     { bg: '#e6f6e8',                    color: '#2e7d32',  border: 'none' },
   cancelled:     { bg: '#ffebee',                    color: '#c62828',  border: 'none' },

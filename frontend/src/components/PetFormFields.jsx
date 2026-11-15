@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
 
 export const DOG_BREEDS = [
@@ -124,13 +124,28 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
     }
   }, [open])
 
+  // Fit the menu on screen: measured before paint, it opens upward when there
+  // isn't room below (and more room above), and its height is capped to the
+  // visible space, so no option ends up cut off past the window's edge
+  const [placement, setPlacement] = useState({ up: false, maxHeight: 260 })
+  useLayoutEffect(() => {
+    if (!open || !wrapRef.current || !listRef.current) return
+    const rect = wrapRef.current.getBoundingClientRect()
+    const gap = 16
+    const spaceBelow = window.innerHeight - rect.bottom - gap
+    const spaceAbove = rect.top - gap
+    const wanted = Math.min(260, listRef.current.scrollHeight)
+    const up = spaceBelow < wanted && spaceAbove > spaceBelow
+    const room = up ? spaceAbove : spaceBelow
+    setPlacement({ up, maxHeight: Math.max(120, Math.min(260, room)) })
+  }, [open])
+
   useEffect(() => {
     if (open && listRef.current) {
-      listRef.current.scrollIntoView({ block: 'nearest' })
       const selectedEl = listRef.current.querySelector('.custom-select__option--selected')
       selectedEl?.scrollIntoView({ block: 'nearest' })
     }
-  }, [open])
+  }, [open, placement])
 
   return (
     <div className={`custom-select ${variant ? `custom-select--${variant}` : ''} ${className}`.replace(/\s+/g, ' ').trim()} ref={wrapRef}>
@@ -184,6 +199,7 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
           border: 1px solid rgba(11, 60, 63, 0.08);
           animation: customSelectOpen 0.15s ease-out;
         }
+        .custom-select .custom-select__menu.custom-select__menu--up { top: auto; bottom: calc(100% + 0.6rem); }
         @keyframes customSelectOpen {
           from { opacity: 0; transform: translateY(-6px); }
           to { opacity: 1; transform: translateY(0); }
@@ -220,7 +236,13 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
       {/* preventDefault: inside a <label>, clicking an option would otherwise
           also activate the trigger button and reopen the menu. */}
       {open && (
-        <ul className="custom-select__menu" role="listbox" ref={listRef} onClick={(e) => e.preventDefault()}>
+        <ul
+          className={`custom-select__menu${placement.up ? ' custom-select__menu--up' : ''}`}
+          style={{ maxHeight: placement.maxHeight }}
+          role="listbox"
+          ref={listRef}
+          onClick={(e) => e.preventDefault()}
+        >
           {!hidePlaceholderOption && (
             <li
               role="option"

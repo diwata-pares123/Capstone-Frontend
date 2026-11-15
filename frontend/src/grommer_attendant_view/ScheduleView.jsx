@@ -663,7 +663,6 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         }
         .gs-ftask:hover { box-shadow: var(--shadow-md); z-index: 3; }
         .gs-ftask.done { border-style: solid; background: var(--care-bg); opacity: .65; }
-        .gs-ftask.done .gs-ftask-title { text-decoration: line-through; }
         .gs-ftask-title { font-size: .7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
         .gs-ftask svg { flex-shrink: 0; }
         .gs-chip.care.active { background: #5b3fa0; border-color: #5b3fa0; }
@@ -758,7 +757,6 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
           background: var(--cat-bg); border-left: 4px solid var(--cat); border-radius: 10px; padding: .7rem .85rem;
         }
         .gs-tl-card.done { opacity: .6; }
-        .gs-tl-card.done .gs-tl-title { text-decoration: line-through; }
         .gs-tl-card.now { box-shadow: 0 0 0 2px var(--cat); }
         .gs-tl-icon { width: 34px; height: 34px; border-radius: 9px; background: var(--white); color: var(--cat); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .gs-tl-body { flex: 1; min-width: 0; }
@@ -1123,7 +1121,7 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
         <div className="gs-legend">
           {categoriesUsed.map((key) => {
             const cat = CATEGORIES[key]
-            const count = routine.filter((s) => s.category === key).length
+            const count = routine.filter((s, i) => s.category === key && !done[i]).length
             const off = hiddenCategories.includes(key)
             return (
               <button
@@ -1132,7 +1130,7 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
                 className={`gs-chip ${off ? 'off' : ''}`}
                 style={{ background: cat.bg, borderColor: cat.bg, color: cat.color }}
                 onClick={() => onToggleCategory(key)}
-                title={off ? 'Show in timeline' : 'Hide from timeline'}
+                title={`${count} left to do · ${off ? 'Show in timeline' : 'Hide from timeline'}`}
               >
                 <span className="gs-dot" style={{ background: cat.color }} />
                 {cat.label} ({count})

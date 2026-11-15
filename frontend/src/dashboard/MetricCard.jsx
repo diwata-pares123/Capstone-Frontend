@@ -14,7 +14,11 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
     return colorMap[color] || colorMap.gold
   }
 
+  // iconColor can also be an exact hex (e.g. a page's own status colors)
+  const isHex = typeof iconColor === 'string' && iconColor.startsWith('#')
+
   const getIconBg = (color) => {
+    if (isHex) return `${color}1f`
     const colorMap = {
       blue:   'rgba(82, 150, 220, 0.16)',
       green:  'rgba(40, 167, 69, 0.13)',
@@ -31,6 +35,7 @@ const MetricCard = ({ label, value, icon, iconType = 'svg', iconSrc, iconAlt = '
   }
 
   const getIconColor = (color) => {
+    if (isHex) return color
     const colorMap = {
       blue:   '#5296dc',
       green:  '#28a745',

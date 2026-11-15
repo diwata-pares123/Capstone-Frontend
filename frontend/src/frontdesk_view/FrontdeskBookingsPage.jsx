@@ -4,7 +4,7 @@ import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { CustomSelect, numbersOnlyKeyDown, numbersOnlyPaste } from '../components/PetFormFields.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
-import { CalendarDays, Hourglass, CircleCheck, Activity, CheckCheck, CircleX } from 'lucide-react'
+import { CalendarDays, Hourglass, ClipboardCheck, Loader, CheckCheck, CircleX } from 'lucide-react'
 import { bookings as demoBookings } from '../data/dashboardData.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
 import { requestDiscount } from '../services/bookingService.js'
@@ -100,9 +100,33 @@ export const demoClientBookings = demoBookings.map((b) => {
   }
 })
 
-const STATUS_FILTERS = ['All Statuses', 'Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled']
+const STATUS_FILTERS = ['All', 'Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled']
+
+// One color per status, used by both the summary cards and the table badges
+// so a status always looks the same on this page (and no two share a color)
+const STATUS_THEME = {
+  Today: '#00838f',
+  Pending: '#b8860b',
+  Confirmed: '#6a1b9a',
+  'In Progress': '#1565c0',
+  Completed: '#2e7d32',
+  Cancelled: '#c62828',
+  Expired: '#ef6c00',
+}
+const badgeColors = (status) => {
+  const hex = STATUS_THEME[status]
+  return hex ? { bg: `${hex}1a`, color: hex, border: `1px solid ${hex}40` } : undefined
+}
 const STATUS_RANK = { Pending: 0, Confirmed: 1, 'In Progress': 2, Completed: 3, Cancelled: 4, Expired: 5 }
 const DATE_FILTERS = ['All Dates', 'Today', 'Upcoming', 'Past 7 days', 'Past 30 days']
+
+// "09:00 AM" (demo) or "09:00" (real) -> minutes, for sorting by time
+const timeToMinutes = (time) => {
+  const [clock, period] = String(time || '').split(' ')
+  const [hours = 0, minutes = 0] = (clock || '').split(':').map(Number)
+  if (!period) return hours * 60 + minutes
+  return ((hours % 12) + (period.toUpperCase() === 'PM' ? 12 : 0)) * 60 + minutes
+}
 
 const formatDate = (date) => {
   if (!date) return '—'
@@ -117,7 +141,7 @@ const PER_PAGE = 10
 // readOnly: Manager / Business Owner oversight (no confirm/assign/discount actions)
 const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm, onAssign, readOnly = false, userName, token, onBookingChanged }) => {
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('All Statuses')
+  const [statusFilter, setStatusFilter] = useState('All')
   const [dateFilter, setDateFilter] = useState('All Dates')
   const [page, setPage] = useState(1)
   const [discountFor, setDiscountFor] = useState(null)
@@ -174,7 +198,7 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
     return bookings
       .filter((b) => {
         const date = (b.date || '').slice(0, 10)
-        if (statusFilter !== 'All Statuses' && b.status !== statusFilter) return false
+        if (statusFilter !== 'All' && b.status !== statusFilter) return false
         if (dateFilter === 'Today' && date !== today) return false
         if (dateFilter === 'Upcoming' && date < today) return false
         if (dateFilter === 'Past 7 days' && !(date < today && date >= cutoff7)) return false
@@ -187,7 +211,7 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
       .sort((a, b) => {
         const statusOrder = STATUS_RANK[a.status] - STATUS_RANK[b.status]
         if (statusOrder !== 0) return statusOrder
-        return a.date === b.date ? String(a.time).localeCompare(String(b.time)) : String(b.date).localeCompare(String(a.date))
+        return a.date === b.date ? timeToMinutes(b.time) - timeToMinutes(a.time) : String(b.date).localeCompare(String(a.date))
       })
   }, [bookings, assignments, search, statusFilter, dateFilter, today])
 
@@ -197,12 +221,12 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
   const unassignedConfirmed = bookings.filter((b) => b.status === 'Confirmed' && !staffFor(b)).length
 
   const summary = [
-    { label: 'Today', value: todayCount, color: 'blue', Icon: CalendarDays },
-    { label: 'Pending', value: counts.Pending || 0, color: 'yellow', Icon: Hourglass },
-    { label: 'Confirmed', value: counts.Confirmed || 0, color: 'purple', Icon: CircleCheck },
-    { label: 'In Progress', value: counts['In Progress'] || 0, color: 'indigo', Icon: Activity },
-    { label: 'Completed', value: counts.Completed || 0, color: 'green', Icon: CheckCheck },
-    { label: 'Cancelled', value: counts.Cancelled || 0, color: 'red', Icon: CircleX },
+    { label: 'Today', value: todayCount, color: STATUS_THEME.Today, Icon: CalendarDays },
+    { label: 'Pending', value: counts.Pending || 0, color: STATUS_THEME.Pending, Icon: Hourglass },
+    { label: 'Confirmed', value: counts.Confirmed || 0, color: STATUS_THEME.Confirmed, Icon: ClipboardCheck },
+    { label: 'In Progress', value: counts['In Progress'] || 0, color: STATUS_THEME['In Progress'], Icon: Loader },
+    { label: 'Completed', value: counts.Completed || 0, color: STATUS_THEME.Completed, Icon: CheckCheck },
+    { label: 'Cancelled', value: counts.Cancelled || 0, color: STATUS_THEME.Cancelled, Icon: CircleX },
   ]
 
   return (
@@ -316,7 +340,7 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
                 </td>
                 <td>{b.pet}</td>
                 <td>{b.customer}</td>
-                <td><StatusBadge status={b.status} /></td>
+                <td><StatusBadge status={b.status} colorOverride={badgeColors(b.status)} /></td>
                 <td>{staff || <span className="client-bookings__muted">{b.status === 'Pending' ? 'After confirmation' : 'Unassigned'}</span>}</td>
                 {!readOnly && (
                   <td>

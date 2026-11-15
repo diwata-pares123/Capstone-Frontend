@@ -5,6 +5,7 @@ import MetricCard from '../dashboard/MetricCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { CustomSelect, wholeNumbersOnlyKeyDown, numbersOnlyPaste } from '../components/PetFormFields.jsx'
 import Toast from '../components/Toast.jsx'
+import { notify } from '../utils/notificationStore.js'
 import { INVENTORY_CATEGORIES, formatItemCategory, getInventoryStatus, orderInventoryCategories } from '../data/inventoryData.js'
 import { USE_LOCAL_INVENTORY, setPurchaseRequest, clearPurchaseRequest, setDelivery, clearDelivery } from '../services/inventoryService.js'
 
@@ -139,6 +140,15 @@ const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdate
           return
         }
         onUpdateInventoryItem(requestItem.id, { purchaseRequest: mapRequest(res.data) })
+        // A new request (not an edit) goes to the people who buy
+        if (!requestItem.purchaseRequest) {
+          ;['manager', 'bussowner'].forEach((audience) => notify({
+            audience,
+            title: 'New purchase request',
+            body: `${requestForm.requestedBy.trim()} requested ${qty} ${requestItem.unit || ''} of ${requestItem.name} (${requestItem.stock} left).`.replace(/ {2,}/g, ' '),
+            link: 'Inventory',
+          }))
+        }
         closeRequestModal()
       })
       .catch((err) => setRequestError(err?.message || 'Could not save this request. Please try again.'))

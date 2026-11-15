@@ -112,7 +112,13 @@ export async function getDeductionReport({ token, month, year }) {
 // `status` is accepted but ignored server-side -- the real backend manages
 // it itself (Pending on create, auto-flips to Fulfilled on a matching
 // delivery). Only meaningful if USE_LOCAL_INVENTORY is ever turned on.
+// With no token (staff demo sign-in) the four slip calls below return the
+// record in the API's shape without calling the backend; the caller keeps it
+// on the locally saved inventory item. Real sessions always hit the backend.
 export async function setPurchaseRequest({ token, item_id, quantity_requested, requested_by, date_requested, notes, status }) {
+  if (!token) {
+    return { success: true, data: { request_id: `PR-${Date.now()}`, quantity_requested, requested_by, date_requested, notes, status: status || 'Pending' } };
+  }
   return apiClient(`inventory/${item_id}/purchase-request`, {
     method: 'POST',
     token,
@@ -121,6 +127,7 @@ export async function setPurchaseRequest({ token, item_id, quantity_requested, r
 }
 
 export async function clearPurchaseRequest({ token, item_id }) {
+  if (!token) return { success: true };
   return apiClient(`inventory/${item_id}/purchase-request`, {
     method: 'DELETE',
     token,
@@ -130,6 +137,9 @@ export async function clearPurchaseRequest({ token, item_id }) {
 // quantity_received is the TOTAL so far, not an increment -- the backend
 // moves stock by the delta against whatever was previously saved.
 export async function setDelivery({ token, item_id, quantity_received, supplier, received_by, date_delivered, status, notes }) {
+  if (!token) {
+    return { success: true, data: { delivery_id: `DR-${Date.now()}`, quantity_received, supplier, received_by, date_delivered, status, notes } };
+  }
   return apiClient(`inventory/${item_id}/delivery`, {
     method: 'POST',
     token,
@@ -138,6 +148,7 @@ export async function setDelivery({ token, item_id, quantity_received, supplier,
 }
 
 export async function clearDelivery({ token, item_id }) {
+  if (!token) return { success: true };
   return apiClient(`inventory/${item_id}/delivery`, {
     method: 'DELETE',
     token,

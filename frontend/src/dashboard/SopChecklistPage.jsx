@@ -86,8 +86,8 @@ const SopChecklistPage = ({ sopRole, userName, role, token }) => {
         .sop-check__item:last-child { border-bottom: none; }
         .sop-check__item input { margin-top: .2rem; width: 18px; height: 18px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0; }
         .sop-check__text { font-size: .9rem; color: var(--text); line-height: 1.45; }
-        .sop-check__item--done .sop-check__text { color: var(--text-muted); text-decoration: line-through; }
-        .sop-check__meta { display: block; font-size: .74rem; color: var(--text-muted); text-decoration: none; margin-top: .1rem; }
+        .sop-check__item--done .sop-check__task { color: var(--text-muted); text-decoration: line-through; }
+        .sop-check__meta { display: block; font-size: .74rem; color: var(--teal); font-weight: 600; margin-top: .1rem; }
         @media (max-width: 1000px) { .sop-check__groups { grid-template-columns: 1fr; } }
       `}</style>
 
@@ -106,7 +106,7 @@ const SopChecklistPage = ({ sopRole, userName, role, token }) => {
                 <label key={item.id} className={`sop-check__item ${done ? 'sop-check__item--done' : ''}`}>
                   <input type="checkbox" checked={Boolean(done)} onChange={() => toggle(item)} />
                   <span className="sop-check__text">
-                    {item.text}
+                    <span className="sop-check__task">{item.text}</span>
                     {done && <span className="sop-check__meta">Done by {nameById[done.by] || done.by} at {formatTime(done.at)}</span>}
                   </span>
                 </label>

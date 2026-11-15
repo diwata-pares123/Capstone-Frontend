@@ -334,6 +334,12 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
       .catch((err) => alert(err?.message || 'Could not delete this task. Please try again.'))
   }
 
+  // Weeks away from the current one: 0 = this week, 1 = next week, -1 = last week
+  const weekOffset = Math.round((weekStart - startOfWeek(new Date())) / (7 * 24 * 60 * 60 * 1000))
+  const weekRelative = weekOffset === 0 ? 'This week'
+    : weekOffset === 1 ? 'Next week'
+      : weekOffset === -1 ? 'Last week'
+        : weekOffset > 1 ? `In ${weekOffset} weeks` : `${-weekOffset} weeks ago`
   const weekLabel = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekEnd.toLocaleDateString('en-US', weekStart.getMonth() === weekEnd.getMonth() ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${weekEnd.getFullYear()}`
 
   const sortedTasks = visibleTasks.slice().sort((a, b) =>
@@ -356,7 +362,12 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
 
         .fc-toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
         .fc-weeknav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-        .fc-weeknav h3 { margin: 0 0 0 .35rem; font-size: 1.05rem; color: var(--teal); }
+        .fc-weeknav { gap: .65rem; }
+        .fc-week-stepper { display: inline-flex; align-items: center; gap: .5rem; }
+        .fc-weeknav h3 { margin: 0; min-width: 150px; text-align: center; font-size: 1.05rem; color: var(--teal); }
+        .fc-week-tag { font-size: .74rem; font-weight: 700; padding: .25rem .65rem; border-radius: 999px; background: #eef2f2; color: var(--text-light); }
+        .fc-week-tag--now { background: var(--teal); color: var(--white); }
+        .fc-back-btn { border: 0; background: none; color: var(--teal); font: inherit; font-size: .8rem; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
         .fc-nav-btn { display: inline-flex; align-items: center; justify-content: center; height: 34px; min-width: 34px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); border-radius: 8px; font: inherit; font-size: .8rem; font-weight: 700; padding: 0 .6rem; cursor: pointer; }
         .fc-nav-btn:hover { border-color: var(--teal); }
         .fc-filters { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
@@ -464,10 +475,17 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
 
       <div className="fc-toolbar">
         <div className="fc-weeknav">
-          <button type="button" className="fc-nav-btn" onClick={() => setWeekStart((w) => addDays(w, -7))} aria-label="Previous week"><ChevronLeft size={18} /></button>
-          <button type="button" className="fc-nav-btn" onClick={() => setWeekStart(startOfWeek(new Date()))}>This week</button>
-          <button type="button" className="fc-nav-btn" onClick={() => setWeekStart((w) => addDays(w, 7))} aria-label="Next week"><ChevronRight size={18} /></button>
-          <h3>{weekLabel}</h3>
+          {/* Arrows around the range; the tag says where you are relative to
+              today, and "Back to this week" only shows once you've moved away */}
+          <div className="fc-week-stepper">
+            <button type="button" className="fc-nav-btn" onClick={() => setWeekStart((w) => addDays(w, -7))} aria-label="Previous week"><ChevronLeft size={18} /></button>
+            <h3>{weekLabel}</h3>
+            <button type="button" className="fc-nav-btn" onClick={() => setWeekStart((w) => addDays(w, 7))} aria-label="Next week"><ChevronRight size={18} /></button>
+          </div>
+          <span className={`fc-week-tag ${weekOffset === 0 ? 'fc-week-tag--now' : ''}`}>{weekRelative}</span>
+          {weekOffset !== 0 && (
+            <button type="button" className="fc-back-btn" onClick={() => setWeekStart(startOfWeek(new Date()))}>Back to this week</button>
+          )}
         </div>
         <div className="fc-filters">
           <button type="button" className={`fc-chip ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>All</button>

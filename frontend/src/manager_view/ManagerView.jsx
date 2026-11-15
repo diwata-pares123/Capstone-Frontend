@@ -461,6 +461,8 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
     ...(token ? [] : activeAlerts),
   ]
 
+  // The bell: supply / purchase requests reach the people who buy
+  // (Manager, Business Owner)
   return (
     <SidebarLayout
       title={activeTab}
@@ -470,6 +472,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       onSettings={() => setActiveTab('Settings')}
       activeNav={activeNav}
       navItems={navItems}
+      notificationAudiences={[isOwner ? 'bussowner' : 'manager']}
+      token={token}
+      onNotificationNavigate={(tab) => navItems.some((item) => item.label === tab) && setActiveTab(tab)}
     >
       <style>{`
         .manager-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }

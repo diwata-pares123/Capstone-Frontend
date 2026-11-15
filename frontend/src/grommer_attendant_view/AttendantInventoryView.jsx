@@ -14,6 +14,17 @@ const SERVICES = {
   pawtect: { label: 'Pet Daycare', color: '#d9731a', bg: '#fff0e2' },
 }
 
+// Which service uses each consumable category (the inventory has no
+// per-item service field): Food for overnight Pet Hotel meals, Treats for
+// Pet Daycare play, the rest shared by both.
+const CATEGORY_SERVICES = {
+  Food: ['pawtel'],
+  Treats: ['pawtect'],
+  'Pee Pads & Diapers': ['pawtel', 'pawtect'],
+  'General Inventory': ['pawtel', 'pawtect'],
+}
+const servicesForCategory = (category) => CATEGORY_SERVICES[category] || ['pawtel', 'pawtect']
+
 const EMPTY_WATER = { stock: 0, capacity: 0, unit: 'gallons', lowStockThreshold: 0, log: [] }
 
 const formatLogTime = (iso) => {
@@ -90,7 +101,6 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
   })
 
   const refetchGuestItems = () => {
-    if (!token) return
     listGuestItems({ token })
       .then((res) => { if (res?.success) setGuestItems(res.data.map(mapGuestItem)) })
       .catch(() => {})
@@ -104,7 +114,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
   // so this section is view-only — no stepper, just real levels.
   const consumables = inventory
     .filter((i) => (isGroomer ? GROOMER_SUPPLY_CATEGORIES : ATTENDANT_SUPPLY_CATEGORIES).includes(i.category))
-    .map((i) => ({ id: i.id, name: i.name, category: i.category, services: ['pawtel', 'pawtect'], stock: i.stock, unit: i.unit, lowStockThreshold: i.lowStockThreshold }))
+    .map((i) => ({ id: i.id, name: i.name, category: i.category, services: servicesForCategory(i.category), stock: i.stock, unit: i.unit, lowStockThreshold: i.lowStockThreshold }))
 
   const matches = (item) => {
     if (serviceFilter !== 'all' && !item.services.includes(serviceFilter)) return false
@@ -124,7 +134,8 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
   }
 
   const moveGuestItem = (id, from, to) => {
-    if (!token || movingId === id) return
+    // No token is fine: the service keeps demo guest items locally
+    if (movingId === id) return
     setMovingId(id)
     setMoveError(null)
     setGuestItems((list) => list.map((g) => {
@@ -168,14 +179,16 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
       const change = water.capacity - water.stock
       if (change > 0) logWater(change, 'Refill requested')
     }
-    notify({
-      audience: 'frontdesk',
+    // Frontdesk files the purchase request; Manager and Business Owner do the
+    // buying, so all three hear about it
+    ;['frontdesk', 'manager', 'bussowner'].forEach((audience) => notify({
+      audience,
       title: id === 'water' ? 'Distilled water refill requested' : 'Restock requested',
       body: id === 'water'
         ? `${userName || 'Pet Attendant'} asked for a distilled water delivery (${water.stock} of ${water.capacity} gallons left).`
         : `${userName || 'Pet Attendant'} asked for a restock of ${item?.name || 'an item'}${item ? ` (${formatStock(item.stock, item.unit)} left)` : ''}.`,
       link: 'Inventory',
-    })
+    }))
   }
 
   const lowConsumables = consumables.filter((c) => stockStatus(c) !== 'In Stock')
@@ -297,7 +310,9 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
         .ai-req { justify-content: center; }
 
         /* guest items */
-        .ai-note { font-size: .8rem; color: var(--text-light); background: var(--cream); border-radius: 10px; padding: .65rem .85rem; margin: 0 0 1rem; }
+        .ai-note { font-size: .8rem; color: var(--text-light); background: var(--cream); border-radius: 10px; padding: .65rem .85rem; margin: 0 0 1rem; line-height: 1.5; }
+        .ai-note strong { color: var(--text); }
+        .ai-steps { margin: .4rem 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .2rem; }
         .ai-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
         .ai-card { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: .75rem; background: var(--white); }
         .ai-card-head { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; }
@@ -350,7 +365,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
       <div className="ai-toolbar">
         <div className="ai-seg" role="tablist">
           {sections.map(({ key, label, icon: Icon }) => (
-            <button key={key} type="button" role="tab" aria-selected={section === key} className={section === key ? 'active' : ''} onClick={() => setSection(key)}>
+            <button key={key} type="button" role="tab" aria-selected={section === key} className={section === key ? 'active' : ''} onClick={() => { setSection(key); setServiceFilter('all') }}>
               <Icon size={16} /> {label}
             </button>
           ))}
@@ -378,7 +393,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
             <div className="ai-panel-head">
               <div>
                 <h3>Distilled Water</h3>
-                <p className="ai-muted">Shared supply for Pawtel suites and the Pawtect play area. Log each gallon you open.</p>
+                <p className="ai-muted">Shared supply for the Pawtel Suites and the Pawtect Play Area. Log each gallon you open.</p>
               </div>
               <StatusBadge status={waterStatus} />
             </div>
@@ -408,7 +423,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
                     className="ai-water-select"
                     ariaLabel="Used for"
                     value={waterNote}
-                    options={[{ value: 'pawtel', label: 'Pawtel suites' }, { value: 'pawtect', label: 'Pawtect play area' }]}
+                    options={[{ value: 'pawtel', label: 'Pawtel Suites' }, { value: 'pawtect', label: 'Pawtect Play Area' }]}
                     onChange={setWaterNote}
                     hidePlaceholderOption
                   />
@@ -416,7 +431,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
                     type="button"
                     className="ai-btn"
                     disabled={water.stock <= 0 || waterLogging}
-                    onClick={() => logWater(-1, waterNote === 'pawtel' ? 'Pawtel suites' : 'Pawtect play area')}
+                    onClick={() => logWater(-1, waterNote === 'pawtel' ? 'Pawtel Suites' : 'Pawtect Play Area')}
                   >
                     <Minus size={15} /> Use 1 gallon
                   </button>
@@ -532,7 +547,15 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName }) 
               <p className="ai-muted">Reusable items lent to pets during their stay.</p>
             </div>
           </div>
-          <p className="ai-note">For guest use only — not for sale. Returned items go to <strong>To clean</strong> before they can be lent again.</p>
+          <div className="ai-note">
+            <strong>How guest items work</strong> — towels, blankets, beds and bowls the hotel lends to pets during their stay (not for sale).
+            <ol className="ai-steps">
+              <li><strong>Lend out</strong> when a pet starts using one → it moves to <em>In use</em>.</li>
+              <li><strong>Return</strong> when the pet is done with it → it moves to <em>To clean</em>, meaning it was used and must be washed before another pet gets it.</li>
+              <li><strong>Mark cleaned</strong> once it&apos;s washed → it&apos;s back in <em>Available</em>, ready to lend again.</li>
+              <li><strong>Report damage</strong> for anything torn or broken → it&apos;s set aside, and you can request a replacement.</li>
+            </ol>
+          </div>
           {visibleGuest.length === 0 ? (
             <p className="ai-empty">No guest items match your filter.</p>
           ) : (
