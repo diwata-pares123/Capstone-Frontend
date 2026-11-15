@@ -1845,15 +1845,32 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .pet-modal-field input:focus { border-color: var(--teal); }
 
         /* ── responsive breakpoints ── */
-        @media (max-width: 1024px) {
-          .grommer-metrics { grid-template-columns: repeat(2, 1fr); }
+        @media (max-width: 1024px) and (min-width: 641px) {
+          .grommer-metrics { grid-template-columns: repeat(3, 1fr); }
+        }
+        /* Schedule as cards on phones; the table stays on wider screens */
+        .ga-schedule-cards { display: none; }
+        @media (max-width: 640px) {
+          .grommer-metrics { grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-bottom: 1rem; }
+          .grommer-metrics .metric-card { flex-direction: column; align-items: flex-start; gap: .5rem; padding: .8rem; }
+          .grommer-metrics .metric-card__icon { width: 34px; height: 34px; }
+          .grommer-metrics .metric-card__icon svg, .grommer-metrics .metric-card__image { width: 18px !important; height: 18px !important; }
+          .grommer-metrics .metric-card__value { font-size: 1.35rem; }
+          .grommer-metrics .metric-card__label { font-size: .74rem; }
+          .ga-schedule-table { display: none; }
+          .ga-schedule-cards { display: flex; flex-direction: column; gap: .65rem; }
+          .ga-sched-card { border: 1px solid var(--border); border-radius: 12px; padding: .8rem .9rem; display: grid; grid-template-columns: 1fr auto; gap: .2rem .75rem; align-items: center; background: var(--white); }
+          .ga-sched-card__time { font-size: .78rem; font-weight: 700; color: var(--text-muted); }
+          .ga-sched-card__pet { font-size: 1rem; font-weight: 700; color: var(--teal); }
+          .ga-sched-card__meta { grid-column: 1 / -1; font-size: .8rem; color: var(--text-light); }
+          .ga-sched-card__status { grid-row: 1 / span 2; grid-column: 2; justify-self: end; }
+          .ga-sched-card .ga-view-details-btn { grid-column: 1 / -1; justify-self: stretch; margin-top: .45rem; padding: .5rem; text-align: center; }
         }
         @media (max-width: 768px) {
           .grommer-grid    { grid-template-columns: 1fr; }
           .petprofile-view-btn { padding: .35rem .65rem; font-size: .72rem; }
         }
         @media (max-width: 480px) {
-          .grommer-metrics { grid-template-columns: 1fr; }
           .records-table th, .records-table td { padding: .6rem .85rem; }
           .pet-modal-grid { grid-template-columns: 1fr; }
           .ga-booking-modal-inclusions { grid-template-columns: 1fr; }
@@ -1962,6 +1979,18 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
           </div>
 
           <DashboardCard title="My Schedule">
+            <div className="ga-schedule-cards">
+              {myBookings.length === 0 && <p style={{ textAlign: 'center', color: 'var(--text-muted)', margin: '.5rem 0' }}>No bookings today.</p>}
+              {myBookings.map((item) => (
+                <div key={item.id} className="ga-sched-card">
+                  <span className="ga-sched-card__time">{item.time}</span>
+                  <span className="ga-sched-card__status"><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></span>
+                  <span className="ga-sched-card__pet">{item.pet}</span>
+                  <span className="ga-sched-card__meta">{officialServiceName(item)} · {item.customer}</span>
+                  <button type="button" className="ga-view-details-btn" onClick={() => setDetailsBooking(item)}>View Details</button>
+                </div>
+              ))}
+            </div>
             <div className="ga-schedule-table">
               <DashboardTable
                 columns={['Time', 'Service', 'Pet', 'Customer', 'Status', '']}

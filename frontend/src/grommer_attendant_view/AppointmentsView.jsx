@@ -1,6 +1,23 @@
 import { useState, useEffect } from 'react'
-import { MessageSquareText, ShieldAlert, Utensils, Scissors, ListPlus, Lightbulb, Phone } from 'lucide-react'
+import { MessageSquareText, ShieldAlert, Utensils, Scissors, ListPlus, Lightbulb, Phone, ChevronLeft } from 'lucide-react'
+import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+
+// Official service name (Pet Hotel, not the demo's "Hourly Stay")
+const serviceName = (appt) => SERVICE_COLORS[appt.type]?.label || appt.service
+
+// Matches the single-column breakpoint below (list and details stacked)
+const NARROW_QUERY = '(max-width: 1000px)'
+const useNarrowScreen = () => {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW_QUERY)
+    const onChange = () => setNarrow(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return narrow
+}
 import AppointmentDayFilter, { bookingsOnDay, dayLabel } from './AppointmentDayFilter.jsx'
 import { useLocalStore, isoDay } from '../utils/localStore.js'
 import { bookingRequestStore, findBookingRequest } from '../utils/operationsStore.js'
@@ -41,7 +58,12 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
   const [day, setDay] = useState(isoDay(0))
   const visible = bookingsOnDay(appointments, day).filter((a) => a.status !== 'Cancelled')
   const [selectedId, setSelectedId] = useState(null)
-  const selected = visible.find((a) => a.id === selectedId) || visible[0] || null
+  // Phones / narrow screens: show the list, and once a pet is tapped show only
+  // its details (with Back), instead of the details stacked under the list
+  const isNarrow = useNarrowScreen()
+  const selected = visible.find((a) => a.id === selectedId) || (isNarrow ? null : visible[0]) || null
+  const showList = !isNarrow || !selected
+  const showDetail = Boolean(selected) && (!isNarrow || selected)
 
   const notesFor = (appt) => {
     const pet = findPet(appt)
@@ -100,6 +122,7 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
         .appts__zoom img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
         .appts__empty { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 2rem; text-align: center; color: var(--text-muted); }
         @media (max-width: 1000px) { .appts { grid-template-columns: 1fr; } .appts__list { position: static; } }
+        .appts__back { display: inline-flex; align-items: center; gap: .25rem; margin-bottom: .75rem; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); border-radius: 999px; padding: .45rem .9rem .45rem .6rem; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
         @media (max-width: 600px) { .appts__fields, .appts__feeding { grid-template-columns: 1fr; } }
       `}</style>
 
@@ -109,7 +132,7 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
         <div className="appts__empty">No appointments assigned to you {dayLabel(day) === 'today' ? 'today' : `on ${dayLabel(day)}`}.</div>
       ) : (
         <div className="appts">
-          <div className="appts__list">
+          {showList && <div className="appts__list">
             {visible.map((appt) => {
               const { request, reference, warnings } = notesFor(appt)
               return (
@@ -119,7 +142,7 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
                     <StatusBadge status={appt.status === 'Checked Out' ? 'Completed' : appt.status} />
                   </div>
                   <span className="appts__item-pet">{appt.pet}</span>
-                  <span className="appts__item-sub">{appt.service} · {appt.customer}</span>
+                  <span className="appts__item-sub">{serviceName(appt)} · {appt.customer}</span>
                   {(request || reference || warnings.length > 0) && (
                     <div className="appts__flags">
                       {request && <span className="appts__flag appts__flag--req">Client request</span>}
@@ -130,9 +153,18 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
                 </button>
               )
             })}
-          </div>
+          </div>}
 
-          {selected && <AppointmentDetail appt={selected} isGroomer={isGroomer} token={token} {...notesFor(selected)} />}
+          {showDetail && (
+            <div className="appts__detail-wrap">
+              {isNarrow && (
+                <button type="button" className="appts__back" onClick={() => setSelectedId(null)}>
+                  <ChevronLeft size={18} /> All appointments
+                </button>
+              )}
+              <AppointmentDetail appt={selected} isGroomer={isGroomer} token={token} {...notesFor(selected)} />
+            </div>
+          )}
         </div>
       )}
     </>
@@ -167,7 +199,7 @@ const AppointmentDetail = ({ appt, isGroomer, pet, request, reference, token }) 
     <div className="appts__detail">
       <div className="appts__head">
         <h2>{appt.pet}</h2>
-        <div className="appts__head-sub">{appt.service}{pet?.breed ? ` · ${pet.breed}` : ''}</div>
+        <div className="appts__head-sub">{serviceName(appt)}{pet?.breed ? ` · ${pet.breed}` : ''}</div>
         <div className="appts__head-row">
           <span><strong>{appt.time}</strong>{appt.date ? ` · ${formatDate(appt.date)}` : ''}</span>
           <StatusBadge status={appt.status === 'Checked Out' ? 'Completed' : appt.status} />

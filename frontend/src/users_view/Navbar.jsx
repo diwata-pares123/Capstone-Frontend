@@ -302,7 +302,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             visibility: visible;
             transform: none;
             box-shadow: none;
-            background: rgba(255, 255, 255, 0.08);
+            background: transparent;
             border-radius: 6px;
             margin: 0.25rem 0 0.5rem;
             padding: 0.5rem 0;
@@ -320,7 +320,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           }
 
           .navbar__dropdown-item:hover {
-            background: rgba(255, 255, 255, 0.12);
+            background: transparent;
             color: #c9a96e;
           }
 
@@ -329,6 +329,44 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             color: rgba(255, 255, 255, 0.5);
             background: transparent;
           }
+
+          /* ── Mobile menu as one left-aligned list ── */
+          .navbar__brand { min-width: 0; }
+          .navbar__brand-text { font-size: .74rem; letter-spacing: .6px; max-width: calc(100vw - 140px); }
+          .navbar__menu-btn { margin-left: auto; padding: .35rem; border-radius: 8px; display: flex; }
+          .navbar__menu-btn:active { background: rgba(255,255,255,.1); }
+          .navbar__right {
+            align-items: stretch;
+            gap: 0;
+            padding: .25rem 1.25rem 1rem;
+            max-height: calc(100vh - 64px);
+            overflow-y: auto;
+            box-shadow: 0 12px 24px rgba(0,0,0,.18);
+          }
+          .navbar__right > li { border-bottom: 1px solid rgba(255,255,255,.08); }
+          .navbar__right > li:last-child { border-bottom: none; }
+          .navbar__right .navbar__link,
+          .navbar__right .navbar__user {
+            width: 100%;
+            justify-content: flex-start;
+            text-align: left;
+            padding: .85rem 0;
+            font-size: 1rem;
+            border-radius: 0;
+          }
+          .navbar__right .navbar__user-name { display: inline-block; max-width: none; }
+          .navbar__right .navbar__dropdown,
+          .navbar__right .navbar__dropdown--wide {
+            margin: 0 0 .75rem;
+            padding: .25rem 0;
+            background: transparent;
+            border-radius: 10px;
+          }
+          .navbar__right .navbar__dropdown-title { padding: .45rem 1rem .25rem; }
+          .navbar__right .navbar__dropdown-item { padding: .6rem 1rem; font-size: .92rem; white-space: normal; }
+          .navbar__right .navbar__actions { padding: .85rem 0; gap: .6rem; }
+          .navbar__right .navbar__actions .navbar__link { width: auto; padding: 0; }
+          .navbar__item--bell { padding: .5rem 0; }
         }
       `}</style>
 
@@ -448,11 +486,20 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           )}
         </ul>
 
-        <button className="navbar__menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Toggle menu">
+        <button className="navbar__menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="18" x2="21" y2="18" />
+            {mobileMenuOpen ? (
+              <>
+                <line x1="6" y1="6" x2="18" y2="18" />
+                <line x1="18" y1="6" x2="6" y2="18" />
+              </>
+            ) : (
+              <>
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </>
+            )}
           </svg>
         </button>
       </nav>

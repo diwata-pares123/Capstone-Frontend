@@ -455,7 +455,8 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
     refetchCareCompletions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, anchorDate])
-  const [calMode, setCalMode] = useState('week')
+  // Phones open on the Day view (a week of columns doesn't fit)
+  const [calMode, setCalMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 640 ? 'day' : 'week'))
   const openDay = (date) => {
     setAnchorDate(date)
     setCalMode('day')
@@ -772,6 +773,13 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         .gs-done-btn.done { background: var(--cat); color: var(--white); }
 
         @media (max-width: 640px) {
+          /* One swipeable row of filter chips instead of wrapping lines */
+          .gs-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 0 1rem .15rem; }
+          .gs-chips::-webkit-scrollbar { display: none; }
+          .gs-chips .gs-chip { flex-shrink: 0; }
+          .gs-weeknav { flex-wrap: wrap; gap: .5rem; }
+          .gs-weeknav h3 { flex: 1 1 100%; order: -1; font-size: 1rem; margin: 0; }
+          .gs-mode { margin-left: auto; }
           .gs-search { min-width: 0; width: 100%; }
           .gs-hero { grid-template-columns: auto 1fr; }
           .gs-hero-right { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
