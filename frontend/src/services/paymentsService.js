@@ -33,10 +33,17 @@ export async function getMyPaymentProofs({ token }) {
 }
 
 // Frontdesk/Manager/BO: the pending-review queue.
+// GAP FIX: the real backend reads this as `pageSize` (camelCase) --
+// confirmed live in payments.controller.ts's @Query('pageSize') -- but this
+// was sending `page_size` (snake_case), so the backend never saw it and
+// silently fell back to its own default of 20 regardless of what was asked
+// for. With a real backlog in the hundreds, that silently hid a freshly
+// created proof from the front of this queue often enough to look like
+// test flakiness.
 export async function getPaymentsQueue({ token, page, page_size }) {
   const query = {};
   if (page) query.page = page;
-  if (page_size) query.page_size = page_size;
+  if (page_size) query.pageSize = page_size;
   return apiClient('payments/queue', {
     method: 'GET',
     token,
@@ -45,11 +52,14 @@ export async function getPaymentsQueue({ token, page, page_size }) {
 }
 
 // Manager/BO only -- full history across every status (403 for Frontdesk).
+// Same GAP FIX as getPaymentsQueue above -- the real backend reads this as
+// `pageSize` (camelCase, confirmed in payments.controller.ts's getAll), not
+// `page_size`.
 export async function listPayments({ token, status, page, page_size }) {
   const query = {};
   if (status) query.status = status;
   if (page) query.page = page;
-  if (page_size) query.page_size = page_size;
+  if (page_size) query.pageSize = page_size;
   return apiClient('payments', {
     method: 'GET',
     token,

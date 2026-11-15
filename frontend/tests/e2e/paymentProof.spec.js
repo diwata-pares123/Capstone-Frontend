@@ -117,7 +117,15 @@ test.describe('Payment proof -- Pet Owner upload', () => {
     await expect(page.locator('.order-card__payment-badge--pending')).toHaveCount(1);
   });
 
-  test('a Pet Owner can upload a payment proof for a real booking through the UI (amount required)', async ({ page }) => {
+  // GAP FIX: this used to fill a user-entered amount field -- confirmed live
+  // in PaymentProofModal.jsx's own header comment, no amount is asked for
+  // any more (the backend resolves the order's real total, or the
+  // booking's fixed P100 reservation fee, itself); that field no longer
+  // exists in the DOM at all, so the old fill step just hung until timeout.
+  // The fixed-fee behavior itself is already covered by
+  // bookingPricing.spec.js:193 -- this test stays focused on the upload
+  // flow actually working end-to-end without that field.
+  test('a Pet Owner can upload a payment proof for a real booking through the UI (no amount field, server resolves the fee)', async ({ page }) => {
     const po = await signUpAndLoginPetOwner('E2E Booking Payer');
     const petId = await registerRealPet(po.access_token, 'E2E Booking Dog');
     await createRealBooking(po.access_token, petId);
@@ -129,7 +137,6 @@ test.describe('Payment proof -- Pet Owner upload', () => {
 
     await page.locator('.booked-card__payment .booked-card__btn').first().click({ timeout: 8000 });
     await page.locator('#payment-proof-reference-number').fill('E2E-BOOKING-REF-001');
-    await page.locator('#payment-proof-amount').fill('500');
     await page.locator('#payment-proof-image').setInputFiles(SHARED_SCREENSHOT_PATH);
     await Promise.all([
       page.waitForResponse((r) => r.url().includes('/payments/proof') && r.request().method() === 'POST'),
@@ -163,6 +170,12 @@ test.describe('Payment proof -- Front Desk review', () => {
   test.use({ storageState: fs.existsSync(authFile) ? authFile : undefined });
 
   test('Front Desk can approve a pending proof from the real queue', async ({ page }) => {
+    // GAP FIX: no explicit timeout here before meant this ran on
+    // Playwright's 30s default -- confirmed live the real pending-proof
+    // queue now has a backlog in the hundreds, and rendering it (each card
+    // carries a real screenshot image) can take longer than that under
+    // current data volume.
+    test.setTimeout(60000);
     test.skip(!fs.existsSync(authFile), 'No Front Desk test credential available.');
 
     const po = await signUpAndLoginPetOwner('E2E FD Approve Target');
@@ -192,6 +205,8 @@ test.describe('Payment proof -- Front Desk review', () => {
   });
 
   test('Front Desk can reject a pending proof with a reason, visible to the Pet Owner afterward', async ({ page }) => {
+    // Same real-queue-backlog timing as the approve test above.
+    test.setTimeout(60000);
     test.skip(!fs.existsSync(authFile), 'No Front Desk test credential available.');
 
     const po = await signUpAndLoginPetOwner('E2E FD Reject Target');
@@ -230,6 +245,10 @@ test.describe('Payment proof -- Front Desk review', () => {
 
 test.describe('Payment proof -- Manager and Business Owner full history', () => {
   test('Manager can see the full payments history in their Payments tab', async ({ page }) => {
+    // Same real-queue-backlog timing as the Front Desk queue tests above --
+    // the full history list is now even larger (every status, not just
+    // pending_review).
+    test.setTimeout(60000);
     const authFile = path.join(__dirname, '.auth', 'manager.json');
     test.skip(!fs.existsSync(authFile), 'No Manager test credential available.');
     await page.context().addCookies([]); // no-op, keeps storageState usage explicit below
@@ -245,6 +264,7 @@ test.describe('Payment proof -- Manager and Business Owner full history', () => 
   });
 
   test('Business Owner can see the same full payments history in their Payments tab', async ({ page }) => {
+    test.setTimeout(60000);
     const authFile = path.join(__dirname, '.auth', 'businessOwner.json');
     test.skip(!fs.existsSync(authFile), 'No Business Owner test credential available.');
     await page.goto('/');
@@ -270,6 +290,13 @@ test.describe('Payment proof -- full real-world loop reflected in revenue', () =
   const boAuthFile = path.join(__dirname, '.auth', 'businessOwner.json');
 
   test('booking a service, paying, and Front Desk approving it increases revenue on both Manager and Business Owner dashboards', async ({ browser }) => {
+    // GAP FIX: no explicit timeout here before meant this test ran on
+    // Playwright's 30s default -- confirmed live that the real
+    // dashboard/executive endpoint alone now takes >15s under the current
+    // real data volume (1,000+ clients), on top of the booking/proof/FD-
+    // approve chain earlier in this same test. Same real-data-growth
+    // pattern already documented elsewhere in this suite.
+    test.setTimeout(120000);
     test.skip(
       !fs.existsSync(fdAuthFile) || !fs.existsSync(mgrAuthFile) || !fs.existsSync(boAuthFile),
       'Needs Front Desk, Manager, and Business Owner test credentials all set.'
@@ -312,7 +339,10 @@ test.describe('Payment proof -- full real-world loop reflected in revenue', () =
     await fdPage.getByRole('button', { name: 'Client Payments', exact: true }).click({ timeout: 8000 });
     await fdPage.waitForTimeout(1500);
     const card = fdPage.locator('.fd-payment-card', { hasText: uniqueRef });
-    await expect(card).toHaveCount(1);
+    // Same real-queue-backlog timing as the dedicated approve/reject tests
+    // above -- rendering the full queue (each card carries a real screenshot
+    // image) can take longer than a fixed short wait under current data volume.
+    await expect(card).toHaveCount(1, { timeout: 20000 });
     await card.locator('.fd-payment-card__btn--approve').click();
     await fdPage.locator('.confirm-modal__btn--success, .confirm-modal__btn--primary').last().click();
     await fdPage.waitForTimeout(1500);
@@ -327,7 +357,7 @@ test.describe('Payment proof -- full real-world loop reflected in revenue', () =
     await mgrPage.goto('/');
     await mgrPage.evaluate(() => localStorage.setItem('currentView', 'manager'));
     await Promise.all([
-      mgrPage.waitForResponse((r) => r.url().includes('/dashboard/executive')),
+      mgrPage.waitForResponse((r) => r.url().includes('/dashboard/executive'), { timeout: 60000 }),
       mgrPage.reload(),
     ]);
     await mgrPage.waitForTimeout(500);
@@ -340,11 +370,17 @@ test.describe('Payment proof -- full real-world loop reflected in revenue', () =
     await boPage.goto('/');
     await boPage.evaluate(() => localStorage.setItem('currentView', 'bussowner'));
     await Promise.all([
-      boPage.waitForResponse((r) => r.url().includes('/dashboard/executive')),
+      boPage.waitForResponse((r) => r.url().includes('/dashboard/executive'), { timeout: 60000 }),
       boPage.reload(),
     ]);
     await boPage.waitForTimeout(500);
-    const boRevenueText = await boPage.locator('.metric-card', { hasText: 'Monthly Revenue' }).locator('.metric-card__value').textContent();
+    // GAP FIX: "Monthly Revenue" was never a .metric-card label -- confirmed
+    // live in BussOwnerView.jsx, that text only appears in the Revenue Trend
+    // chart's own legend swatch. The real revenue metric card uses the exact
+    // same label as Manager's own dashboard: "This Month's Revenue". This
+    // locator could never match anything, which is what made the wait look
+    // like a backend slowness problem rather than a stale selector.
+    const boRevenueText = await boPage.locator('.metric-card', { hasText: "This Month's Revenue" }).locator('.metric-card__value').textContent();
     const boRevenue = Number(boRevenueText.replace(/[^0-9.]/g, ''));
     await boPage.close();
 

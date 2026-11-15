@@ -11,14 +11,19 @@
 // Manager/BO-only POST for future catalog growth -- confirmed live before
 // writing this test.
 //
-// Targets are picked from the real live data rather than hardcoded, so
-// repeated runs (and whatever earlier runs already changed) never break.
-// Stock/restock-request have no revert endpoint on the real backend, so
-// this test leaves a small permanent footprint on the shared catalog (-1
-// stock on one consumable, one restock flag set on another) -- the same
-// kind of small, accepted real-data footprint already established
-// elsewhere in this suite. The equipment condition change IS reversible
-// (just another PATCH), so it's reverted in a finally block.
+// GAP FIX: this used to pick targets out of the shared, ever-growing real
+// catalog by name -- confirmed live that repeated runs (across many
+// sessions) have both exhausted every consumable with "no pending restock
+// request" (stock/restock-request have no revert endpoint on the real
+// backend, so each run's restock flag is permanent) and accumulated
+// duplicate/overlapping names that break a name-based row locator. Fixed
+// the way the backend's own POST was built for: each run now creates its
+// own fresh, uniquely-named consumable/equipment rows via
+// POST /inventory/grooming-supplies (Manager-only), so every run gets a
+// guaranteed-clean target instead of competing for a shrinking shared pool.
+// The equipment condition change IS reversible (just another PATCH), so
+// it's reverted in a finally block; the two fresh consumables are left as
+// a small, permanent, accepted footprint, same as elsewhere in this suite.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,23 +46,43 @@ test('Groomer uses a consumable, requests a restock, and updates equipment condi
 
   const token = readToken(groomerAuthFile);
 
-  const list = await fetch(`${BASE}/inventory/grooming-supplies`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
-  const supplies = list.data;
-  // GAP FIX: the real catalog has accumulated both exact duplicate names
-  // (confirmed live -- e.g. "Behavior Test Conditioner" x4) and distinct
-  // names that are substrings of one another (e.g. "Debug Conditioner" vs
-  // "Debug Conditioner 4") -- the latter still breaks a name-based `hasText`
-  // row locator (substring match), even though the names aren't identical.
-  // A target is only safe to pick if no other row's name contains it, or is
-  // contained by it, so the row locator below always resolves to exactly one row.
-  const isUniquelyNamed = (s) => supplies.every((other) => other === s || (!other.name.includes(s.name) && !s.name.includes(other.name)));
-  const useTarget = supplies.find((s) => s.kind === 'consumable' && s.stock > (s.low_stock_threshold ?? 0) + 1 && isUniquelyNamed(s));
-  const restockTarget = supplies.find((s) => s.kind === 'consumable' && !s.restock_requested_at && s.supply_id !== useTarget?.supply_id && isUniquelyNamed(s));
-  const conditionTarget = supplies.find((s) => s.kind === 'equipment' && isUniquelyNamed(s));
-  expect(useTarget, 'a real consumable with headroom to safely decrement').toBeTruthy();
-  expect(restockTarget, 'a real consumable with no pending restock request').toBeTruthy();
-  expect(conditionTarget, 'at least one real equipment row').toBeTruthy();
+  // createGroomingSupply is @Roles(1, 5) -- Business Owner/Manager only, the
+  // Groomer's own token can't create catalog rows. Using Manager's stable
+  // credential for setup only, same pattern already used in
+  // attendantGuestItems.spec.js; the actual thing under test stays the
+  // Groomer's own session moving it through the real UI below.
+  const envPath = path.join(__dirname, '..', '..', '.env.test');
+  const envVars = {};
+  for (const line of fs.readFileSync(envPath, 'utf-8').split('\n')) {
+    const eq = line.indexOf('=');
+    if (eq > 0) envVars[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+  }
+  const managerLogin = await fetch(`${BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: envVars.MANAGER_TEST_EMAIL, password: envVars.MANAGER_TEST_PASSWORD }),
+  }).then((r) => r.json());
+  const managerToken = managerLogin.data.access_token;
 
+  const stamp = Date.now();
+  const createSupply = (body) => fetch(`${BASE}/inventory/grooming-supplies`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${managerToken}` },
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+
+  const [useCreate, restockCreate, conditionCreate] = await Promise.all([
+    createSupply({ kind: 'consumable', name: `E2E Use Target ${stamp}`, unit: 'bottles', stock: 5, low_stock_threshold: 1 }),
+    createSupply({ kind: 'consumable', name: `E2E Restock Target ${stamp}`, unit: 'bottles', stock: 5, low_stock_threshold: 1 }),
+    createSupply({ kind: 'equipment', name: `E2E Condition Target ${stamp}`, unit: 'unit', stock: 1, condition: 'Good' }),
+  ]);
+  expect(useCreate.success, 'fresh consumable created for the "use" step').toBe(true);
+  expect(restockCreate.success, 'fresh consumable created for the "restock" step').toBe(true);
+  expect(conditionCreate.success, 'fresh equipment created for the "condition" step').toBe(true);
+
+  const useTarget = useCreate.data;
+  const restockTarget = restockCreate.data;
+  const conditionTarget = conditionCreate.data;
   const originalCondition = conditionTarget.condition;
   const nextCondition = CONDITIONS.find((c) => c !== originalCondition);
 
