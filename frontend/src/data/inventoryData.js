@@ -272,7 +272,49 @@ export const defaultInventory = [
     ['#7', 2],
     ['#4', 3],
   ]),
+  // Products sold in the shop (src/data/shopData.js), so they show up in
+  // every inventory view. Kept last, with their own fixed ids (shop-<shop id>),
+  // so the sheet items above keep their ids and saved stock still matches.
+  ...shopInventoryItems(),
 ]
+
+// Shop products as inventory items. The shop catalog has no stock counts, so
+// these start from a working count -- adjust them from the Inventory page.
+function shopInventoryItems() {
+  const SHOP_ITEMS = [
+    // [shop id, name, category, subcategory, unit]
+    [1, 'Pawvide Rabbit Pet Food 500g', 'Food', 'Pawvide Fresh Meals', 'tubs'],
+    [2, 'Pawvide Buffalo Pet Food 500g', 'Food', 'Pawvide Fresh Meals', 'tubs'],
+    [3, 'Pawvide Salmon Pet Food 500g', 'Food', 'Pawvide Fresh Meals', 'tubs'],
+    [4, 'Pawvide Chicken Pet Food 500g', 'Food', 'Pawvide Fresh Meals', 'tubs'],
+    [5, 'Pawvide Beef and Pork Pet Food 500g', 'Food', 'Pawvide Fresh Meals', 'tubs'],
+    [6, 'Pawvide Freeze-Dried Cat Grass Cubes 50g', 'Treats', 'Pawvide Freeze-Dried', 'pouches'],
+    [7, 'Pawvide Freeze-Dried Salmon Fillet 50g', 'Treats', 'Pawvide Freeze-Dried', 'pouches'],
+    [8, 'Pawvide Freeze-Dried Goat Milk Sticks 50g', 'Treats', 'Pawvide Freeze-Dried', 'pouches'],
+    [9, 'Pawvide Freeze-Dried Duck Liver 50g', 'Treats', 'Pawvide Freeze-Dried', 'pouches'],
+    [10, 'Pawvide Freeze-Dried Chicken Cubes 50g', 'Treats', 'Pawvide Freeze-Dried', 'pouches'],
+    [11, 'Pawvide Freeze-Dried Beef Liver 50g', 'Treats', 'Pawvide Freeze-Dried', 'pouches'],
+    [12, 'Pawvide Wheat Bran Booster 35g', 'Food', 'Pawvide Boosters', 'pouches'],
+    [13, 'Pawvide Turmeric Booster 35g', 'Food', 'Pawvide Boosters', 'pouches'],
+    [14, 'Pawvide Moringa Booster 35g', 'Food', 'Pawvide Boosters', 'pouches'],
+    [15, 'Pawvide Eggshell Booster 35g', 'Food', 'Pawvide Boosters', 'pouches'],
+    [16, 'Pawvide Chia Seeds Booster 35g', 'Food', 'Pawvide Boosters', 'pouches'],
+  ]
+  return SHOP_ITEMS.map(([shopId, name, category, subcategory, unit]) => ({
+    id: `shop-${shopId}`,
+    shopProductId: shopId,
+    name,
+    category,
+    subcategory,
+    stock: unit === 'tubs' ? 12 : 20,
+    unit,
+    lowStockThreshold: 5,
+    barcode: '',
+    expiryDate: null,
+    purchaseRequest: null,
+    deliverySlip: null,
+  }))
+}
 
 export const formatStock = (count, unit) =>
   `${count} ${count === 1 ? unit.replace(/s$/, '') : unit}`
