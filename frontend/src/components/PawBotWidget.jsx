@@ -63,10 +63,12 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
     })
   }, [displayName])
 
-  // Keep the newest message in view
+  // Keep the newest message in view -- sending is in the deps too so the
+  // typing indicator (rendered off sending, not part of messages) scrolls
+  // into view the moment it appears.
   useEffect(() => {
     if (open && bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight
-  }, [messages, open])
+  }, [messages, open, sending])
 
   // Frontdesk replies to this client's forwarded questions, shown in the
   // chat the next time it's open and then marked as delivered.
@@ -237,6 +239,16 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
                 </div>
               </div>
             ))}
+            {sending && (
+              <div className="pawbot-message-row pawbot-message-row-bot">
+                <img src="/pawbot.png" alt="PawBot" className="pawbot-message-avatar" />
+                <div className="pawbot-bubble pawbot-bubble-bot pawbot-bubble-typing">
+                  <span className="pawbot-typing-dot" />
+                  <span className="pawbot-typing-dot" />
+                  <span className="pawbot-typing-dot" />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="pawbot-suggested">

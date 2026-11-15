@@ -801,14 +801,23 @@ function App() {
   // POST /api/auth/google-sync, then logs the user in exactly like a
   // normal email/password login.
   //
-  // The "already handled" guard has to live in a ref, not a variable local
-  // to this effect: React.StrictMode (see main.jsx) intentionally mounts
-  // every effect twice in development, and a local `let` gets re-created
-  // fresh on each of those two mounts. That let both mounts' getSession()
-  // callbacks see an unset guard and both fire POST /api/auth/google-sync
-  // with the same token, racing each other (observed as one request
-  // succeeding and the other failing once the first's signOut() below
-  // invalidates the token the second request was still validating).
+  // Deliberately only listens on onAuthStateChange('SIGNED_IN'), not
+  // supabase.auth.getSession() on mount. Right after the OAuth redirect
+  // lands, the SDK is still parsing the URL fragment into a fresh
+  // session -- calling getSession() at that moment can read a stale
+  // pre-redirect session out of localStorage and hand that stale
+  // access_token to the Gateway, which then correctly 401s it as
+  // "Invalid or expired token" (confirmed live: one real attempt synced
+  // with 201, a later one 401'd on the exact same endpoint). The
+  // onAuthStateChange event only fires once the SDK has fully finished
+  // processing the redirect, so it's always the fresh session.
+  //
+  // The "already handled" guard still lives in a ref, not a variable
+  // local to this effect: React.StrictMode (see main.jsx) intentionally
+  // mounts every effect twice in development, and a local `let` gets
+  // re-created fresh on each mount, which would let two SIGNED_IN
+  // deliveries both race to POST /api/auth/google-sync with the same
+  // token.
   useEffect(() => {
     if (!supabase) return undefined
 
@@ -842,26 +851,18 @@ function App() {
             true
           )
         }
-      } catch {
+      } catch (err) {
         // Only sign out of the transient Supabase client session on
         // failure. googleSync() echoes back this exact access_token as the
         // app's ongoing bearer token — calling signOut() unconditionally
         // (e.g. in a finally block) revokes that same token server-side
         // right after a successful sync, killing every session on arrival.
-        // The error detail itself isn't logged: the user already sees the
-        // login simply not complete, which is all the signal needed here.
+        console.error('Google sign-in sync failed:', err)
+        alert('Google sign-in could not be completed. Please try again.')
         googleSyncHandledRef.current = false
         supabase.auth.signOut().catch(() => {})
       }
     }
-
-    // syncGoogleSession fully handles its own errors internally (see its
-    // try/catch above) and never rejects, so it's intentionally not
-    // awaited here — these are fire-and-forget by design, not an
-    // oversight.
-    supabase.auth.getSession().then(({ data }) => {
-      if (data?.session) void syncGoogleSession(data.session)
-    }).catch(() => {})
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session) void syncGoogleSession(session)
