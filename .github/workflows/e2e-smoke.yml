@@ -107,4 +107,11 @@ jobs:
     steps:
       - run: npm install -g vercel@latest
       - name: Promote the exact tested deployment to Production
-        run: vercel promote ${{ needs.deploy-for-testing.outputs.deployment_url }} --token=$VERCEL_TOKEN --yes
+        # GAP FIX (found live, first real smoke pass): unlike deploy-for-testing,
+        # this job never runs `vercel pull`, so no .vercel/project.json exists to
+        # tell the CLI which scope to use -- it fell back to the personal account
+        # ("diwata-pares123") instead of the team the deployment actually lives
+        # under, and failed with "Can't find the deployment ... under the context
+        # diwata-pares123". Confirmed live via `vercel inspect --scope
+        # $VERCEL_ORG_ID` that the team scope resolves it correctly.
+        run: vercel promote ${{ needs.deploy-for-testing.outputs.deployment_url }} --scope $VERCEL_ORG_ID --token=$VERCEL_TOKEN --yes
