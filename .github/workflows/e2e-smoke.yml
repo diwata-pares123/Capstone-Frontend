@@ -1,23 +1,30 @@
-# Interim, manually-triggered form. The originally-planned version
-# (push-triggered, auto-discovering the URL from a real Vercel deployment
-# event) needs a real Vercel deployment to exist first. This version is the
-# same smoke test, just told the URL by hand for now instead of discovering
-# it automatically. Going live later only needs: delete the two `inputs:`
-# lines and this `workflow_dispatch` trigger block, add one step before the
-# checkout/test steps that fills `target_url`/`api_url` from the Vercel
-# deployment event instead.
-name: E2E Smoke (manual)
+# Push-gated, not PR-gated -- this team pushes directly to main, so this
+# runs AFTER the push, same as the backend's own deploy.yml pattern. A
+# failure here is a "we just broke production" alert, not a pre-merge
+# block, since there's no PR step in this workflow to block in the first
+# place. wait-for-vercel-preview polls GitHub's own Deployment API for
+# this push's real Vercel Production deployment and hands back its real
+# URL -- needs only the free built-in secrets.GITHUB_TOKEN, confirmed via
+# docs search: no VERCEL_TOKEN required for this specific action.
+name: E2E Smoke
 on:
-  workflow_dispatch:
-    inputs:
-      target_url:
-        description: 'Deployed frontend URL to test'
-        required: true
-      api_url:
-        description: 'Deployed backend API URL (include /api)'
-        required: true
+  push:
+    branches: [main]
+  workflow_dispatch: {}
 jobs:
+  wait-for-deployment:
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.wait.outputs.url }}
+    steps:
+      - name: Wait for the real Vercel Production deployment
+        uses: patrickedqvist/wait-for-vercel-preview@master
+        id: wait
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          max_timeout: 300
   smoke:
+    needs: wait-for-deployment
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -30,8 +37,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- tests/e2e/login.spec.js tests/e2e/petOwner.spec.js tests/e2e/businessOwner.spec.js tests/e2e/frontDesk.spec.js tests/e2e/manager.spec.js tests/e2e/attendant.spec.js
         env:
-          PLAYWRIGHT_BASE_URL: ${{ inputs.target_url }}
-          E2E_API_BASE_URL: ${{ inputs.api_url }}
+          PLAYWRIGHT_BASE_URL: ${{ needs.wait-for-deployment.outputs.url }}
+          E2E_API_BASE_URL: https://api.pawsitivemakaticity.com/api
           PET_OWNER_TEST_EMAIL: ${{ secrets.PET_OWNER_TEST_EMAIL }}
           PET_OWNER_TEST_PASSWORD: ${{ secrets.PET_OWNER_TEST_PASSWORD }}
           BUSINESS_OWNER_TEST_EMAIL: ${{ secrets.BUSINESS_OWNER_TEST_EMAIL }}
