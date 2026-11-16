@@ -18,7 +18,7 @@ jobs:
       url: ${{ steps.wait.outputs.url }}
     steps:
       - name: Wait for the real Vercel Production deployment
-        uses: patrickedqvist/wait-for-vercel-preview@master
+        uses: patrickedqvist/wait-for-vercel-preview@v1.3.3
         id: wait
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
