@@ -47,18 +47,22 @@ jobs:
       # Root Directory setting (frontend) is fetched by `pull` and
       # applied by `build` automatically; cd-ing into frontend/ here
       # would apply it twice.
-      - run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
-      # GAP FIX (found live via a direct debug script against the real
-      # deployment): without --prod here, `vercel build` resolved Preview
-      # env vars, not the Production ones `pull --environment=production`
-      # just fetched -- VITE_API_BASE_URL etc. came back empty, so the
-      # built app fell back to its own http://localhost:3000 default,
-      # which a real public deployment then has blocked by the browser
-      # (Private Network Access), confirmed via console errors. --prod
-      # here only controls which env vars the BUILD resolves; the next
-      # step's `deploy` still has no --prod, so this still doesn't touch
-      # the real production alias until `promote` explicitly does.
-      - run: vercel build --prod --token=$VERCEL_TOKEN
+      # GAP FIX on the --prod attempt (found live): `vercel deploy
+      # --prebuilt` hard-refuses to deploy a --prod-built output as
+      # non-production -- "Please run `vercel --prebuilt --prod`." A
+      # --prod build can ONLY ever be deployed with --prod, which would
+      # go live immediately and defeat the whole point of testing first.
+      # Correct fix: stay on Preview throughout pull/build/deploy. The 4
+      # VITE_ vars are assigned to both Production AND Preview, and are
+      # Config type now (not Secret, see prior commit), so Preview
+      # resolves the same real values without ever touching production
+      # until `promote` explicitly does.
+      # GAP FIX: a bare `vercel pull` (no --environment) defaults to
+      # development, not preview -- confirmed live it returns none of
+      # these 4 vars at all (never assigned to Development). Explicit
+      # --environment=preview is required.
+      - run: vercel pull --yes --environment=preview --token=$VERCEL_TOKEN
+      - run: vercel build --token=$VERCEL_TOKEN
       - name: Deploy the prebuilt output (non-production, for testing only)
         id: deploy
         run: |
