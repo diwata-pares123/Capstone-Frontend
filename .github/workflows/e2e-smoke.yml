@@ -1,11 +1,26 @@
-# Push-gated, not PR-gated -- this team pushes directly to main, so this
-# runs AFTER the push, same as the backend's own deploy.yml pattern. A
-# failure here is a "we just broke production" alert, not a pre-merge
-# block, since there's no PR step in this workflow to block in the first
-# place. wait-for-vercel-preview polls GitHub's own Deployment API for
-# this push's real Vercel Production deployment and hands back its real
-# URL -- needs only the free built-in secrets.GITHUB_TOKEN, confirmed via
-# docs search: no VERCEL_TOKEN required for this specific action.
+# Real pre-deploy gate, not a post-deploy alert -- matching the backend's
+# own "tests must pass before deploy" guarantee, requested explicitly
+# after the first version (wait-for-vercel-preview watching Vercel's own
+# auto-promote) was correctly called out as architecturally different
+# from Backend/AI's gates.
+#
+# Why this needs more than `needs:` the way Backend/AI's deploy.yml does:
+# Backend/AI's "deploy" is a command inside their OWN workflow (SSH + a
+# docker compose command), so gating it is one line. Vercel's deploy is a
+# SEPARATE system -- its own GitHub App, reacting to the same push
+# independently of anything here -- so there's no job in this file to
+# attach `needs:` to. The only way to insert a real gate is to stop
+# Vercel from auto-promoting on push at all (Project -> Settings ->
+# Environments -> Production -> Branch Tracking, set to a branch that
+# never receives real pushes -- `production-gate`, created once, never
+# touched again) and have THIS workflow be the only thing that ever
+# calls the Vercel CLI with --prod / `vercel promote`.
+#
+# The actual flow: build + deploy once (non-production, for testing) ->
+# run the real smoke suite against that exact deployment and the real
+# live backend -> only on a pass, promote that SAME tested artifact to
+# Production. Nothing gets rebuilt between test and promote, so what
+# gets promoted is guaranteed to be exactly what was tested.
 name: E2E Smoke
 on:
   push:
@@ -15,19 +30,33 @@ on:
       - '.gitignore'
   workflow_dispatch: {}
 jobs:
-  wait-for-deployment:
+  deploy-for-testing:
     runs-on: ubuntu-latest
     outputs:
-      url: ${{ steps.wait.outputs.url }}
+      deployment_url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - name: Wait for the real Vercel Production deployment
-        uses: patrickedqvist/wait-for-vercel-preview@v1.3.3
-        id: wait
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          max_timeout: 300
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install -g vercel@latest
+      # Run from repo root, not frontend/ -- the Vercel PROJECT's own
+      # Root Directory setting (frontend) is fetched by `pull` and
+      # applied by `build` automatically; cd-ing into frontend/ here
+      # would apply it twice.
+      - run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+      - run: vercel build --token=$VERCEL_TOKEN
+      - name: Deploy the prebuilt output (non-production, for testing only)
+        id: deploy
+        run: |
+          url=$(vercel deploy --prebuilt --token=$VERCEL_TOKEN)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
   smoke:
-    needs: wait-for-deployment
+    needs: deploy-for-testing
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -40,7 +69,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- tests/e2e/login.spec.js tests/e2e/petOwner.spec.js tests/e2e/businessOwner.spec.js tests/e2e/frontDesk.spec.js tests/e2e/manager.spec.js tests/e2e/attendant.spec.js
         env:
-          PLAYWRIGHT_BASE_URL: ${{ needs.wait-for-deployment.outputs.url }}
+          PLAYWRIGHT_BASE_URL: ${{ needs.deploy-for-testing.outputs.deployment_url }}
           E2E_API_BASE_URL: https://api.pawsitivemakaticity.com/api
           PET_OWNER_TEST_EMAIL: ${{ secrets.PET_OWNER_TEST_EMAIL }}
           PET_OWNER_TEST_PASSWORD: ${{ secrets.PET_OWNER_TEST_PASSWORD }}
@@ -52,3 +81,15 @@ jobs:
           FRONT_DESK_TEST_PASSWORD: ${{ secrets.FRONT_DESK_TEST_PASSWORD }}
           ATTENDANT_TEST_EMAIL: ${{ secrets.ATTENDANT_TEST_EMAIL }}
           ATTENDANT_TEST_PASSWORD: ${{ secrets.ATTENDANT_TEST_PASSWORD }}
+
+  promote:
+    needs: [deploy-for-testing, smoke]
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - run: npm install -g vercel@latest
+      - name: Promote the exact tested deployment to Production
+        run: vercel promote ${{ needs.deploy-for-testing.outputs.deployment_url }} --token=$VERCEL_TOKEN --yes
