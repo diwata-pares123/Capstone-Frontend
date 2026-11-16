@@ -4,11 +4,19 @@
 // password, submit, land authenticated.
 import { test, expect } from '@playwright/test';
 
+// GAP FIX: this file made its own raw fetch() calls hardcoded to
+// localhost:3000, missed when global-setup.js/test-client.js were made
+// environment-configurable earlier -- every other spec uses that shared
+// helper and already worked against a real deployed URL; only this
+// file's two direct calls still pointed at localhost, confirmed live as
+// the exact cause of this file's 2 failures in the real CI run.
+const API_BASE = process.env.E2E_API_BASE_URL || 'http://localhost:3000/api';
+
 test.describe('Login flow', () => {
   test('a real Pet Owner can log in through the real form', async ({ page }) => {
     const email = `fe-e2e-login-${Date.now()}@mailinator.com`;
     const password = 'TestPass123!';
-    const signupRes = await fetch('http://localhost:3000/api/auth/signup', {
+    const signupRes = await fetch(`${API_BASE}/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password, name: 'E2E Login Test' }),
@@ -31,7 +39,7 @@ test.describe('Login flow', () => {
   test('a wrong password is rejected with a visible error, not a silent failure', async ({ page }) => {
     const email = `fe-e2e-badlogin-${Date.now()}@mailinator.com`;
     const password = 'TestPass123!';
-    await fetch('http://localhost:3000/api/auth/signup', {
+    await fetch(`${API_BASE}/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password, name: 'E2E Bad Login Test' }),
