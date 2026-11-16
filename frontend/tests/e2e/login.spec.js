@@ -31,7 +31,15 @@ test.describe('Login flow', () => {
     await page.getByPlaceholder('Enter your password').fill(password);
     await page.getByRole('button', { name: /sign in/i }).click();
 
-    await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated'))).toBe('true');
+    // GAP FIX (found live, first real run against a deployed URL): this
+    // poll's default 5000ms timeout was never a problem against
+    // localhost (everything sub-100ms), but this is the first time this
+    // spec has ever run against a real deployed site -- confirmed live
+    // the real backend itself responds in under 1s (signup 1.48s, login
+    // 0.6s against https://api.pawsitivemakaticity.com), so the extra
+    // margin here is for real network/CORS/DOM overhead a local run
+    // never had to account for, not a slow backend.
+    await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated')), { timeout: 15000 }).toBe('true');
     const storedRole = await page.evaluate(() => localStorage.getItem('role') || sessionStorage.getItem('role'));
     expect(storedRole).toBe('pet_owner');
   });
