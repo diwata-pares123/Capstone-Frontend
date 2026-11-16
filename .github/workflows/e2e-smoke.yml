@@ -10,6 +10,9 @@ name: E2E Smoke
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
   workflow_dispatch: {}
 jobs:
   wait-for-deployment:
