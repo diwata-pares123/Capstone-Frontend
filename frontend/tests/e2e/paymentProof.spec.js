@@ -206,7 +206,7 @@ test.describe('Payment proof -- Front Desk review', () => {
 
   test('Front Desk can reject a pending proof with a reason, visible to the Pet Owner afterward', async ({ page }) => {
     // Same real-queue-backlog timing as the approve test above.
-    test.setTimeout(60000);
+    test.setTimeout(90000);
     test.skip(!fs.existsSync(authFile), 'No Front Desk test credential available.');
 
     const po = await signUpAndLoginPetOwner('E2E FD Reject Target');
@@ -229,15 +229,21 @@ test.describe('Payment proof -- Front Desk review', () => {
     await page.locator('.fd-reject-modal__textarea').fill('Screenshot does not match the claimed amount.');
     await page.locator('.fd-reject-modal__btn--confirm').click();
     await page.waitForTimeout(1000);
-    await expect(page.locator('.fd-payment-card', { hasText: uniqueRef })).toHaveCount(0);
+    await expect(page.locator('.fd-payment-card', { hasText: uniqueRef })).toHaveCount(0, { timeout: 15000 });
 
-    // Pet Owner reloads and sees the rejection + reason, plus a re-upload option.
+    // Pet Owner reloads and sees the rejection + reason, plus a re-upload
+    // option. GAP FIX: this used to default to Playwright's 5000ms -- a
+    // blind 1500ms sleep plus a 5s retry budget isn't reliably enough for
+    // both GET /shop/orders and GET /payments/mine to resolve and render
+    // under current real data volume (confirmed live, via a raw fetch
+    // bypassing the browser entirely, that the backend itself answers both
+    // instantly and correctly -- this was purely a frontend wait-budget gap).
     const poPage = await page.context().newPage();
     await poPage.goto('/');
     await injectSession(poPage, { token: po.access_token, userId: po.user.user_id, userName: 'E2E FD Reject Target', role: 'pet_owner', view: 'orders' });
     await poPage.reload();
     await poPage.waitForTimeout(1500);
-    await expect(poPage.locator('.order-card__payment-badge--rejected')).toHaveCount(1);
+    await expect(poPage.locator('.order-card__payment-badge--rejected')).toHaveCount(1, { timeout: 15000 });
     await expect(poPage.locator('.order-card__payment-reason')).toContainText('does not match');
     await expect(poPage.locator('.order-card__payment-btn', { hasText: 'Re-upload' })).toHaveCount(1);
   });
@@ -280,57 +286,49 @@ test.describe('Payment proof -- Manager and Business Owner full history', () => 
   });
 });
 
-// The centerpiece: the exact real-world loop -- a Pet Owner books a real
-// service, pays, uploads a screenshot + reference number, Front Desk
-// approves it, and the revenue increase shows up in BOTH Manager's and
-// Business Owner's real dashboards/graphs, not just in the Payments list.
+// The centerpiece: the exact real-world loop, through the real Manager AND
+// Business Owner dashboard UI -- not just the raw numbers (bookingPricing.
+// spec.js:241 already proves the raw revenue-recognition rule in isolation;
+// this file's own job is confirming the real rendered dashboards on BOTH
+// roles actually reflect it). Confirmed against the real backend
+// (qr-tracking.service.ts's getExecutiveOverview): a shop order's full
+// amount counts the moment its payment proof is approved, while a booking's
+// full total_price -- the ₱100 reservation fee already folded into it, never
+// added on top -- counts exactly once, only when its service_request
+// actually completes at check-out. Approving a booking's fee proof must NOT
+// move revenue by itself.
 test.describe('Payment proof -- full real-world loop reflected in revenue', () => {
   const fdAuthFile = path.join(__dirname, '.auth', 'frontDesk.json');
   const mgrAuthFile = path.join(__dirname, '.auth', 'manager.json');
   const boAuthFile = path.join(__dirname, '.auth', 'businessOwner.json');
 
-  test('booking a service, paying, and Front Desk approving it increases revenue on both Manager and Business Owner dashboards', async ({ browser }) => {
-    // GAP FIX: no explicit timeout here before meant this test ran on
-    // Playwright's 30s default -- confirmed live that the real
-    // dashboard/executive endpoint alone now takes >15s under the current
-    // real data volume (1,000+ clients), on top of the booking/proof/FD-
-    // approve chain earlier in this same test. Same real-data-growth
-    // pattern already documented elsewhere in this suite.
-    test.setTimeout(120000);
-    test.skip(
-      !fs.existsSync(fdAuthFile) || !fs.existsSync(mgrAuthFile) || !fs.existsSync(boAuthFile),
-      'Needs Front Desk, Manager, and Business Owner test credentials all set.'
-    );
+  // Opens a fresh page as the given role and returns the real rendered
+  // "This Month's Revenue" figure. Waits for TWO matching dashboard/
+  // executive responses, not one -- React.StrictMode (dev server, which
+  // e2e runs against) double-mounts the fetching effect, and the FIRST of
+  // the two resolves but is immediately discarded as stale from the old
+  // mount, briefly leaving the real metric at a local-demo/zero fallback.
+  // Confirmed live: a single-response wait read a real "0" here once,
+  // which a direct equality check (no retry) then failed outright on --
+  // same root cause already fixed this same way in
+  // attendantRestockRequest.spec.js's catalog-fetch wait.
+  async function readDashboardRevenue(browser, authFile, viewName) {
+    const page = await browser.newPage({ storageState: authFile });
+    await page.goto('/');
+    await page.evaluate((v) => localStorage.setItem('currentView', v), viewName);
+    await page.reload();
+    await page.waitForResponse((r) => r.url().includes('/dashboard/executive'));
+    await page.waitForResponse((r) => r.url().includes('/dashboard/executive'));
+    await page.waitForTimeout(500);
+    const text = await page.locator('.metric-card', { hasText: "This Month's Revenue" }).locator('.metric-card__value').textContent();
+    await page.close();
+    return Number(text.replace(/[^0-9.]/g, ''));
+  }
 
-    const fdSession = JSON.parse(fs.readFileSync(fdAuthFile, 'utf-8'));
-    const mgrSession = JSON.parse(fs.readFileSync(mgrAuthFile, 'utf-8'));
-    const boSession = JSON.parse(fs.readFileSync(boAuthFile, 'utf-8'));
-    const getLocal = (session, key) => session.origins?.[0]?.localStorage?.find((kv) => kv.name === key)?.value;
-
-    // Pet Owner books a real service and claims a known amount paid.
-    const po = await signUpAndLoginPetOwner('E2E Revenue Loop Owner');
-    const petId = await registerRealPet(po.access_token, 'E2E Revenue Loop Dog');
-    const booking = await createRealBooking(po.access_token, petId);
-    const claimedAmount = 777;
-    const uniqueRef = `E2E-REVENUE-LOOP-${Date.now()}`;
-    const proof = await fetch(`${BASE}/payments/proof`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${po.access_token}` },
-      body: JSON.stringify({ reference_type: 'booking', reference_id: booking.booking_id, amount: claimedAmount, reference_number: uniqueRef, image_base64: TINY_PNG_BASE64, mime_type: 'image/png' }),
-    }).then((r) => r.json());
-    expect(proof.success).toBe(true);
-
-    // Snapshot both dashboards' revenue BEFORE approval.
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const year = String(now.getFullYear());
-    const mgrToken = getLocal(mgrSession, 'access_token');
-    const boToken = getLocal(boSession, 'access_token');
-    const statsBefore = await fetch(`${BASE}/dashboard/executive`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mgrToken}` },
-      body: JSON.stringify({ month, year }),
-    }).then((r) => r.json());
-
-    // Front Desk approves the real proof through the real UI.
+  // Front Desk approves a pending proof through the real UI (the same
+  // queue/approve flow the dedicated approve test above already drives in
+  // detail) -- shared here since both halves of this test need it.
+  async function approveProofThroughUI(browser, uniqueRef) {
     const fdPage = await browser.newPage({ storageState: fdAuthFile });
     await fdPage.goto('/');
     await fdPage.evaluate(() => localStorage.setItem('currentView', 'frontdesk'));
@@ -339,58 +337,123 @@ test.describe('Payment proof -- full real-world loop reflected in revenue', () =
     await fdPage.getByRole('button', { name: 'Client Payments', exact: true }).click({ timeout: 8000 });
     await fdPage.waitForTimeout(1500);
     const card = fdPage.locator('.fd-payment-card', { hasText: uniqueRef });
-    // Same real-queue-backlog timing as the dedicated approve/reject tests
-    // above -- rendering the full queue (each card carries a real screenshot
-    // image) can take longer than a fixed short wait under current data volume.
     await expect(card).toHaveCount(1, { timeout: 20000 });
     await card.locator('.fd-payment-card__btn--approve').click();
     await fdPage.locator('.confirm-modal__btn--success, .confirm-modal__btn--primary').last().click();
     await fdPage.waitForTimeout(1500);
     await fdPage.close();
+  }
 
-    // Manager's dashboard graph/metric reflects the new revenue. Must wait
-    // for the real dashboard/executive network response, not just a fixed
-    // timeout -- otherwise this reads the component's local-demo fallback
-    // value (bookings.length * 1250) instead of the real figure, since
-    // that fallback renders before the real fetch resolves.
-    const mgrPage = await browser.newPage({ storageState: mgrAuthFile });
-    await mgrPage.goto('/');
-    await mgrPage.evaluate(() => localStorage.setItem('currentView', 'manager'));
-    await Promise.all([
-      mgrPage.waitForResponse((r) => r.url().includes('/dashboard/executive'), { timeout: 60000 }),
-      mgrPage.reload(),
-    ]);
-    await mgrPage.waitForTimeout(500);
-    const mgrRevenueText = await mgrPage.locator('.metric-card', { hasText: "This Month's Revenue" }).locator('.metric-card__value').textContent();
-    const mgrRevenue = Number(mgrRevenueText.replace(/[^0-9.]/g, ''));
-    await mgrPage.close();
+  test('a shop order\'s payment approval increases revenue immediately, on both Manager and Business Owner dashboards', async ({ browser }) => {
+    test.setTimeout(120000);
+    test.skip(
+      !fs.existsSync(fdAuthFile) || !fs.existsSync(mgrAuthFile) || !fs.existsSync(boAuthFile),
+      'Needs Front Desk, Manager, and Business Owner test credentials all set.'
+    );
 
-    // Business Owner's dashboard graph/metric reflects it too.
-    const boPage = await browser.newPage({ storageState: boAuthFile });
-    await boPage.goto('/');
-    await boPage.evaluate(() => localStorage.setItem('currentView', 'bussowner'));
-    await Promise.all([
-      boPage.waitForResponse((r) => r.url().includes('/dashboard/executive'), { timeout: 60000 }),
-      boPage.reload(),
-    ]);
-    await boPage.waitForTimeout(500);
-    // GAP FIX: "Monthly Revenue" was never a .metric-card label -- confirmed
-    // live in BussOwnerView.jsx, that text only appears in the Revenue Trend
-    // chart's own legend swatch. The real revenue metric card uses the exact
-    // same label as Manager's own dashboard: "This Month's Revenue". This
-    // locator could never match anything, which is what made the wait look
-    // like a backend slowness problem rather than a stale selector.
-    const boRevenueText = await boPage.locator('.metric-card', { hasText: "This Month's Revenue" }).locator('.metric-card__value').textContent();
-    const boRevenue = Number(boRevenueText.replace(/[^0-9.]/g, ''));
-    await boPage.close();
+    const po = await signUpAndLoginPetOwner('E2E Revenue Order Owner');
+    const order = await createRealOrder(po.access_token);
+    const uniqueRef = `E2E-REVENUE-ORDER-${Date.now()}`;
+    const proof = await fetch(`${BASE}/payments/proof`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${po.access_token}` },
+      body: JSON.stringify({ reference_type: 'order', reference_id: order.order_id, reference_number: uniqueRef, image_base64: TINY_PNG_BASE64, mime_type: 'image/png' }),
+    }).then((r) => r.json());
+    expect(proof.success).toBe(true);
+
+    const mgrRevenueBefore = await readDashboardRevenue(browser, mgrAuthFile, 'manager');
+    const boRevenueBefore = await readDashboardRevenue(browser, boAuthFile, 'bussowner');
+
+    await approveProofThroughUI(browser, uniqueRef);
 
     // This hits a shared, continuously-mutated live backend (every other
-    // test in this suite, plus whatever else is running against it right
-    // now, also writes to revenue) -- an exact `==` delta is the wrong
-    // assertion here, since unrelated concurrent activity can move the
-    // number too. What actually matters, and what IS deterministic: our
-    // own approval must have moved revenue up by at least what we claimed.
-    expect(mgrRevenue).toBeGreaterThanOrEqual(statsBefore.overview.total_revenue + claimedAmount);
-    expect(boRevenue).toBeGreaterThanOrEqual(statsBefore.overview.total_revenue + claimedAmount);
+    // test in this suite, plus whatever else is running right now, also
+    // writes to revenue) -- an exact delta is the wrong assertion; what IS
+    // deterministic is that our own approval moved it up by at least the
+    // order's real total.
+    await expect(async () => {
+      const mgrRevenueAfter = await readDashboardRevenue(browser, mgrAuthFile, 'manager');
+      expect(mgrRevenueAfter).toBeGreaterThanOrEqual(mgrRevenueBefore + order.total);
+    }).toPass({ timeout: 30000 });
+    await expect(async () => {
+      const boRevenueAfter = await readDashboardRevenue(browser, boAuthFile, 'bussowner');
+      expect(boRevenueAfter).toBeGreaterThanOrEqual(boRevenueBefore + order.total);
+    }).toPass({ timeout: 30000 });
+  });
+
+  test('a booking\'s reservation-fee approval does NOT move revenue; only real check-out does, by the full total_price, on both Manager and Business Owner dashboards', async ({ browser }) => {
+    // Chains submit, confirm, fee proof + approval, two dashboard reads to
+    // prove no change yet, a real check-in/check-out, then two more
+    // dashboard reads to prove the full total_price landed -- comfortably
+    // past the 30s default under real network latency.
+    test.setTimeout(150000);
+    test.skip(
+      !fs.existsSync(fdAuthFile) || !fs.existsSync(mgrAuthFile) || !fs.existsSync(boAuthFile),
+      'Needs Front Desk, Manager, and Business Owner test credentials all set.'
+    );
+    const fdSession = JSON.parse(fs.readFileSync(fdAuthFile, 'utf-8'));
+    const fdToken = fdSession.origins?.[0]?.localStorage?.find((kv) => kv.name === 'access_token')?.value;
+
+    const po = await signUpAndLoginPetOwner('E2E Revenue Booking Owner');
+    const petId = await registerRealPet(po.access_token, 'E2E Revenue Booking Dog');
+    const qr = await fetch(`${BASE}/tracking/generate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${po.access_token}` },
+      body: JSON.stringify({ pet_id: petId }),
+    }).then((r) => r.json());
+    const booking = await createRealBooking(po.access_token, petId);
+    expect(booking.success).toBe(true);
+    const bookingTotal = booking.total_price;
+    expect(bookingTotal).toBeGreaterThan(0);
+
+    const confirmRes = await fetch(`${BASE}/booking/manage/${booking.booking_id}/confirm`, {
+      method: 'PATCH', headers: { Authorization: `Bearer ${fdToken}` },
+    }).then((r) => r.json());
+    expect(confirmRes.success).toBe(true);
+    const serviceRequestId = confirmRes.service_request_id;
+
+    const uniqueRef = `E2E-REVENUE-BOOKING-${Date.now()}`;
+    const proof = await fetch(`${BASE}/payments/proof`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${po.access_token}` },
+      body: JSON.stringify({ reference_type: 'booking', reference_id: booking.booking_id, reference_number: uniqueRef, image_base64: TINY_PNG_BASE64, mime_type: 'image/png' }),
+    }).then((r) => r.json());
+    expect(proof.success).toBe(true);
+
+    const mgrRevenueBeforeApproval = await readDashboardRevenue(browser, mgrAuthFile, 'manager');
+    const boRevenueBeforeApproval = await readDashboardRevenue(browser, boAuthFile, 'bussowner');
+
+    await approveProofThroughUI(browser, uniqueRef);
+
+    // The real regression this test exists to catch: approving the fee
+    // must NOT move either dashboard, even though real money just changed
+    // hands for it.
+    const mgrRevenueAfterApproval = await readDashboardRevenue(browser, mgrAuthFile, 'manager');
+    const boRevenueAfterApproval = await readDashboardRevenue(browser, boAuthFile, 'bussowner');
+    expect(mgrRevenueAfterApproval).toBe(mgrRevenueBeforeApproval);
+    expect(boRevenueAfterApproval).toBe(boRevenueBeforeApproval);
+
+    // Now actually complete the service: check in, then check out.
+    const checkInRes = await fetch(`${BASE}/tracking/check-in`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fdToken}` },
+      body: JSON.stringify({ qr_string: qr.qr_string, service_request_id: serviceRequestId }),
+    }).then((r) => r.json());
+    expect(checkInRes.success).toBe(true);
+    const kennelId = checkInRes.data.assigned_kennel.kennel_id;
+
+    const checkOutRes = await fetch(`${BASE}/tracking/check-out`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fdToken}` },
+      body: JSON.stringify({ kennel_id: kennelId }),
+    }).then((r) => r.json());
+    expect(checkOutRes.success).toBe(true);
+
+    // Only now should both dashboards move, and by the full total_price --
+    // not the ₱100 fee again on top of it (already folded in), not a
+    // partial amount.
+    await expect(async () => {
+      const mgrRevenueAfterCheckout = await readDashboardRevenue(browser, mgrAuthFile, 'manager');
+      expect(mgrRevenueAfterCheckout).toBeGreaterThanOrEqual(mgrRevenueBeforeApproval + bookingTotal);
+    }).toPass({ timeout: 30000 });
+    await expect(async () => {
+      const boRevenueAfterCheckout = await readDashboardRevenue(browser, boAuthFile, 'bussowner');
+      expect(boRevenueAfterCheckout).toBeGreaterThanOrEqual(boRevenueBeforeApproval + bookingTotal);
+    }).toPass({ timeout: 30000 });
   });
 });

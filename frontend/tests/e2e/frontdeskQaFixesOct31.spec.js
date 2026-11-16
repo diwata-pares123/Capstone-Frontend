@@ -58,7 +58,7 @@ async function createConfirmedBooking(poToken, fdToken, { dayOffset, petName, si
 
 // ── Item 2: discount form guards against an invalid percent ──
 test('Client Bookings discount form disables Send when the percent is blank, not just when reason is', async () => {
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   test.skip(!hasAuth('frontDesk') || !hasAuth('petOwner'), 'Front Desk / Pet Owner test credentials not available.');
   const fdToken = readToken(authPath('frontDesk'));
   const poToken = readToken(authPath('petOwner'));
@@ -76,8 +76,11 @@ test('Client Bookings discount form disables Send when the percent is blank, not
     await page.reload();
     await page.getByRole('button', { name: /^Client Bookings/ }).click({ timeout: 20000 });
     await page.locator('.client-bookings__search input').fill(petName);
+    // Same documented Front Desk thousands-of-real-rows/no-server-filter
+    // slowness as discountRequest.spec.js -- widened as real data volume
+    // has grown further.
     const row = page.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 20000 });
+    await expect(row).toBeVisible({ timeout: 60000 });
     await row.getByRole('button', { name: 'Request Discount' }).click();
 
     const percentInput = page.locator('.client-bookings__form input[type="number"]');

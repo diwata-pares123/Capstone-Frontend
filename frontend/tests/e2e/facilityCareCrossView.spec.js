@@ -22,6 +22,10 @@ const fdAuthFile = path.join(__dirname, '.auth', 'frontDesk.json');
 const attendantAuthFile = path.join(__dirname, '.auth', 'attendant.json');
 
 test('a task Front Desk creates and an Attendant marks done through the real UI shows as done back on Front Desk\'s own view', async ({ browser }) => {
+  // GAP FIX: no explicit timeout here before meant this test ran on
+  // Playwright's 30s default, which is no longer enough on its own even
+  // before widening the inner assertions below.
+  test.setTimeout(90000);
   test.skip(!fs.existsSync(fdAuthFile) || !fs.existsSync(attendantAuthFile), 'Front Desk / Attendant test credentials not available.');
 
   const fdSession = JSON.parse(fs.readFileSync(fdAuthFile, 'utf-8'));
@@ -62,7 +66,7 @@ test('a task Front Desk creates and an Attendant marks done through the real UI 
   // week view, so an unscoped .fc-item locator matches 7 times -- scope
   // to .fc-day.today's own column specifically.
   const fdItem = fdPage.locator('.fc-day.today .fc-item', { hasText: taskTitle });
-  await expect(fdItem).toBeVisible({ timeout: 8000 });
+  await expect(fdItem).toBeVisible({ timeout: 15000 });
   await expect(fdItem).not.toHaveClass(/done/);
   await fdContext.close();
 
@@ -82,13 +86,13 @@ test('a task Front Desk creates and an Attendant marks done through the real UI 
   await attendantPage.waitForTimeout(1500);
 
   const attendantItem = attendantPage.locator('.fc-day.today .fc-item', { hasText: taskTitle });
-  await expect(attendantItem).toBeVisible({ timeout: 8000 });
+  await expect(attendantItem).toBeVisible({ timeout: 15000 });
   await attendantItem.locator('.fc-done-btn').click();
   await attendantPage.waitForTimeout(400);
   // The click opens a confirm modal (ConfirmModal, shared component) --
   // confirm it. confirmText is exactly "Mark Done" for a not-yet-done task.
   await attendantPage.getByRole('button', { name: 'Mark Done', exact: true }).click();
-  await expect(attendantItem).toHaveClass(/done/, { timeout: 8000 });
+  await expect(attendantItem).toHaveClass(/done/, { timeout: 15000 });
   await attendantContext.close();
 
   // ── 4. The actual point of this test: Front Desk opens a FRESH session
@@ -103,8 +107,8 @@ test('a task Front Desk creates and an Attendant marks done through the real UI 
   await fdPage2.waitForTimeout(1500);
 
   const fdItem2 = fdPage2.locator('.fc-day.today .fc-item', { hasText: taskTitle });
-  await expect(fdItem2).toBeVisible({ timeout: 8000 });
-  await expect(fdItem2).toHaveClass(/done/, { timeout: 8000 });
+  await expect(fdItem2).toBeVisible({ timeout: 15000 });
+  await expect(fdItem2).toHaveClass(/done/, { timeout: 15000 });
   await expect(fdItem2.locator('.fc-done-btn')).toHaveText(/Done/);
   await fdContext2.close();
 });

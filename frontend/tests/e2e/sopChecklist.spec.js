@@ -30,7 +30,7 @@ function readToken(authFile) {
 const ITEM_TEXT = 'Count opening cash float and record it'; // fd-1
 
 test('Front Desk ticks a real SOP item through the UI; a separate Manager session\'s compliance view reflects it, and unticking removes it there too', async ({ browser }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   test.skip(!fs.existsSync(fdAuthFile) || !fs.existsSync(mgrAuthFile), 'Front Desk / Manager test credentials not available.');
 
   const fdToken = readToken(fdAuthFile);
@@ -72,9 +72,17 @@ test('Front Desk ticks a real SOP item through the UI; a separate Manager sessio
       await mgrPage.reload();
       await mgrPage.getByRole('button', { name: 'SOP Compliance', exact: true }).click({ timeout: 15000 });
       await mgrPage.waitForTimeout(1500);
+      // GAP FIX: SopCompliancePage.jsx fires 7 concurrent fetches on mount
+      // (one per day of its 7-day history) plus a separate listAccounts
+      // call -- the preceding 1500ms sleep plus a 10000ms retry budget
+      // (11.5s total) isn't reliably enough for all of those to resolve
+      // under current real data volume. The .sop-comp__done/--missed
+      // classes and rendering logic are confirmed correct in source; this
+      // was purely a wait-budget gap, same growing-data-volume pattern
+      // already documented elsewhere in this suite.
       const item = mgrPage.locator('.sop-comp__item', { hasText: ITEM_TEXT });
-      await expect(item).toBeVisible({ timeout: 10000 });
-      await expect(item.locator('.sop-comp__done')).toBeVisible({ timeout: 10000 });
+      await expect(item).toBeVisible({ timeout: 20000 });
+      await expect(item.locator('.sop-comp__done')).toBeVisible({ timeout: 20000 });
     } finally {
       await mgrContext.close();
     }
@@ -99,7 +107,7 @@ test('Front Desk ticks a real SOP item through the UI; a separate Manager sessio
       await mgrPage2.getByRole('button', { name: 'SOP Compliance', exact: true }).click({ timeout: 15000 });
       await mgrPage2.waitForTimeout(1500);
       const item2 = mgrPage2.locator('.sop-comp__item', { hasText: ITEM_TEXT });
-      await expect(item2.locator('.sop-comp__missed')).toBeVisible({ timeout: 10000 });
+      await expect(item2.locator('.sop-comp__missed')).toBeVisible({ timeout: 20000 });
     } finally {
       await mgrContext2.close();
     }

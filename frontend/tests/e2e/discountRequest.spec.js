@@ -97,10 +97,10 @@ test('Front Desk requests a discount through the real UI; a separate Business Ow
     await fdPage.waitForTimeout(500);
 
     // Same documented Front Desk list-settle-time pattern as the waits
-    // bumped elsewhere in this file -- 20s is no longer reliable headroom
-    // against the real dataset's current size.
+    // bumped elsewhere in this file -- real data volume has grown further
+    // since 40s was last set, so widened again.
     const row = fdPage.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 40000 });
+    await expect(row).toBeVisible({ timeout: 60000 });
     await row.getByRole('button', { name: 'Request Discount' }).click({ timeout: 10000 });
 
     const modal = fdPage.locator('.client-bookings__modal-card');

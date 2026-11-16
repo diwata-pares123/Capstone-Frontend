@@ -135,8 +135,11 @@ test('Front Desk assigns a real staff member to a confirmed booking through the 
     await fdPage.getByRole('button', { name: /^Staff Assignments/ }).click({ timeout: 20000 });
     await fdPage.waitForTimeout(1500);
 
+    // Real data volume has grown enough that even the previous 60s
+    // headroom (already widened once for this same documented slowness)
+    // is no longer reliable.
     const row = fdPage.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 60000 });
+    await expect(row).toBeVisible({ timeout: 90000 });
     await row.getByLabel(/Edit assignment/).click({ timeout: 10000 });
     await row.locator('.custom-select__trigger').click({ timeout: 10000 });
     await row.locator('.custom-select__option').filter({ hasText: new RegExp(`^${groomer.name}$`) }).click({ timeout: 10000 });

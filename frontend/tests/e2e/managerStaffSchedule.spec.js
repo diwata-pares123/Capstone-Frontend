@@ -119,7 +119,7 @@ test.describe('Front Desk Staff Profile: schedule stays read-only', () => {
   // separate Manager session first and confirming Front Desk sees that
   // exact value, not an empty table.
   test('Front Desk\'s own Staff Profile shows real schedule and attendance data, not silently empty sections', async ({ page, browser }) => {
-    test.setTimeout(60000);
+    test.setTimeout(90000);
     test.skip(!fs.existsSync(fdAuthFile) || !fs.existsSync(mgrAuthFile2), 'Front Desk / Manager test credentials not available.');
 
     const mgrSession = JSON.parse(fs.readFileSync(mgrAuthFile2, 'utf-8'));
@@ -164,8 +164,10 @@ test.describe('Front Desk Staff Profile: schedule stays read-only', () => {
     await page.reload();
     await page.getByRole('button', { name: 'Staff', exact: true }).click({ timeout: 15000 });
     await page.waitForTimeout(1200);
+    // Manager's own Staff list has accumulated enough real accounts that
+    // 10s is no longer reliable headroom to find one by name.
     const row = page.locator('.dashboard-table__row').filter({ has: page.getByRole('cell', { name: staffMember.name, exact: true }) });
-    await expect(row).toBeVisible({ timeout: 10000 });
+    await expect(row).toBeVisible({ timeout: 20000 });
     await row.getByRole('button', { name: 'View Details' }).click();
     await page.waitForTimeout(1500);
 

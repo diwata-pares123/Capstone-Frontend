@@ -22,6 +22,22 @@ import PaymentProofModal from './PaymentProofModal.jsx'
 // Fired (e.g. by a notification click) to open the chat
 export const OPEN_PAWBOT_EVENT = 'pawsitive:open-pawbot'
 
+// GAP FIX: a chat-triggered mutation (the agent books a service, cancels/
+// reschedules one, creates/updates a pet, etc.) left every other already-
+// open screen reading its own stale fetch -- confirmed live, a booking
+// made through chat with a real booking_id/price/deadline still showed
+// "No bookings found" on an already-open Bookings page until a manual
+// reload, even though the backend already had the real data the instant
+// the bot confirmed success. This widget has no way to know which specific
+// resource changed (the real /chat response is just {status, reply,
+// interrupt}, no structured "what changed" field), so rather than guess
+// per-flow, this fires once whenever a turn genuinely completes (every
+// `else` branch below -- a plain reply, or any interrupt chain resuming to
+// completion), and App.jsx listens once and refreshes everything a chat
+// action could plausibly have touched. Same one-central-place reasoning as
+// OPEN_PAWBOT_EVENT above, just in the other direction.
+export const PAWBOT_DATA_CHANGED_EVENT = 'pawsitive:pawbot-data-changed'
+
 const genThreadId = () => `pawbot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
 export default function PawBotWidget({ userName, userEmail, token, role }) {
@@ -134,6 +150,7 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
     } else {
       setPendingInterrupt(null)
       setMessages((prev) => [...prev, { sender: 'bot', text: result?.reply || "Sorry, I couldn't process that." }])
+      window.dispatchEvent(new CustomEvent(PAWBOT_DATA_CHANGED_EVENT))
     }
   }
 

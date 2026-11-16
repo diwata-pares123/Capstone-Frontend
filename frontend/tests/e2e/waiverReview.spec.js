@@ -100,7 +100,7 @@ async function bookChoosingManualWaiver(page, petNamePrefix, attempts = 6) {
 
 test.describe('Waiver review: real upload, real Front Desk review, real fallback to manual on reject', () => {
   test('a verified waiver shows as Verified in the Front Desk review queue', async ({ page, browser }) => {
-    test.setTimeout(90000);
+    test.setTimeout(120000);
     test.skip(!fs.existsSync(fdAuthFile), 'Front Desk test credentials not available.');
 
     const { token, petId, petName } = await bookWithRetry(page, 'Waiver Verify Pet');
@@ -126,11 +126,13 @@ test.describe('Waiver review: real upload, real Front Desk review, real fallback
     await fdPage.reload();
     await fdPage.getByRole('button', { name: 'Waivers', exact: true }).click();
 
-    // Front Desk's own real booking list (2,000+ real rows) takes several
-    // real seconds to load before this page's booking/pet/customer join can
-    // resolve -- confirmed live, not a fixed short wait.
+    // Front Desk's own real booking list (2,000+ real rows, and growing)
+    // takes several real seconds to load before this page's booking/pet/
+    // customer join can resolve -- confirmed live, not a fixed short wait.
+    // Widened again as real data volume has grown further since 20s was
+    // last set.
     const row = fdPage.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 20000 });
+    await expect(row).toBeVisible({ timeout: 35000 });
     await row.getByRole('button', { name: 'Verify', exact: true }).click();
     await fdPage.waitForTimeout(1000);
 
@@ -145,7 +147,7 @@ test.describe('Waiver review: real upload, real Front Desk review, real fallback
   });
 
   test('a rejected waiver falls back to manual signing -- shown on the owner\'s own booking card, and check-in still succeeds', async ({ page, browser }) => {
-    test.setTimeout(90000);
+    test.setTimeout(120000);
     test.skip(!fs.existsSync(fdAuthFile), 'Front Desk test credentials not available.');
 
     const { token, petId, petName } = await bookWithRetry(page, 'Waiver Reject Pet');
@@ -186,8 +188,9 @@ test.describe('Waiver review: real upload, real Front Desk review, real fallback
     await fdPage.reload();
     await fdPage.getByRole('button', { name: 'Waivers', exact: true }).click();
 
+    // Same growing-dataset slowness as the "verified" test above.
     const row = fdPage.locator('tr', { hasText: petName });
-    await expect(row).toBeVisible({ timeout: 20000 });
+    await expect(row).toBeVisible({ timeout: 35000 });
     await row.getByRole('button', { name: 'Reject', exact: true }).click();
     await fdPage.locator('.waivers__modal textarea').fill('Signature illegible.');
     await fdPage.locator('.waivers__modal').getByRole('button', { name: 'Send', exact: true }).click();

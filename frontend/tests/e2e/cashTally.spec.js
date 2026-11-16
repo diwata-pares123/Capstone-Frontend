@@ -94,7 +94,12 @@ test('Front Desk records a real cash payment and drawer count through the UI; a 
     await drawerCard.locator('input[type="number"]').nth(1).fill(String(dayCashIn)); // Counted cash, balanced
     await drawerCard.locator('textarea').fill(`${reference} -- balanced, safe to ignore.`);
     await drawerCard.getByRole('button', { name: /Submit Count|Update Count/ }).click();
-    await expect(drawerCard.getByText('Balanced')).toBeVisible({ timeout: 10000 });
+    // GAP FIX: a bare getByText('Balanced') is a strict-mode violation --
+    // it also matches this test's own notes textarea, whose text literally
+    // contains "balanced" as a case-insensitive substring ("...safe to
+    // ignore."). The real variance status renders via StatusBadge.jsx's
+    // .status-badge class (confirmed in CashTallyPage.jsx) -- scope to that.
+    await expect(drawerCard.locator('.status-badge', { hasText: 'Balanced' })).toBeVisible({ timeout: 10000 });
 
     let tallyId;
     await expect(async () => {

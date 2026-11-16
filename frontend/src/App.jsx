@@ -30,7 +30,7 @@ const RoleSettingsPage = lazy(() => import('./dashboard/RoleSettingsPage.jsx'))
 import LoadingScreen from './users_view/LoadingScreen.jsx'
 import Navbar from './users_view/Navbar.jsx'
 import AuthGuard from './users_view/AuthGuard.jsx'
-import PawBotWidget from './components/PawBotWidget.jsx'
+import PawBotWidget, { PAWBOT_DATA_CHANGED_EVENT } from './components/PawBotWidget.jsx'
 import { userAudience } from './utils/notificationStore.js'
 import { defaultInventory, INVENTORY_DATA_VERSION } from './data/inventoryData.js'
 import { useLocalStore } from './utils/localStore.js'
@@ -399,6 +399,24 @@ function App() {
   }
   useEffect(() => {
     refetchPaymentProofs()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, isAuthenticated, role])
+
+  // GAP FIX: see PAWBOT_DATA_CHANGED_EVENT's own comment in
+  // PawBotWidget.jsx -- a chat-triggered booking/order/payment-proof action
+  // left whichever of these screens was already open reading its own stale
+  // fetch, since the widget had no way to tell any of them to refresh.
+  // Refetching all three unconditionally here (each already no-ops for a
+  // role/auth state it doesn't apply to) covers every chat action the agent
+  // currently supports without needing to know which one specifically ran.
+  useEffect(() => {
+    const onPawbotDataChanged = () => {
+      refetchMyBookings()
+      refetchMyOrders()
+      refetchPaymentProofs()
+    }
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, onPawbotDataChanged)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, onPawbotDataChanged)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, isAuthenticated, role])
 
