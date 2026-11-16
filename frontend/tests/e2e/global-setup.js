@@ -23,6 +23,23 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE_URL = process.env.E2E_API_BASE_URL || 'http://localhost:3000/api';
 const AUTH_DIR = path.join(__dirname, '.auth');
 
+// GAP FIX: a non-production Vercel deployment sits behind Vercel's own
+// Deployment Protection wall. The correct bypass is a query param on one
+// navigation (Vercel then sets a real cookie, which every later request
+// just carries automatically) -- NOT a custom header sent on every
+// request, which was tried first and confirmed live to break the page's
+// own JS chunk loading (net::ERR_ABORTED) and cross-origin font requests
+// (rejected by their CORS preflight), since it got attached to every
+// single request, not just the first.
+function bypassUrl(baseUrl) {
+  const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  if (!secret) return baseUrl;
+  const url = new URL(baseUrl);
+  url.searchParams.set('x-vercel-protection-bypass', secret);
+  url.searchParams.set('x-vercel-set-bypass-cookie', 'true');
+  return url.toString();
+}
+
 // Stable staff test credentials (gitignored, not part of the real app's
 // .env) -- same file tests/integration/env.setup.cjs reads for the Jest
 // integration suite.
@@ -71,18 +88,9 @@ async function loginAccount(email, password) {
 // decoupled from LoginPage.jsx's own DOM so this harness doesn't break if
 // that form's markup changes (Phase 4 tests the form itself separately).
 async function saveStorageStateFor(browser, account, outFile) {
-  // Same Deployment Protection bypass as playwright.config.js -- this
-  // context is created manually (globalSetup runs outside the configured
-  // `use` block), so it needs the header set explicitly too, or this
-  // page.goto() hits Vercel's own SSO wall instead of the real app.
-  const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-  const context = await browser.newContext(
-    bypassSecret
-      ? { extraHTTPHeaders: { 'x-vercel-protection-bypass': bypassSecret, 'x-vercel-set-bypass-cookie': 'true' } }
-      : {}
-  );
+  const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173');
+  await page.goto(bypassUrl(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173'));
   await page.evaluate((acc) => {
     localStorage.setItem('isAuthenticated', 'true');
     localStorage.setItem('role', acc.role);
@@ -115,6 +123,20 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export default async function globalSetup() {
   fs.mkdirSync(AUTH_DIR, { recursive: true });
   const browser = await chromium.launch();
+
+  // Standalone bypass-only storageState -- the DEFAULT for any spec that
+  // doesn't load a role's own storageState (e.g. login.spec.js, which
+  // tests the login form itself and so never starts pre-authenticated).
+  // No-op locally: bypassUrl() returns the baseUrl unchanged when
+  // VERCEL_AUTOMATION_BYPASS_SECRET isn't set, so this just saves an
+  // empty/harmless storageState in that case.
+  {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(bypassUrl(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173'));
+    await context.storageState({ path: path.join(AUTH_DIR, 'bypass-only.json') });
+    await context.close();
+  }
 
   for (const [index, [key, emailVar, passwordVar]] of ROLE_ACCOUNTS.entries()) {
     // The real /auth/login endpoint throttles by request rate, not by

@@ -13,9 +13,25 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 // Vercel deployment is behind Vercel's own Deployment Protection wall --
 // every request got a 302 to vercel.com/sso-api instead of the real app,
 // so every locator.fill() timed out waiting for a form that never loaded.
-// VERCEL_AUTOMATION_BYPASS_SECRET is Vercel's own documented mechanism for
-// exactly this: an automated caller sends it back as this header and the
-// wall lets it through. Unset locally, so local runs are unaffected.
+//
+// GAP FIX on the first fix (found live immediately after, via a direct
+// debug script against the real deployment): sending the bypass as a
+// blanket extraHTTPHeaders on every request broke things worse than the
+// wall did -- it attached the header to the page's own JS chunk/image
+// requests too (all failed net::ERR_ABORTED) and to cross-origin font
+// requests (rejected by their own CORS preflight, since they don't
+// allowlist this custom header), so the app's JS never finished loading
+// and rendered nothing at all -- confirmed via console logs showing an
+// empty page body where the login form should have been.
+//
+// Correct fix, matching Vercel's own documented pattern: visit the
+// bypass URL via query params ONCE (globalSetup, below), which makes
+// Vercel set a real cookie -- then every later request just carries
+// that cookie automatically, the normal way browsers do, with zero
+// custom headers and zero preflight involved. storageState here is the
+// DEFAULT for any test that doesn't override it (e.g. login.spec.js,
+// which never loads a role's storageState); saveStorageStateFor below
+// does the same bypass navigation for the per-role files.
 const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 
 const config = {
@@ -29,10 +45,7 @@ const config = {
     baseURL,
     trace: 'retain-on-failure',
     ...(bypassSecret && {
-      extraHTTPHeaders: {
-        'x-vercel-protection-bypass': bypassSecret,
-        'x-vercel-set-bypass-cookie': 'true',
-      },
+      storageState: './tests/e2e/.auth/bypass-only.json',
     }),
   },
   projects: [
