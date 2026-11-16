@@ -9,6 +9,15 @@ import { defineConfig, devices } from '@playwright/test';
 // (local baseURL, local dev server auto-started).
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 
+// GAP FIX (found live, first real deploy-for-testing run): a non-production
+// Vercel deployment is behind Vercel's own Deployment Protection wall --
+// every request got a 302 to vercel.com/sso-api instead of the real app,
+// so every locator.fill() timed out waiting for a form that never loaded.
+// VERCEL_AUTOMATION_BYPASS_SECRET is Vercel's own documented mechanism for
+// exactly this: an automated caller sends it back as this header and the
+// wall lets it through. Unset locally, so local runs are unaffected.
+const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+
 const config = {
   testDir: './tests/e2e',
   timeout: 30000,
@@ -19,6 +28,12 @@ const config = {
   use: {
     baseURL,
     trace: 'retain-on-failure',
+    ...(bypassSecret && {
+      extraHTTPHeaders: {
+        'x-vercel-protection-bypass': bypassSecret,
+        'x-vercel-set-bypass-cookie': 'true',
+      },
+    }),
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

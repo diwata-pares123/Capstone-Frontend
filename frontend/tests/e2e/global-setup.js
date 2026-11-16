@@ -71,7 +71,16 @@ async function loginAccount(email, password) {
 // decoupled from LoginPage.jsx's own DOM so this harness doesn't break if
 // that form's markup changes (Phase 4 tests the form itself separately).
 async function saveStorageStateFor(browser, account, outFile) {
-  const context = await browser.newContext();
+  // Same Deployment Protection bypass as playwright.config.js -- this
+  // context is created manually (globalSetup runs outside the configured
+  // `use` block), so it needs the header set explicitly too, or this
+  // page.goto() hits Vercel's own SSO wall instead of the real app.
+  const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  const context = await browser.newContext(
+    bypassSecret
+      ? { extraHTTPHeaders: { 'x-vercel-protection-bypass': bypassSecret, 'x-vercel-set-bypass-cookie': 'true' } }
+      : {}
+  );
   const page = await context.newPage();
   await page.goto(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173');
   await page.evaluate((acc) => {
