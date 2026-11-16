@@ -1,0 +1,44 @@
+# Interim, manually-triggered form. The originally-planned version
+# (push-triggered, auto-discovering the URL from a real Vercel deployment
+# event) needs a real Vercel deployment to exist first. This version is the
+# same smoke test, just told the URL by hand for now instead of discovering
+# it automatically. Going live later only needs: delete the two `inputs:`
+# lines and this `workflow_dispatch` trigger block, add one step before the
+# checkout/test steps that fills `target_url`/`api_url` from the Vercel
+# deployment event instead.
+name: E2E Smoke (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Deployed frontend URL to test'
+        required: true
+      api_url:
+        description: 'Deployed backend API URL (include /api)'
+        required: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- tests/e2e/login.spec.js tests/e2e/petOwner.spec.js tests/e2e/businessOwner.spec.js tests/e2e/frontDesk.spec.js tests/e2e/manager.spec.js tests/e2e/attendant.spec.js
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ inputs.target_url }}
+          E2E_API_BASE_URL: ${{ inputs.api_url }}
+          PET_OWNER_TEST_EMAIL: ${{ secrets.PET_OWNER_TEST_EMAIL }}
+          PET_OWNER_TEST_PASSWORD: ${{ secrets.PET_OWNER_TEST_PASSWORD }}
+          BUSINESS_OWNER_TEST_EMAIL: ${{ secrets.BUSINESS_OWNER_TEST_EMAIL }}
+          BUSINESS_OWNER_TEST_PASSWORD: ${{ secrets.BUSINESS_OWNER_TEST_PASSWORD }}
+          MANAGER_TEST_EMAIL: ${{ secrets.MANAGER_TEST_EMAIL }}
+          MANAGER_TEST_PASSWORD: ${{ secrets.MANAGER_TEST_PASSWORD }}
+          FRONT_DESK_TEST_EMAIL: ${{ secrets.FRONT_DESK_TEST_EMAIL }}
+          FRONT_DESK_TEST_PASSWORD: ${{ secrets.FRONT_DESK_TEST_PASSWORD }}
+          ATTENDANT_TEST_EMAIL: ${{ secrets.ATTENDANT_TEST_EMAIL }}
+          ATTENDANT_TEST_PASSWORD: ${{ secrets.ATTENDANT_TEST_PASSWORD }}
