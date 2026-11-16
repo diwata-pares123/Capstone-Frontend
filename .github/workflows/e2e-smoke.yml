@@ -48,7 +48,17 @@ jobs:
       # applied by `build` automatically; cd-ing into frontend/ here
       # would apply it twice.
       - run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
-      - run: vercel build --token=$VERCEL_TOKEN
+      # GAP FIX (found live via a direct debug script against the real
+      # deployment): without --prod here, `vercel build` resolved Preview
+      # env vars, not the Production ones `pull --environment=production`
+      # just fetched -- VITE_API_BASE_URL etc. came back empty, so the
+      # built app fell back to its own http://localhost:3000 default,
+      # which a real public deployment then has blocked by the browser
+      # (Private Network Access), confirmed via console errors. --prod
+      # here only controls which env vars the BUILD resolves; the next
+      # step's `deploy` still has no --prod, so this still doesn't touch
+      # the real production alias until `promote` explicitly does.
+      - run: vercel build --prod --token=$VERCEL_TOKEN
       - name: Deploy the prebuilt output (non-production, for testing only)
         id: deploy
         run: |

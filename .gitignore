@@ -8,3 +8,4 @@ frontend/.env.test
 frontend/tests/e2e/.auth
 frontend/test-results
 frontend/playwright-report
+.vercel
