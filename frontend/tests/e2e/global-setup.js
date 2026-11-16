@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE_URL = 'http://localhost:3000/api';
+const BASE_URL = process.env.E2E_API_BASE_URL || 'http://localhost:3000/api';
 const AUTH_DIR = path.join(__dirname, '.auth');
 
 // Stable staff test credentials (gitignored, not part of the real app's
@@ -73,7 +73,7 @@ async function loginAccount(email, password) {
 async function saveStorageStateFor(browser, account, outFile) {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173');
   await page.evaluate((acc) => {
     localStorage.setItem('isAuthenticated', 'true');
     localStorage.setItem('role', acc.role);

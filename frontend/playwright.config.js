@@ -4,7 +4,12 @@
 // backend -- no mocks anywhere in the stack.
 import { defineConfig, devices } from '@playwright/test';
 
-export default defineConfig({
+// PLAYWRIGHT_BASE_URL lets this same suite point at a deployed environment
+// later with no code changes; unset, everything behaves exactly as before
+// (local baseURL, local dev server auto-started).
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
+
+const config = {
   testDir: './tests/e2e',
   timeout: 30000,
   globalSetup: './tests/e2e/global-setup.js',
@@ -12,16 +17,23 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL,
     trace: 'retain-on-failure',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
-  webServer: {
+};
+
+// A real deployed URL already has its app running -- never spin up a local
+// dev server against it.
+if (!process.env.PLAYWRIGHT_BASE_URL) {
+  config.webServer = {
     command: 'npm run dev',
     url: 'http://localhost:5173',
     reuseExistingServer: true,
     timeout: 30000,
-  },
-});
+  };
+}
+
+export default defineConfig(config);
