@@ -30,7 +30,45 @@ on:
       - '.gitignore'
   workflow_dispatch: {}
 jobs:
+  # GAP FIX: a push to main from someone whose local main hadn't pulled the
+  # latest changes first, then force-pushed (or pushed a rewritten/rebased
+  # local main) over them, silently discards whatever real commits were
+  # already there -- and without this job, deploy-for-testing/smoke/promote
+  # below would run against that broken result anyway and still reach
+  # Production on a pass. This blocks the whole chain via `needs:`, the same
+  # way smoke blocks promote. A plain forgotten pull never reaches this
+  # check at all -- git itself already rejects an ordinary non-fast-forward
+  # push by default, so this only fires once someone has forced past that.
+  check-main-history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify this push didn't overwrite commits that were already on main
+        run: |
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.event.after }}"
+
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "main was just created -- nothing to compare against."
+            exit 0
+          fi
+
+          if ! git cat-file -e "$BEFORE" 2>/dev/null; then
+            echo "::warning::Previous main commit $BEFORE isn't reachable in this checkout, so this run can't verify it."
+            exit 0
+          fi
+
+          if git merge-base --is-ancestor "$BEFORE" "$AFTER"; then
+            echo "OK: this push is a fast-forward -- no commits on main were overwritten."
+          else
+            echo "::error::This push rewrote main's history -- it does NOT contain commit $BEFORE, which was main's tip right before this push. Someone likely pushed from a local main that hadn't pulled the latest changes first (then force-pushed over them), silently discarding whatever was there. Pull the latest main, merge your work on top of it, and push again without --force."
+            exit 1
+          fi
+
   deploy-for-testing:
+    needs: check-main-history
     runs-on: ubuntu-latest
     outputs:
       deployment_url: ${{ steps.deploy.outputs.url }}
