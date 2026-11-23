@@ -351,6 +351,11 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
             </div>
 
             <div className="booking-details__row">
+              <span className="booking-details__label">Booking ID</span>
+              <span className="booking-details__value">{booking.id}</span>
+            </div>
+
+            <div className="booking-details__row">
               <span className="booking-details__label">Pet</span>
               <span className="booking-details__value">{booking.pet}</span>
             </div>

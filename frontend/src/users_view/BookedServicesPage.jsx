@@ -299,6 +299,13 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
           color: var(--text-light);
         }
 
+        .booked-card__id {
+          font-size: 0.78rem;
+          font-family: monospace;
+          color: var(--text-light);
+          margin-top: 2px;
+        }
+
         .booked-card__row {
           display: flex;
           align-items: center;
@@ -516,6 +523,7 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
                           {status.label}
                         </span>
                       </div>
+                      <div className="booked-card__id">Booking ID: {booking.id}</div>
                       <span className="booked-card__location">{booking.location}</span>
 
                       <div className="booked-card__row">
