@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import PaymentProofModal from '../components/PaymentProofModal.jsx'
+import CopyableId from '../components/CopyableId.jsx'
 
 const PAYMENT_LABELS = { cash: 'Cash', gcash: 'GCash', card: 'Credit/Debit Card' }
 
@@ -287,7 +288,9 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
               <div key={order.id} className="order-card">
                 <div className="order-card__top">
                   <div>
-                    <div className="order-card__id">{order.id}</div>
+                    <div className="order-card__id">
+                      <CopyableId id={order.id} truncate truncateLength={8} />
+                    </div>
                     <div className="order-card__date">{formatDate(order.placedAt)}</div>
                   </div>
                   {(() => {

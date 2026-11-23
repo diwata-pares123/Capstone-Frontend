@@ -4,6 +4,7 @@ import PaymentProofModal from '../components/PaymentProofModal.jsx'
 import PaymentCountdown from '../components/PaymentCountdown.jsx'
 import { normalizeStatus, getStatusStyle } from '../utils/bookingStatus.js'
 import { PetIcon } from '../utils/petIcons.jsx'
+import CopyableId from '../components/CopyableId.jsx'
 
 const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemoveBooking, onViewBooking, token, paymentProofs = [], onProofUploaded }) => {
   const [filter, setFilter] = useState('All')
@@ -523,7 +524,9 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
                           {status.label}
                         </span>
                       </div>
-                      <div className="booked-card__id">Booking ID: {booking.id}</div>
+                      <div className="booked-card__id">
+                        <CopyableId id={booking.id} label="Booking ID" truncate truncateLength={8} />
+                      </div>
                       <span className="booked-card__location">{booking.location}</span>
 
                       <div className="booked-card__row">

@@ -3,6 +3,7 @@ import BackButton from '../components/BackButton.jsx'
 import { getStatusStyle, normalizeStatus } from '../utils/bookingStatus.js'
 import { submitReview } from '../services/feedbackService.js'
 import { addLocalFeedback, hasLocalFeedbackFor, notifyFeedbackChanged } from '../utils/feedbackStore.js'
+import CopyableId from '../components/CopyableId.jsx'
 
 const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet }) => {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -352,7 +353,7 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
 
             <div className="booking-details__row">
               <span className="booking-details__label">Booking ID</span>
-              <span className="booking-details__value">{booking.id}</span>
+              <span className="booking-details__value"><CopyableId id={booking.id} /></span>
             </div>
 
             <div className="booking-details__row">
