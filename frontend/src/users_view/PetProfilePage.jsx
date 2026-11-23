@@ -905,6 +905,12 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
         }
 
         @media (max-width: 768px) {
+          /* Back (left) and Edit/Delete or Cancel/Save (right) float at the
+             top -- start the photo below that row so the buttons don't sit
+             on top of it (Cancel overlapped the photo circle) */
+          .petprofile-hero {
+            padding-top: 4.75rem;
+          }
           .petprofile-grid {
             grid-template-columns: 1fr;
           }
@@ -930,8 +936,16 @@ const PetProfilePage = ({ pet, bookings = [], onBack, onDelete, onUpdatePet, isA
           .petprofile-section {
             padding: 1.5rem;
           }
-          .petprofile-hero__action span {
+          /* Icon-only on phones -- but only for buttons that HAVE an icon
+             (Edit/Delete). Cancel/Save are text-only, so hiding every label
+             left two empty pills in the corner while editing. */
+          .petprofile-hero__action svg + span {
             display: none;
+          }
+          .petprofile-hero__action--cancel,
+          .petprofile-hero__action--save {
+            padding: 0.4rem 0.9rem;
+            font-size: 0.82rem;
           }
         }
       `}</style>

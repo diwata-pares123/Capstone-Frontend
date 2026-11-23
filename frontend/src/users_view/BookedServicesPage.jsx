@@ -438,7 +438,12 @@ const BookedServicesPage = ({ bookings = [], pets = [], isAuthenticated, onRemov
         @media (max-width: 768px) {
           .booked-content { padding: 2rem 1.5rem 3rem; }
           .booked-grid { grid-template-columns: 1fr; }
-          .booked-card__image { flex: 0 0 120px; }
+          /* Narrow picture strip on phones -- at 120px it took a third of
+             the card and squeezed the service name to one word per line */
+          .booked-card__image { flex: 0 0 64px; }
+          .booked-card__image svg { width: 26px; height: 26px; }
+          /* Status badge under the service name so the name gets the full width */
+          .booked-card__top { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
           .booked-hero__title { font-size: 2.4rem; }
         }
       `}</style>

@@ -402,6 +402,8 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         .inventory-tab--active:hover { background: var(--teal-light); border-color: var(--teal-light); color: var(--white); }
         .inventory-action-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--teal); color: var(--white); font-size: 1rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s; margin-right: 0.4rem; }
         .inventory-action-btn:last-child { margin-right: 0; }
+        .inventory-actions { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 0.4rem; }
+        .inventory-actions .inventory-action-btn { margin-right: 0; flex-shrink: 0; }
         .inventory-action-btn:hover { background: var(--teal-light); }
         .inventory-action-btn--danger { background: #c62828; }
         .inventory-action-btn--danger:hover { background: #a91d2a; }
@@ -562,6 +564,8 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                   <td>{capitalize(item.unit)}</td>
                   <td><StatusBadge status={status} /></td>
                   <td>
+                    {/* One row: on phones the narrow column stacked them */}
+                    <div className="inventory-actions">
                     <button
                       className="inventory-action-btn"
                       onClick={() => handleOpenEdit(item)}
@@ -594,6 +598,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                         </svg>
                       </button>
                     )}
+                    </div>
                   </td>
                 </>
               )

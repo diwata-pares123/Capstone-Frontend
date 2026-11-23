@@ -54,17 +54,40 @@ export async function apiClient(endpoint, { token, body, method = 'GET', query =
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    const message = data.message || data.error || 'Something went wrong';
     if (response.status === 401 && token && typeof window !== 'undefined') {
+      // Any 401 with a token: App tries to renew the session first
       window.dispatchEvent(new CustomEvent(AUTH_REFRESH_REQUIRED_EVENT, { detail: { token } }));
+      // The backend says the token itself is dead: if renewing doesn't work
+      // (or there's no refresh token), App signs out to the login page with
+      // a "session expired" message instead of pages quietly failing
+      if (SESSION_EXPIRED_PATTERN.test(message)) {
+        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { token } }));
+      }
     }
     throw {
       status: response.status,
-      message: data.message || data.error || 'Something went wrong',
+      message,
       data,
     };
   }
 
   return data;
+}
+
+export const SESSION_EXPIRED_EVENT = 'pawsitive:session-expired';
+const SESSION_EXPIRED_PATTERN = /invalid or expired token|jwt expired|token expired/i;
+
+// True when a JWT's `exp` time has passed (with a small safety margin).
+// Unreadable tokens count as not expired -- the backend still decides.
+export function isTokenExpired(token, marginSeconds = 30) {
+  if (!token) return false;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.exp === 'number' && payload.exp - marginSeconds <= Date.now() / 1000;
+  } catch {
+    return false;
+  }
 }
 
 export default apiClient;

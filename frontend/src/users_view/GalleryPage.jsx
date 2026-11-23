@@ -71,6 +71,7 @@ const GalleryPage = ({ onBack }) => {
           cursor: pointer;
           font-family: inherit;
           padding: 0;
+          min-height: 36px; /* 21px tall was too small to tap on phones */
           margin-bottom: 1.5rem;
         }
         .gallery-page__back:hover {

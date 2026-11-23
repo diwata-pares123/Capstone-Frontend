@@ -222,7 +222,6 @@ const CashTallyPage = ({ canRecord = false, canReview = false, userName, role, t
                   colorOverride={VARIANCE_COLORS[varianceLabel(dayTally.countedCash - dayTally.expectedCash)]}
                 />
               </div>
-              <span className="cash-tally__muted">Counted by {nameById[dayTally.countedBy] || dayTally.countedBy || userName || 'Frontdesk'}{dayTally.notes ? ` — "${dayTally.notes}"` : ''}</span>
             </div>
           ) : (
             <p className="cash-tally__muted">No drawer count submitted for this day yet.</p>

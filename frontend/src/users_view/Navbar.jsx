@@ -1,9 +1,24 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import NotificationBell from '../components/NotificationBell.jsx'
+
+// Matches the navbar's own phone breakpoint (its @media (max-width: 768px))
+const PHONE_QUERY = '(max-width: 768px)'
 
 // notificationAudiences: set for a signed-in pet owner to show the bell
 const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAction, pets = [], userName = '', onSelectPet, notificationAudiences = [], token, onNotificationNavigate }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  // On phones the bell sits in the top bar next to the menu button instead of
+  // inside the slide-out menu. Only one bell is ever rendered, so
+  // notifications aren't fetched twice.
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(PHONE_QUERY).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE_QUERY)
+    const onChange = () => setIsPhone(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  const showBell = notificationAudiences.length > 0
+  const bell = <NotificationBell audiences={notificationAudiences} token={token} onNavigate={(link) => { setMobileMenuOpen(false); if (onNotificationNavigate) onNotificationNavigate(link) }} />
   // About Us always sits last, after the pages people use day to day
   const links = rawLinks && [...rawLinks.filter((l) => l.label !== 'About Us'), ...rawLinks.filter((l) => l.label === 'About Us')]
 
@@ -332,8 +347,10 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
 
           /* ── Mobile menu as one left-aligned list ── */
           .navbar__brand { min-width: 0; }
-          .navbar__brand-text { font-size: .74rem; letter-spacing: .6px; max-width: calc(100vw - 140px); }
+          .navbar__brand-text { font-size: .74rem; letter-spacing: .6px; max-width: calc(100vw - 180px); }
           .navbar__menu-btn { margin-left: auto; padding: .35rem; border-radius: 8px; display: flex; }
+          .navbar__bell-mobile { margin-left: auto; display: flex; align-items: center; }
+          .navbar__bell-mobile + .navbar__menu-btn { margin-left: .35rem; }
           .navbar__menu-btn:active { background: rgba(255,255,255,.1); }
           .navbar__right {
             align-items: stretch;
@@ -445,9 +462,9 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
               )}
             </li>
           ))}
-          {notificationAudiences.length > 0 && (
+          {showBell && !isPhone && (
             <li className="navbar__item navbar__item--bell">
-              <NotificationBell audiences={notificationAudiences} token={token} onNavigate={(link) => { setMobileMenuOpen(false); if (onNotificationNavigate) onNotificationNavigate(link) }} />
+              {bell}
             </li>
           )}
           {rightAction && (
@@ -486,6 +503,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           )}
         </ul>
 
+        {showBell && isPhone && <div className="navbar__bell-mobile">{bell}</div>}
         <button className="navbar__menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             {mobileMenuOpen ? (

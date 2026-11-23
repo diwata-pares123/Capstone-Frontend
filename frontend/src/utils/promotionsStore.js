@@ -30,20 +30,29 @@ export const isLocalPromotion = (promo) => String(promo?.promotion_id || '').sta
 export const isPromoArchived = (promo, archive = promoArchiveStore.get()) =>
   (typeof promo?.is_active === 'boolean' ? !promo.is_active : false) || Boolean(archive[promo?.promotion_id])
 
+// The backend's promotions table only holds test data ("Mechanics Test
+// Promo", "E2E Promo …", etc.). The real promos are the 4 built-in ones the
+// client posted on their social media (defaultPromotions), so every page --
+// landing carousel, Manager Promotions, Owner Approvals -- uses the local
+// copy for now. Flip to false once real promos are entered in the backend.
+export const USE_LOCAL_PROMOTIONS = true
+
+const localResult = () => Promise.resolve({ source: 'local', promotions: localPromotionsStore.get() })
+
 // Resolves to { source: 'backend' | 'local', promotions } — never rejects.
 // Public list only (excludes archived) -- used by the landing page.
-export const fetchPromotions = () => listPromotions()
+export const fetchPromotions = () => (USE_LOCAL_PROMOTIONS ? localResult() : listPromotions()
   .then((res) => (res?.success && Array.isArray(res.data) && res.data.length > 0
     ? { source: 'backend', promotions: res.data }
     : { source: 'local', promotions: localPromotionsStore.get() }))
-  .catch(() => ({ source: 'local', promotions: localPromotionsStore.get() }))
+  .catch(() => ({ source: 'local', promotions: localPromotionsStore.get() })))
 
 // Staff-only variant (includes archived) -- used by the Promotions management
 // page so the Archived tab actually has something to show for backend-sourced
 // promos. Falls back the same way fetchPromotions does when there's no token
 // or the backend has nothing yet.
 export const fetchStaffPromotions = ({ token }) => {
-  if (!token) return fetchPromotions()
+  if (!token || USE_LOCAL_PROMOTIONS) return fetchPromotions()
   return listAllPromotions({ token })
     .then((res) => (res?.success && Array.isArray(res.data) && res.data.length > 0
       ? { source: 'backend', promotions: res.data }

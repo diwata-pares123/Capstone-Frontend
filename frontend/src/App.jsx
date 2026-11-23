@@ -44,7 +44,7 @@ import { getAddOnLabels } from './data/addOnCatalog.js'
 import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
 import { googleSync, refreshAccessToken } from './services/authService.js'
-import { AUTH_REFRESH_REQUIRED_EVENT } from './services/apiClient.js'
+import { AUTH_REFRESH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, isTokenExpired } from './services/apiClient.js'
 import { listMyPets, deactivatePet, updatePet } from './services/qrTrackingService.js'
 import { getPetAgeYears } from './utils/petIcons.jsx'
 import { cancelBooking, getMyBookings } from './services/bookingService.js'
@@ -1084,6 +1084,40 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, refreshToken, authProvider])
 
+  // When the session can't be kept alive -- the token is past its expiry or
+  // the backend rejects it as invalid/expired -- first try renewing it with
+  // the refresh token (refreshSession above). Only if that fails, or there's
+  // no refresh token (sessions saved before renewal existed), sign out and
+  // open the login page with a message, instead of every page quietly
+  // failing or loading forever. Demo logins have no token: never affected.
+  const [sessionNotice, setSessionNotice] = useState('')
+  const expireSession = () => {
+    handleLogout()
+    setSessionNotice('Your session expired. Please sign in again.')
+    setView('login')
+  }
+  const expireSessionRef = useRef(expireSession)
+  expireSessionRef.current = expireSession
+  const refreshSessionRef = useRef(refreshSession)
+  refreshSessionRef.current = refreshSession
+  useEffect(() => {
+    if (!token) return undefined
+    let handling = false
+    const renewOrExpire = async () => {
+      if (handling) return
+      handling = true
+      const renewed = refreshToken ? await refreshSessionRef.current(token) : false
+      handling = false
+      if (!renewed) expireSessionRef.current()
+    }
+    const onExpired = (event) => { if (!event.detail?.token || event.detail.token === token) void renewOrExpire() }
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
+    const check = () => { if (isTokenExpired(token)) void renewOrExpire() }
+    check()
+    const id = setInterval(check, 60000)
+    return () => { window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired); clearInterval(id) }
+  }, [token, refreshToken])
+
   const handleUpdateProfile = ({ name, phone, country } = {}) => {
     if (name !== undefined) setUserName(name)
     if (phone !== undefined) setUserPhone(phone)
@@ -1441,7 +1475,8 @@ function App() {
           accounts={demoAccounts}
           onSwitchToSignUp={() => setView('signup')}
           onSwitchToLanding={() => setView('landing')}
-          onLoginSuccess={handleLoginSuccess}
+          onLoginSuccess={(account, rememberMe) => { setSessionNotice(''); handleLoginSuccess(account, rememberMe) }}
+          notice={sessionNotice}
         />
       )}
       {view === 'signup' && (

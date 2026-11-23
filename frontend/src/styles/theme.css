@@ -121,6 +121,11 @@ body, html {
     overflow-x: auto;
     scrollbar-width: none;
     padding-bottom: .15rem;
+    /* fade the right edge so the row reads as "swipe for more" instead of
+       a chip that's just cut off */
+    -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+    padding-right: 2rem;
   }
   .inventory-tabs::-webkit-scrollbar, .fd-inv-tabs::-webkit-scrollbar { display: none; }
   .inventory-tab, .fd-inv-tab { flex-shrink: 0; }

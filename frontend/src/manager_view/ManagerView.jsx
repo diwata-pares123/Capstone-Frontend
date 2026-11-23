@@ -487,6 +487,11 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         .manager-grid > div { display: flex; flex-direction: column; min-width: 0; }
         .manager-grid > div > .dashboard-card:only-child { flex: 1; }
         .manager-schedule-search-wrap { margin-bottom: 1rem; }
+        /* Six columns in the narrower left column: the shared 1rem cell padding
+           pushed Status past the card edge (badges cut off) and wrapped times */
+        .manager-schedule-table .dashboard-table__head th { padding: 0.7rem 0.5rem; }
+        .manager-schedule-table .dashboard-table__body td { padding: 0.8rem 0.5rem; font-size: 0.85rem; }
+        .manager-schedule-table td:first-child, .manager-schedule-table td:last-child { white-space: nowrap; }
         .manager-staff { margin-top: 1.5rem; flex: 1; display: flex; flex-direction: column; }
         .manager-staff > .dashboard-card { flex: 1; }
         .manager-alert { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
@@ -519,6 +524,11 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         .manager-subtab--active { background: var(--teal); border-color: var(--teal); color: #fff; }
         @media (max-width: 1024px) {
           .manager-metrics { grid-template-columns: repeat(2, 1fr); }
+        }
+        /* Below 1280px the side-by-side columns left Today's Schedule too
+           narrow for its six columns (Status got cut off) -- stack them */
+        @media (max-width: 1279px) {
+          .manager-grid { grid-template-columns: 1fr; }
         }
         @media (max-width: 768px) {
           .manager-metrics { grid-template-columns: 1fr; }
@@ -582,6 +592,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                   value={scheduleSearch}
                   onChange={(e) => { setScheduleSearch(e.target.value); setSchedulePage(1) }}
                 />
+                <div className="manager-schedule-table">
                 <DashboardTable
                   columns={['Time', 'Service', 'Pet', 'Customer', 'Staff', 'Status']}
                   data={paginatedBookings}
@@ -596,6 +607,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                     </>
                   )}
                 />
+                </div>
                 {totalSchedulePages > 1 && (
                   <div className="manager-pagination" aria-label="Schedule pages">
                     <button

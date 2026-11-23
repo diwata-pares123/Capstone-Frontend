@@ -5,7 +5,7 @@ import { isoDay } from '../utils/localStore.js'
 import { MARKETING_PLATFORMS, MARKETING_TYPES, MARKETING_STATUSES } from '../utils/operationsStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { listMarketingCalendar, createMarketingEntry, updateMarketingEntry, deleteMarketingEntry } from '../services/marketingService.js'
-import { CustomSelect } from '../components/PetFormFields.jsx'
+import { CustomSelect, FieldError, useAutoClearErrors } from '../components/PetFormFields.jsx'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 import MetricCard from './MetricCard.jsx'
 import { CalendarClock, CircleCheck, Lightbulb, PenLine } from 'lucide-react'
@@ -18,13 +18,15 @@ const STATUS_STAT = {
   Posted: { color: 'green', Icon: CircleCheck },
 }
 
-const PLATFORM_COLORS = {
-  Facebook: '#1877f2',
-  Instagram: '#c13584',
-  TikTok: '#111111',
-  Website: '#0b3c3f',
-  Email: '#c9a96e',
-  'In-store': '#6a1b9a',
+// Calendar chips are colored by content type (not platform) so a day's
+// plans can be told apart at a glance -- two TikTok posts used to both be black.
+const TYPE_COLORS = {
+  Promo: '#c62828',
+  Event: '#6a1b9a',
+  Educational: '#1565c0',
+  'Pet Feature': '#2e7d32',
+  Testimonial: '#ef6c00',
+  Announcement: '#0b3c3f',
 }
 const STATUS_COLORS = {
   Idea: { bg: 'rgba(200,200,200,0.2)', color: '#777' },
@@ -64,6 +66,8 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
   const [saving, setSaving] = useState(false)
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [form, setForm] = useState(null)
+  const [fieldErrors, setFieldErrors] = useState({})
+  useAutoClearErrors(fieldErrors, setFieldErrors)
   const [platformFilter, setPlatformFilter] = useState('All')
 
   const refetch = () => {
@@ -91,11 +95,24 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
   ]
   const today = isoDay(0)
   const upcoming = visible.filter((p) => p.date >= today && p.status !== 'Posted').sort((a, b) => a.date.localeCompare(b.date))
-  const counts = MARKETING_STATUSES.reduce((acc, s) => ({ ...acc, [s]: posts.filter((p) => p.status === s).length }), {})
+  // Stat cards match what the calendar is showing: the month on screen and
+  // the platform filter (they used to count every plan ever, ignoring both)
+  const monthKey = toISO(month).slice(0, 7)
+  const monthPosts = visible.filter((p) => String(p.date).startsWith(monthKey))
+  const counts = MARKETING_STATUSES.reduce((acc, s) => ({ ...acc, [s]: monthPosts.filter((p) => p.status === s).length }), {})
 
   const save = async (e) => {
     e.preventDefault()
-    if (!form.title.trim()) return
+    const errors = {}
+    if (!form.title.trim()) errors.title = 'Title is required.'
+    if (!form.date) errors.date = 'Date is required.'
+    // These always start with a value, but entries edited from older or
+    // backend data could come in blank -- every field except Notes is required
+    if (!form.platform) errors.platform = 'Platform is required.'
+    if (!form.type) errors.type = 'Content type is required.'
+    if (!form.status) errors.status = 'Status is required.'
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) return
     const payload = { date: form.date, title: form.title.trim(), platform: form.platform, type: form.type, status: form.status, notes: form.notes.trim() }
     setSaving(true)
     setError('')
@@ -159,6 +176,13 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
         .mk-cal__form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
         .mk-cal__form label { display: flex; flex-direction: column; gap: .25rem; font-size: .72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
         .mk-cal__form .mk-cal__full { grid-column: 1 / -1; }
+        .mk-cal__req { color: #e53e3e; margin-left: 2px; }
+        .mk-cal__form input.mk-cal__input--error { border-color: #e53e3e; }
+        .mk-cal__form .pet-form-field-error { display: inline-flex; align-items: center; gap: .35rem; color: #e53e3e; font-size: .74rem; font-weight: 600; text-transform: none; }
+        .mk-cal__form .pet-form-field-error-icon { width: 13px; height: 13px; flex-shrink: 0; }
+        .mk-cal__legend { display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin-top: .75rem; font-size: .74rem; color: var(--text-muted); }
+        .mk-cal__legend-item { display: inline-flex; align-items: center; gap: .35rem; }
+        .mk-cal__swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
         .mk-cal__form textarea { min-height: 56px; resize: vertical; }
         .mk-cal__form-actions { grid-column: 1 / -1; display: flex; gap: .4rem; justify-content: flex-end; flex-wrap: wrap; }
         .mk-cal__empty { color: var(--text-muted); font-size: .85rem; margin: 0; }
@@ -187,7 +211,7 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
             </div>
             <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
               <CustomSelect variant="compact" className="mk-cal__filter" ariaLabel="Filter by platform" value={platformFilter} options={['All', ...MARKETING_PLATFORMS]} onChange={setPlatformFilter} hidePlaceholderOption />
-              {canEdit && <button type="button" className="mk-cal__btn" onClick={() => setForm(emptyForm())}>+ Plan Content</button>}
+              {canEdit && <button type="button" className="mk-cal__btn" onClick={() => { setFieldErrors({}); setForm(emptyForm()) }}>+ Plan Content</button>}
             </div>
           </div>
           <div className="mk-cal__grid">
@@ -200,10 +224,10 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
                     key={p.id}
                     type="button"
                     className={`mk-cal__chip ${p.status === 'Posted' ? 'mk-cal__chip--posted' : ''}`}
-                    style={{ background: PLATFORM_COLORS[p.platform] || 'var(--teal)' }}
-                    title={`${p.title} — ${p.platform} (${p.status})`}
+                    style={{ background: TYPE_COLORS[p.type] || 'var(--teal)' }}
+                    title={`${p.title} — ${p.type} · ${p.platform} (${p.status})`}
                     disabled={!canEdit}
-                    onClick={() => setForm({ ...p })}
+                    onClick={() => { setFieldErrors({}); setForm({ ...p }) }}
                   >
                     {p.title}
                   </button>
@@ -211,26 +235,48 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
               </div>
             ) : <div key={`empty-${i}`} className="mk-cal__day mk-cal__day--empty" />))}
           </div>
+          <div className="mk-cal__legend" aria-label="Content type colors">
+            {MARKETING_TYPES.map((t) => (
+              <span key={t} className="mk-cal__legend-item"><span className="mk-cal__swatch" style={{ background: TYPE_COLORS[t] }} />{t}</span>
+            ))}
+          </div>
         </DashboardCard>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {form && canEdit && (
             <DashboardCard title={form.id ? 'Edit Content' : 'Plan Content'}>
-              <form className="mk-cal__form" onSubmit={save}>
-                <label className="mk-cal__full">Title
-                  <input type="text" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
+              <form className="mk-cal__form" onSubmit={save} noValidate>
+                <label className="mk-cal__full"><span>Title<span className="mk-cal__req">*</span></span>
+                  <input
+                    type="text"
+                    className={fieldErrors.title ? 'mk-cal__input--error' : ''}
+                    aria-invalid={Boolean(fieldErrors.title)}
+                    value={form.title}
+                    onChange={(e) => { const title = e.target.value; setForm((f) => ({ ...f, title })); if (title.trim()) setFieldErrors(({ title: _t, ...rest }) => rest) }}
+                  />
+                  <FieldError message={fieldErrors.title} />
                 </label>
-                <label>Date
-                  <input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+                <label><span>Date<span className="mk-cal__req">*</span></span>
+                  <input
+                    type="date"
+                    className={fieldErrors.date ? 'mk-cal__input--error' : ''}
+                    aria-invalid={Boolean(fieldErrors.date)}
+                    value={form.date}
+                    onChange={(e) => { const date = e.target.value; setForm((f) => ({ ...f, date })); if (date) setFieldErrors(({ date: _d, ...rest }) => rest) }}
+                  />
+                  <FieldError message={fieldErrors.date} />
                 </label>
-                <label>Platform
-                  <CustomSelect variant="compact" value={form.platform} options={MARKETING_PLATFORMS} onChange={(platform) => setForm((f) => ({ ...f, platform }))} hidePlaceholderOption />
+                <label><span>Platform<span className="mk-cal__req">*</span></span>
+                  <CustomSelect variant="compact" value={form.platform} options={MARKETING_PLATFORMS} onChange={(platform) => { setForm((f) => ({ ...f, platform })); setFieldErrors(({ platform: _p, ...rest }) => rest) }} hidePlaceholderOption />
+                  <FieldError message={fieldErrors.platform} />
                 </label>
-                <label>Content Type
-                  <CustomSelect variant="compact" value={form.type} options={MARKETING_TYPES} onChange={(type) => setForm((f) => ({ ...f, type }))} hidePlaceholderOption />
+                <label><span>Content Type<span className="mk-cal__req">*</span></span>
+                  <CustomSelect variant="compact" value={form.type} options={MARKETING_TYPES} onChange={(type) => { setForm((f) => ({ ...f, type })); setFieldErrors(({ type: _t, ...rest }) => rest) }} hidePlaceholderOption />
+                  <FieldError message={fieldErrors.type} />
                 </label>
-                <label>Status
-                  <CustomSelect variant="compact" value={form.status} options={MARKETING_STATUSES} onChange={(status) => setForm((f) => ({ ...f, status }))} hidePlaceholderOption />
+                <label><span>Status<span className="mk-cal__req">*</span></span>
+                  <CustomSelect variant="compact" value={form.status} options={MARKETING_STATUSES} onChange={(status) => { setForm((f) => ({ ...f, status })); setFieldErrors(({ status: _s, ...rest }) => rest) }} hidePlaceholderOption />
+                  <FieldError message={fieldErrors.status} />
                 </label>
                 <label className="mk-cal__full">Notes
                   <textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
@@ -239,7 +285,7 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
                 <div className="mk-cal__form-actions">
                   {form.id && <button type="button" className="mk-cal__btn mk-cal__btn--danger" disabled={saving} onClick={() => remove(form)}>Delete</button>}
                   <button type="button" className="mk-cal__btn mk-cal__btn--ghost" disabled={saving} onClick={() => setForm(null)}>Cancel</button>
-                  <button type="submit" className="mk-cal__btn" disabled={saving || !form.title.trim()}>Save</button>
+                  <button type="submit" className="mk-cal__btn" disabled={saving}>Save</button>
                 </div>
               </form>
             </DashboardCard>
@@ -253,7 +299,7 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
                 {upcoming.map((p) => (
                   <div key={p.id} className="mk-cal__list-item">
                     <strong>{p.title}</strong>
-                    <span>{formatDate(p.date)} · {p.platform} · {p.type}</span>
+                    <span>{formatDate(p.date)} · {p.platform} · <span className="mk-cal__swatch" style={{ background: TYPE_COLORS[p.type] || 'var(--teal)', marginRight: 4 }} />{p.type}</span>
                     <div style={{ marginTop: '.35rem' }}><StatusBadge status={p.status} colorOverride={STATUS_COLORS[p.status]} /></div>
                   </div>
                 ))}

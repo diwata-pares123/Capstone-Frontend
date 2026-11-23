@@ -521,12 +521,14 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
 
         .pet-card__id {
           display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 1rem;
+          align-items: baseline;
+          gap: 0.35rem;
+          font-size: 0.85rem;
           color: var(--text);
           font-weight: 500;
+          min-width: 0;
         }
+        .pet-card__id-value { min-width: 0; overflow-wrap: anywhere; }
 
         .pet-card__id-label {
           color: var(--text-light);
@@ -709,7 +711,7 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
             font-size: 1.1rem;
           }
           .pet-card__id {
-            font-size: 0.9rem;
+            font-size: 0.78rem;
           }
         }
 
@@ -1381,10 +1383,13 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
                     <div className="pet-card__info">
                       <div className="pet-card__name">{pet.name}</div>
                       <div className="pet-card__breed">Breed: {pet.breed}</div>
-                    </div>
-                    <div className="pet-card__id">
-                      <span className="pet-card__id-label">ID:</span>
-                      <span>{pet.id}</span>
+                      {/* Under the breed, not its own column: real pet IDs are
+                          36-char UUIDs, and as a column they squeezed the name
+                          down to one letter per line on phones */}
+                      <div className="pet-card__id">
+                        <span className="pet-card__id-label">ID:</span>
+                        <span className="pet-card__id-value">{pet.id}</span>
+                      </div>
                     </div>
                     <div className="pet-card__qr">
                       {pet.qrCode ? (

@@ -38,6 +38,19 @@ const getLocalCounts = () => {
 }
 
 const SERVICE_COUNT = Object.keys(SERVICE_COLORS).length
+
+// Last real landing totals from the backend. Deliberately not a
+// "pawsitive_"-prefixed key: those trigger a full refresh in other tabs.
+const STATS_CACHE_KEY = 'landing_highlights_cache'
+const readCachedStats = () => {
+  const empty = { totalPets: null, totalPawrents: null, averageRating: null }
+  try {
+    const saved = JSON.parse(localStorage.getItem(STATS_CACHE_KEY) || 'null')
+    return saved && typeof saved === 'object' ? { ...empty, ...saved } : empty
+  } catch {
+    return empty
+  }
+}
 const LANDING_REFRESH_MS = 30000
 
 // Counts from the old value to the new one whenever it changes, so an
@@ -69,21 +82,37 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
   const [remoteFeedbacks, setRemoteFeedbacks] = useState(defaultFeedbacks)
   const [localFeedbacks, setLocalFeedbacks] = useState(getLocalFeedbacks)
   const [localCounts, setLocalCounts] = useState(getLocalCounts)
-  const [remoteStats, setRemoteStats] = useState({ totalPets: null, totalPawrents: null, averageRating: null })
+  // The real totals come from GET /public/landing-highlights, which is slow
+  // (~25s measured 2026-11-24). Until it answered, the stats showed numbers
+  // counted from this browser's local demo data and then jumped -- so they
+  // never looked live. Now: the last real answer is remembered and shown
+  // straight away, "—" on a first visit until it lands, and the local counts
+  // are only a fallback if the backend can't be reached at all.
+  const [remoteStats, setRemoteStats] = useState(readCachedStats)
+  const [statsStatus, setStatsStatus] = useState(() => (readCachedStats().totalPets != null ? 'ok' : 'loading'))
 
+  // One request at a time -- at ~25s per answer, the 30s refresh (plus
+  // focus/storage refreshes) would otherwise stack requests up
+  const highlightsInFlight = useRef(false)
   const loadHighlights = () => {
+    if (highlightsInFlight.current) return
+    highlightsInFlight.current = true
     getLandingHighlights()
+      .finally(() => { highlightsInFlight.current = false })
       .then((res) => {
-        if (!res?.success) return
+        if (!res?.success) { setStatsStatus((s) => (s === 'ok' ? s : 'failed')); return }
         if (Array.isArray(res.testimonials) && res.testimonials.length > 0) setRemoteFeedbacks(res.testimonials)
         const pawrents = [res.total_pawrents, res.total_clients, res.total_customers, res.total_owners].find((n) => typeof n === 'number')
-        setRemoteStats({
+        const next = {
           totalPets: typeof res.total_pets === 'number' ? res.total_pets : null,
           totalPawrents: pawrents ?? null,
           averageRating: typeof res.average_rating === 'number' ? res.average_rating : null,
-        })
+        }
+        setRemoteStats(next)
+        setStatsStatus('ok')
+        try { localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(next)) } catch { /* storage unavailable */ }
       })
-      .catch(() => {})
+      .catch(() => setStatsStatus((s) => (s === 'ok' ? s : 'failed')))
   }
   const refreshAll = () => {
     setLocalFeedbacks(getLocalFeedbacks())
@@ -115,10 +144,11 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
   // Newest local reviews first, then the backend's (or the defaults)
   const allFeedbacks = [...localFeedbacks, ...remoteFeedbacks]
   const feedbacks = allFeedbacks.slice(0, 6)
-  const totalPets = remoteStats.totalPets ?? localCounts.pets
+  const statsPending = statsStatus === 'loading'
+  const totalPets = remoteStats.totalPets ?? (statsStatus === 'failed' ? localCounts.pets : null)
   const totalPawrents = remoteStats.totalPawrents ?? localCounts.pawrents
   const ratedFeedbacks = allFeedbacks.filter((fb) => Number(fb.stars) > 0)
-  const averageRating = remoteStats.averageRating != null && localFeedbacks.length === 0
+  const averageRating = statsPending && remoteStats.averageRating == null ? null : remoteStats.averageRating != null && localFeedbacks.length === 0
     ? remoteStats.averageRating
     : ratedFeedbacks.length > 0
       ? ratedFeedbacks.reduce((sum, fb) => sum + Number(fb.stars), 0) / ratedFeedbacks.length
@@ -1678,9 +1708,31 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
             left: 1rem;
           }
 
+          /* Phone: smaller type, and room at the bottom of each slide so the
+             arrows + dots get their own row instead of covering the button */
           .landing-promo__content {
-            padding: 1.5rem 1.75rem;
+            padding: 1.25rem 1.25rem 4.25rem;
           }
+          .landing-promo__heading { font-size: 1.15rem; margin-bottom: .6rem; }
+          .landing-promo__text { font-size: .9rem; line-height: 1.55; margin-bottom: 1.1rem; }
+          .landing-promo__btn { padding: .6rem 1.4rem; font-size: .85rem; }
+          .landing-promo__arrow { width: 38px; height: 38px; bottom: .9rem; }
+          .landing-promo__dots { bottom: 1.6rem; }
+
+          /* Phone: reviews swipe sideways (next card peeks in) instead of
+             six full-width cards stacked down the page */
+          .landing-feedback .feedback-grid {
+            display: flex;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            gap: 1rem;
+            padding: .25rem .25rem 1rem;
+            margin: 0 -.25rem;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+          }
+          .landing-feedback .feedback-grid::-webkit-scrollbar { display: none; }
+          .landing-feedback .feedback-card { flex: 0 0 85%; scroll-snap-align: center; }
 
           .landing-about,
           .landing-services,
@@ -1793,7 +1845,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: '#c9a96e' }}>
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                 </svg>
-                <AnimatedNumber value={averageRating} decimals={1} /> Rating
+                {averageRating == null ? '—' : <AnimatedNumber value={averageRating} decimals={1} />} Rating
               </div>
               <div className="hero-float-card hero-float-card--2">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: '#c9a96e' }}>
@@ -1831,7 +1883,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
         <div className="trust-bar">
           <div className="trust-bar__container">
             <div className="trust-bar__item">
-              <div className="trust-bar__number"><AnimatedNumber value={totalPets} /><span>+</span></div>
+              <div className="trust-bar__number">{totalPets == null ? '—' : <><AnimatedNumber value={totalPets} /><span>+</span></>}</div>
               <div className="trust-bar__label">Happy Pets</div>
             </div>
             <div className="trust-bar__item">
@@ -1839,7 +1891,7 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
               <div className="trust-bar__label">Expert Services</div>
             </div>
             <div className="trust-bar__item">
-              <div className="trust-bar__number"><AnimatedNumber value={averageRating} decimals={1} /><span>/5</span></div>
+              <div className="trust-bar__number">{averageRating == null ? '—' : <><AnimatedNumber value={averageRating} decimals={1} /><span>/5</span></>}</div>
               <div className="trust-bar__label">Average Rating</div>
             </div>
             <div className="trust-bar__item">
@@ -1863,7 +1915,10 @@ const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToSe
               {slides.map((promo, idx) => (
                 <div key={idx} className="landing-promo__slide">
                   <div className="landing-promo__image-wrap">
-                    <img src={promo.image} alt={promo.alt} className="landing-promo__image" onError={(e) => { e.target.style.display = 'none' }} />
+                    {/* key on the image src (like ManagerPromotionsPage): slides are keyed by
+                        position, so without it an <img> hidden by onError for one promo stayed
+                        hidden after a different promo with a working photo took that slot */}
+                    <img key={promo.image} src={promo.image} alt={promo.alt} className="landing-promo__image" onError={(e) => { e.target.style.display = 'none' }} />
                   </div>
                   <div className="landing-promo__content">
                     <h3 className="landing-promo__heading">{promo.heading}</h3>

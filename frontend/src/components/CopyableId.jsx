@@ -40,8 +40,11 @@ const CopyableId = ({ id, label, truncate = false, truncateLength = 8 }) => {
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          width: '1.3em',
-          height: '1.3em',
+          // 32px tap area (was ~17px -- too small on phones); the negative
+          // margin keeps the icon's visual size and the line height unchanged
+          width: '32px',
+          height: '32px',
+          margin: '-8px -8px -8px -6px',
           padding: 0,
           border: 'none',
           background: 'transparent',

@@ -412,6 +412,25 @@ body.lightbox-open .pawbot-chat {
   background: #f5f5f5;
 }
 
+/* Phones/tablets: icon only. With the "Any Questions? Ask our PawBot!" label
+   the button was ~70x100px and covered buttons and text in the bottom-right
+   corner (promo arrows, Upload Payment Proof, …). The button keeps its
+   aria-label, so it's still announced as "Ask our PawBot". */
+@media (max-width: 768px) {
+  .pawbot-label {
+    display: none;
+  }
+
+  .pawbot-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pawbot-chat {
+    bottom: 76px;
+  }
+}
+
 @media (max-width: 480px) {
   .pawbot-fab {
     right: 12px;
@@ -419,17 +438,13 @@ body.lightbox-open .pawbot-chat {
   }
 
   .pawbot-icon {
-    width: 48px;
-    height: 48px;
-  }
-
-  .pawbot-label {
-    font-size: 10px;
+    width: 44px;
+    height: 44px;
   }
 
   .pawbot-chat {
     right: 12px;
-    bottom: 120px;
+    bottom: 68px;
     width: calc(100vw - 24px);
     height: min(560px, calc(100vh - 200px));
   }

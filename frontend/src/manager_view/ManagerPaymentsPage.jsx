@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
@@ -33,35 +33,56 @@ const REFERENCE_FILTERS = [
   { key: 'order', label: 'Orders' },
 ]
 
+// GET /payments is slow on the backend (~13s for 10 rows, ~25s for 200,
+// measured 2026-11-24 -- other endpoints answer in under 4s). So the last
+// result is kept for this session (per token, so another login never sees
+// it) and shown instantly when the page is reopened while a fresh copy loads.
+let paymentsCache = { token: null, data: null }
+
 const ManagerPaymentsPage = ({ token }) => {
-  const [payments, setPayments] = useState([])
+  const cached = token && paymentsCache.token === token ? paymentsCache.data : null
+  const [payments, setPayments] = useState(cached || [])
   const [statusFilter, setStatusFilter] = useState('')
   const [referenceFilter, setReferenceFilter] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [zoomedImage, setZoomedImage] = useState(null)
+  // Until the first response lands, the stats show "—" and the table says
+  // "Loading payments…" -- they used to show 0 / "No data available" for a
+  // few seconds, which read as real numbers.
+  const [loaded, setLoaded] = useState(!token || Boolean(cached))
+  const [loadError, setLoadError] = useState('')
+  const inFlight = useRef(false)
   const itemsPerPage = 10
 
-  // Fetches once per status filter, then search/reference-type/pagination
-  // all happen client-side -- the backend doesn't support a search query
-  // param on this endpoint, so a page_size large enough to cover a
-  // realistic history is simpler and more useful than re-fetching per keystroke.
+  // Fetches every status once; status, search, reference type and
+  // pagination all filter client-side. Status used to be sent to the
+  // backend, so every filter click meant another ~25s wait and the stat
+  // cards only counted the filtered set (e.g. Pending showed 0 under Approved).
   const refetch = () => {
-    if (!token) return
-    listPayments({ token, status: statusFilter || undefined, page_size: 200 })
+    // Skip a poll while the previous request is still running -- with ~25s
+    // responses and a 30s poll they would otherwise stack up on the backend
+    if (!token || inFlight.current) return
+    inFlight.current = true
+    listPayments({ token, page_size: 200 })
       .then((res) => {
         // Unlike most endpoints, GET /payments doesn't send a `success`
         // field at all -- just `{ data, pagination }`. A 200 response
         // always has a real data array, so that's the real signal.
-        if (Array.isArray(res?.data)) setPayments(res.data)
+        if (Array.isArray(res?.data)) {
+          setPayments(res.data)
+          paymentsCache = { token, data: res.data }
+          setLoadError('')
+        }
       })
-      .catch(() => {})
+      .catch((err) => setLoadError(err?.message || 'Could not load payments.'))
+      .finally(() => { inFlight.current = false; setLoaded(true) })
   }
 
   useEffect(() => {
     refetch()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, statusFilter])
+  }, [token])
 
   // Keeps the history fresh without a manual reload -- paused while the
   // tab is backgrounded. Shared by Manager, Business Owner, and Front
@@ -86,6 +107,7 @@ const ManagerPaymentsPage = ({ token }) => {
   const filteredPayments = useMemo(() => {
     const term = search.toLowerCase().trim()
     return payments.filter((p) => {
+      if (statusFilter && p.status !== statusFilter) return false
       if (referenceFilter && p.reference_type !== referenceFilter) return false
       if (!term) return true
       return (
@@ -94,7 +116,7 @@ const ManagerPaymentsPage = ({ token }) => {
         String(p.reference_id || '').toLowerCase().includes(term)
       )
     })
-  }, [payments, referenceFilter, search])
+  }, [payments, statusFilter, referenceFilter, search])
 
   const totalPages = Math.max(1, Math.ceil(filteredPayments.length / itemsPerPage))
   const clampedPage = Math.min(page, totalPages)
@@ -189,10 +211,10 @@ const ManagerPaymentsPage = ({ token }) => {
         </div>
 
         <div className="mgr-payments-page__stats">
-          <MetricCard label="This Page" value={stats.total} iconType="node" iconColor="blue" icon={<Receipt size={22} />} />
-          <MetricCard label="Pending Review" value={stats.pending} iconType="node" iconColor="yellow" icon={<Clock size={22} />} />
-          <MetricCard label="Approved" value={stats.approved} iconType="node" iconColor="green" icon={<CircleCheck size={22} />} />
-          <MetricCard label="Rejected" value={stats.rejected} iconType="node" iconColor="red" icon={<CircleX size={22} />} />
+          <MetricCard label="This Page" value={loaded ? stats.total : '—'} iconType="node" iconColor="blue" icon={<Receipt size={22} />} />
+          <MetricCard label="Pending Review" value={loaded ? stats.pending : '—'} iconType="node" iconColor="yellow" icon={<Clock size={22} />} />
+          <MetricCard label="Approved" value={loaded ? stats.approved : '—'} iconType="node" iconColor="green" icon={<CircleCheck size={22} />} />
+          <MetricCard label="Rejected" value={loaded ? stats.rejected : '—'} iconType="node" iconColor="red" icon={<CircleX size={22} />} />
         </div>
 
         <div className="mgr-payments-page__controls">
@@ -238,10 +260,18 @@ const ManagerPaymentsPage = ({ token }) => {
           ))}
         </div>
 
+        {loadError && (
+          <p style={{ margin: 0, color: '#c62828', fontSize: '.88rem', display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
+            {payments.length ? 'Could not refresh payments — showing the last loaded list.' : `Could not load payments (${loadError}).`}
+            <button type="button" className="mgr-payments-page__filter" onClick={refetch}>Retry</button>
+          </p>
+        )}
+
         <DashboardCard>
           <DashboardTable
             columns={['Screenshot', 'Date', 'Customer', 'Reference', 'Ref #', 'Amount', 'Status']}
             data={paginatedPayments}
+            emptyMessage={loaded ? 'No payments found.' : 'Loading payments… this can take up to 30 seconds.'}
             renderRow={(item) => (
               <>
                 <td>

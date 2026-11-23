@@ -8,6 +8,7 @@ import { listAccounts } from '../services/accountsService.js'
 import { getScheduleBulk, getAttendanceBulk } from '../services/staffService.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
+import TablePagination, { paginate } from '../components/TablePagination.jsx'
 
 const POLL_INTERVAL_MS = 30000
 
@@ -35,10 +36,16 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
   const [roleFilter, setRoleFilter] = useState('')
   // Deactivated accounts (old test accounts included) stay hidden unless asked for
   const [showInactive, setShowInactive] = useState(false)
+  // 10 per page -- the account list includes a lot of old test accounts,
+  // and rendering every row at once made the page slow
+  const [page, setPage] = useState(1)
+  // "Loading staff…" until the first response, instead of "No data available"
+  const [loaded, setLoaded] = useState(false)
 
   const refetch = () => {
     listAccounts({ token })
       .then((res) => {
+        setLoaded(true)
         if (!res?.success || !Array.isArray(res.data)) return
         const staff = res.data
           .filter((acc) => [2, 3, 5].includes(acc.role_id))
@@ -80,7 +87,7 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
           setAttendanceById(attendances)
         })
       })
-      .catch(() => {})
+      .catch(() => setLoaded(true))
   }
 
   useEffect(() => {
@@ -112,6 +119,7 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
     })
   }, [search, roleFilter, staffList, showInactive])
   const inactiveCount = staffList.filter((s) => s.status === 'Inactive').length
+  const { totalPages, current, pageItems } = paginate(filteredStaff, page)
 
   return (
     <>
@@ -137,7 +145,7 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
           <SearchInput
             className="staff-search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
           <CustomSelect
             variant="field"
@@ -145,12 +153,12 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
             ariaLabel="Filter by role"
             value={roleFilter}
             options={[{ value: '', label: 'All roles' }, ...roleOptions]}
-            onChange={setRoleFilter}
+            onChange={(r) => { setRoleFilter(r); setPage(1) }}
             hidePlaceholderOption
           />
           {inactiveCount > 0 && (
             <label className="staff-inactive-toggle">
-              <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+              <input type="checkbox" checked={showInactive} onChange={(e) => { setShowInactive(e.target.checked); setPage(1) }} />
               Show inactive ({inactiveCount})
             </label>
           )}
@@ -159,7 +167,8 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
         <div className="staff-table">
           <DashboardTable
             columns={['Staff', 'Role', 'Status', "Today's Shift", 'Clock Status', 'Actions']}
-            data={filteredStaff}
+            data={pageItems}
+            emptyMessage={loaded ? 'No staff found.' : 'Loading staff…'}
             renderRow={(member) => {
               const shift = shiftById[member.id]
               const latestAttendance = attendanceById[member.id]
@@ -192,6 +201,7 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
             }}
           />
         </div>
+        <TablePagination page={current} totalPages={totalPages} onChange={setPage} />
       </DashboardCard>
     </>
   )

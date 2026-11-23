@@ -975,7 +975,8 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
         }
 
         @media (max-width: 768px) {
-          .tracking-container { padding: 4rem 1rem 1rem; }
+          /* room for the floating Back button so it no longer sits on the pet card */
+          .tracking-container { padding: 4.75rem 1rem 1rem; }
           .tracking-hero-card { flex-direction: column; align-items: flex-start; padding: 1.5rem; }
           .tracking-hero-card__right { align-items: flex-start; text-align: left; width: 100%; }
           .tracking-stay-card { padding: 1.5rem; }
@@ -985,8 +986,13 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
           .tracking-timeline__day { min-width: 85px; }
           .tracking-timeline__line { display: none; }
           .tracking-day-card { padding: 1.25rem; }
-          .tracking-activity__main { flex-wrap: wrap; }
+          /* Time above the activity instead of beside it: as a side column it
+             left the title ~110px wide (one word per line, "View photo" on
+             two lines) */
+          .tracking-activity { padding: 0.9rem 1rem; gap: 0.75rem; }
+          .tracking-activity__main { flex-direction: column; gap: 0.2rem; min-width: 0; }
           .tracking-activity__time { width: auto; }
+          .tracking-activity__media-btn { white-space: nowrap; }
         }
       `}</style>
 

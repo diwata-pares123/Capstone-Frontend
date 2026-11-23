@@ -6,6 +6,7 @@ import SearchInput from '../components/SearchInput.jsx'
 import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
 import { createAccount, listAccounts, deactivateAccount, reactivateAccount } from '../services/accountsService.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+import TablePagination, { paginate } from '../components/TablePagination.jsx'
 
 const POLL_INTERVAL_MS = 30000
 
@@ -50,10 +51,17 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
   const [fieldErrors, setFieldErrors] = useState({})
   const [formError, setFormError] = useState('')
 
+  // The backend returns every account (2,000+, mostly old test accounts) in
+  // one go -- the request itself is quick (~2s); drawing every row at once
+  // was what made the page slow. So: 10 rows per page, and "Loading
+  // accounts…" until the first response instead of "No data available".
+  const [page, setPage] = useState(1)
+  const [loaded, setLoaded] = useState(false)
+
   const refetchAccounts = () => {
     listAccounts({ token })
-      .then((res) => { if (res?.success) setAccounts(res.data) })
-      .catch(() => {})
+      .then((res) => { if (res?.success) setAccounts(res.data); setLoaded(true) })
+      .catch(() => setLoaded(true))
   }
 
   useEffect(() => {
@@ -78,6 +86,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
       (acc.name.toLowerCase().includes(term) || acc.email.toLowerCase().includes(term) || formatRole(acc).toLowerCase().includes(term))
     )
   }, [accounts, search, activeRole])
+  const { totalPages, current, pageItems } = paginate(filteredAccounts, page)
 
   // They'll only ever have the one manager — once an active account with
   // role_id 5 exists, drop "Manager" from the role list so a second one
@@ -293,9 +302,9 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
         <div className="accounts-controls">
           <SearchInput
             className="accounts-search"
-            placeholder="Search name, role, or email..."
+            placeholder="Search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
           <button className="accounts-add-btn" onClick={handleOpenAdd}>
             + Add Account
@@ -307,7 +316,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
               key={role}
               type="button"
               className={`accounts-tab ${activeRole === role ? 'accounts-tab--active' : ''}`}
-              onClick={() => setActiveRole(role)}
+              onClick={() => { setActiveRole(role); setPage(1) }}
             >
               {role}
             </button>
@@ -318,7 +327,8 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
         <div className="accounts-table">
           <DashboardTable
             columns={['Full Name', 'Email', 'Role', 'Actions']}
-            data={filteredAccounts}
+            data={pageItems}
+            emptyMessage={loaded ? 'No accounts found.' : 'Loading accounts…'}
             renderRow={(acc) => (
               <>
                 <td>{acc.name}</td>
@@ -337,6 +347,7 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
             )}
           />
         </div>
+        <TablePagination page={current} totalPages={totalPages} onChange={setPage} />
       </DashboardCard>
 
       {isAddOpen && (

@@ -72,6 +72,23 @@ const STATUSES = [
   { key: 'Cancelled', color: '#c62828' },
 ]
 
+// Team & Operations color codes: one per SOP role, one per stat row
+const SOP_ROLE_COLORS = {
+  frontdesk: '#14919b',
+  pet_attendant: '#d6457a',
+  pet_groomer: '#e07b39',
+}
+const OPS_COLORS = {
+  lowStock: '#c62828',
+  awaitingDelivery: '#6a1b9a',
+  pendingWaivers: '#e6a817',
+}
+
+// Count in bold, percentage (or secondary figure) in muted italics
+const CountShare = ({ count, pct }) => (
+  <><b className="reports__count">{count}</b><span className="reports__sep"> · </span><i className="reports__pct">{pct}%</i></>
+)
+
 const share = (n, total) => (total ? Math.round((n / total) * 100) : 0)
 
 const inRange = (date, [from, to]) => {
@@ -279,6 +296,12 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
         .reports__list-row { display: flex; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--border); font-size: .88rem; }
         .reports__list-row:last-child { border-bottom: none; }
         .reports__list-row strong { color: var(--teal); white-space: nowrap; }
+        /* Row labels match the semi-bold bar labels in the other cards */
+        .reports__list-row > span:first-child { font-weight: 600; color: var(--text); }
+        .reports__count { font-weight: 700; color: var(--text); }
+        .reports__list-row .reports__count { color: var(--teal); }
+        .reports__sep { color: var(--text-muted); font-weight: 400; }
+        .reports__pct { font-style: italic; font-weight: 500; color: var(--text-muted); }
         .reports__empty { color: var(--text-muted); font-size: .85rem; margin: 0; }
         .reports__bar-value--wide { width: 70px; }
         .reports__bar-fill--teal { background: var(--teal); }
@@ -375,7 +398,7 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
               <div key={s.label} className="reports__bar-row" title={`${s.label}: ${s.count} (${pct}%)`}>
                 <span className="reports__bar-label">{s.label}</span>
                 <div className="reports__bar-track"><div className="reports__bar-fill" style={{ width: `${pct}%`, background: s.color }} /></div>
-                <span className="reports__bar-value reports__bar-value--wide">{s.count} · {pct}%</span>
+                <span className="reports__bar-value reports__bar-value--wide"><CountShare count={s.count} pct={pct} /></span>
               </div>
             )
           })}
@@ -389,7 +412,7 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
               <div key={s} className="reports__bar-row" title={`${s}: ${n} (${pct}%)`}>
                 <span className="reports__bar-label"><span className="reports__dot" style={{ background: color }} />{s}</span>
                 <div className="reports__bar-track"><div className="reports__bar-fill" style={{ width: `${pct}%`, background: color }} /></div>
-                <span className="reports__bar-value reports__bar-value--wide">{n} · {pct}%</span>
+                <span className="reports__bar-value reports__bar-value--wide"><CountShare count={n} pct={pct} /></span>
               </div>
             )
           })}
@@ -400,7 +423,7 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
             <div className="reports__list-row"><span>Cash collected at the counter</span><strong>{peso(cashIn)}</strong></div>
             <div className="reports__list-row"><span>Drawer counts submitted</span><strong>{periodTallies.length}</strong></div>
             <div className="reports__list-row"><span>Cash over/short</span><strong>{variance > 0 ? '+' : ''}{peso(variance)}</strong></div>
-            <div className="reports__list-row"><span>Discounts approved</span><strong>{approvedDiscounts.length} · {peso(discountTotal)}</strong></div>
+            <div className="reports__list-row"><span>Discounts approved</span><strong><b className="reports__count">{peso(discountTotal)}</b><span className="reports__sep"> · </span><i className="reports__pct">{approvedDiscounts.length} approved</i></strong></div>
           </div>
         </DashboardCard>
 
@@ -408,15 +431,15 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
           <div className="reports__subhead" style={{ marginTop: 0 }}>SOP compliance, last 7 days</div>
           {Object.entries(SOP_ROLES).map(([k, label]) => (
             <div key={k} className="reports__bar-row" title={`${label}: ${sopRate(k)}%`}>
-              <span className="reports__bar-label">{label}</span>
-              <div className="reports__bar-track"><div className="reports__bar-fill reports__bar-fill--teal" style={{ width: `${sopRate(k)}%` }} /></div>
-              <span className="reports__bar-value reports__bar-value--wide">{sopRate(k)}%</span>
+              <span className="reports__bar-label"><span className="reports__dot" style={{ background: SOP_ROLE_COLORS[k] }} />{label}</span>
+              <div className="reports__bar-track"><div className="reports__bar-fill" style={{ width: `${sopRate(k)}%`, background: SOP_ROLE_COLORS[k] || 'var(--teal)' }} /></div>
+              <span className="reports__bar-value reports__bar-value--wide"><i className="reports__pct">{sopRate(k)}%</i></span>
             </div>
           ))}
           <div className="reports__list">
-            <div className="reports__list-row"><span>Items low or out of stock</span><strong>{lowStock.length}</strong></div>
-            <div className="reports__list-row"><span>Purchase requests awaiting delivery</span><strong>{awaitingDelivery}</strong></div>
-            <div className="reports__list-row"><span>Waivers pending review</span><strong>{pendingWaivers}</strong></div>
+            <div className="reports__list-row"><span><span className="reports__dot" style={{ background: OPS_COLORS.lowStock }} />Items low or out of stock</span><strong>{lowStock.length}</strong></div>
+            <div className="reports__list-row"><span><span className="reports__dot" style={{ background: OPS_COLORS.awaitingDelivery }} />Purchase requests awaiting delivery</span><strong>{awaitingDelivery}</strong></div>
+            <div className="reports__list-row"><span><span className="reports__dot" style={{ background: OPS_COLORS.pendingWaivers }} />Waivers pending review</span><strong>{pendingWaivers}</strong></div>
           </div>
         </DashboardCard>
       </div>

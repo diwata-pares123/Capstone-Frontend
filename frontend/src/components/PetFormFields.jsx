@@ -97,6 +97,10 @@ export const FieldError = ({ message }) => {
   )
 }
 
+// Dropdown menu box height: ~4 options visible, the rest scroll inside it
+const MENU_MAX_HEIGHT = 180
+const MENU_MIN_HEIGHT = 120
+
 // Options are plain strings, or { value, label } when the two differ.
 // variant matches the inputs next to it: 'field' for the larger page and modal
 // inputs, 'compact' for the smaller ones in dense forms.
@@ -124,26 +128,35 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
     }
   }, [open])
 
-  // Fit the menu on screen: measured before paint, it opens upward when there
-  // isn't room below (and more room above), and its height is capped to the
-  // visible space, so no option ends up cut off past the window's edge
-  const [placement, setPlacement] = useState({ up: false, maxHeight: 260 })
+  // Every menu opens downward in the same fixed-height box (about 4 options
+  // tall); longer lists scroll inside the menu instead of moving the page.
+  // Measured before paint: the box only shrinks if the window is shorter than
+  // that below the field, and only flips upward as a last resort when there's
+  // less than MENU_MIN_HEIGHT of room below at all.
+  const [placement, setPlacement] = useState({ up: false, maxHeight: MENU_MAX_HEIGHT })
   useLayoutEffect(() => {
-    if (!open || !wrapRef.current || !listRef.current) return
-    const rect = wrapRef.current.getBoundingClientRect()
+    if (!open || !wrapRef.current) return
     const gap = 16
-    const spaceBelow = window.innerHeight - rect.bottom - gap
-    const spaceAbove = rect.top - gap
-    const wanted = Math.min(260, listRef.current.scrollHeight)
-    const up = spaceBelow < wanted && spaceAbove > spaceBelow
-    const room = up ? spaceAbove : spaceBelow
-    setPlacement({ up, maxHeight: Math.max(120, Math.min(260, room)) })
+    const rect = wrapRef.current.getBoundingClientRect()
+    const below = window.innerHeight - rect.bottom - gap
+    const above = rect.top - gap
+    const up = below < MENU_MIN_HEIGHT && above > below
+    const room = up ? above : below
+    setPlacement({ up, maxHeight: Math.max(MENU_MIN_HEIGHT, Math.min(MENU_MAX_HEIGHT, room)) })
   }, [open])
 
   useEffect(() => {
     if (open && listRef.current) {
-      const selectedEl = listRef.current.querySelector('.custom-select__option--selected')
-      selectedEl?.scrollIntoView({ block: 'nearest' })
+      // Scroll only the menu itself to the selected option -- scrollIntoView
+      // would also scroll the page when the menu sits near the window's edge
+      const list = listRef.current
+      const selectedEl = list.querySelector('.custom-select__option--selected')
+      if (selectedEl) {
+        const top = selectedEl.offsetTop
+        const bottom = top + selectedEl.offsetHeight
+        if (top < list.scrollTop) list.scrollTop = top - 8
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 8
+      }
     }
   }, [open, placement])
 
@@ -191,8 +204,25 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
           margin: 0;
           padding: 0.5rem;
           list-style: none;
-          max-height: 260px;
+          max-height: ${MENU_MAX_HEIGHT}px;
           overflow-y: auto;
+          overscroll-behavior: contain;
+          /* Grow to fit the longest option instead of being locked to the
+             trigger's width (narrow two-column forms like Plan Content cut
+             "Educational" off and scrolled sideways), never narrower than it */
+          right: auto;
+          width: max-content;
+          min-width: 100%;
+          max-width: min(320px, calc(100vw - 32px));
+          overflow-x: hidden;
+          box-sizing: border-box;
+          /* Inside a <label> the menu inherited the label's uppercase/bold
+             styling (e.g. .mk-cal__form label), widening every option */
+          text-transform: none;
+          letter-spacing: normal;
+          font-weight: 400;
+          white-space: normal;
+          overflow-wrap: anywhere;
           background: #fff;
           border-radius: 16px;
           box-shadow: 0 12px 28px rgba(11, 60, 63, 0.18);

@@ -437,7 +437,8 @@ const PawlorPage = ({ onSwitchToServices, isAuthenticated, onBookGrooming }) => 
         /* ========== RESPONSIVE ========== */
         @media (max-width: 768px) {
           .pawlor-hero {
-            padding: 3rem 1.5rem;
+            /* top room for the floating Back button (it covered the title at 3rem) */
+            padding: 4.75rem 1.5rem 3rem;
           }
 
           .pawlor-hero__title {

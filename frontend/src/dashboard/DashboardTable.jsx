@@ -1,4 +1,4 @@
-const DashboardTable = ({ columns, data, renderRow, centered = false }) => {
+const DashboardTable = ({ columns, data, renderRow, centered = false, emptyMessage = 'No data available' }) => {
   return (
     <>
       <style>{`
@@ -55,7 +55,7 @@ const DashboardTable = ({ columns, data, renderRow, centered = false }) => {
             {data.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="dashboard-table__empty">
-                  No data available
+                  {emptyMessage}
                 </td>
               </tr>
             ) : (

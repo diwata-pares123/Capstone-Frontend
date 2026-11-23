@@ -319,9 +319,12 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
         }
 
         @media (max-width: 768px) {
-          .booking-details-header { padding: 3rem 0; }
+          /* The header starts under the fixed top bar and the Back button
+             floats at 5.5rem, so the title needs to start below both --
+             with 3rem it was hidden behind the bar and under the button */
+          .booking-details-header { padding: 8.5rem 0 2.5rem; }
           .booking-details-header__content { padding: 0 1.5rem; }
-          .booking-details-header__title { font-size: 2.4rem; }
+          .booking-details-header__title { font-size: 1.8rem; line-height: 1.2; overflow-wrap: anywhere; }
           .booking-details-content { padding: 1.5rem; }
           .booking-details__row { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
           .booking-details__value { text-align: left; }

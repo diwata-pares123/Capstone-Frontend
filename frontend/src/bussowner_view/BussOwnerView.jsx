@@ -226,6 +226,12 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
           .owner-metrics { grid-template-columns: 1fr; }
           .owner-grid { grid-template-columns: 1fr; }
           .owner-chart { height: 160px; }
+          /* Title, legend and period picker didn't fit on one line -- the
+             legend ran over the "Last 6 Months" picker. Wrap them instead. */
+          .owner-grid .dashboard-card__header { flex-wrap: wrap; gap: 0.6rem; }
+          .owner-grid .dashboard-card__right { width: 100%; }
+          .owner-chart-header { justify-content: space-between; gap: 0.5rem 1rem; }
+          .owner-chart-legend { flex-wrap: wrap; gap: 0.35rem 1rem; }
         }
       `}</style>
 

@@ -240,9 +240,10 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
         .orders-filter-btn:hover { border-color: var(--teal); color: var(--teal); transform: translateY(-2px); }
         .orders-filter-btn--active, .orders-filter-btn--active:hover { background: var(--teal); border-color: var(--teal); color: var(--white); font-weight: 600; }
         @media (max-width: 640px) {
-          .orders-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: .5rem; margin-bottom: 1.25rem; }
-          .orders-filters::-webkit-scrollbar { display: none; }
-          .orders-filter-btn { flex-shrink: 0; padding: .5rem 1rem; }
+          /* Wrap onto a second row like My Bookings' tabs -- a sideways-
+             scrolling row with a hidden scrollbar just looked cut off */
+          .orders-filters { flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+          .orders-filter-btn { padding: .5rem 1rem; }
         }
 
         .orders-empty {

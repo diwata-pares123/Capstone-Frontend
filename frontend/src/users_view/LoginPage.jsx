@@ -3,7 +3,8 @@ import { authenticate } from '../utils/accounts.js'
 import { login as loginApi } from '../services/authService.js'
 import { supabase } from '../services/supabaseClient.js'
 
-const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLoginSuccess }) => {
+// `notice`: an info message shown above the form, e.g. "Your session expired"
+const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLoginSuccess, notice = '' }) => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState({ email: '', password: '' })
@@ -515,6 +516,10 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
           font-size: 0.9rem;
           transition: color 0.2s;
           font-weight: 600;
+          /* 21px-tall link was too small to tap on phones */
+          display: inline-flex;
+          align-items: center;
+          min-height: 36px;
         }
 
         .login-page__forgot:hover {
@@ -771,6 +776,12 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
               <h2 className="login-page__title">Welcome!</h2>
               <p className="login-page__subtitle">Sign in to continue your pet's journey</p>
             </div>
+
+            {notice && (
+              <p role="status" style={{ margin: '0 0 1rem', padding: '.65rem .85rem', borderRadius: 10, background: '#fff8e1', border: '1px solid #f3d27a', color: '#8a6100', fontSize: '.85rem', fontWeight: 600 }}>
+                {notice}
+              </p>
+            )}
 
             <form onSubmit={handleSubmit} className="login-page__form" noValidate>
               <div className={`login-page__field ${fieldErrors.email ? 'has-error' : ''}`}>

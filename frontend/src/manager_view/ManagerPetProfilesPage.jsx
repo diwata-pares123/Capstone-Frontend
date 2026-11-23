@@ -59,7 +59,7 @@ const ManagerPetProfilesPage = ({ pets = [], onViewPet }) => {
       <DashboardCard title="Pet Profiles">
         <div className="pet-profiles-controls">
           <SearchInput
-            placeholder="Search by Pet ID, name, breed, type, or owner..."
+            placeholder="Search"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
