@@ -12,6 +12,15 @@ export async function login({ email, password }) {
   });
 }
 
+// Exchanges a stored refresh_token for a fresh access_token/refresh_token pair.
+export async function refreshAccessToken({ refresh_token }) {
+  if (!refresh_token) return { success: false };
+  return apiClient('auth/refresh', {
+    method: 'POST',
+    body: { refresh_token },
+  });
+}
+
 export async function changePassword({ token, current_password, new_password }) {
   return apiClient('auth/change-password', {
     method: 'POST',

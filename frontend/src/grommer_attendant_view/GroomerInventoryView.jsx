@@ -7,6 +7,7 @@ import { listGroomingSupplies, useGroomingSupply, requestGroomingRestock, setGro
 import { setPurchaseRequest } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { isoDay } from '../utils/localStore.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 const CONDITIONS = ['Good', 'Needs Maintenance', 'Damaged']
 
@@ -56,6 +57,16 @@ const GroomerInventoryView = ({ userName, role, token, inventory = [], onAdjustI
       .catch(() => {})
   }
   useEffect(() => { refetch() }, [token])
+
+  // GAP FIX: same PAWBOT_DATA_CHANGED_EVENT already wired elsewhere -- a
+  // chat-used/requested/condition-changed grooming supply left an
+  // already-open Groomer Inventory tab reading its own stale fetch.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
   const supplies = apiSupplies || groomingSuppliesFromInventory(inventory)
 
   const consumables = supplies.filter((s) => s.kind === 'consumable')

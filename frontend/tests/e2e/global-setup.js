@@ -79,8 +79,9 @@ async function loginAccount(email, password) {
   }).then((r) => r.json());
   const user = loginRes?.data?.user;
   const accessToken = loginRes?.data?.access_token;
+  const refreshToken = loginRes?.data?.refresh_token;
   if (!user || !accessToken) return null;
-  return { email, name: user.name, userId: user.user_id, roleId: user.role_id, specialization: user.specialization, accessToken };
+  return { email, name: user.name, userId: user.user_id, roleId: user.role_id, specialization: user.specialization, accessToken, refreshToken };
 }
 
 // Injects the exact localStorage keys App.jsx's handleLoginSuccess writes
@@ -98,9 +99,11 @@ async function saveStorageStateFor(browser, account, outFile) {
     localStorage.setItem('userPhone', '');
     localStorage.setItem('currentUserEmail', acc.email || '');
     localStorage.setItem('access_token', acc.accessToken || '');
+    if (acc.refreshToken) localStorage.setItem('refresh_token', acc.refreshToken);
+    localStorage.setItem('auth_provider', 'password');
     localStorage.setItem('user_id', acc.userId || '');
     if (acc.specialization) localStorage.setItem('specialization', acc.specialization);
-  }, { role: ROLE_STRING_BY_ID[account.roleId], name: account.name, email: account.email, accessToken: account.accessToken, userId: account.userId, specialization: account.specialization });
+  }, { role: ROLE_STRING_BY_ID[account.roleId], name: account.name, email: account.email, accessToken: account.accessToken, refreshToken: account.refreshToken, userId: account.userId, specialization: account.specialization });
   await page.reload();
   await context.storageState({ path: outFile });
   await context.close();

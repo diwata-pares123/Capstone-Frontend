@@ -97,7 +97,14 @@ const NotificationBell = ({ audiences = [], token, onNavigate }) => {
       `}</style>
       <button type="button" className="notif-bell__btn" onClick={() => setOpen((v) => !v)} aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
         <Bell size={19} />
-        {unread > 0 && <span className="notif-bell__count">{unread > 9 ? '9+' : unread}</span>}
+        {/* GAP FIX: capped at 9+ made the badge look permanently stuck
+            whenever unread climbed into the dozens (easy to hit after a
+            heavy day) -- marking things read genuinely decremented the real
+            count the whole time, but 34 and 35 both rendered as "9+", with
+            no visible sign anything changed. 99+ matches the common
+            Gmail/Slack/Discord convention and keeps real movement visible
+            across the much wider range this app's volume can actually reach. */}
+        {unread > 0 && <span className="notif-bell__count">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
         <div className="notif-bell__panel">

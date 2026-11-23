@@ -6,6 +6,7 @@ import MetricCard from './MetricCard.jsx'
 import { FileCheck, FileClock, FilePen } from 'lucide-react'
 import { listWaivers, reviewWaiver } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 // GAP FIX: this used to read/write a local-only waiverStore. The backend
 // now has the real review workflow (GET /booking/waivers, PATCH
@@ -79,6 +80,14 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
   }, [token])
 
   useEffect(() => { refetch() }, [refetch])
+
+  // GAP FIX: same PAWBOT_DATA_CHANGED_EVENT already wired elsewhere -- a
+  // chat-submitted/reviewed waiver left an already-open Waivers tab reading
+  // its own stale fetch from mount.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+  }, [refetch])
 
   const rows = useMemo(() => {
     const bookingsById = new Map(bookings.map((b) => [b.id, b]))

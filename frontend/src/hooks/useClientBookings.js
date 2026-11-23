@@ -3,6 +3,7 @@ import { listAllBookings } from '../services/bookingService.js'
 import { toClientBooking, demoClientBookings } from '../frontdesk_view/FrontdeskBookingsPage.jsx'
 import { useLocalStore } from '../utils/localStore.js'
 import { bookingProgressStore, applyBookingProgress } from '../utils/operationsStore.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 // Every client booking (past + upcoming) in Client Bookings' shape — for
 // the Manager / Business Owner views. Falls back to demo bookings until the
@@ -26,6 +27,16 @@ export const useClientBookings = (token) => {
 
   useEffect(() => {
     refetch()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
+  // GAP FIX: shared by FrontdeskView's and ManagerView's/BO's own Client
+  // Bookings tables -- a chat-confirmed/cancelled/rescheduled/reassigned
+  // booking left whichever of those was already open reading its own stale
+  // fetch from mount. One listener here covers every consumer of this hook.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 

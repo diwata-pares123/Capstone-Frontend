@@ -43,7 +43,8 @@ import { defaultPets } from './data/defaultPets.js'
 import { getAddOnLabels } from './data/addOnCatalog.js'
 import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
-import { googleSync } from './services/authService.js'
+import { googleSync, refreshAccessToken } from './services/authService.js'
+import { AUTH_REFRESH_REQUIRED_EVENT } from './services/apiClient.js'
 import { listMyPets, deactivatePet, updatePet } from './services/qrTrackingService.js'
 import { getPetAgeYears } from './utils/petIcons.jsx'
 import { cancelBooking, getMyBookings } from './services/bookingService.js'
@@ -107,6 +108,18 @@ const withDefaultPets = (savedPets) => {
   return [...patched, ...missing]
 }
 
+const getJwtExpiryMs = (token) => {
+  const encodedPayload = token?.split('.')[1]
+  if (!encodedPayload) return null
+  try {
+    const base64 = encodedPayload.replace(/-/g, '+').replace(/_/g, '/')
+    const payload = JSON.parse(atob(`${base64}${'='.repeat((4 - base64.length % 4) % 4)}`))
+    return Number.isFinite(payload.exp) ? payload.exp * 1000 : null
+  } catch {
+    return null
+  }
+}
+
 function App() {
   const [view, setView] = useState(() => {
     return localStorage.getItem('currentView') || 'landing'
@@ -128,6 +141,8 @@ function App() {
       userCountry: storage.getItem('userCountry') || 'Philippines',
       userEmail: storage.getItem('currentUserEmail') || '',
       token: storage.getItem('access_token') || '',
+      refreshToken: storage.getItem('refresh_token') || '',
+      authProvider: storage.getItem('auth_provider') || '',
       userId: storage.getItem('user_id') || '',
       specialization: storage.getItem('specialization') || null,
     }
@@ -143,6 +158,9 @@ function App() {
   const [userCountry, setUserCountry] = useState(initialAuth.userCountry)
   const [userEmail, setUserEmail] = useState(initialAuth.userEmail)
   const [token, setToken] = useState(initialAuth.token)
+  const [refreshToken, setRefreshToken] = useState(initialAuth.refreshToken)
+  const [authProvider, setAuthProvider] = useState(initialAuth.authProvider)
+  const refreshInFlightRef = useRef(null)
   const [userId, setUserId] = useState(initialAuth.userId)
   // Only meaningful for role_id 3 (Attendant/Groomer) — 'attendant' |
   // 'groomer' | null. Distinguishes the two, since both share one role
@@ -583,6 +601,24 @@ function App() {
 
   useEffect(() => {
     const storage = getAuthStorage()
+    if (refreshToken) {
+      storage.setItem('refresh_token', refreshToken)
+    } else {
+      storage.removeItem('refresh_token')
+    }
+  }, [refreshToken, authStorage])
+
+  useEffect(() => {
+    const storage = getAuthStorage()
+    if (authProvider) {
+      storage.setItem('auth_provider', authProvider)
+    } else {
+      storage.removeItem('auth_provider')
+    }
+  }, [authProvider, authStorage])
+
+  useEffect(() => {
+    const storage = getAuthStorage()
     if (userId) {
       storage.setItem('user_id', userId)
     } else {
@@ -816,6 +852,8 @@ function App() {
       s.removeItem('userCountry')
       s.removeItem('currentUserEmail')
       s.removeItem('access_token')
+      s.removeItem('refresh_token')
+      s.removeItem('auth_provider')
       s.removeItem('user_id')
       s.removeItem('specialization')
     })
@@ -828,6 +866,8 @@ function App() {
     setUserPhone(account.phone || '')
     setUserEmail(account.email || '')
     setToken(account.token || '')
+    setRefreshToken(account.refreshToken || '')
+    setAuthProvider(account.authProvider || '')
     setUserId(account.userId || '')
     setSpecialization(account.specialization || null)
 
@@ -837,6 +877,8 @@ function App() {
     storage.setItem('userPhone', account.phone || '')
     storage.setItem('currentUserEmail', account.email || '')
     storage.setItem('access_token', account.token || '')
+    if (account.refreshToken) storage.setItem('refresh_token', account.refreshToken)
+    if (account.authProvider) storage.setItem('auth_provider', account.authProvider)
     storage.setItem('user_id', account.userId || '')
     if (account.specialization) storage.setItem('specialization', account.specialization)
 
@@ -909,6 +951,8 @@ function App() {
               name: user.name || '',
               email: user.email || '',
               token: response.data.access_token,
+              refreshToken: session.refresh_token || '',
+              authProvider: 'supabase',
               userId: user.user_id || '',
               specialization: user.specialization || null,
             },
@@ -930,6 +974,11 @@ function App() {
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session) void syncGoogleSession(session)
+      if (event === 'TOKEN_REFRESHED' && session) {
+        setToken(session.access_token)
+        setRefreshToken(session.refresh_token || '')
+        setAuthProvider('supabase')
+      }
     })
 
     return () => {
@@ -947,6 +996,8 @@ function App() {
       s.removeItem('userCountry')
       s.removeItem('currentUserEmail')
       s.removeItem('access_token')
+      s.removeItem('refresh_token')
+      s.removeItem('auth_provider')
       s.removeItem('user_id')
     })
     setAuthStorage('local')
@@ -956,10 +1007,82 @@ function App() {
     setUserPhone('')
     setUserEmail('')
     setToken('')
+    setRefreshToken('')
+    setAuthProvider('')
     setUserId('')
     setSpecialization(null)
     setView('landing')
   }
+
+  const refreshSession = (failedToken = token) => {
+    if (!token || !refreshToken || failedToken !== token) return Promise.resolve(false)
+    if (refreshInFlightRef.current) return refreshInFlightRef.current
+
+    const refreshRequest = authProvider === 'supabase' && supabase
+      ? supabase.auth.refreshSession().then(({ data, error }) => {
+        if (error || !data.session) throw error || new Error('Could not refresh the Supabase session.')
+        return {
+          success: true,
+          data: {
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+          },
+        }
+      })
+      : refreshAccessToken({ refresh_token: refreshToken })
+
+    const request = Promise.resolve(refreshRequest)
+      .then((response) => {
+        if (!response?.success || !response.data?.access_token || !response.data?.refresh_token) {
+          throw new Error('The session refresh response did not include both tokens.')
+        }
+        setToken(response.data.access_token)
+        setRefreshToken(response.data.refresh_token)
+        return true
+      })
+      .catch((err) => {
+        console.error('Session refresh failed:', err)
+        if (err?.status === 401) handleLogout()
+        return false
+      })
+      .finally(() => {
+        if (refreshInFlightRef.current === request) refreshInFlightRef.current = null
+      })
+
+    refreshInFlightRef.current = request
+    return request
+  }
+
+  useEffect(() => {
+    if (!token || !refreshToken || authProvider === 'supabase') return undefined
+    const expiresAt = getJwtExpiryMs(token)
+    if (!expiresAt) return undefined
+
+    let timerId
+    let cancelled = false
+    const attemptRefresh = async () => {
+      const refreshed = await refreshSession(token)
+      if (!refreshed && !cancelled && Date.now() < expiresAt) {
+        timerId = window.setTimeout(attemptRefresh, Math.min(60_000, expiresAt - Date.now()))
+      }
+    }
+
+    timerId = window.setTimeout(attemptRefresh, Math.max(0, expiresAt - Date.now() - 5 * 60_000))
+    return () => {
+      cancelled = true
+      window.clearTimeout(timerId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, refreshToken, authProvider])
+
+  useEffect(() => {
+    const onRefreshRequired = (event) => {
+      if (event.detail?.token === token) void refreshSession(event.detail.token)
+    }
+    window.addEventListener(AUTH_REFRESH_REQUIRED_EVENT, onRefreshRequired)
+    return () => window.removeEventListener(AUTH_REFRESH_REQUIRED_EVENT, onRefreshRequired)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, refreshToken, authProvider])
 
   const handleUpdateProfile = ({ name, phone, country } = {}) => {
     if (name !== undefined) setUserName(name)

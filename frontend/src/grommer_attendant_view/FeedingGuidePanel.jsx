@@ -10,6 +10,7 @@ import {
 import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { CustomSelect } from '../components/PetFormFields.jsx'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 const STAGE_LABEL = { young: 'puppy/kitten (under 1 yr)', adult: 'adult', senior: 'senior (7+ yrs)' }
 
@@ -55,6 +56,15 @@ const FeedingGuidePanel = ({ pet, userName, role, token }) => {
     getFoodSupply({ token, pet_id: petId }).then((res) => setSupply(res?.success ? res.data : null)).catch(() => {})
   }
   useEffect(() => { refetch() }, [token, petId])
+
+  // GAP FIX: same PAWBOT_DATA_CHANGED_EVENT already wired elsewhere -- a
+  // chat-recorded weigh-in/feeding-instructions/food-supply write left an
+  // already-open pet profile reading its own stale fetch from mount.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, petId])
 
   useEffect(() => {
     if (!token) return

@@ -33,8 +33,15 @@ test('marking a real routine step done persists to the real backend, and survive
   // latest-dated assigned booking" -- this shared account already has
   // bookings scattered up to a century out, so the new one needs to be
   // strictly later than all of them or the calendar opens on the wrong week.
-  const existing = await fetch(`${BASE}/booking/manage/list?page_size=200`, { headers: { Authorization: `Bearer ${attendantToken}` } }).then((r) => r.json());
-  const latestExisting = (existing.bookings || []).reduce((max, b) => (b.booking_date > max ? b.booking_date : max), '2026-01-01');
+  // ScheduleView loads the full paginated list, not just its first page.
+  const existingBookings = [];
+  for (let page = 1; page <= 20; page += 1) {
+    const existing = await fetch(`${BASE}/booking/manage/list?page=${page}&page_size=500`, { headers: { Authorization: `Bearer ${attendantToken}` } }).then((r) => r.json());
+    expect(existing.success).toBe(true);
+    existingBookings.push(...(existing.bookings || []));
+    if (page >= (existing.pagination?.total_pages || 1)) break;
+  }
+  const latestExisting = existingBookings.reduce((max, b) => (b.booking_date > max ? b.booking_date : max), '2026-01-01');
   const daysUntilPastLatest = Math.ceil((new Date(`${latestExisting}T00:00:00`) - new Date()) / 86400000) + 30;
 
   // Setup (not under test): a real pet, a real confirmed grooming booking,

@@ -5,6 +5,7 @@
  */
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+export const AUTH_REFRESH_REQUIRED_EVENT = 'pawsitive:auth-refresh-required';
 
 /**
  * Build the Authorization header from an access token.
@@ -53,6 +54,9 @@ export async function apiClient(endpoint, { token, body, method = 'GET', query =
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    if (response.status === 401 && token && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(AUTH_REFRESH_REQUIRED_EVENT, { detail: { token } }));
+    }
     throw {
       status: response.status,
       message: data.message || data.error || 'Something went wrong',

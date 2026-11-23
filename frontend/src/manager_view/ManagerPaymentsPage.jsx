@@ -6,6 +6,7 @@ import MetricCard from '../dashboard/MetricCard.jsx'
 import { CircleCheck, CircleX, Clock, Receipt } from 'lucide-react'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { listPayments } from '../services/paymentsService.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 const POLL_INTERVAL_MS = 30000
 
@@ -66,6 +67,14 @@ const ManagerPaymentsPage = ({ token }) => {
   // tab is backgrounded. Shared by Manager, Business Owner, and Front
   // Desk's History tab, since they all render this same component.
   useVisiblePolling(refetch, POLL_INTERVAL_MS)
+  // GAP FIX: already self-heals within POLL_INTERVAL_MS via the polling
+  // above, but a chat-approved/rejected payment proof should show up
+  // immediately, not after up to 30s.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, statusFilter])
 
   const stats = useMemo(() => ({
     total: payments.length,

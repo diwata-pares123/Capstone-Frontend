@@ -7,6 +7,7 @@ import { CustomSelect } from '../components/PetFormFields.jsx'
 import { listAccounts } from '../services/accountsService.js'
 import { getScheduleBulk, getAttendanceBulk } from '../services/staffService.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 const POLL_INTERVAL_MS = 30000
 
@@ -87,6 +88,14 @@ const ManagerStaffPage = ({ token, onViewStaff }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
   useVisiblePolling(refetch, POLL_INTERVAL_MS)
+  // GAP FIX: already self-heals within POLL_INTERVAL_MS via the polling
+  // above, but a chat-set schedule/clock-in-out/attendance mark should show
+  // up immediately, not after up to 30s.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
   const roleOptions = useMemo(() => {
     const roles = new Set(staffList.map((s) => s.role))

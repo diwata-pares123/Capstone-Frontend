@@ -5,6 +5,7 @@ import { SOP_ITEMS, SOP_ROLES, readLocalSop, writeLocalSop } from '../utils/oper
 import { markSopComplete, unmarkSopComplete, listSopCompletions } from '../services/sopService.js'
 import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 const SHIFTS = ['Opening', 'During shift', 'Closing']
 const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -42,6 +43,19 @@ const SopChecklistPage = ({ sopRole, userName, role, token }) => {
       .catch(() => {})
   }
   useEffect(() => { refetch() }, [token])
+
+  // GAP FIX: a chat-marked SOP item (PawBot's own tool call writes the real
+  // completion straight to the backend) left this page reading its own
+  // stale fetch from mount -- the real progress bar/checkmark only showed
+  // up after a manual reload. Same PAWBOT_DATA_CHANGED_EVENT already wired
+  // to App.jsx's own bookings/orders/payment-proofs refetches; this page
+  // owns its own completions state locally, so it listens for the event
+  // directly instead of needing a prop threaded down from App.jsx.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
   useEffect(() => {
     if (!token) return

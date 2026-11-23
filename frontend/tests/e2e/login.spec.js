@@ -42,6 +42,40 @@ test.describe('Login flow', () => {
     await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated')), { timeout: 15000 }).toBe('true');
     const storedRole = await page.evaluate(() => localStorage.getItem('role') || sessionStorage.getItem('role'));
     expect(storedRole).toBe('pet_owner');
+
+    const storedTokens = await page.evaluate(() => {
+      const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage;
+      return {
+        accessToken: storage.getItem('access_token'),
+        refreshToken: storage.getItem('refresh_token'),
+      };
+    });
+    expect(storedTokens.refreshToken).toBeTruthy();
+
+    await page.evaluate((accessToken) => {
+      window.dispatchEvent(new CustomEvent('pawsitive:auth-refresh-required', { detail: { token: accessToken } }));
+    }, storedTokens.accessToken);
+    await expect.poll(async () => page.evaluate(() => {
+      const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage;
+      return storage.getItem('refresh_token');
+    }), { timeout: 15000 }).not.toBe(storedTokens.refreshToken);
+    const refreshedAccessToken = await page.evaluate(() => {
+      const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage;
+      return storage.getItem('access_token');
+    });
+    expect(refreshedAccessToken).not.toBe(storedTokens.accessToken);
+
+    await page.reload();
+    await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated'))).toBe('true');
+    const persistedTokens = await page.evaluate(() => {
+      const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage;
+      return {
+        accessToken: storage.getItem('access_token'),
+        refreshToken: storage.getItem('refresh_token'),
+      };
+    });
+    expect(persistedTokens.accessToken).toBe(refreshedAccessToken);
+    expect(persistedTokens.refreshToken).not.toBe(storedTokens.refreshToken);
   });
 
   test('a wrong password is rejected with a visible error, not a silent failure', async ({ page }) => {

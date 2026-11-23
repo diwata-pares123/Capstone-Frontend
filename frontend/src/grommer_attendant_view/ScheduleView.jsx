@@ -11,8 +11,9 @@ import {
   CARE_TYPES, careDoneEntry, completionsToMap, describeFrequency, formatClock, occursOn, taskFromApi,
 } from '../utils/facilityCareStore.js'
 import { getBelongings, listCareTasks, listCareCompletions, setCareCompletion, listRoutineCompletions, setRoutineCompletion } from '../services/facilityService.js'
-import { listBookings, listAllBookings } from '../services/bookingService.js'
+import { listAllBookings } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 // Same mapping GrommerAttendantView.jsx's Dashboard uses for the real
 // booking/manage/list response — duplicated here rather than shared since
@@ -327,17 +328,15 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
   // date client-side for whichever week/day is on screen, rather than
   // re-fetching per date as the calendar is navigated.
   const [apiBookings, setApiBookings] = useState(null)
-  useEffect(() => {
+  const refetchApiBookings = () => {
     if (!token) return
-    // Viewing someone else: every booking, narrowed to the ones assigned to
-    // them (their own list is already scoped to them server-side)
-    const request = viewStaffName
-      ? listAllBookings({ token }).then((res) => ({ ...res, bookings: (res.bookings || []).filter((b) => (b.assigned_staff_name || '') === viewStaffName) }))
-      : listBookings({ token, page_size: 200 })
-    request
+    listAllBookings({ token })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
-          setApiBookings(res.bookings.map((b) => ({
+          const bookings = viewStaffName
+            ? res.bookings.filter((b) => (b.assigned_staff_name || '') === viewStaffName)
+            : res.bookings
+          setApiBookings(bookings.map((b) => ({
             id: b.booking_id,
             time: formatApiTime(b.appointment_time),
             date: b.booking_date,
@@ -354,6 +353,12 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         }
       })
       .catch(() => {})
+  }
+  useEffect(() => {
+    refetchApiBookings()
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchApiBookings)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchApiBookings)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, viewStaffName])
 
   // Real per-step routine completions (see buildRoutine's stepKey above).

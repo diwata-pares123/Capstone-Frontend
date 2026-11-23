@@ -6,6 +6,7 @@ import { MARKETING_PLATFORMS, MARKETING_TYPES, MARKETING_STATUSES } from '../uti
 import { logAuditEvent } from '../utils/auditLog.js'
 import { listMarketingCalendar, createMarketingEntry, updateMarketingEntry, deleteMarketingEntry } from '../services/marketingService.js'
 import { CustomSelect } from '../components/PetFormFields.jsx'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 import MetricCard from './MetricCard.jsx'
 import { CalendarClock, CircleCheck, Lightbulb, PenLine } from 'lucide-react'
 
@@ -71,6 +72,15 @@ const MarketingCalendarPage = ({ canEdit = false, userName, role, token }) => {
       .catch(() => {})
   }
   useEffect(() => { refetch() }, [token])
+
+  // GAP FIX: same PAWBOT_DATA_CHANGED_EVENT already wired elsewhere -- a
+  // chat-created/updated/deleted marketing entry left an already-open
+  // calendar reading its own stale fetch from mount.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
   const visible = posts.filter((p) => platformFilter === 'All' || p.platform === platformFilter)
   const firstWeekday = month.getDay()

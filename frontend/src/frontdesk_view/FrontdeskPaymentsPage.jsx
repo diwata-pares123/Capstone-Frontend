@@ -5,6 +5,7 @@ import ManagerPaymentsPage from '../manager_view/ManagerPaymentsPage.jsx'
 import CashTallyPage from '../dashboard/CashTallyPage.jsx'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { getPaymentsQueue, approvePaymentProof, rejectPaymentProof } from '../services/paymentsService.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 const POLL_INTERVAL_MS = 30000
 
@@ -59,6 +60,14 @@ const FrontdeskPaymentsPage = ({ token, userName }) => {
   // the tab is backgrounded, so it never competes with real backend load
   // for a screen nobody's currently looking at.
   useVisiblePolling(refetch, POLL_INTERVAL_MS)
+  // GAP FIX: already self-heals within POLL_INTERVAL_MS via the polling
+  // above, but a chat-uploaded payment proof should show up in the queue
+  // immediately, not after up to 30s.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
   const filteredQueue = queue.filter((item) => {
     if (referenceFilter && item.reference_type !== referenceFilter) return false

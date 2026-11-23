@@ -24,8 +24,10 @@ test.describe('Logout flow', () => {
 
     await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated'))).not.toBe('true');
     const accessToken = await page.evaluate(() => localStorage.getItem('access_token'));
+    const refreshToken = await page.evaluate(() => localStorage.getItem('refresh_token'));
     const role = await page.evaluate(() => localStorage.getItem('role'));
     expect(accessToken).toBeFalsy();
+    expect(refreshToken).toBeFalsy();
     expect(role).toBeFalsy();
   });
 });
@@ -47,6 +49,8 @@ test.describe('Logout flow -- staff', () => {
 
     await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated'))).not.toBe('true');
     const accessToken = await page.evaluate(() => localStorage.getItem('access_token'));
+    const refreshToken = await page.evaluate(() => localStorage.getItem('refresh_token'));
     expect(accessToken).toBeFalsy();
+    expect(refreshToken).toBeFalsy();
   });
 });

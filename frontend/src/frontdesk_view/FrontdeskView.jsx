@@ -24,6 +24,7 @@ import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } fro
 import { listWaivers, reassignStaff } from '../services/bookingService.js'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { notify, audienceForService } from '../utils/notificationStore.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
 import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
 import { getBelongingsBulk, saveBelongings } from '../services/facilityService.js'
@@ -344,6 +345,16 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
   useEffect(() => {
     refetchBookings()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
+  // GAP FIX: this view keeps its own separate clientBookings/schedule fetch
+  // (not the shared useClientBookings hook ManagerView/BO use) -- a
+  // chat-confirmed/cancelled/rescheduled/reassigned booking left this page's
+  // own Client Bookings table and Today's Schedule reading their stale fetch.
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchBookings)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchBookings)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
