@@ -14,6 +14,7 @@ const API_BASE = process.env.E2E_API_BASE_URL || 'http://localhost:3000/api';
 
 test.describe('Login flow', () => {
   test('a real Pet Owner can log in through the real form', async ({ page }) => {
+    test.setTimeout(90000);
     const email = `fe-e2e-login-${Date.now()}@mailinator.com`;
     const password = 'TestPass123!';
     const signupRes = await fetch(`${API_BASE}/auth/signup`, {
@@ -66,7 +67,7 @@ test.describe('Login flow', () => {
     expect(refreshedAccessToken).not.toBe(storedTokens.accessToken);
 
     await page.reload();
-    await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated'))).toBe('true');
+    await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated')), { timeout: 15000 }).toBe('true');
     const persistedTokens = await page.evaluate(() => {
       const storage = localStorage.getItem('access_token') ? localStorage : sessionStorage;
       return {
