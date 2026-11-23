@@ -420,6 +420,33 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, isAuthenticated, role])
 
+  // GAP FIX: logging into Account B in a second tab with "Remember me"
+  // checked overwrites Account A's own localStorage out from under it --
+  // this tab's auth state is only ever read from storage once, at mount
+  // (getStoredAuth() above), so it kept silently rendering the stale,
+  // now-wrong account until a manual refresh. Every other local store in
+  // this codebase (localStore.js, feedbackStore.js, groomingStore.js,
+  // inquiryStore.js, auditLog.js) already resyncs on the native 'storage'
+  // event; auth state was the one place this was never applied. A full
+  // reload (not a hot-swap) matches how this app already treats "signed in
+  // elsewhere" everywhere else, and is the only safe option given how much
+  // per-role view state this app carries in memory.
+  // authStorage !== 'local' guards the sessionStorage ("Remember me"
+  // unchecked) path deliberately: that path is already correctly
+  // tab-isolated, but the native 'storage' event still fires in every tab
+  // whenever ANY tab's localStorage changes -- without this guard, a
+  // sessionStorage-based tab would wrongly reload in response to a
+  // completely unrelated login happening in another tab.
+  useEffect(() => {
+    const onAuthStorageChange = (e) => {
+      if (authStorage !== 'local') return
+      if (e.key === 'access_token' && e.newValue !== token) window.location.reload()
+      else if (e.key === 'currentUserEmail' && e.newValue !== userEmail) window.location.reload()
+    }
+    window.addEventListener('storage', onAuthStorageChange)
+    return () => window.removeEventListener('storage', onAuthStorageChange)
+  }, [token, userEmail, authStorage])
+
   useEffect(() => {
     localStorage.setItem('currentView', view)
   }, [view])
