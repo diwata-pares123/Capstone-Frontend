@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
+import { Banknote, CalendarCheck, CircleCheckBig, CircleX, MessagesSquare, Scale, Star, UserPlus } from 'lucide-react'
 import DashboardCard from './DashboardCard.jsx'
+import MetricCard from './MetricCard.jsx'
 import { isoDay } from '../utils/localStore.js'
-import { SOP_ITEMS, SOP_ROLES, readLocalSopDay } from '../utils/operationsStore.js'
+import { SOP_ITEMS, SOP_ROLES, readLocalSopDay, businessSettingsStore } from '../utils/operationsStore.js'
 import { listWaivers } from '../services/bookingService.js'
 import { listSopCompletions } from '../services/sopService.js'
 import { listCashTallies, toClientCashTally } from '../services/cashTallyService.js'
@@ -61,6 +63,17 @@ const PERIODS = {
   all: { label: 'All Time', range: () => ['0000-01-01', '9999-12-31'] },
 }
 
+// Same colors as the booking status badges everywhere else
+const STATUSES = [
+  { key: 'Pending', color: '#e6a817' },
+  { key: 'Confirmed', color: '#6a1b9a' },
+  { key: 'In Progress', color: '#1565c0' },
+  { key: 'Completed', color: '#2e7d32' },
+  { key: 'Cancelled', color: '#c62828' },
+]
+
+const share = (n, total) => (total ? Math.round((n / total) * 100) : 0)
+
 const inRange = (date, [from, to]) => {
   const d = String(date || '').slice(0, 10)
   return d >= from && d <= to
@@ -68,7 +81,7 @@ const inRange = (date, [from, to]) => {
 
 // One-page operations summary for Manager and Business Owner, built from
 // the data every role records. Exportable as CSV and printable.
-const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
+const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, isOwner = false }) => {
   const [period, setPeriod] = useState('month')
   // GAP FIX: pulled from the real backend now (GET /billing/cash-tally/
   // list), not the local-only cashTallyStore -- same switch as
@@ -116,7 +129,6 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
   const byService = Object.entries(periodBookings.reduce((acc, b) => ({ ...acc, [b.type]: (acc[b.type] || 0) + 1 }), {}))
     .map(([type, count]) => ({ ...getServiceInfo(type, type), count }))
     .sort((a, b) => b.count - a.count)
-  const maxService = Math.max(1, ...byService.map((s) => s.count))
   // Bookings over time: one column per day in the period (per month for All Time)
   const trend = (() => {
     const countBy = (keyOf) => periodBookings.reduce((acc, b) => { const k = keyOf(String(b.date).slice(0, 10)); acc[k] = (acc[k] || 0) + 1; return acc }, {})
@@ -198,6 +210,21 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
     ['Waivers pending review', pendingWaivers],
   ]
 
+  // For the printed document
+  const biz = businessSettingsStore.get() || {}
+  const periodText = range[0] === '0000-01-01' ? 'all records' : `${range[0]} to ${range[1]}`
+  const generatedAt = new Date().toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
+  const kpis = [
+    { label: 'Total bookings', value: periodBookings.length },
+    { label: 'New customers', value: newCustomers.length },
+    { label: 'Completion rate', value: `${completionRate}%` },
+    { label: 'Cancellation rate', value: `${cancelRate}%`, flag: cancelRate > 15 },
+    { label: 'Cash collected', value: peso(cashIn) },
+    { label: 'Cash over/short', value: `${variance > 0 ? '+' : ''}${peso(variance)}`, flag: variance < 0 },
+    { label: 'Average rating', value: `${avgRating.toFixed(1)} / 5` },
+    { label: 'Inquiries answered', value: `${answeredRate}%`, flag: answeredRate < 90 },
+  ]
+
   // Browsers name a "Save as PDF" file after the page title, so set it for
   // the print and put it back afterwards
   const printReport = () => {
@@ -220,11 +247,10 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
     URL.revokeObjectURL(url)
   }
 
-  const Tile = ({ label, value, tone }) => (
-    <div className="reports__tile">
-      <div className={`reports__tile-value ${tone ? `reports__tile-value--${tone}` : ''}`}>{value}</div>
-      <div className="reports__tile-label">{label}</div>
-    </div>
+  // Each stat gets its own icon and color; the ones that can go wrong turn
+  // amber/red when they cross their threshold
+  const Tile = ({ label, value, icon: Icon, color }) => (
+    <MetricCard label={label} value={value} iconType="node" iconColor={color} icon={<Icon size={22} />} />
   )
 
   return (
@@ -239,12 +265,11 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
         .reports__btn { border: 0; border-radius: 999px; background: var(--teal); color: #fff; padding: .5rem 1rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
         .reports__btn--ghost { background: #e8f3f3; color: var(--teal); }
         .reports__tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
-        .reports__tile { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .9rem 1rem; }
-        .reports__tile-value { font-size: 1.45rem; font-weight: 800; color: var(--teal); }
-        .reports__tile-value--bad { color: #c62828; }
-        .reports__tile-value--warn { color: #ef6c00; }
-        .reports__tile-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
-        .reports__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+        .reports__tiles .metric-card { padding: 1rem; gap: .75rem; }
+        .reports__screen { display: flex; flex-direction: column; gap: 1.25rem; }
+        /* Cards in the same row stretch to the same height */
+        .reports__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: stretch; }
+        .reports__dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: .45rem; vertical-align: 1px; }
         .reports__bar-row { display: flex; align-items: center; gap: .65rem; margin-bottom: .7rem; font-size: .86rem; }
         .reports__bar-label { width: 130px; flex-shrink: 0; font-weight: 600; color: var(--text); }
         .reports__bar-track { flex: 1; height: 14px; background: #eef2f2; border-radius: 999px; overflow: hidden; }
@@ -269,21 +294,51 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
         }
         .reports__trend-axis { display: flex; gap: 2px; margin-top: .35rem; }
         .reports__trend-axis span { flex: 1; text-align: center; font-size: .68rem; color: var(--text-muted); white-space: nowrap; }
-        .reports__print-head { display: none; }
         @media (max-width: 1000px) { .reports__tiles { grid-template-columns: repeat(2, 1fr); } .reports__grid { grid-template-columns: 1fr; } }
+
+        /* ---- Printed report: a plain document, not a copy of the screen ---- */
+        .reports__doc { display: none; }
         @media print {
-          @page { margin: 14mm; }
-          .sidebar, .sidebar-topbar, .sidebar-overlay, .pawbot-fab, .reports__toolbar { display: none !important; }
+          @page {
+            size: A4; margin: 16mm 15mm 18mm;
+            @bottom-left { content: "Pawsitive · Summary Report"; font: 8pt Poppins, sans-serif; color: #888; }
+            @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Poppins, sans-serif; color: #888; }
+          }
+          .sidebar, .sidebar-topbar, .sidebar-overlay, .pawbot-fab, .reports__screen { display: none !important; }
           .sidebar-main { margin-left: 0 !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
-          .reports { gap: .8rem; }
-          .reports__print-head { display: block; margin-bottom: .25rem; }
-          .reports__print-head h2 { margin: 0; color: var(--teal); }
-          .reports__print-head p { margin: .15rem 0 0; color: #555; font-size: .85rem; }
-          .dashboard-card, .reports__tile { break-inside: avoid; box-shadow: none !important; }
+          /* The app leaves room at the bottom for the PawBot button; paper doesn't need it */
+          .sidebar-content { padding: 0 !important; }
+          .sidebar-layout { min-height: 0 !important; }
+          :has(.reports), .reports { background: #fff !important; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+          .reports__doc { display: block; color: #222; font-size: 9.5pt; line-height: 1.4; }
+          .rdoc__head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 2px solid var(--teal); }
+          .rdoc__logo { width: 46px; height: 46px; object-fit: contain; }
+          .rdoc__org { display: flex; flex-direction: column; font-size: 8.5pt; color: #555; }
+          .rdoc__org strong { font-size: 12pt; color: var(--teal); }
+          .rdoc__title { margin: 10px 0 6px; font-size: 16pt; color: var(--teal); }
+          .rdoc__h2 { margin: 12px 0 5px; font-size: 10.5pt; color: var(--teal); text-transform: uppercase; letter-spacing: .5px; break-after: avoid; }
+          .rdoc__h3 { margin: 10px 0 4px; font-size: 9pt; font-weight: 700; color: #444; break-after: avoid; }
+          .rdoc__table { width: 100%; border-collapse: collapse; break-inside: avoid; }
+          .rdoc__table th, .rdoc__table td { border: 1px solid #d6dbdb; padding: 3px 8px; text-align: left; vertical-align: top; }
+          .rdoc__table thead th { background: #eef4f4; color: var(--teal); font-size: 8.5pt; }
+          .rdoc__table td.num, .rdoc__table th.num { text-align: right; white-space: nowrap; }
+          .rdoc__table tfoot td { font-weight: 700; background: #f7f9f9; }
+          .rdoc__meta th { width: 1%; white-space: nowrap; background: #f7f9f9; font-weight: 600; color: #555; }
+          .rdoc__meta td { white-space: nowrap; }
+          .rdoc__sub { background: #f7f9f9; font-size: 8pt; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: .3px; }
+          .rdoc__indent { padding-left: 16px !important; }
+          .rdoc__kpis td.num { font-weight: 700; color: var(--teal); }
+          .rdoc__kpis td.flag { color: #c62828; }
+          .rdoc__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+          .rdoc__chart { break-inside: avoid; border: 1px solid #d6dbdb; padding: 8px 10px 6px; }
+          .rdoc__chart .reports__trend-plot { height: 80px; }
+          .rdoc__note { margin-top: 12px; padding-top: 6px; border-top: 1px solid #d6dbdb; font-size: 8pt; color: #777; }
         }
       `}</style>
 
+      <div className="reports__screen">
       <div className="reports__toolbar">
         <div className="reports__periods">
           {Object.entries(PERIODS).map(([key, p]) => (
@@ -296,20 +351,16 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
         </div>
       </div>
 
-      <div className="reports__print-head">
-        <h2>Pawsitive Summary Report</h2>
-        <p>{PERIODS[period].label} · {range[0] === '0000-01-01' ? 'All time' : `${range[0]} to ${range[1]}`} · generated {isoDay(0)}</p>
-      </div>
 
       <div className="reports__tiles">
-        <Tile label="Bookings" value={periodBookings.length} />
-        <Tile label="New Customers" value={newCustomers.length} />
-        <Tile label="Cash Collected" value={peso(cashIn)} />
-        <Tile label="Average Rating" value={`${avgRating.toFixed(1)}/5`} />
-        <Tile label="Completion Rate" value={`${completionRate}%`} />
-        <Tile label="Cancellation Rate" value={`${cancelRate}%`} tone={cancelRate > 15 ? 'warn' : ''} />
-        <Tile label="Cash Over/Short" value={`${variance > 0 ? '+' : ''}${peso(variance)}`} tone={variance < 0 ? 'bad' : ''} />
-        <Tile label="Inquiries Answered" value={`${answeredRate}%`} tone={answeredRate < 90 ? 'warn' : ''} />
+        <Tile label="Bookings" value={periodBookings.length} icon={CalendarCheck} color="blue" />
+        <Tile label="New Customers" value={newCustomers.length} icon={UserPlus} color="purple" />
+        <Tile label="Cash Collected" value={peso(cashIn)} icon={Banknote} color="green" />
+        <Tile label="Average Rating" value={`${avgRating.toFixed(1)}/5`} icon={Star} color="gold" />
+        <Tile label="Completion Rate" value={`${completionRate}%`} icon={CircleCheckBig} color="#14919b" />
+        <Tile label="Cancellation Rate" value={`${cancelRate}%`} icon={CircleX} color={cancelRate > 15 ? 'amber' : 'gray'} />
+        <Tile label="Cash Over/Short" value={`${variance > 0 ? '+' : ''}${peso(variance)}`} icon={Scale} color={variance < 0 ? 'red' : 'brown'} />
+        <Tile label="Inquiries Answered" value={`${answeredRate}%`} icon={MessagesSquare} color={answeredRate < 90 ? 'amber' : '#d6457a'} />
       </div>
 
       <DashboardCard title={`Bookings ${period === 'all' ? 'per Month' : 'per Day'}`}>
@@ -318,23 +369,26 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
 
       <div className="reports__grid">
         <DashboardCard title="Bookings by Service">
-          {byService.length === 0 ? <p className="reports__empty">No bookings in this period.</p> : byService.map((s) => (
-            <div key={s.label} className="reports__bar-row">
-              <span className="reports__bar-label">{s.label}</span>
-              <div className="reports__bar-track"><div className="reports__bar-fill" style={{ width: `${(s.count / maxService) * 100}%`, background: s.color }} /></div>
-              <span className="reports__bar-value">{s.count}</span>
-            </div>
-          ))}
+          {byService.length === 0 ? <p className="reports__empty">No bookings in this period.</p> : byService.map((s) => {
+            const pct = share(s.count, periodBookings.length)
+            return (
+              <div key={s.label} className="reports__bar-row" title={`${s.label}: ${s.count} (${pct}%)`}>
+                <span className="reports__bar-label">{s.label}</span>
+                <div className="reports__bar-track"><div className="reports__bar-fill" style={{ width: `${pct}%`, background: s.color }} /></div>
+                <span className="reports__bar-value reports__bar-value--wide">{s.count} · {pct}%</span>
+              </div>
+            )
+          })}
         </DashboardCard>
 
         <DashboardCard title="Bookings by Status">
-          {['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map((s) => {
+          {STATUSES.map(({ key: s, color }) => {
             const n = byStatus[s] || 0
-            const pct = periodBookings.length ? Math.round((n / periodBookings.length) * 100) : 0
+            const pct = share(n, periodBookings.length)
             return (
               <div key={s} className="reports__bar-row" title={`${s}: ${n} (${pct}%)`}>
-                <span className="reports__bar-label">{s}</span>
-                <div className="reports__bar-track"><div className="reports__bar-fill reports__bar-fill--teal" style={{ width: `${pct}%` }} /></div>
+                <span className="reports__bar-label"><span className="reports__dot" style={{ background: color }} />{s}</span>
+                <div className="reports__bar-track"><div className="reports__bar-fill" style={{ width: `${pct}%`, background: color }} /></div>
                 <span className="reports__bar-value reports__bar-value--wide">{n} · {pct}%</span>
               </div>
             )
@@ -365,6 +419,112 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token }) => {
             <div className="reports__list-row"><span>Waivers pending review</span><strong>{pendingWaivers}</strong></div>
           </div>
         </DashboardCard>
+      </div>
+      </div>
+
+      {/* Print-only version: a plain business document with a letterhead,
+          tables and page numbers instead of a copy of the dashboard */}
+      <div className="reports__doc">
+        <header className="rdoc__head">
+          <img src="/logo.png" alt="" className="rdoc__logo" onError={(e) => { e.target.style.display = 'none' }} />
+          <div className="rdoc__org">
+            <strong>{biz.branchName || 'Pawsitive'}</strong>
+            {biz.address && <span>{biz.address}</span>}
+            <span>{[biz.phone, biz.email].filter(Boolean).join(' · ')}</span>
+          </div>
+        </header>
+
+        <h1 className="rdoc__title">Summary Report</h1>
+        <table className="rdoc__table rdoc__meta">
+          <tbody>
+            <tr><th>Period</th><td>{PERIODS[period].label} ({periodText})</td><th>Generated</th><td>{generatedAt}</td></tr>
+            <tr><th>Prepared by</th><td>{userName || (isOwner ? 'Business Owner' : 'Manager')}</td><th>Total bookings</th><td>{periodBookings.length}</td></tr>
+          </tbody>
+        </table>
+
+        <h2 className="rdoc__h2">1. Key Figures</h2>
+        <table className="rdoc__table rdoc__kpis">
+          <tbody>
+            {[0, 2, 4, 6].map((i) => (
+              <tr key={i}>
+                {kpis.slice(i, i + 2).map((k) => (
+                  <Fragment key={k.label}>
+                    <td>{k.label}</td>
+                    <td className={`num ${k.flag ? 'flag' : ''}`}>{k.value}</td>
+                  </Fragment>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2 className="rdoc__h2">2. Bookings</h2>
+        {periodBookings.length > 0 && (
+          <div className="rdoc__chart">
+            <div className="rdoc__h3" style={{ marginTop: 0 }}>Bookings {period === 'all' ? 'per month' : 'per day'}</div>
+            <TrendChart data={trend} />
+          </div>
+        )}
+        <div className="rdoc__cols">
+          <div>
+            <div className="rdoc__h3">By service</div>
+            <table className="rdoc__table">
+              <thead><tr><th>Service</th><th className="num">Bookings</th><th className="num">Share</th></tr></thead>
+              <tbody>
+                {byService.length === 0
+                  ? <tr><td colSpan={3}>No bookings in this period.</td></tr>
+                  : byService.map((s) => (
+                    <tr key={s.label}><td><span className="reports__dot" style={{ background: s.color }} />{s.label}</td><td className="num">{s.count}</td><td className="num">{share(s.count, periodBookings.length)}%</td></tr>
+                  ))}
+              </tbody>
+              <tfoot><tr><td>Total</td><td className="num">{periodBookings.length}</td><td className="num">{periodBookings.length ? '100%' : '0%'}</td></tr></tfoot>
+            </table>
+          </div>
+          <div>
+            <div className="rdoc__h3">By status</div>
+            <table className="rdoc__table">
+              <thead><tr><th>Status</th><th className="num">Bookings</th><th className="num">Share</th></tr></thead>
+              <tbody>
+                {STATUSES.map(({ key, color }) => (
+                  <tr key={key}><td><span className="reports__dot" style={{ background: color }} />{key}</td><td className="num">{byStatus[key] || 0}</td><td className="num">{share(byStatus[key] || 0, periodBookings.length)}%</td></tr>
+                ))}
+              </tbody>
+              <tfoot><tr><td>Total</td><td className="num">{periodBookings.length}</td><td className="num">{periodBookings.length ? '100%' : '0%'}</td></tr></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div className="rdoc__cols">
+          <div>
+            <h2 className="rdoc__h2">3. Money</h2>
+            <table className="rdoc__table">
+              <tbody>
+                <tr><td>Cash collected at the counter</td><td className="num">{peso(cashIn)}</td></tr>
+                <tr><td>Drawer counts submitted</td><td className="num">{periodTallies.length}</td></tr>
+                <tr><td>Cash over/short</td><td className="num">{variance > 0 ? '+' : ''}{peso(variance)}</td></tr>
+                <tr><td>Discounts approved</td><td className="num">{approvedDiscounts.length} · {peso(discountTotal)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h2 className="rdoc__h2">4. Team &amp; Operations</h2>
+            <table className="rdoc__table">
+              <tbody>
+                <tr><td colSpan={2} className="rdoc__sub">SOP compliance, last 7 days</td></tr>
+                {Object.entries(SOP_ROLES).map(([k, label]) => (
+                  <tr key={k}><td className="rdoc__indent">{label}</td><td className="num">{sopRate(k)}%</td></tr>
+                ))}
+                <tr><td>Items low or out of stock</td><td className="num">{lowStock.length}</td></tr>
+                <tr><td>Purchase requests awaiting delivery</td><td className="num">{awaitingDelivery}</td></tr>
+                <tr><td>Waivers pending review</td><td className="num">{pendingWaivers}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p className="rdoc__note">
+          Based on data recorded in the Pawsitive staff portal as of {generatedAt}. Cash figures count only days with a submitted drawer count; values in red are outside target.
+        </p>
       </div>
     </div>
   )

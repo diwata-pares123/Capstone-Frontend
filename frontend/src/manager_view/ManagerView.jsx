@@ -787,7 +787,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         />
       )}
 
-      {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={apiInventory || inventory} token={token} />}
+      {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={apiInventory || inventory} token={token} userName={userName} isOwner={isOwner} />}
 
       {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} token={token} bookings={clientBookings} />}
 

@@ -445,7 +445,11 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName, on
       ;['frontdesk', 'manager', 'bussowner'].forEach((audience) => notify({
         audience,
         title: 'Restock requested',
-        body: `${userName || 'Pet Attendant'} asked for a restock of ${item?.name || 'an item'}${item ? ` (${formatStock(item.stock, item.unit)} left)` : ''}.`,
+        body: `${userName || 'Pet Attendant'} asked for a restock of ${item?.name || 'an item'}${
+          consumable ? ` (${formatStock(consumable.stock, consumable.unit)} left)`
+          // Guest items track units in use/damaged, not a stock count
+          : guest ? ` (${available(guest)} of ${guest.total} available, ${guest.damaged} damaged)`
+          : ''}.`,
         link: 'Inventory',
       }))
     }
