@@ -15,7 +15,7 @@ const formatDate = (iso) => {
 // fulfilled (To Ship for delivery, To Pick Up for pickup), unless the order
 // itself says it's done or cancelled.
 const ORDER_FILTERS = ['All', 'To Pay', 'To Ship', 'To Pick Up', 'Completed', 'Cancelled']
-const DONE_STATUSES = ['completed', 'complete', 'delivered', 'picked up', 'picked_up', 'fulfilled', 'done']
+const DONE_STATUSES = new Set(['completed', 'complete', 'delivered', 'picked up', 'picked_up', 'fulfilled', 'done'])
 const STAGE_STYLE = {
   'To Pay': { bg: 'rgba(230,168,23,0.15)', color: '#b8860b' },
   'To Ship': { bg: '#e3f2fd', color: '#1565c0' },
@@ -26,8 +26,8 @@ const STAGE_STYLE = {
 const orderStage = (order, proof) => {
   const status = String(order.status || '').toLowerCase()
   if (status.includes('cancel')) return 'Cancelled'
-  if (DONE_STATUSES.includes(status)) return 'Completed'
-  if (!proof || proof.status !== 'approved') return 'To Pay'
+  if (DONE_STATUSES.has(status)) return 'Completed'
+  if (proof?.status !== 'approved') return 'To Pay'
   return order.deliveryMethod === 'delivery' ? 'To Ship' : 'To Pick Up'
 }
 
@@ -36,6 +36,12 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
   const [filter, setFilter] = useState('All')
   const proofFor = (order) => paymentProofs.find((p) => p.reference_type === 'order' && p.reference_id === order.id)
   const visibleOrders = filter === 'All' ? orders : orders.filter((order) => orderStage(order, proofFor(order)) === filter)
+  let emptyState = null
+  if (orders.length === 0) {
+    emptyState = { title: 'No orders yet', message: 'Orders you place at checkout will show up here.' }
+  } else if (visibleOrders.length === 0) {
+    emptyState = { title: 'No orders here', message: `You have no orders that are "${filter}".` }
+  }
   return (
     <>
       <style>{`
@@ -273,15 +279,10 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
               ))}
             </div>
           )}
-          {orders.length === 0 ? (
+          {emptyState ? (
             <div className="orders-empty">
-              <p className="orders-empty__title">No orders yet</p>
-              <p>Orders you place at checkout will show up here.</p>
-            </div>
-          ) : visibleOrders.length === 0 ? (
-            <div className="orders-empty">
-              <p className="orders-empty__title">No orders here</p>
-              <p>You have no orders that are "{filter}".</p>
+              <p className="orders-empty__title">{emptyState.title}</p>
+              <p>{emptyState.message}</p>
             </div>
           ) : (
             visibleOrders.map((order) => (
@@ -289,7 +290,7 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
                 <div className="order-card__top">
                   <div>
                     <div className="order-card__id">
-                      <CopyableId id={order.id} truncate truncateLength={8} />
+                      <CopyableId id={order.id} />
                     </div>
                     <div className="order-card__date">{formatDate(order.placedAt)}</div>
                   </div>
