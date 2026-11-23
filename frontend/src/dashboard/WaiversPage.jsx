@@ -5,7 +5,6 @@ import StatusBadge from './StatusBadge.jsx'
 import MetricCard from './MetricCard.jsx'
 import { FileCheck, FileClock, FilePen } from 'lucide-react'
 import { listWaivers, reviewWaiver } from '../services/bookingService.js'
-import { notify, userAudience } from '../utils/notificationStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 
 // GAP FIX: this used to read/write a local-only waiverStore. The backend
@@ -99,22 +98,10 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
         alert(res?.message || 'Could not record this decision. Please try again.')
         return
       }
-      notify({
-        audience: userAudience(waiver.customer),
-        title: decision === 'verified' ? 'Waiver verified' : 'Waiver will be handled at check-in',
-        body: decision === 'verified'
-          ? `Your signed waiver for ${waiver.pet}'s ${waiver.service} is verified. See you soon!`
-          : `We couldn't verify your uploaded waiver for ${waiver.pet}'s ${waiver.service} (${reason}) — no action needed, you'll sign it in person at check-in instead.`,
-        link: 'bookings',
-      })
-      if (decision === 'rejected') {
-        notify({
-          audience: 'frontdesk',
-          title: 'Reminder',
-          body: `Remember to let ${waiver.customer} know ${waiver.pet}'s waiver will be handled in person at check-in.`,
-          link: 'Waivers',
-        })
-      }
+      // GAP FIX: the real backend now fires its own waiver-verified/rejected
+      // notification to the owner, and its own Front Desk reminder on
+      // reject -- the local notify() calls that used to stand in for both
+      // were per-browser only and could never reach another device anyway.
       logAuditEvent({
         role,
         actor: userName,

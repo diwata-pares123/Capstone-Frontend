@@ -23,7 +23,7 @@ import { useLocalStore } from '../utils/localStore.js'
 import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } from '../utils/operationsStore.js'
 import { listWaivers, reassignStaff } from '../services/bookingService.js'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
-import { notify, userAudience, audienceForService } from '../utils/notificationStore.js'
+import { notify, audienceForService } from '../utils/notificationStore.js'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
 import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
 import { getBelongingsBulk, saveBelongings } from '../services/facilityService.js'
@@ -592,12 +592,9 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           action: 'Confirmed booking',
           details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
         })
-        notify({
-          audience: userAudience(booking.customer),
-          title: 'Booking confirmed',
-          body: `Your ${booking.service} booking for ${booking.pet} is confirmed. See you soon!`,
-          link: 'bookings',
-        })
+        // GAP FIX: the real backend already fires its own booking-confirmed
+        // notification to the owner -- this local one only ever reached
+        // the frontdesk actor's own browser.
         // Next step after confirming is giving the booking to a staff member
         setPendingAction({ type: 'assign', booking })
       }
@@ -624,14 +621,9 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         refetchBookings()
       })
       .catch((err) => alert(err?.message || 'Could not update this assignment. Please try again.'))
-    if (staffName) {
-      notify({
-        audience: audienceForService(booking.type || booking.service),
-        title: 'New assignment',
-        body: `${staffName} was assigned to ${booking.pet} (${booking.service}) on ${booking.date} at ${booking.time}.`,
-        link: 'Schedule',
-      })
-    }
+    // GAP FIX: the real backend already fires its own staff-assigned
+    // notification to the attendant/groomer -- this local one only ever
+    // reached the frontdesk actor's own browser.
     logAuditEvent({
       role: 'frontdesk',
       actor: userName,

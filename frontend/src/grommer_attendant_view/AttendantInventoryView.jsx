@@ -419,23 +419,36 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName, on
           const r = res.data
           onUpdateInventoryItem(inventoryId, { purchaseRequest: { id: r.request_id, quantityRequested: r.quantity_requested, requestedBy: r.requested_by, dateRequested: r.date_requested, status: r.status || 'Pending', notes: r.notes || '' } })
         })
-        // The saved request above still shows; the notification still goes out
+        // GAP FIX: the real backend already fires its own new-purchase-request
+        // notification to Manager/Business Owner for this case (consumable, or
+        // a demo guest item with no token) -- no local notify() needed here
+        // any more.
         .catch(() => {})
     }
     if (id === 'water') {
       const change = water.capacity - water.stock
       if (change > 0) logWater(change, 'Refill requested')
+      // No real backend notification exists yet for a water refill request
+      // (logWaterChange above is a plain stock update, not a purchase
+      // request) -- this stays the only notification for this case.
+      ;['frontdesk', 'manager', 'bussowner'].forEach((audience) => notify({
+        audience,
+        title: 'Distilled water refill requested',
+        body: `${userName || 'Pet Attendant'} asked for a distilled water delivery (${water.stock} of ${water.capacity} gallons left).`,
+        link: 'Inventory',
+      }))
+    } else if (!inventoryId) {
+      // A damaged guest item requested with a real token: no setPurchaseRequest
+      // call fires above (guest items aren't in the inventory catalog, so
+      // there's no real item_id to file it against), so this is still the
+      // only notification for this specific case.
+      ;['frontdesk', 'manager', 'bussowner'].forEach((audience) => notify({
+        audience,
+        title: 'Restock requested',
+        body: `${userName || 'Pet Attendant'} asked for a restock of ${item?.name || 'an item'}${item ? ` (${formatStock(item.stock, item.unit)} left)` : ''}.`,
+        link: 'Inventory',
+      }))
     }
-    // Frontdesk files the purchase request; Manager and Business Owner do the
-    // buying, so all three hear about it
-    ;['frontdesk', 'manager', 'bussowner'].forEach((audience) => notify({
-      audience,
-      title: id === 'water' ? 'Distilled water refill requested' : 'Restock requested',
-      body: id === 'water'
-        ? `${userName || 'Pet Attendant'} asked for a distilled water delivery (${water.stock} of ${water.capacity} gallons left).`
-        : `${userName || 'Pet Attendant'} asked for a restock of ${item?.name || 'an item'}${item ? ` (${formatStock(item.stock, item.unit)} left)` : ''}.`,
-      link: 'Inventory',
-    }))
   }
 
   const lowConsumables = consumables.filter((c) => stockStatus(c) !== 'In Stock')

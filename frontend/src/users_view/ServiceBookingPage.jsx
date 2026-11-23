@@ -5,7 +5,6 @@ import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability
 import PaymentCountdown from '../components/PaymentCountdown.jsx'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
 import { saveBookingRequest } from '../utils/operationsStore.js'
-import { notify } from '../utils/notificationStore.js'
 import { ADD_ON_GROUPS_BY_TYPE } from '../data/addOnCatalog.js'
 
 const GROOMING_SIZES = [
@@ -125,6 +124,10 @@ const serviceConfig = {
     title: 'Book a Pet Hotel Stay',
     service: 'Pet Hotel',
     type: 'hotel',
+    waiver: {
+      title: 'Boarding & Daycare Agreement',
+      file: 'waivers/BOARDING-DAYCARE-AGREEMENT.docx.pdf',
+    },
     sizeLabel: 'Pet Size',
     sizeOptions: HOTEL_SIZES,
     typeLabel: 'Stay Type',
@@ -643,12 +646,9 @@ Date Signed: _______________________
     if (specialRequests.trim()) {
       saveBookingRequest({ bookingId, petName: selectedPet.name, date: dateKey, text: specialRequests })
     }
-    notify({
-      audience: 'frontdesk',
-      title: 'New booking request',
-      body: `${customerName} booked ${config.service} for ${selectedPet.name} on ${dateKey} at ${selectedTime} — waiting for confirmation.`,
-      link: 'Client Bookings',
-    })
+    // GAP FIX: the real backend already fires its own new-booking-request
+    // notification to Front Desk -- this local one only ever reached the
+    // customer's own browser.
   }
 
   const handleSubmit = async (e) => {

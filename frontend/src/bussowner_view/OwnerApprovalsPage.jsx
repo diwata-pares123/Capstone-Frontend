@@ -4,7 +4,6 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import { fetchStaffPromotions, localPromotionsStore, promoArchiveStore, isPromoArchived, isLocalPromotion } from '../utils/promotionsStore.js'
 import { useLocalStore } from '../utils/localStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
-import { notify } from '../utils/notificationStore.js'
 import { reviewDiscount } from '../services/bookingService.js'
 import { reviewPromotion } from '../services/promotionsService.js'
 import { listAccounts } from '../services/accountsService.js'
@@ -123,12 +122,9 @@ const OwnerApprovalsPage = ({ userName, role, token, bookings = [], onBookingsCh
         setDecidingId(null)
         if (!res?.success) { setDiscountError(res?.message || 'Could not record this decision.'); return }
         logAuditEvent({ role, actor: userName, module: 'Approvals', action: decision === 'approved' ? 'Approved discount' : 'Rejected discount', details: `${booking.discountPercent}% for ${booking.customer} (${booking.reference})` })
-        notify({
-          audience: 'frontdesk',
-          title: decision === 'approved' ? 'Discount approved' : 'Discount rejected',
-          body: `${booking.discountPercent}% for ${booking.customer} (${booking.reference})${note ? ` — ${note}` : ''}`,
-          link: 'Client Bookings',
-        })
+        // GAP FIX: the real backend already fires its own discount
+        // approved/rejected notification to Front Desk -- this local one
+        // only ever reached the business owner's own browser.
         onBookingsChanged?.()
       })
       .catch((err) => {

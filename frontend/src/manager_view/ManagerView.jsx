@@ -44,7 +44,6 @@ import { useLocalStore } from '../utils/localStore.js'
 import { staffAssignmentStore } from '../utils/operationsStore.js'
 import { fetchStaffPromotions } from '../utils/promotionsStore.js'
 import { listCashTallies } from '../services/cashTallyService.js'
-import { notify, audienceForService } from '../utils/notificationStore.js'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
 import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
 import SummaryReportsPage from '../dashboard/SummaryReportsPage.jsx'
@@ -780,14 +779,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                 refetchClientBookings()
               })
               .catch((err) => alert(err?.message || 'Could not update this assignment. Please try again.'))
-            if (staffName) {
-              notify({
-                audience: audienceForService(booking.type || booking.service),
-                title: 'New assignment',
-                body: `${staffName} was assigned to ${booking.pet} (${booking.service}) on ${booking.date} at ${booking.time}.`,
-                link: 'Schedule',
-              })
-            }
+            // GAP FIX: the real backend already fires its own staff-assigned
+            // notification to the attendant/groomer -- this local one only
+            // ever reached the manager's own browser.
           }}
           onReviewPending={() => setActiveTab('Client Bookings')}
         />

@@ -6,7 +6,6 @@ import { groomerSupplyStatus } from '../utils/groomingStore.js'
 import { listGroomingSupplies, useGroomingSupply, requestGroomingRestock, setGroomingSupplyCondition, toClientGroomingSupply, groomingSuppliesFromInventory } from '../services/groomingSupplyService.js'
 import { setPurchaseRequest } from '../services/inventoryService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
-import { notify } from '../utils/notificationStore.js'
 import { isoDay } from '../utils/localStore.js'
 
 const CONDITIONS = ['Good', 'Needs Maintenance', 'Damaged']
@@ -96,12 +95,9 @@ const GroomerInventoryView = ({ userName, role, token, inventory = [], onAdjustI
           if (!res?.success || !r) return
           onUpdateInventoryItem?.(item.id, { purchaseRequest: { id: r.request_id, quantityRequested: r.quantity_requested, requestedBy: r.requested_by, dateRequested: r.date_requested, status: r.status || 'Pending', notes: r.notes || '' } })
           log('Requested restock', item.name)
-          ;['frontdesk', 'manager', 'bussowner'].forEach((audience) => notify({
-            audience,
-            title: 'Restock requested',
-            body: `${userName || 'Pet Groomer'} asked for a restock of ${item.name} (${item.stock} ${item.unit} left).`,
-            link: 'Inventory',
-          }))
+          // GAP FIX: the real backend already fires its own new-purchase-request
+          // notification to Manager/Business Owner for this -- this local one
+          // only ever reached the groomer's own browser.
         })
         .catch(() => {})
       return
