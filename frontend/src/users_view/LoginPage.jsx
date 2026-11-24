@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { authenticate } from '../utils/accounts.js'
-import { login as loginApi } from '../services/authService.js'
+import { login as loginApi, forgotPassword } from '../services/authService.js'
 import { supabase } from '../services/supabaseClient.js'
 
 // `notice`: an info message shown above the form, e.g. "Your session expired"
@@ -15,6 +15,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotError, setForgotError] = useState('')
   const [forgotSubmitted, setForgotSubmitted] = useState(false)
+  const [forgotSubmitting, setForgotSubmitting] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => setIsLoaded(true), 50)
@@ -110,6 +111,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
     setForgotEmail('')
     setForgotError('')
     setForgotSubmitted(false)
+    setForgotSubmitting(false)
     setShowForgotModal(true)
   }
 
@@ -117,7 +119,7 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
     setShowForgotModal(false)
   }
 
-  const handleForgotSubmit = (e) => {
+  const handleForgotSubmit = async (e) => {
     e.preventDefault()
     if (!forgotEmail.trim()) {
       setForgotError('Please enter your email.')
@@ -128,7 +130,20 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
       return
     }
     setForgotError('')
-    setForgotSubmitted(true)
+    setForgotSubmitting(true)
+    try {
+      // The backend's own response never reveals whether this email matched
+      // a real account (deliberate -- same message either way), so there's
+      // nothing to branch on here: any resolved response means "show the
+      // generic success screen." Only a genuine network failure falls
+      // through to a visible error instead.
+      await forgotPassword({ email: forgotEmail.trim() })
+      setForgotSubmitted(true)
+    } catch {
+      setForgotError('Could not send the reset link right now. Please try again.')
+    } finally {
+      setForgotSubmitting(false)
+    }
   }
 
   const features = [
@@ -952,7 +967,9 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
                       </span>
                     )}
                   </div>
-                  <button type="submit" className="login-page__button">Send Reset Link</button>
+                  <button type="submit" className="login-page__button" disabled={forgotSubmitting}>
+                    {forgotSubmitting ? 'Sending…' : 'Send Reset Link'}
+                  </button>
                 </form>
               </>
             )}

@@ -21,6 +21,28 @@ export async function refreshAccessToken({ refresh_token }) {
   });
 }
 
+// Always resolves { success: true } regardless of whether the email matches
+// a real account -- the backend deliberately never reveals which emails are
+// registered. If it does match, it emails a reset link; nothing here can
+// (or should) distinguish the two cases.
+export async function forgotPassword({ email }) {
+  return apiClient('auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+  });
+}
+
+// Throws (via apiClient's normal 401 handling) with message "This reset
+// link is invalid or has expired." for a wrong, already-used, or expired
+// token -- callers should show that message directly, it's already
+// user-facing as written.
+export async function resetPassword({ token, new_password }) {
+  return apiClient('auth/reset-password', {
+    method: 'POST',
+    body: { token, new_password },
+  });
+}
+
 export async function changePassword({ token, current_password, new_password }) {
   return apiClient('auth/change-password', {
     method: 'POST',
