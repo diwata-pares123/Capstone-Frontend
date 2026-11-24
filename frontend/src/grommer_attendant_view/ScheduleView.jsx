@@ -328,8 +328,10 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
   // date client-side for whichever week/day is on screen, rather than
   // re-fetching per date as the calendar is navigated.
   const [apiBookings, setApiBookings] = useState(null)
+  const [apiBookingsLoading, setApiBookingsLoading] = useState(true)
   const refetchApiBookings = () => {
-    if (!token) return
+    if (!token) { setApiBookingsLoading(false); return }
+    setApiBookingsLoading(true)
     listAllBookings({ token })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
@@ -353,6 +355,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         }
       })
       .catch(() => {})
+      .finally(() => setApiBookingsLoading(false))
   }
   useEffect(() => {
     refetchApiBookings()
@@ -370,8 +373,13 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
 
   const schedule = useMemo(() => (
     // Same Frontdesk flow as the Dashboard: only confirmed bookings
-    // assigned to this staff member, with check-in/check-out applied
-    (apiBookings ? apiBookings.filter((b) => b.status !== 'Pending') : staffDemoBookings)
+    // assigned to this staff member, with check-in/check-out applied.
+    // GAP FIX: fall through to [] (not the local demo staffDemoBookings)
+    // while an authenticated user's real fetch is still in flight, so
+    // fake appointments don't flash before the real schedule loads.
+    (token
+      ? (apiBookingsLoading ? [] : (apiBookings ? apiBookings.filter((b) => b.status !== 'Pending') : []))
+      : staffDemoBookings)
       .slice()
       .sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
       .map((booking) => {
@@ -379,7 +387,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         const routine = buildRoutine(booking, pet)
         return { booking, pet, routine, span: entrySpan(routine), done: computeDone(booking, routine, routineCompletions) }
       })
-  ), [apiBookings, staffDemoBookings, routineCompletions])
+  ), [apiBookings, apiBookingsLoading, token, staffDemoBookings, routineCompletions])
 
   // Demo/local bookings (numeric ids) skip the real backend entirely,
   // matching how getBelongings already guards on REAL_ID_RE elsewhere in

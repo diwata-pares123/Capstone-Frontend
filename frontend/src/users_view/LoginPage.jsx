@@ -99,10 +99,19 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
       return
     }
     try {
+      // GAP FIX: App.jsx's onAuthStateChange listener is global and fires
+      // on every page load, including pages that have nothing to do with
+      // Google sign-in -- a stale Supabase session left in the browser can
+      // auto-fire SIGNED_IN there on its own. This flag is the only way
+      // that listener can tell "the user just clicked this button" apart
+      // from "the browser silently restored an old session" -- sessionStorage
+      // so it doesn't survive into a later, unrelated tab/session.
+      sessionStorage.setItem('googleSignInIntent', '1')
       await supabase.auth.signInWithOAuth({ provider: 'google' })
       // On success this redirects away to Google; App.jsx picks up the
       // returning session and completes the sync with the Gateway.
     } catch (err) {
+      sessionStorage.removeItem('googleSignInIntent')
       alert('Could not start Google Sign-In. Please try again.')
     }
   }
@@ -747,6 +756,13 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
           line-height: 1.5;
           margin-bottom: 1.25rem;
         }
+
+        .forgot-modal__hint {
+          color: #999;
+          font-size: 0.8rem;
+          line-height: 1.5;
+          margin: -0.5rem 0 1.25rem;
+        }
       `}</style>
 
       <div className="login-page">
@@ -934,6 +950,13 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
                 <h3 className="forgot-modal__title">Check your email</h3>
                 <p className="forgot-modal__text">
                   If an account exists for <strong>{forgotEmail}</strong>, we've sent a link to reset your password.
+                </p>
+                {/* GAP FIX: a soft, non-committal hint only -- the backend's
+                    own response is deliberately identical whether or not
+                    this email matches a real account (anti-enumeration by
+                    design), so this must never confirm or deny either way. */}
+                <p className="forgot-modal__hint">
+                  If you don't receive an email shortly, double-check you typed the address you originally signed up with.
                 </p>
                 <button className="login-page__button" onClick={closeForgotModal}>Done</button>
               </>

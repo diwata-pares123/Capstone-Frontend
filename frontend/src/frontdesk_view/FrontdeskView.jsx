@@ -192,6 +192,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     })
   )
   const [apiInventory, setApiInventory] = useState(null)
+  const [inventoryLoading, setInventoryLoading] = useState(true)
   // Every booking (past + upcoming) for Client Bookings and Staff
   // Assignments. Frontdesk confirms Pending ones first, then assigns staff.
   const [clientBookings, setClientBookings] = useState(() => demoClientBookings.map((b) => applyBookingProgress(b)))
@@ -259,8 +260,9 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
 
   useEffect(() => {
-    if (!token) return
+    if (!token) { setInventoryLoading(false); return }
     let cancelled = false
+    setInventoryLoading(true)
     getCatalog({ token })
       .then((res) => {
         if (cancelled) return
@@ -296,6 +298,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         }
       })
       .catch(() => {})
+      .finally(() => { if (!cancelled) setInventoryLoading(false) })
     return () => { cancelled = true }
   }, [token])
 
@@ -661,8 +664,12 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     appointmentPage * appointmentsPerPage
   )
 
-  const lowStock   = getLowStockItems(apiInventory || inventory)
-  const outOfStock = getOutOfStockItems(apiInventory || inventory)
+  // GAP FIX: while a real fetch is in flight for an authenticated user,
+  // fall through to [] instead of the local demo `inventory` -- otherwise
+  // fake stock alerts briefly flash before the real catalog loads.
+  const effectiveInventory = token ? (inventoryLoading ? [] : (apiInventory || inventory)) : inventory
+  const lowStock   = getLowStockItems(effectiveInventory)
+  const outOfStock = getOutOfStockItems(effectiveInventory)
   const hasInventoryAlerts = lowStock.length > 0 || outOfStock.length > 0
 
   const activeNav = activeTab === 'Staff Profile' ? 'Staff' : activeTab
@@ -1159,13 +1166,17 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       )}
 
       {activeTab === 'Inventory' && (
+        token && inventoryLoading ? (
+          <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>Loading inventory…</p>
+        ) : (
         <FrontdeskInventoryPage
           token={token}
-          inventory={apiInventory || inventory}
+          inventory={effectiveInventory}
           onAddInventoryItem={onAddInventoryItem}
           onUpdateInventoryItem={onUpdateInventoryItem}
           userName={userName}
         />
+        )
       )}
 
       {activeTab === 'Staff' && (

@@ -519,13 +519,15 @@ const BarcodeScannerView = ({ onScanSuccess, autoStart = false }) => {
 const RecordsView = ({ token }) => {
   const [filter, setFilter] = useState('All')
   const [apiRecords, setApiRecords] = useState(null)
+  const [recordsLoading, setRecordsLoading] = useState(true)
   const [monthOpen, setMonthOpen] = useState(false)
   const monthRef = useRef(null)
 
   // Real booking/manage/list, same RLS-scoped endpoint as Dashboard/Schedule
   // — no date filter, so this covers the full history, not just today.
   useEffect(() => {
-    if (!token) return
+    if (!token) { setRecordsLoading(false); return }
+    setRecordsLoading(true)
     listBookings({ token, page_size: 200 })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
@@ -540,9 +542,10 @@ const RecordsView = ({ token }) => {
         }
       })
       .catch(() => {})
+      .finally(() => setRecordsLoading(false))
   }, [token])
 
-  const recordsList = apiRecords || appointments.map((a) => ({ ...a, month: a.date }))
+  const recordsList = token ? (apiRecords || []) : appointments.map((a) => ({ ...a, month: a.date }))
   const months = ['All', ...new Set(recordsList.map((r) => r.month).filter(Boolean))]
   const filtered = filter === 'All' ? recordsList : recordsList.filter((a) => a.month === filter)
 
@@ -591,6 +594,10 @@ const RecordsView = ({ token }) => {
           )}
         </div>
       </div>
+      {token && recordsLoading ? (
+        <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>Loading appointments…</p>
+      ) : (
+      <>
       <div className="records-table-wrap">
         <table className="records-table">
           <thead>
@@ -639,6 +646,8 @@ const RecordsView = ({ token }) => {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
           </button>
         </div>
+      )}
+      </>
       )}
     </div>
   )
@@ -1040,6 +1049,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const [activeTab, setActiveTab]     = useState('Dashboard')
   const [scanMode, setScanMode]       = useState('pet') // 'pet', 'product', or 'kennel'
   const [apiPetProfiles, setApiPetProfiles] = useState(null)
+  const [petProfilesLoading, setPetProfilesLoading] = useState(true)
   const [scannedPet, setScannedPet]   = useState(null)   // pet data after successful scan
   const [scanError, setScanError]     = useState('')      // failure message for the result panel
   const [successMessage, setSuccessMessage] = useState('') // success message for non-pet scans (product/kennel)
@@ -1052,6 +1062,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const [activityLogSuccess, setActivityLogSuccess] = useState('')
   const [detailsBooking, setDetailsBooking] = useState(null)
   const [apiInventory, setApiInventory] = useState(null)
+  const [inventoryLoading, setInventoryLoading] = useState(true)
   const [apiMyBookings, setApiMyBookings] = useState(null)
   const [apiMyAllBookings, setApiMyAllBookings] = useState(null)
   const [suppliesPage, setSuppliesPage] = useState(1)
@@ -1091,7 +1102,8 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   // Real Pet Profiles — same staff-wide endpoint Manager's Pet Profiles tab
   // already uses (role 3 already included server-side).
   useEffect(() => {
-    if (!token) return
+    if (!token) { setPetProfilesLoading(false); return }
+    setPetProfilesLoading(true)
     listAllPets({ token, page_size: 2000 })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
@@ -1125,11 +1137,13 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         }
       })
       .catch(() => {})
+      .finally(() => setPetProfilesLoading(false))
   }, [token])
 
   useEffect(() => {
-    if (!token) return
+    if (!token) { setInventoryLoading(false); return }
     let cancelled = false
+    setInventoryLoading(true)
     getCatalog({ token })
       .then((res) => {
         if (cancelled) return
@@ -1148,6 +1162,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         }
       })
       .catch(() => {})
+      .finally(() => { if (!cancelled) setInventoryLoading(false) })
     return () => { cancelled = true }
   }, [token])
 
@@ -1166,9 +1181,13 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       .catch(() => {})
   }, [isGroomer, token, activeTab === 'Dashboard'])
 
+  // GAP FIX: while a real fetch is in flight for an authenticated user,
+  // fall through to [] instead of the local demo `inventory` -- otherwise
+  // fake supplies briefly flash before the real catalog loads.
+  const effectiveInventory = token ? (inventoryLoading ? [] : (apiInventory || inventory)) : inventory
   const suppliesInventory = isGroomer
-    ? (groomerSupplies.length ? groomerSupplies : groomingSuppliesFromInventory(apiInventory || inventory)).filter((i) => i.kind === 'consumable')
-    : (apiInventory || inventory).filter(i => ATTENDANT_SUPPLY_CATEGORIES.includes(i.category))
+    ? (groomerSupplies.length ? groomerSupplies : groomingSuppliesFromInventory(effectiveInventory)).filter((i) => i.kind === 'consumable')
+    : effectiveInventory.filter(i => ATTENDANT_SUPPLY_CATEGORIES.includes(i.category))
   const suppliesPerPage = 5
   const totalSuppliesPages = Math.max(1, Math.ceil(suppliesInventory.length / suppliesPerPage))
   const clampedSuppliesPage = Math.min(suppliesPage, totalSuppliesPages)
@@ -1218,7 +1237,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   // pets registered via MyPetPage don't carry a status field of their own.
   const getPetStatus = (pet) => {
     if (!pet) return 'Active'
-    const match = (apiPetProfiles || petProfiles).find(p => p.id === pet.id || p.name === pet.name)
+    const match = (token ? (petProfilesLoading ? [] : (apiPetProfiles || petProfiles)) : petProfiles).find(p => p.id === pet.id || p.name === pet.name)
     return match?.status || 'Active'
   }
 
@@ -2096,9 +2115,11 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {/* ── Inventory Tab ── */}
       {activeTab === 'Inventory' && (
         <div className="ga-section">
-          {isGroomer
-            ? <GroomerInventoryView userName={userName} role={role} token={token} inventory={apiInventory || inventory} onAdjustInventoryStock={onAdjustInventoryStock} onUpdateInventoryItem={onUpdateInventoryItem} />
-            : <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={apiInventory || inventory} userName={userName} onUpdateInventoryItem={onUpdateInventoryItem} />}
+          {token && inventoryLoading ? (
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>Loading inventory…</p>
+          ) : isGroomer
+            ? <GroomerInventoryView userName={userName} role={role} token={token} inventory={effectiveInventory} onAdjustInventoryStock={onAdjustInventoryStock} onUpdateInventoryItem={onUpdateInventoryItem} />
+            : <AttendantInventoryView token={token} isGroomer={isGroomer} inventory={effectiveInventory} userName={userName} onUpdateInventoryItem={onUpdateInventoryItem} />}
         </div>
       )}
 
@@ -2363,7 +2384,11 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {/* ── Pet Profiles Tab ── */}
       {activeTab === 'Pet Profiles' && (
         <div className="ga-section">
-          <PetProfilesView pets={apiPetProfiles || petProfiles} isGroomer={isGroomer} userName={userName} role={role} token={token} />
+          {token && petProfilesLoading ? (
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>Loading pet profiles…</p>
+          ) : (
+            <PetProfilesView pets={token ? (apiPetProfiles || petProfiles) : petProfiles} isGroomer={isGroomer} userName={userName} role={role} token={token} />
+          )}
         </div>
       )}
 

@@ -19,15 +19,18 @@
 //
 // The real Capstone-AI agent isn't driven here (no deterministic way to
 // make an LLM create a specific booking on command) -- POST
-// http://localhost:8000/chat is mocked to return a plain completed turn,
-// exactly like the agent would for any ordinary exchange once its own tool
-// call already succeeded. Everything this test actually verifies --
-// the real booking's existence, the real event wiring, the real refetch,
-// the real re-render -- is genuine; only the agent's own reasoning step is
-// stubbed out, same justification as pawbotPaymentProof.spec.js's mock.
+// http://localhost:8000/chat/stream (the widget's real chat endpoint as of
+// the /chat/stream migration -- see helpers/mockChatStream.js) is mocked
+// to return a plain completed turn, exactly like the agent would for any
+// ordinary exchange once its own tool call already succeeded. Everything
+// this test actually verifies -- the real booking's existence, the real
+// event wiring, the real refetch, the real re-render -- is genuine; only
+// the agent's own reasoning step is stubbed out, same justification as
+// pawbotPaymentProof.spec.js's mock.
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fulfillChatStreamResult } from './helpers/mockChatStream.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
@@ -77,8 +80,8 @@ test('a booking created outside the normal UI flow appears on an already-open Bo
   // The agent's own reasoning is stubbed (see file header); the turn
   // completing without pausing on an interrupt is the real, reusable
   // signal PawBotWidget fires PAWBOT_DATA_CHANGED_EVENT on.
-  await page.route('http://localhost:8000/chat', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', reply: 'All set!', interrupt: null }) });
+  await page.route('http://localhost:8000/chat/stream', async (route) => {
+    await fulfillChatStreamResult(route, { status: 'complete', reply: 'All set!' });
   });
 
   await page.locator('.pawbot-fab').click();

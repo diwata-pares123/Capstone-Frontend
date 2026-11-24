@@ -49,12 +49,15 @@ const GroomerInventoryView = ({ userName, role, token, inventory = [], onAdjustI
   // null = no backend list (demo sign-in, server down or empty): the
   // grooming items from the shared inventory are used instead
   const [apiSupplies, setApiSupplies] = useState(null)
+  const [suppliesLoading, setSuppliesLoading] = useState(true)
 
   const refetch = () => {
-    if (!token) return
+    if (!token) { setSuppliesLoading(false); return }
+    setSuppliesLoading(true)
     listGroomingSupplies({ token })
       .then((res) => { if (res?.success && Array.isArray(res.data) && res.data.length) setApiSupplies(res.data.map(toClientGroomingSupply)) })
       .catch(() => {})
+      .finally(() => setSuppliesLoading(false))
   }
   useEffect(() => { refetch() }, [token])
 
@@ -67,7 +70,7 @@ const GroomerInventoryView = ({ userName, role, token, inventory = [], onAdjustI
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  const supplies = apiSupplies || groomingSuppliesFromInventory(inventory)
+  const supplies = token && suppliesLoading ? [] : (apiSupplies || groomingSuppliesFromInventory(inventory))
 
   const consumables = supplies.filter((s) => s.kind === 'consumable')
   const equipment = supplies.filter((s) => s.kind === 'equipment')

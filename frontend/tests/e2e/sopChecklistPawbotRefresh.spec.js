@@ -7,15 +7,18 @@
 // payment-proofs which live in App.jsx).
 //
 // The real agent isn't driven here (no deterministic way to make an LLM
-// complete a specific SOP item on command) -- POST http://localhost:8000/chat
-// is mocked to return a plain completed turn, exactly like the agent would
-// once its own tool call already succeeded. The SOP completion itself is a
-// real PATCH against the real backend, same justification as
+// complete a specific SOP item on command) -- POST
+// http://localhost:8000/chat/stream (the widget's real chat endpoint as of
+// the /chat/stream migration -- see helpers/mockChatStream.js) is mocked
+// to return a plain completed turn, exactly like the agent would once its
+// own tool call already succeeded. The SOP completion itself is a real
+// PATCH against the real backend, same justification as
 // pawbotDataRefresh.spec.js's mock.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fulfillChatStreamResult } from './helpers/mockChatStream.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
@@ -51,8 +54,8 @@ test('an SOP item completed outside the normal UI flow shows up on an already-op
     // Still not reflected -- this page has no polling of its own.
     await expect(page.locator('input[type="checkbox"]').first()).toBeVisible();
 
-    await page.route('http://localhost:8000/chat', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', reply: 'All set!', interrupt: null }) });
+    await page.route('http://localhost:8000/chat/stream', async (route) => {
+      await fulfillChatStreamResult(route, { status: 'complete', reply: 'All set!' });
     });
     await page.locator('.pawbot-fab').click();
     await page.locator('.pawbot-input').fill('mark the food count SOP item done');

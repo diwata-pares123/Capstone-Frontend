@@ -5,13 +5,15 @@
 // one, just affecting a hook shared across two separate staff views.
 //
 // The real agent isn't driven here (see pawbotDataRefresh.spec.js's header
-// for why) -- POST http://localhost:8000/chat is mocked to return a plain
-// completed turn. The booking confirmation itself is a real PATCH against
-// the real backend.
+// for why) -- POST http://localhost:8000/chat/stream (the widget's real
+// chat endpoint as of the /chat/stream migration -- see
+// helpers/mockChatStream.js) is mocked to return a plain completed turn.
+// The booking confirmation itself is a real PATCH against the real backend.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fulfillChatStreamResult } from './helpers/mockChatStream.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
@@ -78,8 +80,8 @@ test('a booking confirmed outside the normal UI flow shows up on an already-open
   // Still shows Pending -- this table has no polling of its own.
   await expect(row).toContainText('Pending');
 
-  await fdPage.route('http://localhost:8000/chat', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', reply: 'All set!', interrupt: null }) });
+  await fdPage.route('http://localhost:8000/chat/stream', async (route) => {
+    await fulfillChatStreamResult(route, { status: 'complete', reply: 'All set!' });
   });
   await fdPage.locator('.pawbot-fab').click();
   await fdPage.locator('.pawbot-input').fill('confirm that booking');

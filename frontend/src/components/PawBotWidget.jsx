@@ -1,8 +1,51 @@
 import { useState, useEffect, useRef } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import remarkBreaks from 'remark-breaks'
 import '../styles/pawbot.css'
 import { getInquiries, inquiryClientKey, markInquiriesNotified, subscribeToInquiries } from '../utils/inquiryStore.js'
-import { sendChatMessage, extractPetProfile } from '../services/pawbotService.js'
+import { streamChatMessage, extractPetProfile } from '../services/pawbotService.js'
 import PaymentProofModal from './PaymentProofModal.jsx'
+
+// GAP FIX: the typing indicator used to be just 3 bouncing dots with no
+// content -- real progress events from /chat/stream now drive this label
+// live (see sendToChat's onProgress below); this fixed rotation is only the
+// fallback for however long it takes the FIRST real progress event to
+// arrive (or the rare case none do at all), so there's never a dead silent
+// gap before streaming kicks in. Never names an AI provider/model -- same
+// discipline the agent layer's own progress text follows.
+const THINKING_FALLBACK_PHRASES = ['PawBot is thinking…', 'Checking that for you…', 'Just a moment…']
+
+// GAP FIX: Capstone-AI's `reply` text is genuine Markdown (bold, lists,
+// occasionally GFM tables) by design -- confirmed live, a reply containing
+// "**pa-1**" rendered as literal asterisks since nothing ever parsed it.
+// Restricted to the safe subset actually used (bold/italic/lists/tables/
+// links/paragraphs/line breaks/inline code) -- react-markdown never passes
+// through raw HTML by default, so this is belt-and-suspenders, not the only
+// guard. Links open in a new tab without handing the destination page an
+// opener reference.
+const MARKDOWN_ALLOWED_ELEMENTS = [
+  'p', 'strong', 'em', 'del', 'code', 'br',
+  'ul', 'ol', 'li',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  'a',
+]
+// Exported for its own isolated render test (PawBotWidget.test.jsx) --
+// everything else here needs a live/mocked chat turn to reach.
+export function ChatText({ text }) {
+  if (!text) return null
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, remarkBreaks]}
+      allowedElements={MARKDOWN_ALLOWED_ELEMENTS}
+      components={{
+        a: ({ node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  )
+}
 
 // GAP FIX: this used to be a local keyword matcher (ANSWERS/KEYWORD_ANSWERS)
 // with no real backend at all -- anything it couldn't match just got
@@ -48,6 +91,10 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
   ])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  // Shown in the typing indicator while sending -- real progress event text
+  // once /chat/stream starts emitting any, the fallback rotation otherwise.
+  const [thinkingLabel, setThinkingLabel] = useState(THINKING_FALLBACK_PHRASES[0])
+  const thinkingRotationRef = useRef(null)
   // The current paused turn, if any -- { type: 'confirmation'|'clarification'|'extraction_review'|'payment_proof_prompt', ... }
   const [pendingInterrupt, setPendingInterrupt] = useState(null)
   // GAP FIX: no way to upload payment proof through chat at all -- the one
@@ -154,14 +201,41 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
     }
   }
 
+  const startThinkingFallback = () => {
+    let i = 0
+    setThinkingLabel(THINKING_FALLBACK_PHRASES[0])
+    thinkingRotationRef.current = setInterval(() => {
+      i = (i + 1) % THINKING_FALLBACK_PHRASES.length
+      setThinkingLabel(THINKING_FALLBACK_PHRASES[i])
+    }, 2500)
+  }
+  const stopThinkingFallback = () => {
+    if (thinkingRotationRef.current) {
+      clearInterval(thinkingRotationRef.current)
+      thinkingRotationRef.current = null
+    }
+  }
+  useEffect(() => () => stopThinkingFallback(), [])
+
   const sendToChat = async ({ message, resume }) => {
     setSending(true)
+    startThinkingFallback()
     try {
-      const result = await sendChatMessage({ token, role, thread_id: threadIdRef.current, message, resume })
+      // GAP FIX: /chat/stream (purely additive, same auth/body/final shape
+      // as /chat -- confirmed live) now drives this label with the real
+      // progress text as each one arrives, in place of the fixed rotation.
+      const result = await streamChatMessage({ token, role, thread_id: threadIdRef.current, message, resume }, (progressMessage) => {
+        stopThinkingFallback()
+        setThinkingLabel(progressMessage)
+      })
       handleChatResult(result)
     } catch {
+      // Covers both a network failure and a real mid-turn {type: "error"}
+      // event from the stream -- either way the user must never be left
+      // stuck on "thinking…" forever.
       setMessages((prev) => [...prev, { sender: 'bot', text: "Sorry, I'm having trouble connecting right now. Please try again in a moment." }])
     } finally {
+      stopThinkingFallback()
       setSending(false)
     }
   }
@@ -226,6 +300,7 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
     if (!file || sending) return
     setMessages((prev) => [...prev, { sender: 'user', text: `📎 ${file.name}` }])
     setSending(true)
+    startThinkingFallback()
     try {
       const extractRes = await extractPetProfile({ token, file })
       if (!extractRes?.extracted) {
@@ -233,12 +308,18 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
         return
       }
       // Per the agent-layer's own documented usage: follow an extraction
-      // with a normal /chat message to drive the review+confirm turn.
-      const result = await sendChatMessage({ token, role, thread_id: threadIdRef.current, message: 'create this pet from the extraction' })
+      // with a normal chat message to drive the review+confirm turn --
+      // streamed the same way sendToChat does, for the same live progress
+      // label instead of a second, silent code path.
+      const result = await streamChatMessage({ token, role, thread_id: threadIdRef.current, message: 'create this pet from the extraction' }, (progressMessage) => {
+        stopThinkingFallback()
+        setThinkingLabel(progressMessage)
+      })
       handleChatResult(result)
     } catch {
       setMessages((prev) => [...prev, { sender: 'bot', text: "Sorry, I'm having trouble reading that file right now. Please try again in a moment." }])
     } finally {
+      stopThinkingFallback()
       setSending(false)
     }
   }
@@ -276,7 +357,7 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
                   <img src="/pawbot.png" alt="PawBot" className="pawbot-message-avatar" />
                 )}
                 <div className={`pawbot-bubble pawbot-bubble-${msg.sender}`}>
-                  {msg.text}
+                  <ChatText text={msg.text} />
                   {msg.kind === 'confirm' && index === messages.length - 1 && (
                     <div className="pawbot-interrupt-actions">
                       <button type="button" className="pawbot-btn pawbot-btn--confirm" disabled={sending} onClick={() => handleConfirm(true)}>Confirm</button>
@@ -308,9 +389,12 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
               <div className="pawbot-message-row pawbot-message-row-bot">
                 <img src="/pawbot.png" alt="PawBot" className="pawbot-message-avatar" />
                 <div className="pawbot-bubble pawbot-bubble-bot pawbot-bubble-typing">
-                  <span className="pawbot-typing-dot" />
-                  <span className="pawbot-typing-dot" />
-                  <span className="pawbot-typing-dot" />
+                  <span className="pawbot-typing-label">{thinkingLabel}</span>
+                  <span className="pawbot-typing-dots">
+                    <span className="pawbot-typing-dot" />
+                    <span className="pawbot-typing-dot" />
+                    <span className="pawbot-typing-dot" />
+                  </span>
                 </div>
               </div>
             )}

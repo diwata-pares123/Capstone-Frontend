@@ -298,11 +298,20 @@ function App() {
   // keeps the change isolated, same apiX || localX fallback pattern used
   // throughout ManagerView.jsx.
   const [apiMyBookings, setApiMyBookings] = useState(null)
+  // GAP FIX: apiX === null was doing double duty as both "still loading"
+  // and "no session, use the demo/local fallback" -- indistinguishable from
+  // the render's point of view, so every page load briefly showed fake
+  // demo bookings as if real, for every authenticated user, until the real
+  // fetch landed and replaced them. An explicit loading flag separates the
+  // two: demo data now only ever shows for a genuinely unauthenticated/
+  // offline session, never as a transient stand-in for a real one.
+  const [myBookingsLoading, setMyBookingsLoading] = useState(true)
   const refetchMyBookings = () => {
     // GET /booking/my-bookings is Pet-Owner-only (403 for every staff role,
     // confirmed live) -- skip the call entirely for staff instead of firing
     // a guaranteed-to-fail request on every load.
-    if (!token || !isAuthenticated || role !== 'pet_owner') return
+    if (!token || !isAuthenticated || role !== 'pet_owner') { setMyBookingsLoading(false); return }
+    setMyBookingsLoading(true)
     // GAP FIX: this sorts newest-booking_date-first server-side, with no
     // date filter -- at 100 rows, an owner with more history (e.g. the
     // shared test account's 200+ real bookings) can have a just-made
@@ -362,6 +371,7 @@ function App() {
         }
       })
       .catch(() => {})
+      .finally(() => setMyBookingsLoading(false))
   }
   // GAP FIX: this used to only fetch once on login/page-load, so a brand-new
   // booking never appeared on My Bookings until a manual reload -- confirmed
@@ -378,11 +388,14 @@ function App() {
   // takes delivery_method), so mapped orders simply have no paymentMethod;
   // OrdersPage already falls back to showing the raw value (or blank).
   const [apiOrders, setApiOrders] = useState(null)
+  // GAP FIX: same apiX-doing-double-duty issue as myBookingsLoading above.
+  const [myOrdersLoading, setMyOrdersLoading] = useState(true)
   const refetchMyOrders = () => {
     // GET /shop/orders is Pet-Owner-only (403 for every staff role,
     // confirmed live) -- skip the call entirely for staff instead of firing
     // a guaranteed-to-fail request on every load.
-    if (!token || !isAuthenticated || role !== 'pet_owner') return
+    if (!token || !isAuthenticated || role !== 'pet_owner') { setMyOrdersLoading(false); return }
+    setMyOrdersLoading(true)
     getMyOrders({ token, page_size: 100 })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
@@ -402,6 +415,7 @@ function App() {
         }
       })
       .catch(() => {})
+      .finally(() => setMyOrdersLoading(false))
   }
   // GAP FIX: this used to only fetch once on login/page-load (same bug
   // already fixed for My Bookings), so a brand-new order never appeared on
@@ -956,6 +970,7 @@ function App() {
       try {
         const response = await googleSync({ access_token: session.access_token })
         if (response?.success && response.data?.access_token) {
+          sessionStorage.removeItem('googleSignInIntent')
           const user = response.data.user || {}
           handleLoginSuccess(
             {
@@ -978,7 +993,18 @@ function App() {
         // (e.g. in a finally block) revokes that same token server-side
         // right after a successful sync, killing every session on arrival.
         console.error('Google sign-in sync failed:', err)
-        alert('Google sign-in could not be completed. Please try again.')
+        // GAP FIX: this listener is global and fires on every page load,
+        // not just the login page — a stale/expired Supabase session left
+        // in the browser auto-fires SIGNED_IN anywhere, including pages
+        // completely unrelated to signing in (e.g. /reset-password). Only
+        // the login button's own click sets this flag right before calling
+        // signInWithOAuth, so its absence here means this failure is a
+        // silent background restore the user never asked for — sign out
+        // quietly (already happening below) with no alert.
+        if (sessionStorage.getItem('googleSignInIntent')) {
+          sessionStorage.removeItem('googleSignInIntent')
+          alert('Google sign-in could not be completed. Please try again.')
+        }
         googleSyncHandledRef.current = false
         supabase.auth.signOut().catch(() => {})
       }
@@ -1632,7 +1658,7 @@ function App() {
             // was literally stamped "Checked In"/"Checked Out". Matches the
             // same apiMyBookings || bookings fallback already used for My
             // Bookings below.
-            bookings={isAuthenticated ? (apiMyBookings || bookings) : []}
+            bookings={isAuthenticated ? (myBookingsLoading ? [] : (apiMyBookings || bookings)) : []}
             onBack={() => {
               setSelectedPet(null)
               setView('mypet')
@@ -1715,6 +1741,9 @@ function App() {
       )}
       {view === 'bookings' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          {isAuthenticated && myBookingsLoading ? (
+            <div style={{ textAlign: 'center', padding: '4rem 1rem', color: '#64748b' }}>Loading your bookings…</div>
+          ) : (
           <BookedServicesPage
             token={token}
             isAuthenticated={isAuthenticated}
@@ -1750,10 +1779,14 @@ function App() {
               setView('booking-details')
             }}
           />
+          )}
         </AuthGuard>
       )}
       {view === 'orders' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
+          {isAuthenticated && myOrdersLoading ? (
+            <div style={{ textAlign: 'center', padding: '4rem 1rem', color: '#64748b' }}>Loading your orders…</div>
+          ) : (
           <OrdersPage
             orders={isAuthenticated ? (apiOrders || orders) : []}
             onBack={() => setView('shop')}
@@ -1761,6 +1794,7 @@ function App() {
             paymentProofs={apiPaymentProofs}
             onProofUploaded={refetchPaymentProofs}
           />
+          )}
         </AuthGuard>
       )}
       {view === 'booking-details' && selectedBooking && (

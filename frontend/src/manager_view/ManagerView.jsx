@@ -214,13 +214,17 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const [scheduleSearch, setScheduleSearch] = useState('')
   const [alertsExpanded, setAlertsExpanded] = useState(false)
   const [apiInventory, setApiInventory] = useState(null)
+  const [inventoryLoading, setInventoryLoading] = useState(true)
   const [apiSchedule, setApiSchedule] = useState(null)
+  const [scheduleLoading, setScheduleLoading] = useState(true)
   const [apiActivePets, setApiActivePets] = useState(null)
   const [apiMonthlyRevenue, setApiMonthlyRevenue] = useState(null)
   const [apiStaff, setApiStaff] = useState(null)
+  const [staffLoading, setStaffLoading] = useState(true)
 
   const refreshInventory = () => {
-    if (!token) return
+    if (!token) { setInventoryLoading(false); return }
+    setInventoryLoading(true)
     getCatalog({ token })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
@@ -239,6 +243,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         }
       })
       .catch(() => {})
+      .finally(() => setInventoryLoading(false))
   }
 
   // Dashboard's Alerts card needs real inventory too, not just the Inventory
@@ -249,7 +254,8 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   }, [token])
 
   useEffect(() => {
-    if (!token) return
+    if (!token) { setScheduleLoading(false); return }
+    setScheduleLoading(true)
     listBookings({ token, date: new Date().toISOString().slice(0, 10) })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
@@ -276,6 +282,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         }
       })
       .catch(() => {})
+      .finally(() => setScheduleLoading(false))
   }, [token])
 
   useEffect(() => {
@@ -325,8 +332,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   }, [token])
 
   useEffect(() => {
-    if (!token) return
+    if (!token) { setStaffLoading(false); return }
     let cancelled = false
+    setStaffLoading(true)
     listAccounts({ token })
       .then(async (res) => {
         if (cancelled || !res?.success || !Array.isArray(res.data)) return
@@ -350,12 +358,14 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         }))
       })
       .catch(() => {})
+      .finally(() => { if (!cancelled) setStaffLoading(false) })
     return () => { cancelled = true }
   }, [token])
 
   useEffect(() => {
     if (!token || activeTab !== 'Inventory') return
     let cancelled = false
+    setInventoryLoading(true)
     getCatalog({ token })
       .then((res) => {
         if (cancelled) return
@@ -375,6 +385,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         }
       })
       .catch(() => {})
+      .finally(() => { if (!cancelled) setInventoryLoading(false) })
     return () => { cancelled = true }
   }, [token, activeTab])
 
@@ -415,8 +426,12 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       ? 'Staff'
       : activeTab
 
-  const scheduleSourceAll = [...(apiSchedule || bookings)].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time))
-  const todayBookings = apiSchedule ? apiSchedule.length : bookings.length
+  // GAP FIX: fall through to [] (not the local demo `bookings`/`staff`)
+  // while an authenticated user's real fetch is still in flight, so fake
+  // rows don't flash before the real schedule/staff list loads.
+  const effectiveSchedule = token ? (scheduleLoading ? [] : (apiSchedule || bookings)) : bookings
+  const scheduleSourceAll = [...effectiveSchedule].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time))
+  const todayBookings = token ? effectiveSchedule.length : bookings.length
   // GAP FIX: "Today's Schedule" had no way to search/filter at all -- on a
   // real day with many appointments, finding one specific pet/customer to
   // check in meant paging through 10-row pages one at a time. Matches by
@@ -429,8 +444,11 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       )
     : scheduleSourceAll
   const activePets = apiActivePets ?? bookings.filter((b) => b.status === 'Checked In').length
-  const staffSource = apiStaff || staff
-  const activeStaff = apiStaff ? apiStaff.filter((s) => s.status === 'Clocked In').length : staff.filter((s) => s.status === 'Active').length
+  const effectiveStaff = token ? (staffLoading ? [] : (apiStaff || staff)) : staff
+  const staffSource = effectiveStaff
+  const activeStaff = token
+    ? effectiveStaff.filter((s) => s.status === 'Clocked In').length
+    : staff.filter((s) => s.status === 'Active').length
   // dashboard/executive's total_revenue is month-scoped, not daily — card is
   // labeled "This Month's Revenue" accordingly, not "Today's Revenue".
   // GAP FIX: this used to fall back to a hardcoded demo formula
@@ -452,7 +470,11 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
     clampedSchedulePage * bookingsPerPage
   )
 
-  const alertInventory = apiInventory || inventory
+  // GAP FIX: fall through to [] (not the local demo `inventory`) while an
+  // authenticated user's real fetch is still in flight, so fake stock
+  // alerts/rows don't flash before the real catalog loads.
+  const effectiveInventory = token ? (inventoryLoading ? [] : (apiInventory || inventory)) : inventory
+  const alertInventory = effectiveInventory
   const displayAlerts = [
     ...getOutOfStockItems(alertInventory).map((i) => ({ id: `out-${i.id}`, type: 'critical', title: 'Out of Stock', detail: `${i.name} — 0 remaining` })),
     ...getLowStockItems(alertInventory).map((i) => ({ id: `low-${i.id}`, type: 'warning', title: 'Low Stock', detail: `${i.name} — only ${i.stock} left` })),
@@ -596,6 +618,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                 <DashboardTable
                   columns={['Time', 'Service', 'Pet', 'Customer', 'Staff', 'Status']}
                   data={paginatedBookings}
+                  emptyMessage={token && scheduleLoading ? 'Loading today’s schedule…' : 'No data available'}
                   renderRow={(item) => (
                     <>
                       <td>{item.time}</td>
@@ -700,6 +723,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                   <DashboardTable
                     columns={['Name', 'Role', 'Status']}
                     data={staffSource}
+                    emptyMessage={token && staffLoading ? 'Loading staff…' : 'No data available'}
                     renderRow={(item) => (
                       <>
                         <td>{item.name}</td>
@@ -799,7 +823,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         />
       )}
 
-      {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={apiInventory || inventory} token={token} userName={userName} isOwner={isOwner} />}
+      {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={effectiveInventory} token={token} userName={userName} isOwner={isOwner} />}
 
       {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} token={token} bookings={clientBookings} />}
 
@@ -817,18 +841,20 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
             <button type="button" className={`manager-subtab ${inventorySection === 'list' ? 'manager-subtab--active' : ''}`} onClick={() => setInventorySection('list')}>Inventory List</button>
             <button type="button" className={`manager-subtab ${inventorySection === 'tally' ? 'manager-subtab--active' : ''}`} onClick={() => setInventorySection('tally')}>Requested vs Delivered</button>
           </div>
-          {inventorySection === 'list' ? (
+          {token && inventoryLoading ? (
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>Loading inventory…</p>
+          ) : inventorySection === 'list' ? (
             <ManagerInventoryPage
               token={token}
               userEmail={userEmail}
-              inventory={apiInventory || inventory}
+              inventory={effectiveInventory}
               onAddItem={onAddInventoryItem}
               onAdjustStock={onAdjustInventoryStock}
               onUpdateItem={onUpdateInventoryItem}
               onRefresh={refreshInventory}
             />
           ) : (
-            <InventoryDeliveryTallyPage inventory={apiInventory || inventory} />
+            <InventoryDeliveryTallyPage inventory={effectiveInventory} />
           )}
         </>
       )}

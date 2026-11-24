@@ -95,6 +95,12 @@ test.describe('Forgot / Reset password', () => {
     expect(body.success).toBe(true);
 
     await expect(page.getByText(/we've sent a link to reset your password/i)).toBeVisible({ timeout: 10000 });
+
+    // GAP FIX: a soft, non-committal hint on the success screen -- must
+    // never confirm/deny the email is registered (the backend's own
+    // response is already identical either way), just suggest double-
+    // checking the typed address.
+    await expect(page.getByText(/double-check you typed the address/i)).toBeVisible();
   });
 
   test('a real reset token actually changes the password, end to end, through the real UI', async ({ page }) => {

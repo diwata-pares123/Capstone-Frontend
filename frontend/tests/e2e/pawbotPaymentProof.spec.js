@@ -13,16 +13,19 @@
 // The new interrupt type this depends on (`payment_proof_prompt`) does not
 // exist on the real Capstone-AI agent service yet -- this is a proposed
 // shape, pending confirmation from that session, not something already
-// shipped. POST http://localhost:8000/chat is mocked here for exactly that
-// reason (the real capability doesn't exist to test against yet), mirroring
-// the documented {status, reply, interrupt} contract the three existing,
-// real interrupt types already use. Everything else -- auth, the real
-// booking, the real PaymentProofModal, the real POST /payments/proof call --
-// stays real.
+// shipped. POST http://localhost:8000/chat/stream (the widget's real chat
+// endpoint as of the /chat/stream migration -- see
+// helpers/mockChatStream.js) is mocked here for exactly that reason (the
+// real capability doesn't exist to test against yet), mirroring the
+// documented {status, reply, interrupt} contract the three existing, real
+// interrupt types already use. Everything else -- auth, the real booking,
+// the real PaymentProofModal, the real POST /payments/proof call -- stays
+// real.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fulfillChatStreamResult } from './helpers/mockChatStream.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = 'http://localhost:3000/api';
@@ -62,12 +65,12 @@ async function createRealBookingForToken(page) {
 // (or cancellation) comes back on the same thread.
 async function mockChatInterruptOnce(page, interrupt) {
   let callCount = 0;
-  await page.route('http://localhost:8000/chat', async (route) => {
+  await page.route('http://localhost:8000/chat/stream', async (route) => {
     callCount += 1;
     if (callCount === 1) {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'awaiting_input', interrupt }) });
+      await fulfillChatStreamResult(route, { status: 'awaiting_input', interrupt });
     } else {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', reply: 'Got it, thanks!' }) });
+      await fulfillChatStreamResult(route, { status: 'complete', reply: 'Got it, thanks!' });
     }
   });
   return () => callCount;
