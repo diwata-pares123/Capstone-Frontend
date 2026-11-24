@@ -18,6 +18,11 @@ const PinModal = ({
   description = 'Re-enter your account password to confirm this change.',
   error = '',
   submitting = false,
+  // GAP FIX: a stale-session message (the retry-once fix in apiClient.js
+  // already handles most of these silently; this is only the remaining
+  // edge case where the refresh_token itself has also gone stale) isn't a
+  // wrong password -- it shouldn't burn one of the caller's 3 real attempts.
+  countTowardLockout = true,
 }) => {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -45,16 +50,18 @@ const PinModal = ({
     if (wasSubmitting.current && !submitting && error) {
       setPassword('')
       setTimeout(() => inputRef.current?.focus(), 50)
-      setAttempts((prev) => {
-        const next = prev + 1
-        if (next >= MAX_ATTEMPTS) {
-          setCooldownUntil(Date.now() + COOLDOWN_SECONDS * 1000)
-        }
-        return next
-      })
+      if (countTowardLockout) {
+        setAttempts((prev) => {
+          const next = prev + 1
+          if (next >= MAX_ATTEMPTS) {
+            setCooldownUntil(Date.now() + COOLDOWN_SECONDS * 1000)
+          }
+          return next
+        })
+      }
     }
     wasSubmitting.current = submitting
-  }, [submitting, error])
+  }, [submitting, error, countTowardLockout])
 
   useEffect(() => {
     if (!cooldownUntil) {

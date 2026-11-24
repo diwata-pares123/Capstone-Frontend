@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react'
 import './styles/theme.css'
 const LoginPage = lazy(() => import('./users_view/LoginPage.jsx'))
 const SignUpPage = lazy(() => import('./users_view/SignUpPage.jsx'))
+const ResetPasswordPage = lazy(() => import('./users_view/ResetPasswordPage.jsx'))
 const LandingPage = lazy(() => import('./users_view/LandingPage.jsx'))
 const ServicesPage = lazy(() => import('./users_view/ServicesPage.jsx'))
 const PawlorPage = lazy(() => import('./users_view/PawlorPage.jsx'))
@@ -44,7 +45,7 @@ import { getAddOnLabels } from './data/addOnCatalog.js'
 import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
 import { googleSync, refreshAccessToken } from './services/authService.js'
-import { AUTH_REFRESH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, isTokenExpired } from './services/apiClient.js'
+import { AUTH_REFRESH_REQUIRED_EVENT, API_CLIENT_TOKEN_REFRESHED_EVENT, SESSION_EXPIRED_EVENT, isTokenExpired } from './services/apiClient.js'
 import { listMyPets, deactivatePet, updatePet } from './services/qrTrackingService.js'
 import { getPetAgeYears } from './utils/petIcons.jsx'
 import { cancelBooking, getMyBookings } from './services/bookingService.js'
@@ -121,9 +122,20 @@ const getJwtExpiryMs = (token) => {
 }
 
 function App() {
+  // GAP FIX: this app has no real URL-based routing at all -- `view` is
+  // normally just whatever was last saved to localStorage. The emailed
+  // password-reset link has to land on a real, direct URL
+  // (pawsitivemakaticity.com/reset-password?token=...), so this one path is
+  // special-cased to override whatever the user's last saved view was.
   const [view, setView] = useState(() => {
+    if (typeof window !== 'undefined' && window.location.pathname === '/reset-password') return 'reset-password'
     return localStorage.getItem('currentView') || 'landing'
   })
+  // Read once at mount, before anything can change the URL -- the token is
+  // only ever meaningful on this exact first load.
+  const [resetPasswordToken] = useState(() => (
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('token') : null
+  ))
   const getStoredAuth = () => {
     let source = 'local'
     let isAuth = localStorage.getItem('isAuthenticated') === 'true'
@@ -512,7 +524,7 @@ function App() {
 
   // Redirect stale or removed views to landing
   useEffect(() => {
-    const validViews = ['landing', 'login', 'signup', 'services', 'cart', 'checkout', 'about', 'gallery', 'mypet', 'shop', 'bookings', 'orders', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking', 'booking-details']
+    const validViews = ['landing', 'login', 'signup', 'reset-password', 'services', 'cart', 'checkout', 'about', 'gallery', 'mypet', 'shop', 'bookings', 'orders', 'pawlor', 'pawtel', 'pawcademy', 'pawtect', 'vet', 'petprofile', 'pettracking', 'settings', 'manager', 'frontdesk', 'grommer_attendant', 'bussowner', 'booking', 'booking-details']
     if (!validViews.includes(view)) {
       setView('landing')
     }
@@ -1084,6 +1096,22 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, refreshToken, authProvider])
 
+  // GAP FIX: apiClient.js now silently refreshes and retries a call itself
+  // on a stale-token 401 (so the call the user just made doesn't have to
+  // fail once while a background refresh catches up for next time) -- this
+  // just syncs this tab's own React state with what it already wrote to
+  // storage, so every OTHER part of the app stops using the now-replaced
+  // token too instead of waiting for its own refresh cycle.
+  useEffect(() => {
+    const onApiClientTokenRefreshed = (event) => {
+      if (event.detail?.oldToken !== token) return
+      setToken(event.detail.newToken)
+      if (event.detail.refreshToken) setRefreshToken(event.detail.refreshToken)
+    }
+    window.addEventListener(API_CLIENT_TOKEN_REFRESHED_EVENT, onApiClientTokenRefreshed)
+    return () => window.removeEventListener(API_CLIENT_TOKEN_REFRESHED_EVENT, onApiClientTokenRefreshed)
+  }, [token])
+
   // When the session can't be kept alive -- the token is past its expiry or
   // the backend rejects it as invalid/expired -- first try renewing it with
   // the refresh token (refreshSession above). Only if that fails, or there's
@@ -1481,6 +1509,12 @@ function App() {
       )}
       {view === 'signup' && (
         <SignUpPage onSwitchToLogin={() => setView('login')} onSwitchToLanding={() => setView('landing')} />
+      )}
+      {view === 'reset-password' && (
+        <ResetPasswordPage
+          token={resetPasswordToken}
+          onDone={(notice) => { setSessionNotice(notice || ''); setView('login') }}
+        />
       )}
       {view === 'services' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>

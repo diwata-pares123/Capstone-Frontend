@@ -9,6 +9,7 @@ import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
 import { INVENTORY_CATEGORIES, formatItemCategory, getInventoryStatus, orderInventoryCategories } from '../data/inventoryData.js'
 import { USE_LOCAL_INVENTORY, registerProduct, restockItem, getLowStockAlerts, deactivateProduct, reactivateProduct } from '../services/inventoryService.js'
 import { login } from '../services/authService.js'
+import { SESSION_EXPIRED_PATTERN } from '../services/apiClient.js'
 import { demoAccounts } from '../utils/accounts.js'
 
 // UPC-A / GTIN-12 — the standard 12-digit retail barcode format, and what
@@ -40,6 +41,11 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
   const [isPinOpen, setIsPinOpen] = useState(false)
   const [pendingAction, setPendingAction] = useState(null) // { type: 'add' | 'edit' | 'delete', payload }
   const [authError, setAuthError] = useState('')
+  // GAP FIX: a stale-token 401 on this confirm (apiClient.js's own
+  // retry-once already handles the common case silently; this is only the
+  // rare remaining one where the refresh_token itself is also dead) isn't a
+  // wrong password -- PinModal shouldn't count it toward its lockout.
+  const [authErrorIsSessionIssue, setAuthErrorIsSessionIssue] = useState(false)
   const [authSubmitting, setAuthSubmitting] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
   const [editStock, setEditStock] = useState('')
@@ -128,6 +134,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     setIsPinOpen(false)
     setPendingAction(null)
     setAuthError('')
+    setAuthErrorIsSessionIssue(false)
   }
 
   const completeAction = () => {
@@ -154,6 +161,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     if (!pendingAction) return
     setAuthSubmitting(true)
     setAuthError('')
+    setAuthErrorIsSessionIssue(false)
 
     if (USE_LOCAL_INVENTORY) {
       if (!(await verifyPasswordLocally(password))) {
@@ -215,7 +223,15 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         }
       }
     } catch (err) {
-      setAuthError(err?.message || 'Incorrect password. Please try again.')
+      // GAP FIX: a stale token (not a wrong password) also reaches this
+      // catch block as a plain 401 -- apiClient.js now retries the call
+      // itself once after a silent refresh, so this only fires for the rare
+      // case where the refresh_token has also gone stale. Tell the user
+      // what actually happened instead of a generic password error, and
+      // flag it so PinModal doesn't count it as a wrong-password attempt.
+      const isSessionIssue = SESSION_EXPIRED_PATTERN.test(err?.message || '')
+      setAuthErrorIsSessionIssue(isSessionIssue)
+      setAuthError(isSessionIssue ? 'Your session needed to refresh — please try again.' : (err?.message || 'Incorrect password. Please try again.'))
     } finally {
       setAuthSubmitting(false)
     }
@@ -803,6 +819,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         description="Re-enter your account password to confirm this inventory change."
         error={authError}
         submitting={authSubmitting}
+        countTowardLockout={!authErrorIsSessionIssue}
       />
     </>
   )
