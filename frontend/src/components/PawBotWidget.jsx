@@ -83,7 +83,23 @@ export const PAWBOT_DATA_CHANGED_EVENT = 'pawsitive:pawbot-data-changed'
 
 const genThreadId = () => `pawbot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
-export default function PawBotWidget({ userName, userEmail, token, role }) {
+// Visitors who aren't signed in get a few free questions (marketing teaser),
+// then PawBot asks them to sign in / sign up to keep chatting. Counted per
+// browser. (Frontend-only limit -- the chat endpoint itself doesn't enforce it.)
+export const GUEST_PROMPT_LIMIT = 3
+const GUEST_PROMPTS_KEY = 'pawbot_guest_prompts'
+const readGuestPrompts = () => {
+  try { return Number(localStorage.getItem(GUEST_PROMPTS_KEY)) || 0 } catch { return 0 }
+}
+const writeGuestPrompts = (n) => {
+  try { localStorage.setItem(GUEST_PROMPTS_KEY, String(n)) } catch { /* storage blocked: limit holds for this page only */ }
+}
+const GUEST_LIMIT_TEXT = `You've used your ${GUEST_PROMPT_LIMIT} free questions. Sign in or create an account to keep chatting with PawBot — it can also help you book, track your pet and check your orders.`
+
+export default function PawBotWidget({ userName, userEmail, token, role, onRequireAuth }) {
+  const isGuest = !token && !role
+  const [guestPrompts, setGuestPrompts] = useState(readGuestPrompts)
+  const guestLimitReached = isGuest && guestPrompts >= GUEST_PROMPT_LIMIT
   const displayName = userName && userName.trim() ? userName.trim() : 'Pawrent'
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([
@@ -125,6 +141,14 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
       return prev
     })
   }, [displayName])
+
+  // Once a guest's last free question has been answered, show the sign-in prompt
+  useEffect(() => {
+    if (!guestLimitReached || sending) return
+    setMessages((prev) => (prev[prev.length - 1]?.kind === 'auth' || prev[prev.length - 1]?.sender !== 'bot'
+      ? prev
+      : [...prev, { sender: 'bot', kind: 'auth', text: GUEST_LIMIT_TEXT }]))
+  }, [guestLimitReached, sending])
 
   // Keep the newest message in view -- sending is in the deps too so the
   // typing indicator (rendered off sending, not part of messages) scrolls
@@ -243,8 +267,17 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
   const handleSend = () => {
     const text = input.trim()
     if (!text || sending) return
+    if (guestLimitReached) {
+      setMessages((prev) => (prev[prev.length - 1]?.kind === 'auth' ? prev : [...prev, { sender: 'bot', kind: 'auth', text: GUEST_LIMIT_TEXT }]))
+      return
+    }
     setInput('')
     setMessages((prev) => [...prev, { sender: 'user', text }])
+    if (isGuest) {
+      const used = guestPrompts + 1
+      setGuestPrompts(used)
+      writeGuestPrompts(used)
+    }
     // A clarification interrupt's free-text reply goes back as resume.answer
     // on the same thread, not as a new top-level message.
     if (pendingInterrupt?.type === 'clarification') {
@@ -358,6 +391,12 @@ export default function PawBotWidget({ userName, userEmail, token, role }) {
                 )}
                 <div className={`pawbot-bubble pawbot-bubble-${msg.sender}`}>
                   <ChatText text={msg.text} />
+                  {msg.kind === 'auth' && (
+                    <div className="pawbot-interrupt-actions">
+                      <button type="button" className="pawbot-btn pawbot-btn--confirm" onClick={() => onRequireAuth?.('login')}>Sign In</button>
+                      <button type="button" className="pawbot-btn pawbot-btn--cancel" onClick={() => onRequireAuth?.('signup')}>Sign Up</button>
+                    </div>
+                  )}
                   {msg.kind === 'confirm' && index === messages.length - 1 && (
                     <div className="pawbot-interrupt-actions">
                       <button type="button" className="pawbot-btn pawbot-btn--confirm" disabled={sending} onClick={() => handleConfirm(true)}>Confirm</button>

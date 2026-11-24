@@ -381,7 +381,7 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
         <Tile label="Cash Collected" value={peso(cashIn)} icon={Banknote} color="green" />
         <Tile label="Average Rating" value={`${avgRating.toFixed(1)}/5`} icon={Star} color="gold" />
         <Tile label="Completion Rate" value={`${completionRate}%`} icon={CircleCheckBig} color="#14919b" />
-        <Tile label="Cancellation Rate" value={`${cancelRate}%`} icon={CircleX} color={cancelRate > 15 ? 'amber' : 'gray'} />
+        <Tile label="Cancellation Rate" value={`${cancelRate}%`} icon={CircleX} color="red" />
         <Tile label="Cash Over/Short" value={`${variance > 0 ? '+' : ''}${peso(variance)}`} icon={Scale} color={variance < 0 ? 'red' : 'brown'} />
         <Tile label="Inquiries Answered" value={`${answeredRate}%`} icon={MessagesSquare} color={answeredRate < 90 ? 'amber' : '#d6457a'} />
       </div>

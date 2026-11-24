@@ -25,10 +25,10 @@ const PeriodDropdown = ({ value, options, onChange }) => {
   return (
     <div className={`owner-period-dropdown ${open ? 'open' : ''}`} ref={ref}>
       <button type="button" className="owner-period-trigger" onClick={() => setOpen((o) => !o)}>
-        {current?.label}
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="6 9 12 15 18 9"></polyline>
         </svg>
+        {current?.label}
       </button>
       {open && (
         <ul className="owner-period-menu">
@@ -132,7 +132,16 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
     <>
       <style>{`
         .owner-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
-        .owner-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
+        .owner-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: stretch; }
+        /* Right column: the last card grows so both columns end on the same line */
+        .owner-side { display: flex; flex-direction: column; min-width: 0; }
+        .owner-side > .owner-breakdown { flex: 1; display: flex; flex-direction: column; }
+        .owner-side > .owner-breakdown > .dashboard-card { flex: 1; }
+        /* Top Products in the narrow column: product name gets the room (2 lines max, not one word per line) */
+        .owner-top-products .dashboard-table__head th { padding: 0.7rem 0.45rem; }
+        .owner-top-products .dashboard-table__body td { padding: 0.75rem 0.45rem; font-size: 0.85rem; }
+        .owner-top-products td:not(:nth-child(2)), .owner-top-products th:not(:nth-child(2)) { white-space: nowrap; width: 1%; }
+        .owner-top-products td:nth-child(2), .owner-top-products th:nth-child(2) { text-align: left; line-height: 1.35; }
         .owner-chart { width: 100%; }
         .owner-chart__bar { fill: var(--teal); opacity: 0.85; transition: opacity 0.2s; }
         .owner-chart__bar:hover { opacity: 1; }
@@ -427,7 +436,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
               </div>
             </DashboardCard>
 
-            <div>
+            <div className="owner-side">
               <DashboardCard title="Revenue Breakdown">
                 <div className="owner-breakdown-chart">
                   {(() => {
@@ -489,6 +498,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
                     />
                   }
                 >
+                  <div className="owner-top-products">
                   <DashboardTable
                     centered
                     columns={['Rank', 'Product', 'Sold', 'Revenue']}
@@ -502,6 +512,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
                       </>
                     )}
                   />
+                  </div>
                 </DashboardCard>
               </div>
             </div>

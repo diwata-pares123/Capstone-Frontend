@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
 import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
 import { PetIcon, PetProfilesNavIcon, getPetColor, getPetTypeStyle, getPetAge, formatPetWeight } from '../utils/petIcons.jsx'
-import { QrCode, CalendarClock, Package, SprayCan, ListChecks, Camera, ClipboardList } from 'lucide-react'
+import { QrCode, CalendarClock, Package, SprayCan, ListChecks, Camera, ClipboardList, Activity } from 'lucide-react'
 import AppointmentsView from './AppointmentsView.jsx'
 import LiveUpdatesView from './LiveUpdatesView.jsx'
 import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
@@ -22,7 +22,7 @@ import { listGroomingSupplies, toClientGroomingSupply, groomingSuppliesFromInven
 import { getLatestWeighIn, resolveLatestWeight } from '../services/petCareService.js'
 import { staffAudience } from '../utils/notificationStore.js'
 import { isoDay } from '../utils/localStore.js'
-import { useStaffDemoBookings, demoStaffName } from '../hooks/useStaffBookings.js'
+import { useStaffDemoBookings, demoStaffName, bookingsForRole } from '../hooks/useStaffBookings.js'
 import { useLiveUpdateReminders } from '../hooks/useLiveUpdateReminders.js'
 import { bookings } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
@@ -38,7 +38,7 @@ import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 // Real booking/manage/list returns the backend's lowercase service_type
 // enum — maps to the same display labels ServiceBookingPage.jsx uses, and
 // to the short internal type keys (hotel/grooming/etc.) the booking-details
-// modal below already branches on (e.g. HOTEL_INCLUSIONS for 'hotel').
+// modal below already branches on.
 const SERVICE_TYPE_LABEL = { grooming: 'Pet Grooming', boarding: 'Pet Hotel', training: 'Pet Training', vet_consultations: 'Vet Consultation', daycare: 'Pet Daycare' }
 const SERVICE_TYPE_KEY = { grooming: 'grooming', boarding: 'hotel', training: 'training', vet_consultations: 'vet', daycare: 'daycare' }
 // Dashboard lists show the official service name (Pet Hotel, not the demo
@@ -71,20 +71,6 @@ const mapStaffBooking = (b) => ({
     ? 'Cancelled'
     : SERVICE_REQUEST_STATUS_LABEL[b.service_request_status] || (b.status === 'confirmed' ? 'Upcoming' : 'Pending'),
 })
-
-/* ─── Pet Hotel reference info (for Pet Attendant's booking details) ─── */
-const HOTEL_INCLUSIONS = [
-  '24/7 stay-in pet attendant',
-  'Shared CCTV access',
-  'Regular updates (photos/videos upon request)',
-  'Air-conditioned facility',
-  'Daily sanitation + UV & ozone sterilization',
-  'Pet bed and feeding bowls',
-  'Meal and water service',
-  'Routine potty breaks',
-  'Playtime and enrichment',
-  'Outdoor walks (upon approval)',
-]
 
 /* ─── static data for tabs ─── */
 const appointments = [
@@ -572,10 +558,10 @@ const RecordsView = ({ token }) => {
         <h2 className="records-section-title">Appointments</h2>
         <div className={`records-filter-container ${monthOpen ? 'open' : ''}`} ref={monthRef}>
           <button type="button" className="records-filter-trigger" onClick={() => setMonthOpen(o => !o)}>
-            {filter}
             <svg className="dropdown-arrow-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
+            {filter}
           </button>
           {monthOpen && (
             <ul className="records-filter-menu">
@@ -776,7 +762,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
           </svg>
           <input
             className="petprofiles-search"
-            placeholder="Search by pet name, owner, breed, or type..."
+            placeholder="Search"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -784,10 +770,10 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
         
         <div className={`petprofiles-filter-dropdown-container ${filterOpen ? 'open' : ''}`} ref={dropdownRef}>
           <button className="petprofiles-dropdown-trigger" onClick={() => setFilterOpen(!filterOpen)}>
-            Filters
             <svg className="dropdown-arrow-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
+            Filters
           </button>
           
           {filterOpen && (
@@ -1218,12 +1204,12 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const staffDemoBookings = useStaffDemoBookings([userName, demoStaffName(isGroomer)])
   const byTime = (a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time)
   const todayISOStaff = isoDay(0)
-  const myBookings = (apiMyBookings
+  const myBookings = bookingsForRole(apiMyBookings
     ? apiMyBookings.filter((b) => b.status !== 'Pending')
-    : staffDemoBookings.filter((b) => String(b.date).slice(0, 10) === todayISOStaff)
-  ).slice().sort(byTime)
+    : staffDemoBookings.filter((b) => String(b.date).slice(0, 10) === todayISOStaff), isGroomer)
+    .slice().sort(byTime)
   // All dates, for the Appointments / Live Updates tabs (today is their default)
-  const myAllBookings = (apiMyAllBookings ? apiMyAllBookings.filter((b) => b.status !== 'Pending') : staffDemoBookings)
+  const myAllBookings = bookingsForRole(apiMyAllBookings ? apiMyAllBookings.filter((b) => b.status !== 'Pending') : staffDemoBookings, isGroomer)
     .slice()
     .sort(byTime)
   // Bell reminders to send a live photo/clip for every pet checked in now
@@ -1529,21 +1515,20 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .grommer-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
         .grommer-grid    { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
 
-        .ga-schedule-table .dashboard-table { table-layout: fixed; }
+        .ga-schedule-table .dashboard-table { table-layout: auto; width: 100%; }
         .ga-schedule-table .dashboard-table th,
         .ga-schedule-table .dashboard-table td {
           padding: 1.1rem 1rem;
           vertical-align: middle;
         }
         .ga-schedule-table .dashboard-table th { color: var(--teal); }
-        .ga-schedule-table .dashboard-table td { white-space: normal; word-break: break-word; line-height: 1.4; }
-        /* Even columns, with View Details right after Status, so no wide empty gap */
-        .ga-schedule-table .dashboard-table th:nth-child(1), .ga-schedule-table .dashboard-table td:nth-child(1) { width: 14%; white-space: nowrap; }
-        .ga-schedule-table .dashboard-table th:nth-child(2), .ga-schedule-table .dashboard-table td:nth-child(2) { width: 20%; }
-        .ga-schedule-table .dashboard-table th:nth-child(3), .ga-schedule-table .dashboard-table td:nth-child(3) { width: 16%; white-space: nowrap; }
-        .ga-schedule-table .dashboard-table th:nth-child(4), .ga-schedule-table .dashboard-table td:nth-child(4) { width: 20%; }
-        .ga-schedule-table .dashboard-table th:nth-child(5), .ga-schedule-table .dashboard-table td:nth-child(5) { width: 15%; white-space: nowrap; }
-        .ga-schedule-table .dashboard-table th:nth-child(6), .ga-schedule-table .dashboard-table td:nth-child(6) { width: 15%; white-space: nowrap; text-align: left; }
+        .ga-schedule-table .dashboard-table td { line-height: 1.4; }
+        /* Status column only as wide as badge + View Details (kept on one line);
+           the other columns share the rest, so there is no empty strip at the end */
+        .ga-schedule-table .dashboard-table th:nth-child(1), .ga-schedule-table .dashboard-table td:nth-child(1) { white-space: nowrap; }
+        .ga-schedule-table .dashboard-table th:nth-child(5), .ga-schedule-table .dashboard-table td:nth-child(5) { width: 1%; white-space: nowrap; }
+        .ga-status-cell { display: flex; align-items: center; gap: .75rem; }
+        .ga-status-cell .ga-view-details-btn { white-space: nowrap; }
 
         .ga-view-details-btn {
           background: transparent;
@@ -1573,9 +1558,6 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .ga-booking-modal-addons ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .35rem; }
         .ga-booking-modal-addons li { font-size: .85rem; color: var(--text); }
         .ga-booking-modal-empty { font-size: .85rem; color: var(--text-muted); font-style: italic; }
-        .ga-booking-modal-inclusions { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .75rem; }
-        .ga-booking-modal-inclusions li { font-size: .8rem; color: var(--text); padding-left: 1.2rem; position: relative; }
-        .ga-booking-modal-inclusions li::before { content: '✔'; position: absolute; left: 0; color: #2e7d32; font-weight: 700; font-size: .75rem; }
         .ga-live-task { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; border-bottom: 1px solid var(--border); }
         .ga-live-task:last-child { border-bottom: none; }
         .ga-live-task__pet { display: block; font-size: .9rem; color: var(--text); font-weight: 700; }
@@ -1676,7 +1658,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .records-filter-trigger {
           display: inline-flex;
           align-items: center;
-          justify-content: space-between;
+          justify-content: flex-start;
           gap: .6rem;
           font-size: .8rem;
           padding: .4rem .9rem;
@@ -1878,12 +1860,14 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
           .grommer-metrics .metric-card__label { font-size: .74rem; }
           .ga-schedule-table { display: none; }
           .ga-schedule-cards { display: flex; flex-direction: column; gap: .65rem; }
-          .ga-sched-card { border: 1px solid var(--border); border-radius: 12px; padding: .8rem .9rem; display: grid; grid-template-columns: 1fr auto; gap: .2rem .75rem; align-items: center; background: var(--white); }
+          .ga-sched-card { border: 1px solid var(--border); border-radius: 12px; padding: .75rem .85rem; display: flex; align-items: center; gap: .75rem; background: var(--white); }
+          .ga-sched-card__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
           .ga-sched-card__time { font-size: .78rem; font-weight: 700; color: var(--text-muted); }
           .ga-sched-card__pet { font-size: 1rem; font-weight: 700; color: var(--teal); }
-          .ga-sched-card__meta { grid-column: 1 / -1; font-size: .8rem; color: var(--text-light); }
-          .ga-sched-card__status { grid-row: 1 / span 2; grid-column: 2; justify-self: end; }
-          .ga-sched-card .ga-view-details-btn { grid-column: 1 / -1; justify-self: stretch; margin-top: .45rem; padding: .5rem; text-align: center; }
+          .ga-sched-card__meta { font-size: .8rem; color: var(--text-light); overflow-wrap: anywhere; }
+          .ga-sched-card__side { flex-shrink: 0; display: flex; flex-direction: column; align-items: stretch; gap: .45rem; }
+          .ga-sched-card__side .status-badge { align-self: stretch; justify-content: center; text-align: center; }
+          .ga-sched-card .ga-view-details-btn { min-height: 36px; padding: .4rem .8rem; text-align: center; white-space: nowrap; }
         }
         @media (max-width: 768px) {
           .grommer-grid    { grid-template-columns: 1fr; }
@@ -1892,7 +1876,6 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         @media (max-width: 480px) {
           .records-table th, .records-table td { padding: .6rem .85rem; }
           .pet-modal-grid { grid-template-columns: 1fr; }
-          .ga-booking-modal-inclusions { grid-template-columns: 1fr; }
         }
       `}</style>
 
@@ -1906,7 +1889,6 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
               <div>
                 <h3 className="pet-modal-title">{officialServiceName(detailsBooking)}</h3>
                 <p className="pet-modal-subtitle">
-                  {officialServiceName(detailsBooking) !== detailsBooking.service && `${detailsBooking.service} • `}
                   {detailsBooking.pet} • {detailsBooking.customer}
                 </p>
               </div>
@@ -1949,18 +1931,6 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                 </div>
               )}
 
-              {detailsBooking.type === 'hotel' && (
-                <div className="ga-booking-modal-addons">
-                  <span style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '.4px' }}>
-                    Included in Every Stay
-                  </span>
-                  <ul className="ga-booking-modal-inclusions">
-                    {HOTEL_INCLUSIONS.map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
             </div>
           </div>
@@ -1974,10 +1944,8 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
             <MetricCard
               label="In Progress"
               value={inProgress}
-              iconType="image"
-              iconSrc="/in-progress.png"
-              iconAlt="In Progress"
-              imageSize="30px"
+              iconType="node"
+              icon={<Activity size={22} strokeWidth={2.2} />}
               iconColor="blue"
             />
             <MetricCard
@@ -1986,6 +1954,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
               iconType="image"
               iconSrc="/pending.png"
               iconAlt="Pending"
+              iconColor="amber"
             />
             <MetricCard
               label="Completed"
@@ -2002,17 +1971,21 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
               {myBookings.length === 0 && <p style={{ textAlign: 'center', color: 'var(--text-muted)', margin: '.5rem 0' }}>No bookings today.</p>}
               {myBookings.map((item) => (
                 <div key={item.id} className="ga-sched-card">
-                  <span className="ga-sched-card__time">{item.time}</span>
-                  <span className="ga-sched-card__status"><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></span>
-                  <span className="ga-sched-card__pet">{item.pet}</span>
-                  <span className="ga-sched-card__meta">{officialServiceName(item)} · {item.customer}</span>
-                  <button type="button" className="ga-view-details-btn" onClick={() => setDetailsBooking(item)}>View Details</button>
+                  <div className="ga-sched-card__info">
+                    <span className="ga-sched-card__time">{item.time}</span>
+                    <span className="ga-sched-card__pet">{item.pet}</span>
+                    <span className="ga-sched-card__meta">{officialServiceName(item)} · {item.customer}</span>
+                  </div>
+                  <div className="ga-sched-card__side">
+                    <StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} />
+                    <button type="button" className="ga-view-details-btn" onClick={() => setDetailsBooking(item)}>View Details</button>
+                  </div>
                 </div>
               ))}
             </div>
             <div className="ga-schedule-table">
               <DashboardTable
-                columns={['Time', 'Service', 'Pet', 'Customer', 'Status', '']}
+                columns={['Time', 'Service', 'Pet', 'Customer', 'Status']}
                 data={myBookings}
                 renderRow={(item) => (
                   <>
@@ -2020,11 +1993,13 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                     <td>{officialServiceName(item)}</td>
                     <td>{item.pet}</td>
                     <td>{item.customer}</td>
-                    <td><StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} /></td>
                     <td>
-                      <button type="button" className="ga-view-details-btn" onClick={() => setDetailsBooking(item)}>
-                        View Details
-                      </button>
+                      <div className="ga-status-cell">
+                        <StatusBadge status={item.status === 'Checked Out' ? 'Completed' : item.status} />
+                        <button type="button" className="ga-view-details-btn" onClick={() => setDetailsBooking(item)}>
+                          View Details
+                        </button>
+                      </div>
                     </td>
                   </>
                 )}

@@ -10,6 +10,7 @@ import ManagerStaffPage from './ManagerStaffPage.jsx'
 import ManagerStaffProfilePage from './ManagerStaffProfilePage.jsx'
 import ManagerPetProfilesPage from './ManagerPetProfilesPage.jsx'
 import ManagerPetProfilePage from './ManagerPetProfilePage.jsx'
+import { mapApiPet } from '../utils/petProfileMapper.js'
 import PetTrackingPage from '../users_view/PetTrackingPage.jsx'
 import ManagerPromotionsPage from './ManagerPromotionsPage.jsx'
 import AuditTrailPage from '../dashboard/AuditTrailPage.jsx'
@@ -213,6 +214,8 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const [schedulePage, setSchedulePage] = useState(1)
   const [scheduleSearch, setScheduleSearch] = useState('')
   const [alertsExpanded, setAlertsExpanded] = useState(false)
+  // Alerts show a few at a time so this column lines up with Today's Schedule
+  const ALERTS_SHOWN = 3
   const [apiInventory, setApiInventory] = useState(null)
   const [inventoryLoading, setInventoryLoading] = useState(true)
   const [apiSchedule, setApiSchedule] = useState(null)
@@ -303,29 +306,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
     listAllPets({ token, page_size: 2000 })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
-          setPets(res.data.map((p) => ({
-            id: p.pet_id,
-            name: p.name,
-            breed: p.breed || '',
-            type: p.species || '',
-            sex: p.sex || '',
-            age: p.age,
-            weight: p.weight_kg,
-            image: p.photo_url || '',
-            qrCode: p.qr_code_url || '',
-            birthdate: p.birthdate || '',
-            vaccinationRecords: p.vaccination_status || '',
-            socialPreference: p.social_preference || '',
-            dietaryRestrictions: p.dietary_restrictions || '',
-            allergies: p.allergies || '',
-            medications: p.medications || '',
-            disability: '', // no real backend field for this
-            temperament: p.temperament || '',
-            triggers: p.triggers || '',
-            compatibility: p.compatibility || '',
-            ownerName: p.owner_name || '',
-            contactNo: p.owner_contact_number || '',
-          })))
+          setPets(res.data.map(mapApiPet))
         }
       })
       .catch(() => {})
@@ -516,6 +497,11 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         .manager-schedule-table td:first-child, .manager-schedule-table td:last-child { white-space: nowrap; }
         .manager-staff { margin-top: 1.5rem; flex: 1; display: flex; flex-direction: column; }
         .manager-staff > .dashboard-card { flex: 1; }
+        /* Narrow right column: compact cells so Status isn't cut off at the card edge */
+        .manager-staff-card .dashboard-table__head th { padding: 0.7rem 0.5rem; }
+        .manager-staff-card .dashboard-table__body td { padding: 0.75rem 0.5rem; font-size: 0.85rem; }
+        .manager-staff-card .dashboard-table__body td:last-child { white-space: nowrap; }
+        .manager-alert:last-of-type { margin-bottom: 0.75rem; }
         .manager-alert { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); }
         .manager-alert__icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .manager-alert__text { min-width: 0; }
@@ -610,7 +596,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                 <SearchInput
                   className="manager-schedule-search"
                   wrapClassName="manager-schedule-search-wrap"
-                  placeholder="Search by pet, customer, or staff name"
+                  placeholder="Search"
                   value={scheduleSearch}
                   onChange={(e) => { setScheduleSearch(e.target.value); setSchedulePage(1) }}
                 />
@@ -658,14 +644,14 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
             </div>
 
             <div>
-              <DashboardCard title="Alerts" className="dashboard-card--fixed-list">
+              <DashboardCard title="Alerts">
                 {/* GAP FIX: this list was fully unbounded -- with a real
                     catalog of 1,700+ items, every out-of-stock/low-stock one
                     rendered here at once, making this column (and the whole
                     row, since the grid stretched to match it) dramatically
                     taller than Today's Schedule next to it. Capped with an
                     explicit expand toggle instead. */}
-                {(alertsExpanded ? displayAlerts : displayAlerts.slice(0, 5)).map((alert) => (
+                {(alertsExpanded ? displayAlerts : displayAlerts.slice(0, ALERTS_SHOWN)).map((alert) => (
                   <div key={alert.id} className="manager-alert">
                     <div
                       className="manager-alert__icon"
@@ -707,19 +693,19 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
                 {displayAlerts.length === 0 && (
                   <p style={{ color: 'var(--text-light)', fontSize: '0.85rem', margin: 0 }}>No alerts right now.</p>
                 )}
-                {displayAlerts.length > 5 && (
+                {displayAlerts.length > ALERTS_SHOWN && (
                   <button
                     type="button"
                     className="manager-alerts-more"
                     onClick={() => setAlertsExpanded((v) => !v)}
                   >
-                    {alertsExpanded ? 'Show fewer' : `+${displayAlerts.length - 5} more alerts`}
+                    {alertsExpanded ? 'Show fewer' : `+${displayAlerts.length - ALERTS_SHOWN} more alerts`}
                   </button>
                 )}
               </DashboardCard>
 
               <div className="manager-staff">
-                <DashboardCard title="Staff on Duty">
+                <DashboardCard title="Staff on Duty" className="manager-staff-card">
                   <DashboardTable
                     columns={['Name', 'Role', 'Status']}
                     data={staffSource}

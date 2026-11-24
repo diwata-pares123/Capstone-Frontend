@@ -4,6 +4,7 @@ import { getStatusStyle, normalizeStatus } from '../utils/bookingStatus.js'
 import { submitReview } from '../services/feedbackService.js'
 import { addLocalFeedback, hasLocalFeedbackFor, notifyFeedbackChanged } from '../utils/feedbackStore.js'
 import CopyableId from '../components/CopyableId.jsx'
+import { submitWaiver } from '../services/bookingService.js'
 
 const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet }) => {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -12,10 +13,49 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
   const [submitting, setSubmitting] = useState(false)
   const [feedbackError, setFeedbackError] = useState('')
   const [submitted, setSubmitted] = useState(() => hasLocalFeedbackFor(booking?.id))
+  // Rejected waiver: the owner can still sign on-site at check-in, or upload
+  // a new signed copy here for Frontdesk to review again
+  const [waiverFile, setWaiverFile] = useState(null)
+  const [waiverUploading, setWaiverUploading] = useState(false)
+  const [waiverMsg, setWaiverMsg] = useState(null) // { ok, text }
 
   if (!booking) return null
 
   const pet = pets.find((p) => p.name === booking.pet)
+
+  const reuploadWaiver = async () => {
+    if (!waiverFile || waiverUploading) return
+    if (!token) { setWaiverMsg({ ok: false, text: 'Sign in again to upload your waiver.' }); return }
+    setWaiverUploading(true)
+    setWaiverMsg(null)
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = () => reject(new Error('Could not read the waiver file.'))
+        reader.readAsDataURL(waiverFile)
+      })
+      const [header, scan_base64] = String(dataUrl).split(',')
+      const res = await submitWaiver({
+        token,
+        booking_id: booking.id,
+        pet_id: booking.petId || pet?.id,
+        waiver_content: 'Re-uploaded signed waiver',
+        scan_base64,
+        mime_type: header?.match(/data:(.*?);base64/)?.[1] || waiverFile.type,
+      })
+      if (res?.success) {
+        setWaiverMsg({ ok: true, text: 'Uploaded! Frontdesk will review your new waiver.' })
+        setWaiverFile(null)
+      } else {
+        setWaiverMsg({ ok: false, text: res?.message || 'Could not upload the waiver. You can still sign it at check-in.' })
+      }
+    } catch (err) {
+      setWaiverMsg({ ok: false, text: err?.message || 'Could not upload the waiver. You can still sign it at check-in.' })
+    } finally {
+      setWaiverUploading(false)
+    }
+  }
   const normalizedStatus = normalizeStatus(booking.status)
   const canTrackProgress = normalizedStatus === 'In Progress' || normalizedStatus === 'Completed'
   // Real bookings (with a serviceRequestId) go to the backend; local demo
@@ -184,6 +224,14 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
           color: var(--text-light);
         }
 
+        .booking-details__waiver { display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; text-align: right; max-width: 65%; }
+        .booking-details__waiver-upload { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: flex-end; }
+        .booking-details__waiver-upload input { font-size: .8rem; max-width: 100%; }
+        .booking-details__waiver-btn { border: none; background: var(--teal); color: #fff; border-radius: 999px; padding: .5rem 1rem; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; min-height: 36px; }
+        .booking-details__waiver-btn:disabled { opacity: .5; cursor: not-allowed; }
+        .booking-details__waiver-msg { font-size: .8rem; font-weight: 600; }
+        .booking-details__waiver-msg.is-ok { color: #2e7d32; }
+        .booking-details__waiver-msg.is-error { color: #c62828; }
         .booking-details__value {
           font-weight: 600;
           color: var(--teal);
@@ -328,6 +376,8 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
           .booking-details-content { padding: 1.5rem; }
           .booking-details__row { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
           .booking-details__value { text-align: left; }
+          .booking-details__waiver { align-items: flex-start; text-align: left; max-width: 100%; }
+          .booking-details__waiver-upload { justify-content: flex-start; }
         }
       `}</style>
 
@@ -406,9 +456,22 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
             )}
 
             {booking.waiverStatus === 'rejected' && (
-              <div className="booking-details__row">
+              <div className="booking-details__row booking-details__row--waiver">
                 <span className="booking-details__label">Waiver</span>
-                <span className="booking-details__value">Signing manually at check-in{booking.waiverRejectReason ? ` — ${booking.waiverRejectReason}` : ''}</span>
+                <div className="booking-details__waiver">
+                  <span className="booking-details__value">
+                    Not accepted{booking.waiverRejectReason ? ` — ${booking.waiverRejectReason}` : ''}. You can sign it at check-in, or upload a new signed copy:
+                  </span>
+                  {['Upcoming', 'Pending', 'Confirmed'].includes(normalizedStatus) && !waiverMsg?.ok && (
+                    <div className="booking-details__waiver-upload">
+                      <input type="file" accept="image/*,.pdf" aria-label="Signed waiver file" onChange={(e) => { setWaiverFile(e.target.files?.[0] || null); setWaiverMsg(null) }} />
+                      <button type="button" className="booking-details__waiver-btn" disabled={!waiverFile || waiverUploading} onClick={reuploadWaiver}>
+                        {waiverUploading ? 'Uploading…' : 'Upload new waiver'}
+                      </button>
+                    </div>
+                  )}
+                  {waiverMsg && <span className={`booking-details__waiver-msg ${waiverMsg.ok ? 'is-ok' : 'is-error'}`}>{waiverMsg.text}</span>}
+                </div>
               </div>
             )}
 

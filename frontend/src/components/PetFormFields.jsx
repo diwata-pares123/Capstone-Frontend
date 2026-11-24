@@ -174,7 +174,7 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
           align-items: center;
           justify-content: space-between;
           gap: 0.75rem;
-          padding: 0.65rem 1.6rem 0.65rem 1.1rem;
+          padding: 0.65rem 1.1rem 0.65rem 0.85rem;
           border: 1px solid #d0d0d0;
           border-radius: 16px;
           font-family: inherit;
@@ -189,10 +189,13 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
         .custom-select__trigger:hover { border-color: var(--gold, #c9a96e); }
         .custom-select__trigger--open { border-color: var(--gold, #c9a96e); box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.1); }
         .custom-select__placeholder { color: #9aa0a6; }
-        .custom-select--field .custom-select__trigger { padding: 0.75rem 1.4rem 0.75rem 1rem; border-radius: var(--radius-sm, 12px); border-color: var(--border, #e5e5e5); }
-        .custom-select--compact .custom-select__trigger { padding: 0.55rem 1.15rem 0.55rem 0.7rem; border-radius: 10px; border-color: var(--border, #e5e5e5); font-size: 0.88rem; }
+        .custom-select--field .custom-select__trigger { padding: 0.75rem 1rem 0.75rem 0.8rem; border-radius: var(--radius-sm, 12px); border-color: var(--border, #e5e5e5); }
+        .custom-select--compact .custom-select__trigger { padding: 0.55rem 0.8rem 0.55rem 0.6rem; border-radius: 10px; border-color: var(--border, #e5e5e5); font-size: 0.88rem; }
         .custom-select--field .custom-select__trigger:hover, .custom-select--compact .custom-select__trigger:hover,
         .custom-select--field .custom-select__trigger--open, .custom-select--compact .custom-select__trigger--open { border-color: var(--gold, #c9a96e); }
+        /* Arrow first, then the text filling the rest (beats page-level space-between overrides) */
+        .custom-select .custom-select__trigger { justify-content: flex-start; gap: 0.5rem; }
+        .custom-select__label { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .custom-select__chevron { flex-shrink: 0; color: var(--teal, #0b3c3f); transition: transform 0.2s ease; }
         .custom-select__trigger--open .custom-select__chevron { transform: rotate(180deg); }
         .custom-select__menu {
@@ -260,8 +263,9 @@ export const CustomSelect = ({ value, options, onChange, placeholder = '-- Selec
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        <span className={displayLabel ? '' : 'custom-select__placeholder'}>{displayLabel || placeholder}</span>
+        {/* Arrow on the left of the text (revision: every dropdown, every role) */}
         <ChevronDown size={18} className="custom-select__chevron" />
+        <span className={`custom-select__label${displayLabel ? '' : ' custom-select__placeholder'}`}>{displayLabel || placeholder}</span>
       </button>
       {/* preventDefault: inside a <label>, clicking an option would otherwise
           also activate the trigger button and reopen the menu. */}

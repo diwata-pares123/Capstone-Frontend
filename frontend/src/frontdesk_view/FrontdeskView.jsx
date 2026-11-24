@@ -18,7 +18,7 @@ import FrontdeskBookingsPage, { toClientBooking, demoClientBookings } from './Fr
 import FrontdeskInquiriesPage from './FrontdeskInquiriesPage.jsx'
 import FrontdeskFeedbackPage from './FrontdeskFeedbackPage.jsx'
 import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
-import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock } from 'lucide-react'
+import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock, PawPrint, Warehouse } from 'lucide-react'
 import { useLocalStore } from '../utils/localStore.js'
 import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } from '../utils/operationsStore.js'
 import { listWaivers, reassignStaff } from '../services/bookingService.js'
@@ -26,6 +26,12 @@ import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { notify, audienceForService } from '../utils/notificationStore.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
+import KennelsPage from './KennelsPage.jsx'
+import ManagerPetProfilesPage from '../manager_view/ManagerPetProfilesPage.jsx'
+import ManagerPetProfilePage from '../manager_view/ManagerPetProfilePage.jsx'
+import PetTrackingPage from '../users_view/PetTrackingPage.jsx'
+import { mapApiPet } from '../utils/petProfileMapper.js'
+import { demoPets } from '../data/petData.js'
 import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
 import { getBelongingsBulk, saveBelongings } from '../services/facilityService.js'
 import { bookings } from '../data/dashboardData.js'
@@ -219,6 +225,24 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   }
   useEffect(() => { refetchFoodAlerts() }, [token])
   const [petInfoById, setPetInfoById] = useState({})
+  // Full pet records for the Pet Profiles tab (demo pets until the real list loads)
+  const [petList, setPetList] = useState(demoPets)
+  // pet_id -> kennel number for pets checked in right now, so the dashboard
+  // shows which kennel each checked-in pet is in (real GET /tracking/kennels)
+  const [kennelByPetId, setKennelByPetId] = useState({})
+  const refreshKennels = () => {
+    if (!token) return
+    getKennelList({ token, status: 'occupied' })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setKennelByPetId(Object.fromEntries(res.data.filter((k) => k.current_pet_id).map((k) => [k.current_pet_id, k.kennel_number])))
+        }
+      })
+      .catch(() => {})
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(refreshKennels, [token])
+  const [selectedPet, setSelectedPet] = useState(null)
   const [staffNameById, setStaffNameById] = useState({})
   useEffect(() => {
     if (!token) return
@@ -226,6 +250,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
           setPetInfoById(Object.fromEntries(res.data.map((p) => [p.pet_id, { name: p.name, ownerName: p.owner_name, contactNo: p.owner_contact_number }])))
+          setPetList(res.data.map(mapApiPet))
         }
       })
       .catch(() => {})
@@ -452,6 +477,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           prev.map((b) => (b.id === id ? { ...b, status: 'In Progress', serviceRequestStatus: 'checked_in' } : b))
         )
         markProgress(id, 'In Progress')
+        refreshKennels() // check-in assigned a kennel on the server -- show it on the row
         logAuditEvent({
           role: 'frontdesk',
           actor: userName,
@@ -521,6 +547,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           alert(response?.message || 'Could not check out this pet. Please try again.')
           return
         }
+        refreshKennels() // kennel freed
         setSchedule((prev) =>
           prev.map((b) => (b.id === id ? { ...b, status: 'Checked Out', serviceRequestStatus: 'checked_out' } : b))
         )
@@ -672,7 +699,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const outOfStock = getOutOfStockItems(effectiveInventory)
   const hasInventoryAlerts = lowStock.length > 0 || outOfStock.length > 0
 
-  const activeNav = activeTab === 'Staff Profile' ? 'Staff' : activeTab
+  const activeNav = activeTab === 'Staff Profile' ? 'Staff' : ['Pet Profile', 'Pet Tracking'].includes(activeTab) ? 'Pet Profiles' : activeTab
 
   const actionCopy = {
     confirm: {
@@ -715,6 +742,8 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         { section: 'Daily', label: 'Client Payments', icon: TAB_ICONS.Payments, onClick: () => setActiveTab('Client Payments') },
         { section: 'Daily', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: unansweredInquiries },
         { section: 'Daily', label: 'SOP Checklist', icon: <ListChecks size={20} strokeWidth={2} />, onClick: () => setActiveTab('SOP Checklist') },
+        { section: 'Clients & Facility', label: 'Pet Profiles', icon: <PawPrint size={20} strokeWidth={2} />, onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
+        { section: 'Clients & Facility', label: 'Kennels', icon: <Warehouse size={20} strokeWidth={2} />, onClick: () => setActiveTab('Kennels') },
         { section: 'Clients & Facility', label: 'Booking Availability', icon: <CalendarClock size={20} strokeWidth={2} />, onClick: () => setActiveTab('Booking Availability') },
         { section: 'Clients & Facility', label: 'Client Feedback', icon: <MessageSquareHeart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Feedback') },
         { section: 'Clients & Facility', label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
@@ -738,6 +767,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         /* e.g. Check In before the booking is confirmed */
         .frontdesk-btn:disabled:not(.frontdesk-btn--done) { opacity: 0.4; cursor: not-allowed; }
         .frontdesk-service-tag { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; }
+        .frontdesk-kennel-tag { display: block; width: fit-content; margin-top: .25rem; padding: .12rem .5rem; border-radius: 6px; background: #e3f2fd; color: #1565c0; font-size: .7rem; font-weight: 700; white-space: nowrap; }
 
         /* Pet food alerts */
         .fd-food-alerts { display: flex; flex-direction: column; gap: .6rem; }
@@ -878,11 +908,11 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                 </>
               }
             />
-            {/* Completed – arrow-right icon, gray */}
+            {/* Completed – arrow-right icon, blue */}
             <MetricCard
               label="Completed"
               value={checkOuts}
-              iconColor="gray"
+              iconColor="blue"
               icon={
                 <>
                   <path d="M5 12h14" />
@@ -1071,7 +1101,12 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                       )
                     })()}
                   </td>
-                  <td>{item.pet}</td>
+                  <td>
+                    {item.pet}
+                    {item.petId && kennelByPetId[item.petId] != null && (
+                      <span className="frontdesk-kennel-tag">Kennel {kennelByPetId[item.petId]}</span>
+                    )}
+                  </td>
                   <td>{item.customer}</td>
                   <td>
                     {(() => {
@@ -1232,6 +1267,16 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'SOP Checklist' && <SopChecklistPage sopRole="frontdesk" userName={userName} role="frontdesk" token={token} />}
 
+      {activeTab === 'Kennels' && <KennelsPage token={token} petInfoById={petInfoById} />}
+      {activeTab === 'Pet Profiles' && (
+        <ManagerPetProfilesPage pets={petList} onViewPet={(pet) => { setSelectedPet(pet); setActiveTab('Pet Profile') }} />
+      )}
+      {activeTab === 'Pet Profile' && selectedPet && (
+        <ManagerPetProfilePage pet={selectedPet} token={token} onBack={() => { setSelectedPet(null); setActiveTab('Pet Profiles') }} onTrackPet={() => setActiveTab('Pet Tracking')} />
+      )}
+      {activeTab === 'Pet Tracking' && selectedPet && (
+        <PetTrackingPage token={token} pet={selectedPet} onBack={() => setActiveTab('Pet Profile')} />
+      )}
       {activeTab === 'Waivers' && <WaiversPage userName={userName} role="frontdesk" token={token} bookings={clientBookings} />}
 
       {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role="frontdesk" token={token} />}

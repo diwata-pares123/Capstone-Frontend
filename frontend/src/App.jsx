@@ -32,7 +32,10 @@ import LoadingScreen from './users_view/LoadingScreen.jsx'
 import Navbar from './users_view/Navbar.jsx'
 import AuthGuard from './users_view/AuthGuard.jsx'
 import PawBotWidget, { PAWBOT_DATA_CHANGED_EVENT } from './components/PawBotWidget.jsx'
-import { userAudience } from './utils/notificationStore.js'
+import ScrollToTop from './components/ScrollToTop.jsx'
+import { userAudience, notify } from './utils/notificationStore.js'
+import { orderStage, orderUpdateMessage } from './utils/orderStage.js'
+import { useVisiblePolling } from './hooks/useVisiblePolling.js'
 import { defaultInventory, INVENTORY_DATA_VERSION } from './data/inventoryData.js'
 import { useLocalStore } from './utils/localStore.js'
 import { localGuestItems, migrateGuestItems, guestItemsAsInventory, isGuestInventoryId, updateGuestInventoryItem, adjustGuestInventoryStock } from './services/suppliesService.js'
@@ -325,6 +328,7 @@ function App() {
         if (res?.success && Array.isArray(res.data)) {
           setApiMyBookings(res.data.map((b) => ({
             id: b.booking_id,
+            petId: b.pet_id || null,
             service: BOOKING_SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
             location: 'Pawsitive Makati City',
             date: b.booking_date,
@@ -390,12 +394,12 @@ function App() {
   const [apiOrders, setApiOrders] = useState(null)
   // GAP FIX: same apiX-doing-double-duty issue as myBookingsLoading above.
   const [myOrdersLoading, setMyOrdersLoading] = useState(true)
-  const refetchMyOrders = () => {
+  const refetchMyOrders = ({ silent = false } = {}) => {
     // GET /shop/orders is Pet-Owner-only (403 for every staff role,
     // confirmed live) -- skip the call entirely for staff instead of firing
     // a guaranteed-to-fail request on every load.
     if (!token || !isAuthenticated || role !== 'pet_owner') { setMyOrdersLoading(false); return }
-    setMyOrdersLoading(true)
+    if (!silent) setMyOrdersLoading(true)
     getMyOrders({ token, page_size: 100 })
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) {
@@ -453,6 +457,35 @@ function App() {
   // Refetching all three unconditionally here (each already no-ops for a
   // role/auth state it doesn't apply to) covers every chat action the agent
   // currently supports without needing to know which one specifically ran.
+  // Order updates for the customer: My Orders refreshes quietly every minute
+  // while the app is open, and any order that moved to a new stage (payment
+  // approved, ready, completed, cancelled, proof rejected) shows up in their
+  // notification bell. The last stage seen is remembered per account, so the
+  // first load after signing in doesn't re-announce old orders.
+  useVisiblePolling(() => {
+    if (!token || !isAuthenticated || role !== 'pet_owner') return
+    refetchMyOrders({ silent: true })
+    refetchPaymentProofs()
+  }, 60000)
+  useEffect(() => {
+    if (!apiOrders || role !== 'pet_owner' || !userEmail) return
+    const key = `pawsitive_order_stages:${userEmail.toLowerCase()}`
+    let seen = null
+    try { seen = JSON.parse(localStorage.getItem(key) || 'null') } catch { seen = null }
+    const now = {}
+    apiOrders.forEach((order) => {
+      const proof = apiPaymentProofs.find((p) => p.reference_type === 'order' && p.reference_id === order.id)
+      const stage = orderStage(order, proof)
+      const snapshot = `${stage}|${proof?.status || ''}`
+      now[order.id] = snapshot
+      if (seen && seen[order.id] && seen[order.id] !== snapshot) {
+        const message = orderUpdateMessage(order, stage, proof?.status)
+        if (message) notify({ audience: userAudience(userEmail), ...message, link: 'orders' })
+      }
+    })
+    try { localStorage.setItem(key, JSON.stringify(now)) } catch { /* storage blocked: no change tracking this session */ }
+  }, [apiOrders, apiPaymentProofs, role, userEmail])
+
   useEffect(() => {
     const onPawbotDataChanged = () => {
       refetchMyBookings()
@@ -1938,7 +1971,8 @@ function App() {
         </AuthGuard>
       )}
       </Suspense>
-      {view !== 'login' && view !== 'signup' && <PawBotWidget userName={userName} userEmail={userEmail} token={token} role={role} />}
+      <ScrollToTop resetKey={view} />
+      {view !== 'login' && view !== 'signup' && <PawBotWidget userName={userName} userEmail={userEmail} token={token} role={isAuthenticated ? role : null} onRequireAuth={(target) => setView(target)} />}
     </>
   )
 }

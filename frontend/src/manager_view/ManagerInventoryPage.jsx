@@ -189,6 +189,20 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       return
     }
 
+    // Inventory is saved on the server, which checks the password itself.
+    // A local/demo sign-in (e.g. manager@gmail.com) has no server session, so
+    // every confirm used to come back as "Incorrect password" even when the
+    // password was right. Check it here first and say what's really wrong.
+    if (!token) {
+      const correct = await verifyPasswordLocally(password)
+      setAuthErrorIsSessionIssue(correct)
+      setAuthError(correct
+        ? "Your password is correct, but this account isn't connected to the server, so inventory changes can't be saved. Sign in with a Manager account registered on the server."
+        : 'Incorrect password. Please try again.')
+      setAuthSubmitting(false)
+      return
+    }
+
     try {
       if (pendingAction.type === 'add') {
         const response = await registerProduct({ token, confirm_password: password, ...pendingAction.payload })

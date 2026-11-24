@@ -4,7 +4,7 @@ import {
   HeartPulse, LogIn, LogOut, MapPin, MessageSquareText, Pill, Scissors, Search, ShieldCheck, ShoppingBasket, SprayCan, UserRound, Utensils, X,
 } from 'lucide-react'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { useStaffDemoBookings, demoStaffName } from '../hooks/useStaffBookings.js'
+import { useStaffDemoBookings, demoStaffName, bookingsForRole } from '../hooks/useStaffBookings.js'
 import { demoPets } from '../data/petData.js'
 import { PetIcon, getPetTypeStyle, getPetAge } from '../utils/petIcons.jsx'
 import {
@@ -377,9 +377,9 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
     // GAP FIX: fall through to [] (not the local demo staffDemoBookings)
     // while an authenticated user's real fetch is still in flight, so
     // fake appointments don't flash before the real schedule loads.
-    (token
+    bookingsForRole(token
       ? (apiBookingsLoading ? [] : (apiBookings ? apiBookings.filter((b) => b.status !== 'Pending') : []))
-      : staffDemoBookings)
+      : staffDemoBookings, isGroomer)
       .slice()
       .sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
       .map((booking) => {
@@ -387,7 +387,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         const routine = buildRoutine(booking, pet)
         return { booking, pet, routine, span: entrySpan(routine), done: computeDone(booking, routine, routineCompletions) }
       })
-  ), [apiBookings, apiBookingsLoading, token, staffDemoBookings, routineCompletions])
+  ), [apiBookings, apiBookingsLoading, token, staffDemoBookings, routineCompletions, isGroomer])
 
   // Demo/local bookings (numeric ids) skip the real backend entirely,
   // matching how getBelongings already guards on REAL_ID_RE elsewhere in
@@ -605,6 +605,10 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         }
         .gs-chip:hover { border-color: var(--gold); }
         .gs-chip.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
+        /* Service pills: tinted in the service's color (no bullet dot, so they read as filters, not a checklist) */
+        .gs-chip--svc { background: var(--chip-bg); border-color: var(--chip-bg); color: var(--chip); }
+        .gs-chip--svc:hover { border-color: var(--chip); }
+        .gs-chip--svc.active { background: var(--chip); border-color: var(--chip); color: var(--white); }
         .gs-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
         .gs-search {
           display: flex; align-items: center; gap: .4rem; background: var(--white);
@@ -805,6 +809,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
 
       {selected ? (
         <PetScheduleDetail
+          isGroomer={isGroomer}
           entry={selected}
           done={selected.done}
           onToggle={(idx) => toggleDone(selected.booking.id, selected.routine[idx].stepKey, selected.done[idx])}
@@ -827,8 +832,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
                 const svc = SERVICE_TYPES[type] || SERVICE_TYPES.hotel
                 const count = schedule.filter((s) => s.booking.type === type).length
                 return (
-                  <button key={type} type="button" className={`gs-chip ${serviceFilter === type ? 'active' : ''}`} onClick={() => setServiceFilter(type)}>
-                    <span className="gs-dot" style={{ background: svc.color }} />
+                  <button key={type} type="button" className={`gs-chip gs-chip--svc ${serviceFilter === type ? 'active' : ''}`} style={{ '--chip': svc.color, '--chip-bg': svc.bg }} onClick={() => setServiceFilter(type)}>
                     {svc.label} ({count})
                   </button>
                 )
@@ -951,7 +955,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
                               left: `calc(${(lane / lanes) * 100}% + 3px)`,
                               width: `calc(${100 / lanes}% - 6px)`,
                             }}
-                            title={`${booking.pet} · ${booking.service} · ${formatTime(span.start)} – ${formatTime(span.end)}`}
+                            title={`${booking.pet} · ${svc.label} · ${formatTime(span.start)} – ${formatTime(span.end)}`}
                             onClick={() => setSelectedId(booking.id)}
                           >
                             <span className="gs-event-name">{booking.pet}</span>
@@ -1066,7 +1070,7 @@ const BelongingsNote = ({ belongings, upcoming }) => {
 }
 
 /* ─── Detail: whole-day routine of one pet ─── */
-const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, onToggleCategory, error, token, onOpenLiveUpdates, readOnly = false }) => {
+const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, onToggleCategory, error, token, onOpenLiveUpdates, readOnly = false, isGroomer = false }) => {
   const { booking, pet, routine } = entry
   const svc = SERVICE_TYPES[booking.type] || SERVICE_TYPES.hotel
   const doneCount = done.filter(Boolean).length
@@ -1087,7 +1091,7 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
 
   const careItems = [
     { label: 'Allergies', value: pet?.allergies, warn: hasValue(pet?.allergies) },
-    { label: 'Diet', value: pet?.dietaryRestrictions, warn: false },
+    { label: 'Diet', value: isGroomer ? null : pet?.dietaryRestrictions, warn: false },
     { label: 'Medications', value: pet?.medications, warn: hasValue(pet?.medications) },
     { label: 'Condition', value: pet?.disability, warn: hasValue(pet?.disability) },
     { label: 'Temperament', value: pet?.temperament, warn: false },
@@ -1112,7 +1116,7 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
           </div>
           <div className="gs-hero-right">
             <span className="gs-svc-tag" style={{ '--svc': svc.color, '--svc-bg': svc.bg }}>
-              <span className="gs-dot" style={{ background: svc.color }} />{booking.service}
+              <span className="gs-dot" style={{ background: svc.color }} />{svc.label}
             </span>
             <StatusBadge status={displayStatus(booking.status)} />
           </div>
@@ -1153,7 +1157,6 @@ const PetScheduleDetail = ({ entry, done, onToggle, onBack, hiddenCategories, on
                 onClick={() => onToggleCategory(key)}
                 title={`${count} left to do · ${off ? 'Show in timeline' : 'Hide from timeline'}`}
               >
-                <span className="gs-dot" style={{ background: cat.color }} />
                 {cat.label} ({count})
               </button>
             )

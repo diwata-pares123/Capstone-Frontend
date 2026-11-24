@@ -152,9 +152,10 @@ const GroomerInventoryView = ({ userName, role, token, inventory = [], onAdjustI
     <div className="ai-root">
       <style>{AI_INVENTORY_CSS}</style>
       <style>{`
-        .gi-row { grid-template-columns: minmax(0, 1.4fr) 150px minmax(0, 1.3fr) 230px; }
+        .gi-row { grid-template-columns: minmax(0, 1.4fr) 150px minmax(0, 1.3fr) 200px; }
+        .gi-row.ai-row--head span:last-child { text-align: right; }
         .gi-row .gi-actions { display: flex; gap: .4rem; justify-content: flex-end; flex-wrap: wrap; }
-        .gi-row .gi-actions .ai-btn { white-space: nowrap; padding: .4rem .7rem; font-size: .74rem; }
+        .gi-row .gi-actions .ai-btn { white-space: nowrap; padding: .28rem .6rem; font-size: .7rem; gap: .3rem; border-width: 1px; }
         .gi-cond { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; }
         .gi-cond button { border: 1.5px solid var(--border); background: var(--white); border-radius: 8px; padding: .4rem .3rem; font: inherit; font-size: .7rem; font-weight: 700; color: var(--text-light); cursor: pointer; }
         .gi-cond button.on { color: #fff; }
@@ -216,7 +217,7 @@ const GroomerInventoryView = ({ userName, role, token, inventory = [], onAdjustI
           )}
           <label className="ai-search">
             <Search size={15} color="var(--text-muted)" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" />
           </label>
         </div>
       </div>

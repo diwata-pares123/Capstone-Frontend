@@ -390,7 +390,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-day-head span { font-size: .78rem; color: var(--text-muted); }
         .fc-day-head em { margin-left: auto; font-style: normal; font-size: .72rem; font-weight: 700; color: var(--text-muted); }
         .fc-day.today .fc-day-head { border-color: var(--teal); }
-        .fc-day-head .fc-today-tag { font-size: .62rem; font-weight: 800; letter-spacing: .5px; color: var(--white); background: var(--teal); padding: .12rem .45rem; border-radius: 999px; }
+        .fc-day-head .fc-today-tag { font-size: .62rem; font-weight: 800; letter-spacing: .5px; color: var(--teal); background: var(--white); border: 1.5px solid var(--teal); padding: .1rem .45rem; border-radius: 999px; }
         .fc-none { font-size: .8rem; color: var(--text-muted); padding: .6rem 0; margin: 0; }
         .fc-item { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .6rem .25rem; border-bottom: 1px solid #f0f0f0; }
         .fc-item:last-child { border-bottom: none; }
@@ -461,7 +461,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
           <div><strong>{todayDone}/{todayAll.length}</strong><span>Done today</span></div>
         </div>
         <div className="fc-stat">
-          <div className="fc-stat-icon" style={{ background: overdue ? '#ffebee' : '#f3f3f3', color: overdue ? '#c62828' : '#888' }}><TriangleAlert size={22} /></div>
+          <div className="fc-stat-icon" style={{ background: '#ffebee', color: '#c62828' }}><TriangleAlert size={22} /></div>
           <div><strong style={{ color: overdue ? '#c62828' : undefined }}>{overdue}</strong><span>Past due today</span></div>
         </div>
         <div className="fc-stat">

@@ -40,6 +40,10 @@ export const useStaffDemoBookings = (staffNames) => {
   }, [namesKey, assignments, progress])
 }
 
+// Grooming is the Pet Groomer's job only -- it never shows on a Pet Attendant's
+// dashboard, schedule, appointments or live updates.
+export const bookingsForRole = (list, isGroomer) => (isGroomer ? list : list.filter((b) => b.type !== 'grooming'))
+
 export const demoStaffName = (isGroomer) => (isGroomer ? 'Pet Groomer' : 'Pet Attendant')
 
 // Older demo data (and assignments saved in a browser before) used made-up

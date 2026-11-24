@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { MessageSquareText, ShieldAlert, Utensils, Scissors, ListPlus, Lightbulb, Phone, ChevronLeft } from 'lucide-react'
 import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
@@ -39,6 +39,9 @@ const HEALTH_FIELDS = [
   { key: 'compatibility', label: 'Compatibility' },
 ]
 
+// Grooming sessions only: diet doesn't matter to the groomer
+const healthFieldsFor = (isGroomer) => (isGroomer ? HEALTH_FIELDS.filter((f) => f.key !== 'dietaryRestrictions') : HEALTH_FIELDS)
+
 const formatDate = (d) => (d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : '')
 const formatShort = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
@@ -64,12 +67,22 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
   const selected = visible.find((a) => a.id === selectedId) || (isNarrow ? null : visible[0]) || null
   const showList = !isNarrow || !selected
   const showDetail = Boolean(selected) && (!isNarrow || selected)
+  // Phones: opening a pet (or going back) starts at the top, not wherever the list was scrolled
+  const topRef = useRef(null)
+  useEffect(() => {
+    if (!isNarrow || !topRef.current) return
+    // The dashboard scrolls inside its own container (with a sticky header), so reset that
+    for (let el = topRef.current.parentElement; el; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) { el.scrollTop = 0; return }
+    }
+    window.scrollTo(0, 0)
+  }, [selectedId, isNarrow])
 
   const notesFor = (appt) => {
     const pet = findPet(appt)
     const request = findBookingRequest(requests, appt)
     const reference = appt.type === 'grooming' ? findGroomingReference({ bookingId: appt.id, petName: appt.pet, date: appt.date }) : null
-    const warnings = pet ? HEALTH_FIELDS.filter((f) => f.warn && hasValue(pet[f.key])) : []
+    const warnings = pet ? healthFieldsFor(isGroomer).filter((f) => f.warn && hasValue(pet[f.key])) : []
     return { pet, request, reference, warnings }
   }
 
@@ -126,6 +139,7 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
         @media (max-width: 600px) { .appts__fields, .appts__feeding { grid-template-columns: 1fr; } }
       `}</style>
 
+      <div ref={topRef} />
       <AppointmentDayFilter bookings={appointments.filter((a) => a.status !== 'Cancelled')} value={day} onChange={(d) => { setDay(d); setSelectedId(null) }} />
 
       {visible.length === 0 ? (
@@ -236,7 +250,7 @@ const AppointmentDetail = ({ appt, isGroomer, pet, request, reference, token }) 
         <h3><ShieldAlert size={18} /> Health &amp; Behavior</h3>
         {pet ? (
           <div className="appts__fields">
-            {HEALTH_FIELDS.map((f) => (
+            {healthFieldsFor(isGroomer).map((f) => (
               <div key={f.key} className={`appts__field ${f.warn && hasValue(pet[f.key]) ? 'appts__field--warn' : ''}`}>
                 <strong>{f.label}</strong>
                 <span>{hasValue(pet[f.key]) ? pet[f.key] : 'None'}</span>

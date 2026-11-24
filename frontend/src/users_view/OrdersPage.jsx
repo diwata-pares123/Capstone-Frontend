@@ -14,21 +14,15 @@ const formatDate = (iso) => {
 // payment proof first (To Pay until Frontdesk approves it), then how it's
 // fulfilled (To Ship for delivery, To Pick Up for pickup), unless the order
 // itself says it's done or cancelled.
+import { orderStage } from '../utils/orderStage.js'
+
 const ORDER_FILTERS = ['All', 'To Pay', 'To Ship', 'To Pick Up', 'Completed', 'Cancelled']
-const DONE_STATUSES = new Set(['completed', 'complete', 'delivered', 'picked up', 'picked_up', 'fulfilled', 'done'])
 const STAGE_STYLE = {
   'To Pay': { bg: 'rgba(230,168,23,0.15)', color: '#b8860b' },
   'To Ship': { bg: '#e3f2fd', color: '#1565c0' },
   'To Pick Up': { bg: 'rgba(106,27,154,0.1)', color: '#6a1b9a' },
   Completed: { bg: '#e6f6e8', color: '#2e7d32' },
   Cancelled: { bg: '#ffebee', color: '#c62828' },
-}
-const orderStage = (order, proof) => {
-  const status = String(order.status || '').toLowerCase()
-  if (status.includes('cancel')) return 'Cancelled'
-  if (DONE_STATUSES.has(status)) return 'Completed'
-  if (proof?.status !== 'approved') return 'To Pay'
-  return order.deliveryMethod === 'delivery' ? 'To Ship' : 'To Pick Up'
 }
 
 const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded }) => {

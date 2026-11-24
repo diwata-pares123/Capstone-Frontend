@@ -3,7 +3,6 @@ import {
   ChevronLeft, ChevronRight, Droplets, Minus, PackageOpen, Plus, RotateCcw, Search, Send, TriangleAlert, Undo2, Hand,
 } from 'lucide-react'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
-import { CustomSelect } from '../components/PetFormFields.jsx'
 import { ATTENDANT_SUPPLY_CATEGORIES, GROOMER_SUPPLY_CATEGORIES, formatStock, orderInventoryCategories } from '../data/inventoryData.js'
 import { getWaterSupply, logWaterChange, listGuestItems, moveGuestItemUnit } from '../services/suppliesService.js'
 import { notify } from '../utils/notificationStore.js'
@@ -203,7 +202,7 @@ export const AI_INVENTORY_CSS = `
         .ai-name { font-weight: 700; font-size: .9rem; color: var(--text); margin: 0; }
         .ai-row--head { padding: .35rem 0; border-top: none; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--teal); }
         .ai-row--head span:last-child { text-align: center; }
-        .ai-row .ai-req.ai-btn { white-space: nowrap; padding: .4rem .7rem; font-size: .74rem; justify-self: center; }
+        .ai-row .ai-req.ai-btn { white-space: nowrap; padding: .28rem .6rem; font-size: .7rem; gap: .3rem; border-width: 1px; justify-self: center; }
         .ai-tags { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
         .ai-tag { font-size: .66rem; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; }
         .ai-level { display: flex; flex-direction: column; gap: .35rem; }
@@ -269,7 +268,6 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName, on
   const [water, setWater] = useState(EMPTY_WATER)
   const [waterLogging, setWaterLogging] = useState(false)
   const [deliveryQty, setDeliveryQty] = useState('')
-  const [waterNote, setWaterNote] = useState('pawtel')
   const [guestItems, setGuestItems] = useState([])
   const requestLog = useLocalStore(restockRequestStore)
   const [consumablesPage, setConsumablesPage] = useState(1)
@@ -531,7 +529,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName, on
             ))}
             <label className="ai-search">
               <Search size={15} color="var(--text-muted)" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" />
             </label>
           </div>
         )}
@@ -544,7 +542,7 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName, on
             <div className="ai-panel-head">
               <div>
                 <h3>Distilled Water</h3>
-                <p className="ai-muted">Shared supply for the Pawtel Suites and the Pawtect Play Area. Log each gallon you open.</p>
+                <p className="ai-muted">Shared supply for Pet Daycare. Log each gallon you open.</p>
               </div>
               <StatusBadge status={waterStatus} />
             </div>
@@ -569,20 +567,11 @@ const AttendantInventoryView = ({ token, isGroomer, inventory = [], userName, on
                   </div>
                 )}
                 <div className="ai-water-row">
-                  <CustomSelect
-                    variant="compact"
-                    className="ai-water-select"
-                    ariaLabel="Used for"
-                    value={waterNote}
-                    options={[{ value: 'pawtel', label: 'Pawtel Suites' }, { value: 'pawtect', label: 'Pawtect Play Area' }]}
-                    onChange={setWaterNote}
-                    hidePlaceholderOption
-                  />
                   <button
                     type="button"
                     className="ai-btn"
                     disabled={water.stock <= 0 || waterLogging}
-                    onClick={() => logWater(-1, waterNote === 'pawtel' ? 'Pawtel Suites' : 'Pawtect Play Area')}
+                    onClick={() => logWater(-1, 'Pet Daycare')}
                   >
                     <Minus size={15} /> Use 1 gallon
                   </button>

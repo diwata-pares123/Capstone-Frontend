@@ -19,7 +19,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
   }, [])
   const showBell = notificationAudiences.length > 0
   const bell = <NotificationBell audiences={notificationAudiences} token={token} onNavigate={(link) => { setMobileMenuOpen(false); if (onNotificationNavigate) onNotificationNavigate(link) }} />
-  // About Us always sits last, after the pages people use day to day
+  // About Us always sits last -- after Cart/Orders too (flex order below), right before the bell and Sign In
   const links = rawLinks && [...rawLinks.filter((l) => l.label !== 'About Us'), ...rawLinks.filter((l) => l.label === 'About Us')]
 
   return (
@@ -82,6 +82,9 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           flex-wrap: wrap;
         }
 
+        /* About Us after Cart/Orders, then the bell and Sign In / profile */
+        .navbar__right > .navbar__item--about { order: 1; }
+        .navbar__right > .navbar__item--bell, .navbar__right > .navbar__actions, .navbar__right > li:has(> .navbar__user) { order: 2; }
         .navbar__right {
           display: flex;
           align-items: center;
@@ -396,7 +399,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
         {/* Desktop right group: Nav links + Cart + Sign in/up */}
         <ul className={`navbar__right ${mobileMenuOpen ? 'open' : ''}`}>
           {links && links.map((link) => (
-            <li className="navbar__item" key={link.label}>
+            <li className={`navbar__item${link.label === 'About Us' ? ' navbar__item--about' : ''}`} key={link.label}>
               <button
                 className={`navbar__link ${link.active ? 'navbar__link--active' : ''}`}
                 onClick={() => { setMobileMenuOpen(false); link.onClick() }}

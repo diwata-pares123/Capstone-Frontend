@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ConciergeBell, PawPrint, Scissors } from 'lucide-react'
 import DashboardCard from './DashboardCard.jsx'
 import { isoDay } from '../utils/localStore.js'
 import { SOP_ITEMS, SOP_ROLES, readLocalSopDay } from '../utils/operationsStore.js'
@@ -7,6 +8,13 @@ import { listAccounts } from '../services/accountsService.js'
 
 const formatDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+
+// Each role card gets its own icon and color
+const ROLE_LOOK = {
+  frontdesk: { Icon: ConciergeBell, color: '#1565c0', bg: '#e3f2fd' },
+  pet_attendant: { Icon: PawPrint, color: '#ef6c00', bg: '#fff3e0' },
+  pet_groomer: { Icon: Scissors, color: '#cc3f78', bg: '#fce8f0' },
+}
 
 const pctColor = (pct) => (pct >= 90 ? '#2e7d32' : pct >= 70 ? '#ef6c00' : '#c62828')
 
@@ -66,6 +74,8 @@ const SopCompliancePage = ({ token }) => {
         .sop-comp__roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .85rem; margin-bottom: 1.25rem; }
         .sop-comp__role { text-align: left; background: var(--white); border: 1.5px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: 1rem 1.1rem; cursor: pointer; font: inherit; }
         .sop-comp__role--active { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(11,60,63,.08); }
+        .sop-comp__role { display: flex; align-items: center; gap: .9rem; }
+        .sop-comp__role-icon { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .sop-comp__role-name { font-weight: 700; color: var(--teal); }
         .sop-comp__role-pct { font-size: 1.6rem; font-weight: 800; margin: .25rem 0; }
         .sop-comp__role-sub { font-size: .78rem; color: var(--text-light); }
@@ -89,11 +99,15 @@ const SopCompliancePage = ({ token }) => {
       <div className="sop-comp__roles">
         {Object.entries(SOP_ROLES).map(([key, label]) => {
           const todayPct = rate(key, isoDay(0))
+          const look = ROLE_LOOK[key] || ROLE_LOOK.frontdesk
           return (
             <button key={key} type="button" className={`sop-comp__role ${selectedRole === key ? 'sop-comp__role--active' : ''}`} onClick={() => setSelectedRole(key)}>
-              <div className="sop-comp__role-name">{label}</div>
-              <div className="sop-comp__role-pct" style={{ color: pctColor(weekRate(key)) }}>{weekRate(key)}%</div>
-              <div className="sop-comp__role-sub">7-day average · today {todayPct}%</div>
+              <span className="sop-comp__role-icon" style={{ background: look.bg, color: look.color }}><look.Icon size={22} /></span>
+              <span>
+                <div className="sop-comp__role-name">{label}</div>
+                <div className="sop-comp__role-pct" style={{ color: pctColor(weekRate(key)) }}>{weekRate(key)}%</div>
+                <div className="sop-comp__role-sub">7-day average · today {todayPct}%</div>
+              </span>
             </button>
           )
         })}

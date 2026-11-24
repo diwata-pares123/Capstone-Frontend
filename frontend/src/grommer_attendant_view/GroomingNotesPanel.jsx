@@ -4,6 +4,7 @@ import {
 } from '../utils/groomingStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { CustomSelect } from '../components/PetFormFields.jsx'
+import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 
 const NEXT_VISIT_OPTIONS = ['', '2 weeks', '4 weeks', '4–6 weeks', '6–8 weeks', '3 months']
 
@@ -16,7 +17,6 @@ const CONDITION_FIELDS = [
   { key: 'allergies', label: 'Allergies' },
   { key: 'medications', label: 'Medications' },
   { key: 'disability', label: 'Condition / Disability' },
-  { key: 'dietaryRestrictions', label: 'Dietary Restrictions' },
   { key: 'temperament', label: 'Temperament' },
   { key: 'triggers', label: 'Triggers' },
 ]
@@ -58,6 +58,7 @@ const GroomingNotesPanel = ({ pet, booking, upcoming = [], userName, role }) => 
       <style>{`
         .grooming-notes { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.25rem; }
         .grooming-notes__label { font-size: .75rem; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: .4px; margin-bottom: .45rem; display: block; }
+        .grooming-notes__optional { font-style: normal; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
         .grooming-notes__conditions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
         .grooming-notes__condition { background: #fff3e0; border-radius: 10px; padding: .55rem .7rem; font-size: .85rem; color: #6b3a00; line-height: 1.4; }
         .grooming-notes__condition strong { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .3px; color: #ef6c00; }
@@ -118,14 +119,14 @@ const GroomingNotesPanel = ({ pet, booking, upcoming = [], userName, role }) => 
           ) : (
             <ul className="grooming-notes__list">
               {upcoming.map((b) => (
-                <li key={b.id}>{b.dateLabel || ''} {b.time} — {b.service}<small>{b.status}</small></li>
+                <li key={b.id}>{b.dateLabel || ''} {b.time} — {SERVICE_COLORS[b.type]?.label || b.service}<small>{b.status}</small></li>
               ))}
             </ul>
           )}
         </div>
 
         <div>
-          <span className="grooming-notes__label">Groomer Recommendations</span>
+          <span className="grooming-notes__label">Groomer Recommendations <em className="grooming-notes__optional">(optional)</em></span>
           {recommendations.length === 0 ? (
             <p className="grooming-notes__empty">No recommendations yet.</p>
           ) : (
@@ -142,7 +143,7 @@ const GroomingNotesPanel = ({ pet, booking, upcoming = [], userName, role }) => 
           )}
           <div className="grooming-notes__form">
             <textarea
-              placeholder="e.g. Skin looks dry — use oatmeal shampoo next time."
+              placeholder="Optional — e.g. Skin looks dry, use oatmeal shampoo next time."
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />

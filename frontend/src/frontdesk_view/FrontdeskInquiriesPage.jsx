@@ -9,9 +9,9 @@ import { logAuditEvent } from '../utils/auditLog.js'
 // Questions clients asked PawBot that it couldn't answer by itself. Front
 // Desk replies here; the reply shows up in the client's PawBot chat.
 const FILTERS = [
+  { key: 'all', label: 'All' },
   { key: 'unanswered', label: 'Unanswered' },
   { key: 'answered', label: 'Answered' },
-  { key: 'all', label: 'All' },
 ]
 
 const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', {
