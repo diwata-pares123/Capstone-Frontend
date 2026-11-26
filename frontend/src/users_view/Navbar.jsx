@@ -1,24 +1,58 @@
-import { useState, useEffect } from 'react'
+import { Fragment, useState, useEffect, useRef } from 'react'
 import NotificationBell from '../components/NotificationBell.jsx'
 
-// Matches the navbar's own phone breakpoint (its @media (max-width: 768px))
-const PHONE_QUERY = '(max-width: 768px)'
+const COMPACT_NAV_QUERY = '(max-width: 1024px)'
 
 // notificationAudiences: set for a signed-in pet owner to show the bell
 const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAction, pets = [], userName = '', onSelectPet, notificationAudiences = [], token, onNotificationNavigate }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  // On phones the bell sits in the top bar next to the menu button instead of
-  // inside the slide-out menu. Only one bell is ever rendered, so
-  // notifications aren't fetched twice.
-  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(PHONE_QUERY).matches)
+  const [openDropdown, setOpenDropdown] = useState(null)
+  const navRef = useRef(null)
+  const [isCompactNav, setIsCompactNav] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(COMPACT_NAV_QUERY).matches
+  ))
   useEffect(() => {
-    const mq = window.matchMedia(PHONE_QUERY)
-    const onChange = () => setIsPhone(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
+    if (typeof window.matchMedia !== 'function') return undefined
+    const mq = window.matchMedia(COMPACT_NAV_QUERY)
+    const onChange = () => {
+      setIsCompactNav(mq.matches)
+      setMobileMenuOpen(false)
+      setOpenDropdown(null)
+    }
+    if (mq.addEventListener) {
+      mq.addEventListener('change', onChange)
+      return () => mq.removeEventListener('change', onChange)
+    }
+    mq.addListener(onChange)
+    return () => mq.removeListener(onChange)
   }, [])
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false)
+        setOpenDropdown(null)
+      }
+    }
+    const closeOnOutsideClick = (event) => {
+      if (navRef.current && !navRef.current.contains(event.target)) {
+        setMobileMenuOpen(false)
+        setOpenDropdown(null)
+      }
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape)
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+    }
+  }, [mobileMenuOpen])
   const showBell = notificationAudiences.length > 0
-  const bell = <NotificationBell audiences={notificationAudiences} token={token} onNavigate={(link) => { setMobileMenuOpen(false); if (onNotificationNavigate) onNotificationNavigate(link) }} />
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false)
+    setOpenDropdown(null)
+  }
+  const bell = <NotificationBell audiences={notificationAudiences} token={token} onNavigate={(link) => { closeMobileMenu(); if (onNotificationNavigate) onNotificationNavigate(link) }} />
   // About Us always sits last -- after Cart/Orders too (flex order below), right before the bell and Sign In
   const links = rawLinks && [...rawLinks.filter((l) => l.label !== 'About Us'), ...rawLinks.filter((l) => l.label === 'About Us')]
 
@@ -54,6 +88,11 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           gap: 0.5rem;
           text-decoration: none;
           cursor: pointer;
+          border: 0;
+          padding: 0;
+          background: transparent;
+          font: inherit;
+          text-align: left;
         }
 
         .navbar__logo {
@@ -99,6 +138,8 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           margin: 0;
           padding: 0;
         }
+        .navbar__item-header { display: flex; align-items: center; }
+        .navbar__dropdown-toggle { display: none; }
 
         .navbar__link {
           background: none;
@@ -165,7 +206,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           vertical-align: middle;
         }
 
-        @media (max-width: 768px) {
+        @media (max-width: 1024px) {
           .navbar__user-name {
             display: none;
           }
@@ -259,7 +300,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           padding: 0;
         }
 
-        @media (max-width: 768px) {
+        @media (max-width: 1024px) {
           .navbar {
             padding: 0 1.25rem;
             height: 64px;
@@ -301,7 +342,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           }
 
           .navbar__menu-btn {
-            display: block;
+            display: flex;
           }
 
           .navbar__item {
@@ -310,10 +351,10 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             align-items: stretch;
           }
 
-          .navbar__dropdown,
-          .navbar__dropdown--wide {
+          .navbar__right .navbar__dropdown,
+          .navbar__right .navbar__dropdown--wide {
             position: static;
-            display: flex !important;
+            display: none !important;
             flex-direction: column;
             grid-template-columns: 1fr;
             opacity: 1;
@@ -321,11 +362,15 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             transform: none;
             box-shadow: none;
             background: transparent;
-            border-radius: 6px;
-            margin: 0.25rem 0 0.5rem;
-            padding: 0.5rem 0;
+            border-radius: 10px;
+            margin: 0 0 .75rem;
+            padding: .25rem 0;
             min-width: 0;
             max-width: 100%;
+          }
+          .navbar__right .navbar__dropdown.mobile-open,
+          .navbar__right .navbar__dropdown--wide.mobile-open {
+            display: flex !important;
           }
 
           .navbar__dropdown-title {
@@ -334,7 +379,9 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
 
           .navbar__dropdown-item {
             color: #fff;
-            padding: 0.5rem 1.5rem;
+            padding: .6rem 1rem;
+            font-size: .92rem;
+            white-space: normal;
           }
 
           .navbar__dropdown-item:hover {
@@ -348,9 +395,8 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             background: transparent;
           }
 
-          /* ── Mobile menu as one left-aligned list ── */
           .navbar__brand { min-width: 0; }
-          .navbar__brand-text { font-size: .74rem; letter-spacing: .6px; max-width: calc(100vw - 180px); }
+          .navbar__brand-text { font-size: .74rem; letter-spacing: .6px; max-width: calc(100vw - 160px); }
           .navbar__menu-btn { margin-left: auto; padding: .35rem; border-radius: 8px; display: flex; }
           .navbar__bell-mobile { margin-left: auto; display: flex; align-items: center; }
           .navbar__bell-mobile + .navbar__menu-btn { margin-left: .35rem; }
@@ -363,6 +409,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             overflow-y: auto;
             box-shadow: 0 12px 24px rgba(0,0,0,.18);
           }
+          .navbar__item-header { width: 100%; }
           .navbar__right > li { border-bottom: 1px solid rgba(255,255,255,.08); }
           .navbar__right > li:last-child { border-bottom: none; }
           .navbar__right .navbar__link,
@@ -374,46 +421,77 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             font-size: 1rem;
             border-radius: 0;
           }
+          .navbar__right .navbar__item-header > .navbar__link { flex: 1; width: auto; }
           .navbar__right .navbar__user-name { display: inline-block; max-width: none; }
+          .navbar__dropdown-toggle {
+            display: inline-flex;
+            flex: 0 0 44px;
+            align-items: center;
+            justify-content: center;
+            align-self: stretch;
+            border: 0;
+            background: transparent;
+            color: #fff;
+            cursor: pointer;
+          }
+          .navbar__dropdown-toggle:focus-visible { outline: 2px solid #c9a96e; outline-offset: -3px; }
           .navbar__right .navbar__dropdown,
           .navbar__right .navbar__dropdown--wide {
             margin: 0 0 .75rem;
             padding: .25rem 0;
-            background: transparent;
-            border-radius: 10px;
           }
           .navbar__right .navbar__dropdown-title { padding: .45rem 1rem .25rem; }
-          .navbar__right .navbar__dropdown-item { padding: .6rem 1rem; font-size: .92rem; white-space: normal; }
           .navbar__right .navbar__actions { padding: .85rem 0; gap: .6rem; }
           .navbar__right .navbar__actions .navbar__link { width: auto; padding: 0; }
           .navbar__item--bell { padding: .5rem 0; }
+          .navbar__right > .navbar__item--about,
+          .navbar__right > .navbar__item--bell,
+          .navbar__right > .navbar__actions,
+          .navbar__right > li:has(> .navbar__user) { order: initial; }
         }
       `}</style>
 
-      <nav className="navbar">
-        <div className="navbar__brand" onClick={onBrandClick}>
+      <nav className="navbar" ref={navRef}>
+        <button type="button" className="navbar__brand" onClick={onBrandClick} aria-label={`${brandText} home`}>
           <img src="/logo.png" alt="Pawsitive Logo" className="navbar__logo" />
           <span className="navbar__brand-text">{brandText}</span>
-        </div>
+        </button>
 
         {/* Desktop right group: Nav links + Cart + Sign in/up */}
-        <ul className={`navbar__right ${mobileMenuOpen ? 'open' : ''}`}>
+        <ul id="user-navigation-menu" className={`navbar__right ${mobileMenuOpen ? 'open' : ''}`} aria-label="Main navigation">
           {links && links.map((link) => (
             <li className={`navbar__item${link.label === 'About Us' ? ' navbar__item--about' : ''}`} key={link.label}>
-              <button
-                className={`navbar__link ${link.active ? 'navbar__link--active' : ''}`}
-                onClick={() => { setMobileMenuOpen(false); link.onClick() }}
-              >
-                {link.label}
-              </button>
+              <div className="navbar__item-header">
+                <button
+                  type="button"
+                  className={`navbar__link ${link.active ? 'navbar__link--active' : ''}`}
+                  onClick={() => { closeMobileMenu(); link.onClick() }}
+                >
+                  {link.label}
+                </button>
+                {(link.dropdown?.length > 0 || link.label === 'My Pet') && (
+                  <button
+                    type="button"
+                    className="navbar__dropdown-toggle"
+                    aria-label={`${openDropdown === link.label ? 'Hide' : 'Show'} ${link.label} options`}
+                    aria-expanded={openDropdown === link.label}
+                    onClick={() => setOpenDropdown((current) => current === link.label ? null : link.label)}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points={openDropdown === link.label ? '18 15 12 9 6 15' : '6 9 12 15 18 9'} />
+                    </svg>
+                  </button>
+                )}
+              </div>
 
               {link.dropdown && link.dropdown.length > 0 && (
-                <div className={`navbar__dropdown ${link.dropdown.length > 4 ? 'navbar__dropdown--wide' : ''}`}>
+                <div className={`navbar__dropdown ${link.dropdown.length > 4 ? 'navbar__dropdown--wide' : ''} ${openDropdown === link.label ? 'mobile-open' : ''}`}>
                   {link.dropdown.map((item) => (
                     <button
+                      type="button"
                       key={item.label}
                       className="navbar__dropdown-item"
-                      onClick={() => { setMobileMenuOpen(false); item.onClick() }}
+                      onClick={() => { closeMobileMenu(); item.onClick() }}
                     >
                       {item.label}
                     </button>
@@ -422,14 +500,15 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
               )}
 
               {link.label === 'My Pet' && (
-                <div className="navbar__dropdown">
+                <div className={`navbar__dropdown ${openDropdown === link.label ? 'mobile-open' : ''}`}>
                   <div className="navbar__dropdown-title">My Pets</div>
                   {pets && pets.length > 0 ? (
                     pets.map((pet, idx) => (
                       <button
+                        type="button"
                         key={idx}
                         className="navbar__dropdown-item"
-                        onClick={() => { setMobileMenuOpen(false); onSelectPet ? onSelectPet(pet) : link.onClick() }}
+                        onClick={() => { closeMobileMenu(); onSelectPet ? onSelectPet(pet) : link.onClick() }}
                       >
                         {pet.name || pet}
                       </button>
@@ -445,8 +524,9 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             <li className="navbar__item" key={link.label}>
               {link.label === 'Cart' ? (
                 <button
+                  type="button"
                   className={`navbar__link ${link.active ? 'navbar__link--active' : ''}`}
-                  onClick={() => { setMobileMenuOpen(false); link.onClick() }}
+                  onClick={() => { closeMobileMenu(); link.onClick() }}
                   aria-label="Cart"
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -457,15 +537,16 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
                 </button>
               ) : (
                 <button
+                  type="button"
                   className={`navbar__link ${link.active ? 'navbar__link--active' : ''}`}
-                  onClick={() => { setMobileMenuOpen(false); link.onClick() }}
+                  onClick={() => { closeMobileMenu(); link.onClick() }}
                 >
                   {link.label}
                 </button>
               )}
             </li>
           ))}
-          {showBell && !isPhone && (
+          {showBell && !isCompactNav && (
             <li className="navbar__item navbar__item--bell">
               {bell}
             </li>
@@ -474,23 +555,24 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             Array.isArray(rightAction) ? (
               <li className="navbar__actions">
                 {rightAction.map((action, idx) => (
-                  <>
+                  <Fragment key={idx}>
                     {idx > 0 && <span className="navbar__actions-divider">/</span>}
                     <button
-                      key={idx}
+                      type="button"
                       className="navbar__link navbar__link--cta"
-                      onClick={() => { setMobileMenuOpen(false); action.onClick() }}
+                      onClick={() => { closeMobileMenu(); action.onClick() }}
                     >
                       {action.label}
                     </button>
-                  </>
+                  </Fragment>
                 ))}
               </li>
             ) : (
               <li>
                 <button
+                  type="button"
                   className="navbar__user"
-                  onClick={() => { setMobileMenuOpen(false); rightAction.onClick() }}
+                  onClick={() => { closeMobileMenu(); rightAction.onClick() }}
                   aria-label={rightAction.label || 'Profile'}
                 >
                   {rightAction.icon === 'user' && (
@@ -506,8 +588,8 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           )}
         </ul>
 
-        {showBell && isPhone && <div className="navbar__bell-mobile">{bell}</div>}
-        <button className="navbar__menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen}>
+        {showBell && isCompactNav && <div className="navbar__bell-mobile">{bell}</div>}
+        <button type="button" className="navbar__menu-btn" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen} aria-controls="user-navigation-menu">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             {mobileMenuOpen ? (
               <>

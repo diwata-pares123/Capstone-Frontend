@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeWriter, BarcodeFormat, EncodeHintType } from '@zxing/library'
-import { Printer, RefreshCw, Warehouse } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Printer, RefreshCw, Warehouse } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import { getKennelList } from '../services/trackingService.js'
@@ -23,8 +23,8 @@ const statusLook = (status) => STATUS_LOOK[status] || { label: status ? status[0
 const DEMO_KENNELS = Array.from({ length: 26 }, (_, i) => ({
   kennel_id: `demo-kennel-${i + 1}`,
   kennel_number: i + 1,
-  room: i < 20 ? 'Dog Ward' : 'Cat Room',
-  animal_type: i < 20 ? 'dog' : 'cat',
+  room: i < 14 ? 'Dog Ward' : 'Cat Room',
+  animal_type: i < 14 ? 'dog' : 'cat',
   status: [3, 6].includes(i) ? 'occupied' : 'available',
   current_pet_id: i === 3 ? 'demo-bella' : i === 6 ? 'demo-max' : null,
 }))
@@ -73,6 +73,7 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
   const [qrFor, setQrFor] = useState(null)
+  const [page, setPage] = useState(1)
 
   const load = () => {
     if (!token) { setKennels(DEMO_KENNELS); return }
@@ -90,6 +91,10 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
   const pets = token ? petInfoById : DEMO_PETS
   const sorted = useMemo(() => (kennels || []).slice().sort((a, b) => (a.kennel_number || 0) - (b.kennel_number || 0)), [kennels])
   const visible = filter === 'all' ? sorted : sorted.filter((k) => k.status === filter)
+  const itemsPerPage = 8
+  const totalPages = Math.max(1, Math.ceil(visible.length / itemsPerPage))
+  const clampedPage = Math.min(page, totalPages)
+  const paginatedKennels = visible.slice((clampedPage - 1) * itemsPerPage, clampedPage * itemsPerPage)
   const occupied = sorted.filter((k) => k.status === 'occupied').length
   const available = sorted.filter((k) => k.status === 'available').length
 
@@ -105,7 +110,7 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
         .kennels__btn { display: inline-flex; align-items: center; gap: .4rem; border: 1.5px solid var(--teal); background: var(--teal); color: #fff; border-radius: 10px; padding: .5rem .9rem; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
         .kennels__btn--ghost { background: var(--white); color: var(--teal); }
         .kennels__note { font-size: .8rem; color: var(--text-muted); margin: 0 0 1rem; line-height: 1.5; }
-        .kennels__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .85rem; }
+        .kennels__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
         .kennel { border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: .85rem .95rem; background: var(--white); display: flex; flex-direction: column; gap: .45rem; }
         .kennel--occupied { border-color: #b9d4f1; background: #f7fbff; }
         .kennel__top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -119,13 +124,19 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
         .kennel__qr-btn:hover { border-color: var(--teal); }
         .kennels__empty { text-align: center; color: var(--text-muted); padding: 2rem 1rem; }
         .kennels__error { color: #c62828; font-size: .85rem; margin: 0 0 1rem; }
+        .kennels__pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+        .kennels__pagination-btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--white); color: var(--teal); cursor: pointer; }
+        .kennels__pagination-btn:disabled { opacity: .35; cursor: not-allowed; }
+        .kennels__pagination-label { font-weight: 600; color: #333; font-size: .85rem; min-width: 60px; text-align: center; }
         .kennels__modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 1rem; }
         .kennels__modal-card { background: #fff; border-radius: var(--radius-md); padding: 1.5rem; text-align: center; max-width: 320px; width: 100%; }
         .kennels__modal-card h3 { margin: .5rem 0 0; color: var(--teal); }
         .kennels__modal-card p { margin: .2rem 0 1rem; font-size: .82rem; color: var(--text-muted); }
         .kennels__modal-qr svg { width: 200px; height: 200px; display: block; margin: 0 auto; }
         .kennels__modal-actions { display: flex; gap: .5rem; justify-content: center; }
-        @media (max-width: 640px) { .kennels__stats { grid-template-columns: 1fr; } .kennels__grid { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 900px) { .kennels__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 640px) { .kennels__stats { grid-template-columns: 1fr; } .kennels__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 420px) { .kennels__grid { grid-template-columns: 1fr; } }
       `}</style>
 
       <div className="kennels__stats">
@@ -144,7 +155,7 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
         <div className="kennels__toolbar">
           <div className="kennels__chips">
             {[['all', `All (${sorted.length})`], ['occupied', `Occupied (${occupied})`], ['available', `Available (${available})`]].map(([key, label]) => (
-              <button key={key} type="button" className={`kennels__chip ${filter === key ? 'kennels__chip--active' : ''}`} onClick={() => setFilter(key)}>{label}</button>
+              <button key={key} type="button" className={`kennels__chip ${filter === key ? 'kennels__chip--active' : ''}`} onClick={() => { setFilter(key); setPage(1) }}>{label}</button>
             ))}
           </div>
           <div className="kennels__actions">
@@ -158,27 +169,52 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
         ) : visible.length === 0 ? (
           <p className="kennels__empty">No kennels to show.</p>
         ) : (
-          <div className="kennels__grid">
-            {visible.map((k) => {
-              const look = statusLook(k.status)
-              const pet = k.status === 'occupied' && k.current_pet_id ? pets[k.current_pet_id] : null
-              return (
-                <div key={k.kennel_id} className={`kennel ${k.status === 'occupied' ? 'kennel--occupied' : ''}`}>
-                  <div className="kennel__top">
-                    <span className="kennel__num">Kennel {k.kennel_number}</span>
-                    <span className="kennel__badge" style={{ background: look.bg, color: look.color }}>{look.label}</span>
+          <>
+            <div className="kennels__grid">
+              {paginatedKennels.map((k) => {
+                const look = statusLook(k.status)
+                const pet = k.status === 'occupied' && k.current_pet_id ? pets[k.current_pet_id] : null
+                return (
+                  <div key={k.kennel_id} className={`kennel ${k.status === 'occupied' ? 'kennel--occupied' : ''}`}>
+                    <div className="kennel__top">
+                      <span className="kennel__num">Kennel {k.kennel_number}</span>
+                      <span className="kennel__badge" style={{ background: look.bg, color: look.color }}>{look.label}</span>
+                    </div>
+                    <span className="kennel__room">{k.room}{k.animal_type ? ` · ${k.animal_type === 'cat' ? 'Cats' : 'Dogs'}` : ''}</span>
+                    <div className="kennel__pet">
+                      {k.status === 'occupied'
+                        ? (pet ? <><strong>{pet.name}</strong><span>Owner: {pet.ownerName || '—'}</span></> : <span>Occupied (pet not in the list)</span>)
+                        : <span>Empty</span>}
+                    </div>
+                    <button type="button" className="kennel__qr-btn" onClick={() => setQrFor(k)}><Printer size={13} /> Kennel QR</button>
                   </div>
-                  <span className="kennel__room">{k.room}{k.animal_type ? ` · ${k.animal_type === 'cat' ? 'Cats' : 'Dogs'}` : ''}</span>
-                  <div className="kennel__pet">
-                    {k.status === 'occupied'
-                      ? (pet ? <><strong>{pet.name}</strong><span>Owner: {pet.ownerName || '—'}</span></> : <span>Occupied (pet not in the list)</span>)
-                      : <span>Empty</span>}
-                  </div>
-                  <button type="button" className="kennel__qr-btn" onClick={() => setQrFor(k)}><Printer size={13} /> Kennel QR</button>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+            {totalPages > 1 && (
+              <div className="kennels__pagination" aria-label="Kennel pages">
+                <button
+                  className="kennels__pagination-btn"
+                  type="button"
+                  disabled={clampedPage === 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <span className="kennels__pagination-label">{clampedPage} of {totalPages}</span>
+                <button
+                  className="kennels__pagination-btn"
+                  type="button"
+                  disabled={clampedPage >= totalPages}
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+          </>
         )}
       </DashboardCard>
 

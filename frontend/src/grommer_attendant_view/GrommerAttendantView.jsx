@@ -22,6 +22,7 @@ import { listGroomingSupplies, toClientGroomingSupply, groomingSuppliesFromInven
 import { getLatestWeighIn, resolveLatestWeight } from '../services/petCareService.js'
 import { staffAudience } from '../utils/notificationStore.js'
 import { isoDay } from '../utils/localStore.js'
+import { getScannerMode, setScannerMode as saveScannerMode, subscribeToScannerMode } from '../utils/scannerModeStore.js'
 import { useStaffDemoBookings, demoStaffName, bookingsForRole } from '../hooks/useStaffBookings.js'
 import { useLiveUpdateReminders } from '../hooks/useLiveUpdateReminders.js'
 import { bookings } from '../data/dashboardData.js'
@@ -1033,7 +1034,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const isGroomer = specialization === 'groomer' || role === 'pet_groomer'
 
   const [activeTab, setActiveTab]     = useState('Dashboard')
-  const [scanMode, setScanMode]       = useState('pet') // 'pet', 'product', or 'kennel'
+  const [scanMode, setScanMode]       = useState(getScannerMode)
   const [apiPetProfiles, setApiPetProfiles] = useState(null)
   const [petProfilesLoading, setPetProfilesLoading] = useState(true)
   const [scannedPet, setScannedPet]   = useState(null)   // pet data after successful scan
@@ -1056,6 +1057,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   // weigh-in), not the local-only petCareStore -- backs the read-only
   // Weight field on a freshly QR-scanned pet's detail view.
   const [scannedPetWeighIn, setScannedPetWeighIn] = useState(null)
+  useEffect(() => subscribeToScannerMode(() => setScanMode(getScannerMode())), [])
   useEffect(() => {
     if (!token || !scannedPet?.id) { setScannedPetWeighIn(null); return }
     getLatestWeighIn({ token, pet_id: scannedPet.id }).then((res) => setScannedPetWeighIn(res?.success ? res.data : null)).catch(() => {})
@@ -1581,8 +1583,9 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .ga-inv-qty.out-of-stock { color: #c62828; font-weight: 700; }
 
         /* ── Scanner View ── */
-        .scanner-view { display: flex; flex-direction: column; align-items: center; padding: 1.25rem 1rem 2rem; gap: 1rem; width: 100%; box-sizing: border-box; }
-        .scanner-viewport-wrap { position: relative; width: 100%; max-width: 360px; aspect-ratio: 1/1; background: #0a0a0a; border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-md); flex-shrink: 0; }
+        .scanner-view { display: flex; flex-direction: column; align-items: center; padding: .85rem .75rem 1.25rem; gap: .75rem; width: 100%; box-sizing: border-box; }
+        .scanner-viewport-wrap { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1/1; background: #0a0a0a; border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-md); flex-shrink: 0; }
+        .scanner-viewport-wrap--barcode { max-width: 380px; aspect-ratio: 16/9; }
         .scanner-video { width: 100%; height: 100%; object-fit: cover; display: block; }
         .scanner-placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #f0ede8; }
         .scanner-overlay { position: absolute; inset: 0; pointer-events: none; }
@@ -1614,9 +1617,12 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .scanner-btn-spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; flex-shrink: 0; }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        .ga-scanner-toggle { display: inline-flex; background: var(--cream); border: 1px solid var(--border); border-radius: 999px; padding: 4px; margin-bottom: 1rem; }
-        .ga-scanner-toggle-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .65rem 1.5rem; font-size: .85rem; font-weight: 700; border-radius: 999px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; transition: all .2s; position: relative; font-family: inherit; }
+        .ga-scanner-card { width: 100%; max-width: 560px; margin: 0 auto; }
+        .ga-scanner-card .dashboard-card__body { padding: .75rem; }
+        .ga-scanner-toggle { display: inline-flex; max-width: 100%; background: var(--cream); border: 1px solid var(--border); border-radius: 999px; padding: 4px; margin-bottom: 1rem; }
+        .ga-scanner-toggle-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .65rem 1rem; font-size: .85rem; font-weight: 700; border-radius: 999px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; transition: all .2s; position: relative; font-family: inherit; }
         .ga-scanner-toggle-btn.active { background: var(--white); color: var(--teal); box-shadow: var(--shadow-sm); }
+        .ga-scanner-toggle-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
         .ga-scanner-toggle-wrap { display: flex; justify-content: center; width: 100%; }
         .ga-scanner-divider { border: none; border-top: 1px solid var(--border); margin: 0 0 1.5rem; }
 
@@ -1646,7 +1652,11 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .scanned-pet-field input { width: 100%; padding: .55rem .75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .85rem; color: var(--text); background: var(--cream); outline: none; font-family: inherit; box-sizing: border-box; }
 
         @media (max-width: 480px) {
-          .scanner-viewport-wrap { max-width: 100%; }
+          .scanner-viewport-wrap { max-width: 240px; }
+          .scanner-viewport-wrap--barcode { max-width: 320px; }
+          .ga-scanner-card { max-width: 420px; }
+          .ga-scanner-toggle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; border-radius: 18px; }
+          .ga-scanner-toggle-btn { min-width: 0; padding: .55rem .35rem; gap: .25rem; text-align: center; font-size: .72rem; line-height: 1.25; overflow-wrap: anywhere; }
           .scanned-pet-grid { grid-template-columns: 1fr; }
         }
 
@@ -2111,21 +2121,28 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
           <div className="ga-scanner-toggle-wrap">
             <div className="ga-scanner-toggle">
               <button
+                type="button"
                 className={`ga-scanner-toggle-btn ${scanMode === 'pet' ? 'active' : ''}`}
-                onClick={() => { setScanMode('pet'); handleScanReset(); }}
+                aria-pressed={scanMode === 'pet'}
+                onClick={() => { setScanMode('pet'); saveScannerMode('pet'); handleScanReset(); }}
               >
                 <QrCode size={16} strokeWidth={2} />
                 QR Scanner - Pet Data
               </button>
               <button
+                type="button"
                 className={`ga-scanner-toggle-btn ${scanMode === 'product' ? 'active' : ''}`}
-                onClick={() => { setScanMode('product'); handleScanReset(); }}
+                aria-pressed={scanMode === 'product'}
+                onClick={() => { setScanMode('product'); saveScannerMode('product'); handleScanReset(); }}
               >
+                <Package size={16} strokeWidth={2} />
                 Barcode Scanner - Product Inventory
               </button>
               <button
+                type="button"
                 className={`ga-scanner-toggle-btn ${scanMode === 'kennel' ? 'active' : ''}`}
-                onClick={() => { setScanMode('kennel'); handleScanReset(); }}
+                aria-pressed={scanMode === 'kennel'}
+                onClick={() => { setScanMode('kennel'); saveScannerMode('kennel'); handleScanReset(); }}
               >
                 <QrCode size={16} strokeWidth={2} />
                 Kennel Scanner
@@ -2137,7 +2154,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
           {/* Camera + scan UI — hidden once a result (success or failure) is in */}
           {!scanError && !scannedPet && !successMessage && (
-            <DashboardCard title={SCANNER_TITLE[scanMode] || "Product Barcode Scanner"}>
+            <DashboardCard title={SCANNER_TITLE[scanMode] || "Product Barcode Scanner"} className="ga-scanner-card">
               {scanMode === 'product' ? (
                 <BarcodeScannerView
                   key={scannerKey}
@@ -2157,7 +2174,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
           {/* Unified scan result — one message, one Scan Again button */}
           {(scanError || scannedPet || successMessage) && (
-            <DashboardCard>
+            <DashboardCard className="ga-scanner-card">
               <div className="ga-scan-result">
                 <div className={`ga-scan-result-icon ${scanError ? 'error' : 'success'}`}>
                   {scanError ? (
