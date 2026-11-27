@@ -101,7 +101,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
         }
 
         .navbar__brand-text {
-          font-size: 0.85rem;
+          font-size: clamp(0.7rem, 0.85vw, 0.85rem);
           font-weight: 600;
           color: #c9a96e;
           letter-spacing: 1px;
@@ -144,7 +144,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
         .navbar__link {
           background: none;
           border: none;
-          font-size: 1rem;
+          font-size: clamp(0.85rem, 0.95vw, 1rem);
           color: #fff;
           cursor: pointer;
           padding: 0.25rem 0;
@@ -181,7 +181,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           align-items: center;
           gap: 0.5rem;
           color: #fff;
-          font-size: 0.95rem;
+          font-size: clamp(0.82rem, 0.9vw, 0.95rem);
           font-weight: 600;
           cursor: pointer;
           background: none;
@@ -214,7 +214,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
 
         .navbar__actions-divider {
           color: rgba(255,255,255,0.5);
-          font-size: 0.85rem;
+          font-size: clamp(0.72rem, 0.8vw, 0.85rem);
           user-select: none;
         }
 
@@ -252,7 +252,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
         }
 
         .navbar__dropdown-title {
-          font-size: 0.75rem;
+          font-size: clamp(0.72rem, 0.75vw, 0.75rem);
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.5px;
@@ -267,7 +267,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           text-align: left;
           padding: 0.5rem 1.25rem;
           margin: 0;
-          font-size: 0.95rem;
+          font-size: clamp(0.82rem, 0.9vw, 0.95rem);
           color: #333;
           cursor: pointer;
           font-family: inherit;
@@ -396,7 +396,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           }
 
           .navbar__brand { min-width: 0; }
-          .navbar__brand-text { font-size: .74rem; letter-spacing: .6px; max-width: calc(100vw - 160px); }
+          .navbar__brand-text { font-size: clamp(.68rem, 3vw, .78rem); letter-spacing: .6px; max-width: calc(100vw - 160px); }
           .navbar__menu-btn { margin-left: auto; padding: .35rem; border-radius: 8px; display: flex; }
           .navbar__bell-mobile { margin-left: auto; display: flex; align-items: center; }
           .navbar__bell-mobile + .navbar__menu-btn { margin-left: .35rem; }
@@ -418,9 +418,10 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             justify-content: flex-start;
             text-align: left;
             padding: .85rem 0;
-            font-size: 1rem;
+            font-size: clamp(.85rem, 3.8vw, 1rem);
             border-radius: 0;
           }
+          .navbar__dropdown-item { font-size: clamp(.82rem, 3.5vw, .92rem); }
           .navbar__right .navbar__item-header > .navbar__link { flex: 1; width: auto; }
           .navbar__right .navbar__user-name { display: inline-block; max-width: none; }
           .navbar__dropdown-toggle {

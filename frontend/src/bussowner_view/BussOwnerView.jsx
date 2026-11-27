@@ -131,8 +131,9 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const ownerDashboard = (
     <>
       <style>{`
-        .owner-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
-        .owner-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: stretch; }
+        .owner-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .owner-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem; align-items: stretch; min-width: 0; }
+        .owner-grid > * { min-width: 0; }
         /* Right column: the last card grows so both columns end on the same line */
         .owner-side { display: flex; flex-direction: column; min-width: 0; }
         .owner-side > .owner-breakdown { flex: 1; display: flex; flex-direction: column; }
@@ -142,7 +143,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
         .owner-top-products .dashboard-table__body td { padding: 0.75rem 0.45rem; font-size: 0.85rem; }
         .owner-top-products td:not(:nth-child(2)), .owner-top-products th:not(:nth-child(2)) { white-space: nowrap; width: 1%; }
         .owner-top-products td:nth-child(2), .owner-top-products th:nth-child(2) { text-align: left; line-height: 1.35; }
-        .owner-chart { width: 100%; }
+        .owner-chart { display: block; width: 100%; max-width: 100%; height: auto; }
         .owner-chart__bar { fill: var(--teal); opacity: 0.85; transition: opacity 0.2s; }
         .owner-chart__bar:hover { opacity: 1; }
         .owner-chart__line { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -229,12 +230,11 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
 
         @media (max-width: 1024px) {
-          .owner-metrics { grid-template-columns: repeat(2, 1fr); }
+          .owner-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 768px) {
           .owner-metrics { grid-template-columns: 1fr; }
           .owner-grid { grid-template-columns: 1fr; }
-          .owner-chart { height: 160px; }
           /* Title, legend and period picker didn't fit on one line -- the
              legend ran over the "Last 6 Months" picker. Wrap them instead. */
           .owner-grid .dashboard-card__header { flex-wrap: wrap; gap: 0.6rem; }

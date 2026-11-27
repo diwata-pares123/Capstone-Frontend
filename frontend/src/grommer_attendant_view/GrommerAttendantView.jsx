@@ -1737,17 +1737,17 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .records-pagination__label { font-weight: 600; color: #333; font-size: 0.85rem; min-width: 60px; text-align: center; }
 
         /* ── Pet Profiles View ── */
-        .petprofiles-view { display: flex; flex-direction: column; gap: 1rem; }
-        .petprofiles-search-row { display: flex; align-items: center; gap: .6rem; }
-        .petprofiles-search-wrap { flex: 1; display: flex; align-items: center; gap: .5rem; background: var(--white); border: 1px solid var(--border); border-radius: 999px; padding: .45rem .9rem; }
+        .petprofiles-view { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+        .petprofiles-search-row { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+        .petprofiles-search-wrap { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: .5rem; background: var(--white); border: 1px solid var(--border); border-radius: 999px; padding: .45rem .9rem; }
         .petprofiles-search-wrap svg { color: var(--text-muted); flex-shrink: 0; }
-        .petprofiles-search { flex: 1; border: none; outline: none; font-size: .88rem; font-family: inherit; background: transparent; color: var(--text); }
-        .petprofiles-filter-dropdown-container { position: relative; display: inline-block; }
+        .petprofiles-search { flex: 1; min-width: 0; width: 100%; box-sizing: border-box; border: none; outline: none; font-size: .88rem; font-family: inherit; background: transparent; color: var(--text); }
+        .petprofiles-filter-dropdown-container { position: relative; display: inline-block; flex: 0 0 auto; }
         .petprofiles-dropdown-trigger { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--white); color: var(--teal); cursor: pointer; outline: none; transition: border-color 0.15s, background-color 0.15s; }
         .petprofiles-dropdown-trigger:hover { border-color: var(--teal); background-color: var(--white); }
         .dropdown-arrow-icon { color: var(--text-light); transition: transform 0.2s; }
         .petprofiles-filter-dropdown-container.open .dropdown-arrow-icon { transform: rotate(180deg); }
-        .petprofiles-filter-dropdown { position: absolute; right: 0; top: calc(100% + 0.5rem); width: 250px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: 1.25rem; z-index: 100; display: flex; flex-direction: column; gap: 1rem; animation: ga-fade 0.15s ease-out; }
+        .petprofiles-filter-dropdown { position: absolute; right: 0; top: calc(100% + 0.5rem); width: min(250px, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); box-sizing: border-box; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: 1.25rem; z-index: 100; display: flex; flex-direction: column; gap: 1rem; animation: ga-fade 0.15s ease-out; }
         .filter-section { display: flex; flex-direction: column; gap: 0.5rem; }
         .filter-section-title { font-size: 0.75rem; font-weight: 800; color: var(--teal); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem; }
         .filter-option-radio, .filter-option-checkbox { display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: var(--text); cursor: pointer; user-select: none; }

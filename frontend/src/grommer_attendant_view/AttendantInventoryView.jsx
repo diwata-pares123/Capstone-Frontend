@@ -140,14 +140,14 @@ export const AI_INVENTORY_CSS = `
         .ai-stat span { font-size: .78rem; color: var(--text-light); }
 
         /* toolbar */
-        .ai-toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
-        .ai-seg { display: inline-flex; background: var(--white); border: 1.5px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; flex-wrap: wrap; }
+        .ai-toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; min-width: 0; }
+        .ai-seg { display: flex; background: transparent; border: 0; border-radius: 0; padding: 0; gap: .5rem; flex-wrap: wrap; min-width: 0; }
         .ai-seg button {
-          display: inline-flex; align-items: center; gap: .4rem; border: none; background: none; border-radius: 7px;
-          padding: .45rem .85rem; font: inherit; font-size: .82rem; font-weight: 700; color: var(--text-light); cursor: pointer;
+          display: inline-flex; align-items: center; gap: .4rem; border: 1.5px solid var(--border); background: var(--white); border-radius: 999px;
+          padding: .35rem .8rem; font: inherit; font-size: .78rem; font-weight: 600; color: var(--text); cursor: pointer;
         }
-        .ai-seg button.active { background: var(--teal); color: var(--white); }
-        .ai-filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+        .ai-seg button.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
+        .ai-filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; min-width: 0; }
         .ai-chip {
           display: inline-flex; align-items: center; gap: .4rem; border: 1.5px solid var(--border); background: var(--white); color: var(--text);
           padding: .35rem .8rem; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer;
@@ -155,7 +155,7 @@ export const AI_INVENTORY_CSS = `
         .ai-chip.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
         .ai-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
         .ai-search { display: flex; align-items: center; gap: .4rem; background: var(--white); border: 1.5px solid var(--border); border-radius: 999px; padding: .35rem .8rem; min-width: 200px; transition: border-color 0.2s, box-shadow 0.2s; }
-        .ai-search input { border: none; outline: none; font: inherit; font-size: .82rem; width: 100%; background: transparent; }
+        .ai-search input { border: none; outline: none; font: inherit; font-size: .82rem; width: 100%; min-width: 0; background: transparent; }
         .ai-search:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
 
         /* water */
@@ -255,6 +255,10 @@ export const AI_INVENTORY_CSS = `
         @media (max-width: 640px) {
           .ai-water { grid-template-columns: 1fr; }
           .ai-jug { height: 160px; max-width: 220px; margin: 0 auto; width: 100%; }
+          .ai-toolbar { align-items: stretch; }
+          .ai-seg, .ai-filters { width: 100%; }
+          .ai-seg button { flex: 1 1 auto; justify-content: center; }
+          .ai-filters { gap: .4rem; }
           .ai-search { min-width: 0; width: 100%; }
           .ai-log li { grid-template-columns: 64px 1fr auto; }
         }

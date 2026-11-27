@@ -32,6 +32,8 @@ const NotificationBell = ({ audiences = [], token, onNavigate }) => {
   const [remote, setRemote] = useState([])
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  const buttonRef = useRef(null)
+  const [mobilePanelPosition, setMobilePanelPosition] = useState(null)
 
   const refetchRemote = () => {
     if (!token) return
@@ -54,6 +56,36 @@ const NotificationBell = ({ audiences = [], token, onNavigate }) => {
     const onClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
     document.addEventListener('mousedown', onClick)
     return () => document.removeEventListener('mousedown', onClick)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) {
+      setMobilePanelPosition(null)
+      return undefined
+    }
+
+    const updatePanelPosition = () => {
+      const viewportWidth = document.documentElement.clientWidth
+      if (viewportWidth > 768) {
+        setMobilePanelPosition(null)
+        return
+      }
+
+      const buttonRect = buttonRef.current?.getBoundingClientRect()
+      if (!buttonRect) return
+
+      const width = Math.max(0, Math.min(360, viewportWidth - 32))
+      const left = Math.max(16, Math.min(buttonRect.right - width, viewportWidth - width - 16))
+      setMobilePanelPosition({ left, top: buttonRect.bottom + 8, width })
+    }
+
+    updatePanelPosition()
+    window.addEventListener('resize', updatePanelPosition)
+    window.addEventListener('scroll', updatePanelPosition, true)
+    return () => {
+      window.removeEventListener('resize', updatePanelPosition)
+      window.removeEventListener('scroll', updatePanelPosition, true)
+    }
   }, [open])
 
   if (audiences.length === 0) return null
@@ -81,21 +113,21 @@ const NotificationBell = ({ audiences = [], token, onNavigate }) => {
         .notif-bell__btn { position: relative; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(11,60,63,0.12); background: #fff; color: #0b3c3f; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 8px rgba(11,60,63,0.08); }
         .notif-bell__btn:hover { border-color: #c9a96e; }
         .notif-bell__count { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #c62828; color: #fff; font-size: 0.68rem; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
-        .notif-bell__panel { position: absolute; right: 0; top: calc(100% + 0.5rem); width: min(360px, calc(100vw - 2rem)); background: #fff; border-radius: 14px; box-shadow: 0 12px 32px rgba(11,60,63,0.18); border: 1px solid rgba(0,0,0,0.06); z-index: 1500; overflow: hidden; text-align: left; }
+        .notif-bell__panel { position: absolute; right: 0; top: calc(100% + 0.5rem); width: min(360px, calc(100vw - 2rem)); box-sizing: border-box; background: #fff; border-radius: 14px; box-shadow: 0 12px 32px rgba(11,60,63,0.18); border: 1px solid rgba(0,0,0,0.06); z-index: 1500; overflow: hidden; text-align: left; }
         .notif-bell__head { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; border-bottom: 1px solid rgba(0,0,0,0.06); }
-        .notif-bell__head strong { color: #0b3c3f; font-size: 0.95rem; }
-        .notif-bell__mark { background: none; border: none; color: #8a6d3b; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+        .notif-bell__head strong { color: #0b3c3f; font-size: clamp(0.85rem, 2.8vw, 0.95rem); }
+        .notif-bell__mark { background: none; border: none; color: #8a6d3b; font: inherit; font-size: clamp(0.72rem, 2.3vw, 0.78rem); font-weight: 700; cursor: pointer; }
         .notif-bell__list { max-height: 380px; overflow-y: auto; scrollbar-width: thin; }
         .notif-bell__item { display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid rgba(0,0,0,0.05); padding: 0.75rem 1rem; font: inherit; cursor: pointer; }
         .notif-bell__item:hover { background: rgba(11,60,63,0.04); }
         .notif-bell__item--unread { background: rgba(201,169,110,0.1); }
-        .notif-bell__title { display: flex; align-items: center; gap: 0.4rem; font-size: 0.86rem; font-weight: 700; color: #333; }
+        .notif-bell__title { display: flex; align-items: center; gap: 0.4rem; font-size: clamp(0.8rem, 2.5vw, 0.86rem); font-weight: 700; color: #333; }
         .notif-bell__dot { width: 8px; height: 8px; border-radius: 50%; background: #c9a96e; flex-shrink: 0; }
-        .notif-bell__body { font-size: 0.8rem; color: #666; margin-top: 0.15rem; line-height: 1.4; }
-        .notif-bell__time { font-size: 0.72rem; color: #999; margin-top: 0.2rem; }
+        .notif-bell__body { font-size: clamp(0.75rem, 2.3vw, 0.8rem); color: #666; margin-top: 0.15rem; line-height: 1.4; }
+        .notif-bell__time { font-size: clamp(0.68rem, 2vw, 0.72rem); color: #999; margin-top: 0.2rem; }
         .notif-bell__empty { padding: 1.5rem 1rem; text-align: center; color: #999; font-size: 0.85rem; }
       `}</style>
-      <button type="button" className="notif-bell__btn" onClick={() => setOpen((v) => !v)} aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
+      <button ref={buttonRef} type="button" className="notif-bell__btn" onClick={() => setOpen((v) => !v)} aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}>
         <Bell size={19} />
         {/* GAP FIX: capped at 9+ made the badge look permanently stuck
             whenever unread climbed into the dozens (easy to hit after a
@@ -107,7 +139,16 @@ const NotificationBell = ({ audiences = [], token, onNavigate }) => {
         {unread > 0 && <span className="notif-bell__count">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="notif-bell__panel">
+        <div
+          className="notif-bell__panel"
+          style={mobilePanelPosition ? {
+            position: 'fixed',
+            top: mobilePanelPosition.top,
+            left: mobilePanelPosition.left,
+            right: 'auto',
+            width: mobilePanelPosition.width,
+          } : undefined}
+        >
           <div className="notif-bell__head">
             <strong>Notifications</strong>
             {unread > 0 && <button type="button" className="notif-bell__mark" onClick={markAllRead}>Mark all as read</button>}

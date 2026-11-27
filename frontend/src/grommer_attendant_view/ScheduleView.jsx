@@ -790,9 +790,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         .gs-done-btn.done { background: var(--cat); color: var(--white); }
 
         @media (max-width: 640px) {
-          /* One swipeable row of filter chips instead of wrapping lines */
-          .gs-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 0 1rem .15rem; }
-          .gs-chips::-webkit-scrollbar { display: none; }
+          .gs-chips { flex-wrap: wrap; min-width: 0; }
           .gs-chips .gs-chip { flex-shrink: 0; }
           .gs-weeknav { flex-wrap: wrap; gap: .5rem; }
           .gs-weeknav h3 { flex: 1 1 100%; order: -1; font-size: 1rem; margin: 0; }

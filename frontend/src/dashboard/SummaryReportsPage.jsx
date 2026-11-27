@@ -274,11 +274,11 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
     <div className="reports">
       <style>{`
         .reports { display: flex; flex-direction: column; gap: 1.25rem; }
-        .reports__toolbar { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
-        .reports__periods { display: flex; gap: .4rem; flex-wrap: wrap; }
+        .reports__toolbar { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; min-width: 0; }
+        .reports__periods { display: flex; gap: .4rem; flex-wrap: wrap; min-width: 0; }
         .reports__period { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: .4rem .9rem; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
         .reports__period--active { background: var(--teal); border-color: var(--teal); color: #fff; }
-        .reports__actions { display: flex; gap: .4rem; }
+        .reports__actions { display: flex; gap: .4rem; flex-wrap: wrap; min-width: 0; }
         .reports__btn { border: 0; border-radius: 999px; background: var(--teal); color: #fff; padding: .5rem 1rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
         .reports__btn--ghost { background: #e8f3f3; color: var(--teal); }
         .reports__tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
@@ -318,6 +318,10 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
         .reports__trend-axis { display: flex; gap: 2px; margin-top: .35rem; }
         .reports__trend-axis span { flex: 1; text-align: center; font-size: .68rem; color: var(--text-muted); white-space: nowrap; }
         @media (max-width: 1000px) { .reports__tiles { grid-template-columns: repeat(2, 1fr); } .reports__grid { grid-template-columns: 1fr; } }
+        @media (max-width: 640px) {
+          .reports__periods, .reports__actions { width: 100%; }
+          .reports__btn { flex: 1 1 auto; }
+        }
 
         /* ---- Printed report: a plain document, not a copy of the screen ---- */
         .reports__doc { display: none; }

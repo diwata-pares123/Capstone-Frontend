@@ -51,6 +51,7 @@ import { googleSync, refreshAccessToken } from './services/authService.js'
 import { AUTH_REFRESH_REQUIRED_EVENT, API_CLIENT_TOKEN_REFRESHED_EVENT, SESSION_EXPIRED_EVENT, isTokenExpired } from './services/apiClient.js'
 import { listMyPets, deactivatePet, updatePet } from './services/qrTrackingService.js'
 import { getPetAgeYears } from './utils/petIcons.jsx'
+import { mapOwnerApiPets } from './utils/petProfileMapper.js'
 import { cancelBooking, getMyBookings } from './services/bookingService.js'
 import { getMyOrders, getCart, addToCart as addToCartApi, updateCartItem as updateCartItemApi, removeCartItem as removeCartItemApi } from './services/shopService.js'
 import { getMyPaymentProofs } from './services/paymentsService.js'
@@ -717,24 +718,14 @@ function App() {
     let cancelled = false
     listMyPets({ token }).then((response) => {
       if (cancelled || !response?.success || !Array.isArray(response.data)) return
-      const realPets = response.data.map((p) => ({
-        id: p.pet_id,
-        name: p.name || '',
-        breed: p.breed || '',
-        type: p.species || '',
-        age: p.age ?? '',
-        weight: p.weight_kg ?? '',
-        sex: p.sex || '',
-        vaccinationRecords: p.vaccination_status || '',
-        allergies: p.allergies || '',
-        medications: p.medications || '',
-        dietaryRestrictions: p.dietary_restrictions || '',
-        temperament: p.temperament || '',
-        socialPreference: p.social_preference || '',
-        qrCode: p.qr_code_url || '',
-        color: '#0b3c3f',
-      }))
-      setPets(realPets)
+      let cachedPets = []
+      try {
+        const parsed = JSON.parse(localStorage.getItem(`pawsitive_pets_${userName}`) || '[]')
+        if (Array.isArray(parsed)) cachedPets = parsed
+      } catch {
+        // A malformed local cache should not prevent pets from loading from the API.
+      }
+      setPets(mapOwnerApiPets(response.data, cachedPets))
     }).catch(() => {})
     return () => { cancelled = true }
   }, [token, userName])

@@ -96,6 +96,9 @@ const SidebarLayout = ({
       <style>{`
         .sidebar-layout {
           display: flex;
+          width: 100%;
+          min-width: 0;
+          box-sizing: border-box;
           min-height: 100vh;
           background: var(--cream, #faf8f5);
           font-family: 'Poppins', sans-serif;
@@ -222,7 +225,7 @@ const SidebarLayout = ({
 
         .sidebar-nav__section {
           padding: 0.9rem 1.5rem 0.35rem;
-          font-size: 0.68rem;
+          font-size: clamp(0.62rem, 0.7vw, 0.68rem);
           font-weight: 700;
           letter-spacing: 1.2px;
           text-transform: uppercase;
@@ -241,7 +244,7 @@ const SidebarLayout = ({
           border-radius: 999px;
           background: var(--gold, #c9a96e);
           color: var(--teal-dark, #061d1e);
-          font-size: 0.72rem;
+          font-size: clamp(0.65rem, 0.75vw, 0.72rem);
           font-weight: 800;
           display: inline-flex;
           align-items: center;
@@ -259,7 +262,7 @@ const SidebarLayout = ({
           background: transparent;
           border: none;
           color: rgba(255, 255, 255, 0.85);
-          font-size: 0.95rem;
+          font-size: clamp(0.82rem, 0.9vw, 0.95rem);
           font-weight: 500;
           text-align: left;
           cursor: pointer;
@@ -309,7 +312,7 @@ const SidebarLayout = ({
           gap: 0.5rem;
           color: var(--gold, #c9a96e);
           font-weight: 700;
-          font-size: 0.9rem;
+          font-size: clamp(0.72rem, 0.85vw, 0.9rem);
           letter-spacing: 1px;
           text-transform: uppercase;
         }
@@ -334,7 +337,7 @@ const SidebarLayout = ({
           border: 1.5px solid #c62828;
           border-radius: var(--radius-sm, 12px);
           color: #c62828;
-          font-size: 0.9rem;
+          font-size: clamp(0.8rem, 0.85vw, 0.9rem);
           font-weight: 700;
           cursor: pointer;
           transition: all 0.3s;
@@ -446,6 +449,7 @@ const SidebarLayout = ({
 
         .sidebar-main {
           flex: 1;
+          min-width: 0;
           margin-left: 260px;
           display: flex;
           flex-direction: column;
@@ -483,6 +487,7 @@ const SidebarLayout = ({
 
         .sidebar-topbar {
           display: flex;
+          min-width: 0;
           align-items: center;
           justify-content: space-between;
           padding: 1.5rem 1.25rem 1.25rem;
@@ -500,7 +505,7 @@ const SidebarLayout = ({
         }
 
         .sidebar-topbar__title h1 {
-          font-size: 1.5rem;
+          font-size: clamp(1rem, 3.2vw, 1.5rem);
           font-weight: 800;
           color: var(--teal, #0b3c3f);
           margin: 0;
@@ -510,7 +515,7 @@ const SidebarLayout = ({
         }
 
         .sidebar-topbar__title div {
-          font-size: 0.9rem;
+          font-size: clamp(0.68rem, 1.5vw, 0.9rem);
           color: var(--text-light, #666666);
           line-height: 1.2;
         }
@@ -563,18 +568,20 @@ const SidebarLayout = ({
         }
 
         .sidebar-profile__name {
-          font-size: 0.85rem;
+          font-size: clamp(0.72rem, 0.85vw, 0.85rem);
           font-weight: 700;
           color: var(--teal, #0b3c3f);
         }
 
         .sidebar-profile__role {
-          font-size: 0.75rem;
+          font-size: clamp(0.65rem, 0.7vw, 0.75rem);
           color: var(--text-muted, #888888);
         }
 
         .sidebar-content {
           flex: 1;
+          min-width: 0;
+          box-sizing: border-box;
           padding: 1rem 1.25rem 1.5rem;
         }
 
@@ -708,12 +715,12 @@ const SidebarLayout = ({
           }
 
           .sidebar-logo {
-            font-size: 0.8rem;
+            font-size: clamp(0.68rem, 2.5vw, 0.8rem);
           }
 
           .sidebar-logout {
             padding: 0.75rem 0.5rem;
-            font-size: 0.9rem;
+            font-size: clamp(0.78rem, 2.8vw, 0.9rem);
           }
         }
 
@@ -732,6 +739,24 @@ const SidebarLayout = ({
         }
 
         @media (max-width: 480px) {
+          .sidebar-topbar {
+            gap: 0.5rem;
+            padding: 0.9rem 0.75rem;
+          }
+
+          .sidebar-topbar__brand {
+            min-width: 0;
+            gap: 0.45rem;
+          }
+
+          .sidebar-topbar__title {
+            min-width: 0;
+          }
+
+          .sidebar-topbar__actions {
+            gap: 0.4rem;
+          }
+
           .sidebar-profile__info {
             display: none;
           }
