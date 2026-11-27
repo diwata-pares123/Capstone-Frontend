@@ -16,9 +16,10 @@ import BelongingsModal from './BelongingsModal.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
 import FrontdeskBookingsPage, { toClientBooking, demoClientBookings } from './FrontdeskBookingsPage.jsx'
 import FrontdeskInquiriesPage from './FrontdeskInquiriesPage.jsx'
+import PhotoChecksPage from '../dashboard/PhotoChecksPage.jsx'
 import FrontdeskFeedbackPage from './FrontdeskFeedbackPage.jsx'
 import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
-import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock, PawPrint, Warehouse } from 'lucide-react'
+import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock, PawPrint, Warehouse, ShieldCheck } from 'lucide-react'
 import { useLocalStore } from '../utils/localStore.js'
 import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } from '../utils/operationsStore.js'
 import { listWaivers, reassignStaff } from '../services/bookingService.js'
@@ -741,6 +742,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         { section: 'Daily', label: 'Waivers', icon: <FileSignature size={20} strokeWidth={2} />, onClick: () => setActiveTab('Waivers'), badge: pendingWaivers },
         { section: 'Daily', label: 'Client Payments', icon: TAB_ICONS.Payments, onClick: () => setActiveTab('Client Payments') },
         { section: 'Daily', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: unansweredInquiries },
+        { section: 'Daily', label: 'Photo Checks', icon: <ShieldCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Photo Checks') },
         { section: 'Daily', label: 'SOP Checklist', icon: <ListChecks size={20} strokeWidth={2} />, onClick: () => setActiveTab('SOP Checklist') },
         { section: 'Clients & Facility', label: 'Pet Profiles', icon: <PawPrint size={20} strokeWidth={2} />, onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') } },
         { section: 'Clients & Facility', label: 'Kennels', icon: <Warehouse size={20} strokeWidth={2} />, onClick: () => setActiveTab('Kennels') },
@@ -1282,6 +1284,8 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role="frontdesk" token={token} />}
 
       {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} />}
+
+      {activeTab === 'Photo Checks' && <PhotoChecksPage token={token} canEditSettings={false} />}
 
       {activeTab === 'Client Feedback' && <FrontdeskFeedbackPage token={token} userName={userName} />}
 

@@ -40,6 +40,7 @@ import InventoryDeliveryTallyPage from '../dashboard/InventoryDeliveryTallyPage.
 import SopCompliancePage from '../dashboard/SopCompliancePage.jsx'
 import MarketingCalendarPage from '../dashboard/MarketingCalendarPage.jsx'
 import OwnerApprovalsPage from '../bussowner_view/OwnerApprovalsPage.jsx'
+import PhotoChecksPage from '../dashboard/PhotoChecksPage.jsx'
 import { useClientBookings, newCustomersInMonth } from '../hooks/useClientBookings.js'
 import { useLocalStore } from '../utils/localStore.js'
 import { staffAssignmentStore } from '../utils/operationsStore.js'
@@ -51,7 +52,7 @@ import SummaryReportsPage from '../dashboard/SummaryReportsPage.jsx'
 import { FileBarChart, FileSignature, CalendarClock } from 'lucide-react'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { listFoodAlerts } from '../services/petCareService.js'
-import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck } from 'lucide-react'
+import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck, ShieldCheck } from 'lucide-react'
 
 const STAFF_ROLE_LABEL = { 2: 'Frontdesk', 3: 'Attendant/Groomer', 5: 'Manager' }
 
@@ -380,6 +381,12 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const allNavItems = [
     { section: 'Overview', label: 'Dashboard', icon: MANAGER_TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard') },
     ...(isOwner ? [{ section: 'Overview', label: 'Approvals', icon: <BadgeCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Approvals'), badge: pendingApprovals }] : []),
+    // D5 of the shared cross-repo "AI photo check" plan: Business Owner
+    // only -- Manager (role 3) must never see this, so it's spread
+    // conditionally like Approvals above, not a plain shared item with a
+    // managerOnly flag (managerOnly only hides from Owner, the opposite
+    // of what's needed here).
+    ...(isOwner ? [{ section: 'Overview', label: 'Photo Checks', icon: <ShieldCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Photo Checks') }] : []),
     { section: 'Overview', label: 'Summary Reports', icon: <FileBarChart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Summary Reports') },
     { section: 'Clients & Sales', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: isOwner ? 0 : clientBookings.filter((b) => b.status === 'Pending').length },
     { section: 'Clients & Sales', label: 'Client Payments', icon: MANAGER_TAB_ICONS.Payments, onClick: () => setActiveTab('Client Payments'), badge: cashToReview },
@@ -820,6 +827,8 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       {activeTab === 'Marketing Calendar' && <MarketingCalendarPage canEdit={!isOwner} userName={userName} role={role} token={token} />}
 
       {activeTab === 'Approvals' && isOwner && <OwnerApprovalsPage userName={userName} role={role} token={token} bookings={clientBookings} onBookingsChanged={refetchClientBookings} />}
+
+      {activeTab === 'Photo Checks' && isOwner && <PhotoChecksPage token={token} canEditSettings />}
 
       {activeTab === 'Inventory' && (
         <>
