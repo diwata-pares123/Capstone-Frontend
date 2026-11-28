@@ -1,14 +1,25 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import { Gauge, MessageCircleQuestion, MessageCircleReply, MessagesSquare } from 'lucide-react'
-import { getInquiries, answerInquiry, subscribeToInquiries } from '../utils/inquiryStore.js'
+import { listInquiries, answerInquiry as answerInquiryApi } from '../services/inquiryService.js'
+import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { useFocusHighlight } from '../hooks/useFocusHighlight.js'
+import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
+
+const POLL_INTERVAL_MS = 30000
 
 // Questions clients asked PawBot that it couldn't answer by itself. Front
 // Desk replies here; the reply shows up in the client's PawBot chat.
+//
+// GAP FIX: this used to be entirely local (inquiryStore.js) -- a question
+// asked on one device, or answered by one staff member, was invisible
+// everywhere else. Real GET/PATCH /inquiries now wired in, same polling
+// convention as the Payments views since new questions arrive without a
+// page action to trigger a refetch.
 const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'unanswered', label: 'Unanswered' },
@@ -24,15 +35,48 @@ const STATUS_COLORS = {
   Answered: { bg: '#e6f6e8', color: '#2e7d32' },
 }
 
+const toRow = (inq, nameById) => ({
+  id: inq.inquiry_id,
+  name: inq.name,
+  text: inq.text,
+  status: inq.status,
+  reply: inq.reply,
+  answeredBy: inq.answered_by ? (nameById[inq.answered_by] || 'Frontdesk') : null,
+  answeredAt: inq.answered_at,
+  createdAt: inq.created_at,
+  source: inq.source,
+})
+
 // readOnly: Manager / Business Owner check that every inquiry got answered
-const FrontdeskInquiriesPage = ({ userName, readOnly = false, focusTarget }) => {
-  const [inquiries, setInquiries] = useState(getInquiries)
+const FrontdeskInquiriesPage = ({ userName, token, readOnly = false, focusTarget }) => {
+  const [rawInquiries, setRawInquiries] = useState([])
+  const [nameById, setNameById] = useState({})
   const [filter, setFilter] = useState('unanswered')
   const [drafts, setDrafts] = useState({})
+  const [sendingId, setSendingId] = useState(null)
   useFocusHighlight(focusTarget)
 
-  useEffect(() => subscribeToInquiries(() => setInquiries(getInquiries())), [])
+  const refetch = useCallback(() => {
+    if (!token) return
+    listInquiries({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setRawInquiries(res.data) })
+      .catch(() => {})
+  }, [token])
+  useEffect(refetch, [refetch])
+  useVisiblePolling(refetch, POLL_INTERVAL_MS)
+  useEffect(() => {
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+  }, [refetch])
 
+  useEffect(() => {
+    if (!token) return
+    listAccounts({ token })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name]))) })
+      .catch(() => {})
+  }, [token])
+
+  const inquiries = rawInquiries.map((inq) => toRow(inq, nameById))
   const unanswered = inquiries.filter((inq) => inq.status !== 'answered')
   const answered = inquiries.filter((inq) => inq.status === 'answered')
   const responseRate = inquiries.length ? Math.round((answered.length / inquiries.length) * 100) : 100
@@ -42,18 +86,27 @@ const FrontdeskInquiriesPage = ({ userName, readOnly = false, focusTarget }) => 
     filter === 'unanswered' ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt)
   ))
 
-  const sendReply = (inq) => {
+  const sendReply = async (inq) => {
     const reply = (drafts[inq.id] || '').trim()
     if (!reply) return
-    answerInquiry(inq.id, { reply, answeredBy: userName || 'Frontdesk' })
-    setDrafts((prev) => ({ ...prev, [inq.id]: '' }))
-    logAuditEvent({
-      role: 'frontdesk',
-      actor: userName,
-      module: 'Client Inquiries',
-      action: 'Answered client inquiry',
-      details: `${inq.name}: "${inq.text.slice(0, 60)}"`,
-    })
+    setSendingId(inq.id)
+    try {
+      const res = await answerInquiryApi({ token, inquiry_id: inq.id, reply })
+      if (!res?.success) { alert(res?.message || 'Could not send this reply. Please try again.'); return }
+      setDrafts((prev) => ({ ...prev, [inq.id]: '' }))
+      refetch()
+      logAuditEvent({
+        role: 'frontdesk',
+        actor: userName,
+        module: 'Client Inquiries',
+        action: 'Answered client inquiry',
+        details: `${inq.name}: "${inq.text.slice(0, 60)}"`,
+      })
+    } catch (err) {
+      alert(err?.message || 'Could not send this reply. Please try again.')
+    } finally {
+      setSendingId(null)
+    }
   }
 
   return (
@@ -154,10 +207,10 @@ const FrontdeskInquiriesPage = ({ userName, readOnly = false, focusTarget }) => 
                       <button
                         type="button"
                         className="inquiry__send"
-                        disabled={!(drafts[inq.id] || '').trim()}
+                        disabled={!(drafts[inq.id] || '').trim() || sendingId === inq.id}
                         onClick={() => sendReply(inq)}
                       >
-                        Send Reply
+                        {sendingId === inq.id ? 'Sending...' : 'Send Reply'}
                       </button>
                     </div>
                   )}

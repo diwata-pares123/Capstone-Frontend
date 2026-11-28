@@ -805,7 +805,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         </>
       )}
 
-      {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} readOnly />}
+      {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} token={token} readOnly />}
 
       {activeTab === 'Client Feedback' && <FrontdeskFeedbackPage token={token} userName={userName} reviewer />}
 

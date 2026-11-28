@@ -23,7 +23,7 @@ import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, Message
 import { useLocalStore } from '../utils/localStore.js'
 import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } from '../utils/operationsStore.js'
 import { listWaivers, reassignStaff } from '../services/bookingService.js'
-import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
+import { listInquiries } from '../services/inquiryService.js'
 import { notify, audienceForService } from '../utils/notificationStore.js'
 import { buildFocusTarget } from '../hooks/useFocusHighlight.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
@@ -307,9 +307,23 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       .then((res) => { if (res?.success) setPendingWaivers(res.pagination?.total ?? (res.data || []).length) })
       .catch(() => {})
   }, [token])
-  // Sidebar badge for PawBot questions still waiting on a reply
-  const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
-  useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
+  // Sidebar badge for PawBot questions still waiting on a reply.
+  // GAP FIX: this used to read the local-only inquiryStore -- real
+  // GET /inquiries?status=unanswered now wired in, same PAWBOT_DATA_CHANGED_EVENT
+  // refresh every other sidebar badge on this page already uses.
+  const [unansweredInquiries, setUnansweredInquiries] = useState(0)
+  const refetchUnansweredInquiries = () => {
+    if (!token) return
+    listInquiries({ token, status: 'unanswered' })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setUnansweredInquiries(res.data.length) })
+      .catch(() => {})
+  }
+  useEffect(() => {
+    refetchUnansweredInquiries()
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchUnansweredInquiries)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchUnansweredInquiries)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
   useEffect(() => {
     if (!token) { setInventoryLoading(false); return }
@@ -1341,7 +1355,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings || []} userName={userName} role="frontdesk" token={token} />}
 
-      {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} focusTarget={focusTarget} />}
+      {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} token={token} focusTarget={focusTarget} />}
 
       {activeTab === 'Photo Checks' && <PhotoChecksPage token={token} canEditSettings={false} />}
 
