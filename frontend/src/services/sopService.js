@@ -30,3 +30,37 @@ export async function listSopCompletions({ token, date }) {
     query: date ? { date } : undefined,
   });
 }
+
+// GAP FIX: checklist content (which tasks exist, their shift/text) used to
+// be the hardcoded SOP_ITEMS constant -- these back the real Manager/BO
+// add/edit/remove UI and the staff checklist's own task list.
+export async function listSopItems({ token, role }) {
+  return apiClient('sop/items', {
+    method: 'GET',
+    token,
+    query: role ? { role } : undefined,
+  });
+}
+
+export async function createSopItem({ token, role, shift, text }) {
+  return apiClient('sop/items', {
+    method: 'PATCH',
+    token,
+    body: { role, shift, text },
+  });
+}
+
+export async function updateSopItem({ token, item_id, shift, text }) {
+  return apiClient(`sop/items/${item_id}`, {
+    method: 'PATCH',
+    token,
+    body: { shift, text },
+  });
+}
+
+export async function deactivateSopItem({ token, item_id }) {
+  return apiClient(`sop/items/${item_id}`, {
+    method: 'DELETE',
+    token,
+  });
+}

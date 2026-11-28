@@ -60,6 +60,23 @@ export async function googleSync({ access_token }) {
   });
 }
 
+// GAP FIX: Settings page's Marketing emails toggle used to flip local
+// React state only -- these are the real backend calls behind it.
+export async function getMarketingPreference({ token }) {
+  return apiClient('auth/me/marketing-preference', {
+    method: 'GET',
+    token,
+  });
+}
+
+export async function updateMarketingPreference({ token, marketing_opt_in }) {
+  return apiClient('auth/me/marketing-preference', {
+    method: 'PATCH',
+    token,
+    body: { marketing_opt_in },
+  });
+}
+
 export async function signup({
   email,
   password,

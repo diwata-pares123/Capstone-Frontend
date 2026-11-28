@@ -58,7 +58,12 @@ const toRow = (w, bookingsById) => {
 }
 
 const WaiversPage = ({ userName, role, token, bookings = [] }) => {
-  const [waivers, setWaivers] = useState([])
+  // GAP FIX: this used to start as [] -- indistinguishable from "loaded,
+  // genuinely empty" the instant DashboardTable's data.length === 0 check
+  // ran, so the table showed its default "No data available" before the
+  // real fetch below even resolved. null means "not loaded yet", same
+  // pattern KennelsPage.jsx already uses correctly.
+  const [waivers, setWaivers] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [filter, setFilter] = useState('pending_review')
   const [search, setSearch] = useState('')
@@ -74,11 +79,15 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
       .then((res) => {
         if (!res?.success) {
           setLoadError(res?.message || 'Could not load waivers.')
+          setWaivers((prev) => prev ?? [])
           return
         }
         setWaivers(res.data || [])
       })
-      .catch((err) => setLoadError(err?.message || 'Could not load waivers.'))
+      .catch((err) => {
+        setLoadError(err?.message || 'Could not load waivers.')
+        setWaivers((prev) => prev ?? [])
+      })
   }, [token])
 
   useEffect(() => { refetch() }, [refetch])
@@ -92,6 +101,7 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
   }, [refetch])
 
   const rows = useMemo(() => {
+    if (!waivers) return []
     const bookingsById = new Map(bookings.map((b) => [b.id, b]))
     return waivers.map((w) => toRow(w, bookingsById))
   }, [waivers, bookings])
@@ -192,6 +202,7 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
         <DashboardTable
           columns={['Booking', 'Client & Pet', 'Waiver File', 'Status', 'Actions']}
           data={visible}
+          emptyMessage={waivers === null ? 'Loading waivers…' : 'No waivers to show.'}
           renderRow={(w) => (
             <>
               <td>{w.reference}<span className="waivers__sub">{w.service} · {formatDate(w.date)}</span></td>

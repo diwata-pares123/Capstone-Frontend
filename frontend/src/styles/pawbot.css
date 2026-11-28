@@ -189,9 +189,14 @@ body.lightbox-open .pawbot-chat {
 .pawbot-bubble li:last-child {
   margin-bottom: 0;
 }
+.pawbot-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0.4em 0;
+}
 .pawbot-bubble table {
   border-collapse: collapse;
-  margin: 0.4em 0;
+  margin: 0;
   font-size: 12px;
 }
 .pawbot-bubble th,
@@ -199,6 +204,7 @@ body.lightbox-open .pawbot-chat {
   border: 1px solid currentColor;
   padding: 2px 6px;
   text-align: left;
+  white-space: nowrap;
 }
 .pawbot-bubble a {
   color: inherit;
@@ -410,6 +416,14 @@ body.lightbox-open .pawbot-chat {
   color: #333333;
   background: #f5f5f5;
   font-family: 'Poppins', system-ui, sans-serif;
+  /* GAP FIX: this used to be a single-line <input>, physically unable to
+     hold the newline Shift+Enter is supposed to insert -- now a textarea
+     that grows with content (height set in JS, capped here) instead of
+     scrolling a single fixed-height line. */
+  resize: none;
+  max-height: 120px;
+  overflow-y: auto;
+  line-height: 1.4;
 }
 
 .pawbot-input:focus {

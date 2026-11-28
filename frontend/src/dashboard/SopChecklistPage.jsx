@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import { isoDay } from '../utils/localStore.js'
 import { SOP_ITEMS, SOP_ROLES, readLocalSop, writeLocalSop } from '../utils/operationsStore.js'
-import { markSopComplete, unmarkSopComplete, listSopCompletions } from '../services/sopService.js'
+import { markSopComplete, unmarkSopComplete, listSopCompletions, listSopItems } from '../services/sopService.js'
 import { listAccounts } from '../services/accountsService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
@@ -15,8 +15,16 @@ const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'n
 // device, and to anyone else on the same role's shift. Real
 // PATCH/DELETE /sop/:item_id/complete + GET /sop/completions are now wired
 // in. item_id is an opaque string to the backend -- the existing SOP_ITEMS
-// ids (e.g. 'fd-1') work directly, confirmed live, so the checklist's own
-// content/structure (SOP_ITEMS/SOP_ROLES) stays exactly as it already was.
+// ids (e.g. 'fd-1') work directly, confirmed live.
+//
+// GAP FIX: the task list itself (SOP_ITEMS) is no longer the live source --
+// Manager/BO can now add/edit/remove tasks via the real backend (GET/PATCH/
+// DELETE /sop/items), so this page fetches that instead. SOP_ITEMS stays
+// only as the no-token demo fallback, same convention as every other
+// real/demo-data split in this app (e.g. KennelsPage's DEMO_KENNELS).
+// item shape (id/shift/text) matches exactly -- toRow below just renames
+// the backend's item_id to id so `item.id` keeps working unchanged below.
+const toRow = (row) => ({ id: row.item_id, shift: row.shift, text: row.text })
 //
 // Today's SOP checklist for one staff role. Every tick records who and
 // when, which is what the Manager's SOP Compliance page reports on.
@@ -25,11 +33,17 @@ const SopChecklistPage = ({ sopRole, userName, role, token }) => {
   const today = isoDay(0)
   const [completions, setCompletions] = useState(() => (token ? {} : readLocalSop(sopRole, today)))
   const [nameById, setNameById] = useState({})
+  const [items, setItems] = useState(() => (token ? [] : SOP_ITEMS[sopRole] || []))
+  useEffect(() => {
+    if (!token) return
+    listSopItems({ token, role: sopRole })
+      .then((res) => { if (res?.success && Array.isArray(res.data)) setItems(res.data.map(toRow)) })
+      .catch(() => {})
+  }, [token, sopRole])
   useEffect(() => {
     if (token) return
     writeLocalSop(sopRole, today, completions)
   }, [token, completions, sopRole, today])
-  const items = SOP_ITEMS[sopRole] || []
   const doneCount = items.filter((item) => completions[item.id]).length
   const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0
 

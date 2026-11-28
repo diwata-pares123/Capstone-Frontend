@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { changePassword } from '../services/authService.js'
+import { useState, useEffect } from 'react'
+import { changePassword, getMarketingPreference, updateMarketingPreference } from '../services/authService.js'
 import { demoAccounts } from '../utils/accounts.js'
 import { COUNTRIES } from '../utils/countries.js'
 import { CustomSelect, useAutoClearErrors } from '../components/PetFormFields.jsx'
@@ -27,6 +27,16 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
     shareData: false,
     profileVisible: true,
   })
+  // GAP FIX: this toggle used to only flip local state -- the real
+  // preference now loads from the backend on mount (shareData/
+  // profileVisible stay local-only; no backend resource exists for those,
+  // out of scope for this fix).
+  useEffect(() => {
+    if (!token) return
+    getMarketingPreference({ token })
+      .then((res) => { if (res?.success) setPrivacy((p) => ({ ...p, marketingEmails: res.marketing_opt_in })) })
+      .catch(() => {})
+  }, [token])
   const [notifications, setNotifications] = useState({
     bookingReminders: true,
     promotions: false,
@@ -916,7 +926,22 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
                   </div>
                   <div
                     className={`settings-switch ${privacy.marketingEmails ? 'settings-switch--on' : ''}`}
-                    onClick={() => setPrivacy((p) => ({ ...p, marketingEmails: !p.marketingEmails }))}
+                    onClick={() => {
+                      const next = !privacy.marketingEmails
+                      setPrivacy((p) => ({ ...p, marketingEmails: next }))
+                      if (!token) return
+                      updateMarketingPreference({ token, marketing_opt_in: next })
+                        .then((res) => {
+                          if (!res?.success) {
+                            setPrivacy((p) => ({ ...p, marketingEmails: !next }))
+                            showToast(res?.message || 'Could not save this preference.', 'error')
+                          }
+                        })
+                        .catch(() => {
+                          setPrivacy((p) => ({ ...p, marketingEmails: !next }))
+                          showToast('Could not save this preference.', 'error')
+                        })
+                    }}
                   >
                     <div className="settings-switch__thumb" />
                   </div>

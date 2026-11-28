@@ -40,6 +40,14 @@ export function ChatText({ text }) {
       allowedElements={MARKDOWN_ALLOWED_ELEMENTS}
       components={{
         a: ({ node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+        // GAP FIX: a table's intrinsic content width (e.g. a full UUID
+        // forcing a wide column) ignores the bubble's own overflow-wrap --
+        // this used to blow straight past the chat widget's width with no
+        // way to read the cut-off columns short of scrolling the whole
+        // page. Wrapping it gives it its own contained horizontal scroll.
+        table: ({ node, ...props }) => (
+          <div className="pawbot-table-scroll"><table {...props} /></div>
+        ),
       }}
     >
       {text}
@@ -128,6 +136,7 @@ export default function PawBotWidget({ userName, userEmail, token, role, onRequi
   const bodyRef = useRef(null)
   const threadIdRef = useRef(genThreadId())
   const fileInputRef = useRef(null)
+  const textareaRef = useRef(null)
 
   useEffect(() => {
     setMessages((prev) => {
@@ -287,12 +296,24 @@ export default function PawBotWidget({ userName, userEmail, token, role, onRequi
     }
   }
 
+  // GAP FIX: this used to fire handleSend() on every Enter, Shift held or
+  // not -- Shift+Enter is supposed to insert a line break (now possible at
+  // all since the input below is a real textarea), not send early.
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSend()
     }
   }
+
+  // Grows the textarea with its content (reset-then-measure is the
+  // standard way to also shrink back down, e.g. after Send clears input).
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [input])
 
   // Clicking a clarification option sends the exact same resume shape as
   // typing the answer by hand -- the resume contract is unchanged, this is
@@ -451,8 +472,9 @@ export default function PawBotWidget({ userName, userEmail, token, role, onRequi
             >
               📎
             </button>
-            <input
-              type="text"
+            <textarea
+              ref={textareaRef}
+              rows={1}
               placeholder="Write your message here"
               className="pawbot-input"
               value={input}
