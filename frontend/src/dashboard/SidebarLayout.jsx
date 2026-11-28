@@ -11,6 +11,9 @@ export const ROLE_LABELS = {
   bussowner: 'Business Owner',
 }
 
+export const dashboardTabStorageKey = (role, userName) =>
+  `pawsitive_dashboard_tab:${encodeURIComponent(role || 'unknown')}:${encodeURIComponent(userName || 'user')}`
+
 const SidebarLayout = ({
   title,
   userName = 'User',
@@ -37,6 +40,8 @@ const SidebarLayout = ({
   })
   const mainRef = useRef(null)
   const navRef = useRef(null)
+  const restoredTabKeyRef = useRef(null)
+  const tabStorageKey = dashboardTabStorageKey(role, userName)
   // Which edges of the nav have more tabs past them — drives the soft fades
   const [navFade, setNavFade] = useState({ top: false, bottom: false })
 
@@ -60,6 +65,33 @@ const SidebarLayout = ({
     const active = navRef.current?.querySelector('.sidebar-nav__item--active')
     if (active) active.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [activeNav])
+
+  useEffect(() => {
+    if (navItems.length === 0) return
+
+    if (restoredTabKeyRef.current !== tabStorageKey) {
+      restoredTabKeyRef.current = tabStorageKey
+      let savedTab = ''
+      try {
+        savedTab = localStorage.getItem(tabStorageKey) || ''
+      } catch {
+        // Continue with the default tab when browser storage is unavailable.
+      }
+
+      const restoreItem = navItems.find((item) => item.label === savedTab)
+        || navItems.find((item) => item.label === 'Dashboard')
+      if (restoreItem && restoreItem.label !== activeNav) {
+        restoreItem.onClick?.()
+        return
+      }
+    }
+
+    try {
+      localStorage.setItem(tabStorageKey, activeNav)
+    } catch {
+      // The selected page still works for this session when storage is unavailable.
+    }
+  }, [activeNav, navItems, tabStorageKey])
 
   useEffect(() => {
     try {

@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useRef } from 'react'
 import NotificationBell from '../components/NotificationBell.jsx'
 
-const COMPACT_NAV_QUERY = '(max-width: 1024px)'
+const COMPACT_NAV_QUERY = '(max-width: 1200px)'
 
 // notificationAudiences: set for a signed-in pet owner to show the bell
 const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAction, pets = [], userName = '', onSelectPet, notificationAudiences = [], token, onNotificationNavigate }) => {
@@ -63,6 +63,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           display: flex;
           align-items: center;
           justify-content: flex-start;
+          column-gap: clamp(1.5rem, 3vw, 3rem);
           padding: 0 2.5rem;
           height: 72px;
           box-sizing: border-box;
@@ -121,13 +122,15 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           flex-wrap: wrap;
         }
 
-        /* About Us after Cart/Orders, then the bell and Sign In / profile */
+        /* Orders, About Us, Cart, then the bell and Sign In / profile */
         .navbar__right > .navbar__item--about { order: 1; }
-        .navbar__right > .navbar__item--bell, .navbar__right > .navbar__actions, .navbar__right > li:has(> .navbar__user) { order: 2; }
+        .navbar__right > .navbar__item--cart { order: 2; }
+        .navbar__right > .navbar__item--bell { order: 3; }
+        .navbar__right > .navbar__actions, .navbar__right > li:has(> .navbar__user) { order: 4; }
         .navbar__right {
           display: flex;
           align-items: center;
-          gap: 2rem;
+          gap: clamp(1rem, 1.8vw, 2rem);
           list-style: none;
           margin: 0 0 0 auto;
           padding: 0;
@@ -300,7 +303,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           padding: 0;
         }
 
-        @media (max-width: 1024px) {
+        @media (max-width: 1200px) {
           .navbar {
             padding: 0 1.25rem;
             height: 64px;
@@ -446,6 +449,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
           .navbar__right .navbar__actions .navbar__link { width: auto; padding: 0; }
           .navbar__item--bell { padding: .5rem 0; }
           .navbar__right > .navbar__item--about,
+          .navbar__right > .navbar__item--cart,
           .navbar__right > .navbar__item--bell,
           .navbar__right > .navbar__actions,
           .navbar__right > li:has(> .navbar__user) { order: initial; }
@@ -522,7 +526,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
             </li>
           ))}
           {rightLinks && rightLinks.map((link) => (
-            <li className="navbar__item" key={link.label}>
+            <li className={`navbar__item${link.label === 'Cart' ? ' navbar__item--cart' : ''}`} key={link.label}>
               {link.label === 'Cart' ? (
                 <button
                   type="button"

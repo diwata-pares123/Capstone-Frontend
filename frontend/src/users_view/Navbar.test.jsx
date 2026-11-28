@@ -27,6 +27,7 @@ describe('Navbar responsive navigation', () => {
       />
     )
 
+    expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 1200px)')
     fireEvent.click(container.querySelector('.navbar__menu-btn'))
     expect(container.querySelector('.navbar__menu-btn')).toHaveAttribute('aria-expanded', 'true')
 
@@ -50,5 +51,31 @@ describe('Navbar responsive navigation', () => {
     const onChange = compactQuery.addEventListener.mock.calls[0][1]
     act(() => onChange())
     expect(container.querySelector('.navbar__menu-btn')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('places Cart after About Us and before the notification bell on desktop', () => {
+    compactQuery.matches = false
+    const { container } = render(
+      <Navbar
+        brandText="Pawsitive"
+        onBrandClick={jest.fn()}
+        links={[
+          { label: 'Home', onClick: jest.fn() },
+          { label: 'About Us', onClick: jest.fn() },
+        ]}
+        rightLinks={[
+          { label: 'Cart', onClick: jest.fn() },
+          { label: 'Orders', onClick: jest.fn() },
+        ]}
+        notificationAudiences={['pet_owner']}
+      />
+    )
+
+    const aboutOrder = Number(getComputedStyle(container.querySelector('.navbar__item--about')).order)
+    const cartOrder = Number(getComputedStyle(container.querySelector('.navbar__item--cart')).order)
+    const bellOrder = Number(getComputedStyle(container.querySelector('.navbar__item--bell')).order)
+
+    expect(aboutOrder).toBeLessThan(cartOrder)
+    expect(cartOrder).toBeLessThan(bellOrder)
   })
 })
