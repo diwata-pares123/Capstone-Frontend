@@ -135,6 +135,35 @@ jobs:
           ATTENDANT_TEST_PASSWORD: ${{ secrets.ATTENDANT_TEST_PASSWORD }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 
+  # GAP FIX: this repo had zero lint/format/audit tooling or CI step at all
+  # until now. Deliberately NOT wired into `needs:` anywhere in the real
+  # deploy chain above (check-main-history -> deploy-for-testing -> smoke ->
+  # promote) and every step below uses continue-on-error -- this codebase
+  # has never been linted before, so a first real run surfaces a large
+  # volume of pre-existing style findings (confirmed locally: ~59k, almost
+  # entirely Prettier formatting on code that's simply never been run
+  # through a formatter) that are not real regressions. Making this
+  # blocking on day one would fail the pipeline on code nobody ever
+  # flagged. This job is purely informational for now; a deliberate,
+  # reviewed cleanup pass (and only then a blocking gate) is a separate,
+  # later decision.
+  lint-and-audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - name: Lint (informational only -- see job comment for why)
+        continue-on-error: true
+        run: npm run lint
+      - name: npm audit (informational only)
+        continue-on-error: true
+        run: npm audit
+
   promote:
     needs: [deploy-for-testing, smoke]
     runs-on: ubuntu-latest
