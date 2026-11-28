@@ -3,16 +3,9 @@ import { Banknote, CalendarCheck, CircleCheckBig, CircleX, MessagesSquare, Scale
 import DashboardCard from './DashboardCard.jsx'
 import MetricCard from './MetricCard.jsx'
 import { isoDay } from '../utils/localStore.js'
-import { SOP_ITEMS, SOP_ROLES, readLocalSopDay, businessSettingsStore } from '../utils/operationsStore.js'
-import { listWaivers } from '../services/bookingService.js'
-import { listSopCompletions } from '../services/sopService.js'
-import { listCashTallies, toClientCashTally } from '../services/cashTallyService.js'
-import { getLocalFeedbacks } from '../utils/feedbackStore.js'
-import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
-import { getInquiries } from '../utils/inquiryStore.js'
-import { getInventoryStatus } from '../data/inventoryData.js'
+import { SOP_ROLES, businessSettingsStore } from '../utils/operationsStore.js'
+import { getReportsSummary } from '../services/reportsService.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
-import { newCustomersInMonth } from '../hooks/useClientBookings.js'
 
 const isoOf = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
 
@@ -46,7 +39,11 @@ const startOfWeek = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-// [from, to] inclusive, as YYYY-MM-DD
+// [from, to] inclusive, as YYYY-MM-DD -- display-only now (the actual
+// aggregation range is resolved server-side in reports.controller.ts's own
+// resolveRange(), which this must stay a 1:1 match with so the header text
+// and the trend chart's zero-filled columns show the same window the
+// numbers were actually computed over).
 const PERIODS = {
   week: { label: 'This Week', range: () => [startOfWeek(), isoDay(0)] },
   month: { label: 'This Month', range: () => [`${isoDay(0).slice(0, 7)}-01`, isoDay(0)] },
@@ -60,7 +57,7 @@ const PERIODS = {
       return [iso(first), iso(last)]
     },
   },
-  all: { label: 'All Time', range: () => ['0000-01-01', '9999-12-31'] },
+  all: { label: 'All Time', range: () => ['all', 'time'] },
 }
 
 // Same colors as the booking status badges everywhere else
@@ -91,149 +88,98 @@ const CountShare = ({ count, pct }) => (
 
 const share = (n, total) => (total ? Math.round((n / total) * 100) : 0)
 
-const inRange = (date, [from, to]) => {
-  const d = String(date || '').slice(0, 10)
-  return d >= from && d <= to
-}
-
-// One-page operations summary for Manager and Business Owner, built from
-// the data every role records. Exportable as CSV and printable.
-const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, isOwner = false }) => {
+// One-page operations summary for Manager and Business Owner. Every number
+// comes from GET /reports/summary -- the gateway's own orchestration of the
+// booking/billing/qr-tracking/inventory services that actually own each
+// figure, not client-side math over whatever this page happened to already
+// have loaded. Exportable as CSV and printable.
+const SummaryReportsPage = ({ token, userName, isOwner = false }) => {
   const [period, setPeriod] = useState('month')
-  // GAP FIX: pulled from the real backend now (GET /billing/cash-tally/
-  // list), not the local-only cashTallyStore -- same switch as
-  // CashTallyPage.jsx itself.
-  const [tallies, setTallies] = useState([])
+  const [summary, setSummary] = useState(null)
+
   useEffect(() => {
     if (!token) return
-    listCashTallies({ token })
-      .then((res) => { if (res?.success && Array.isArray(res.data)) setTallies(res.data.map(toClientCashTally)) })
+    setSummary(null)
+    getReportsSummary({ token, period })
+      .then((res) => { if (res?.success) setSummary(res) })
       .catch(() => {})
-  }, [token])
-  // GAP FIX: pulled from the real backend now (GET /sop/completions), not
-  // the local-only sopCompletionStore -- same switch as SopCompliancePage.jsx.
-  // { [day]: { [item_id]: true } }
-  const [sopByDay, setSopByDay] = useState({})
-  const sopDays = Array.from({ length: 7 }, (_, i) => isoDay(i - 6))
-  useEffect(() => {
-    if (!token) {
-      setSopByDay(Object.fromEntries(sopDays.map((d) => [d, readLocalSopDay(d)])))
-      return
-    }
-    Promise.all(sopDays.map((d) => listSopCompletions({ token, date: d }).then((res) => [d, res]).catch(() => [d, null])))
-      .then((results) => {
-        setSopByDay(Object.fromEntries(results.map(([d, res]) => [
-          d,
-          res?.success && Array.isArray(res.data) ? Object.fromEntries(res.data.map((c) => [c.item_id, true])) : {},
-        ])))
-      })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
-  // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
-  // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
-  const [pendingWaivers, setPendingWaivers] = useState(0)
-  useEffect(() => {
-    if (!token) return
-    listWaivers({ token, status: 'pending_review', pageSize: 1 })
-      .then((res) => { if (res?.success) setPendingWaivers(res.pagination?.total ?? (res.data || []).length) })
-      .catch(() => {})
-  }, [token])
+  }, [token, period])
+
   const range = PERIODS[period].range()
+  const b = summary?.bookings || {}
+  const cash = summary?.cash || {}
+  const ops = summary?.operations || {}
+  const inv = summary?.inventory || {}
 
   // Bookings
-  const periodBookings = bookings.filter((b) => inRange(b.date, range))
-  const byStatus = periodBookings.reduce((acc, b) => ({ ...acc, [b.status]: (acc[b.status] || 0) + 1 }), {})
-  const byService = Object.entries(periodBookings.reduce((acc, b) => ({ ...acc, [b.type]: (acc[b.type] || 0) + 1 }), {}))
+  const totalBookings = b.total_bookings || 0
+  const byStatus = b.by_status || {}
+  const byService = Object.entries(b.by_service_type || {})
     .map(([type, count]) => ({ ...getServiceInfo(type, type), count }))
-    .sort((a, b) => b.count - a.count)
+    .sort((a, bb) => bb.count - a.count)
+  const trendMap = b.trend || {}
   // Bookings over time: one column per day in the period (per month for All Time)
-  const trend = (() => {
-    const countBy = (keyOf) => periodBookings.reduce((acc, b) => { const k = keyOf(String(b.date).slice(0, 10)); acc[k] = (acc[k] || 0) + 1; return acc }, {})
-    if (period === 'all') {
-      const counts = countBy((d) => d.slice(0, 7))
-      return Object.keys(counts).sort().map((m) => ({
-        key: m,
-        label: new Date(`${m}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
-        count: counts[m],
-      }))
-    }
-    const counts = countBy((d) => d)
-    const out = []
-    for (let d = new Date(`${range[0]}T00:00:00`); isoOf(d) <= range[1]; d.setDate(d.getDate() + 1)) {
-      const k = isoOf(d)
-      out.push({ key: k, label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), count: counts[k] || 0 })
-    }
-    return out
-  })()
-  const completionRate = periodBookings.length ? Math.round(((byStatus.Completed || 0) / periodBookings.length) * 100) : 0
-  const cancelRate = periodBookings.length ? Math.round(((byStatus.Cancelled || 0) / periodBookings.length) * 100) : 0
-
-  // New customers (first-ever booking inside the period)
-  const months = new Set(periodBookings.map((b) => String(b.date).slice(0, 7)))
-  const newCustomers = [...months].flatMap((m) => newCustomersInMonth(bookings, m)).filter((c) => inRange(c.date, range))
+  const trend = period === 'all'
+    ? Object.keys(trendMap).sort().map((m) => ({
+      key: m,
+      label: new Date(`${m}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+      count: trendMap[m],
+    }))
+    : (() => {
+      const out = []
+      for (let d = new Date(`${range[0]}T00:00:00`); isoOf(d) <= range[1]; d.setDate(d.getDate() + 1)) {
+        const k = isoOf(d)
+        out.push({ key: k, label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), count: trendMap[k] || 0 })
+      }
+      return out
+    })()
+  const completionRate = b.completion_rate || 0
+  const cancelRate = b.cancellation_rate || 0
+  const newCustomersCount = b.new_customers || 0
 
   // Money
-  // GAP FIX: pulled from the real backend now. GET /billing/cash-tally/
-  // transactions only supports a single date, not a range -- fetching every
-  // day in the period in parallel was tried first, but confirmed live to
-  // trip the backend's own rate limiter on a 31-day "This Month"/"All Time"
-  // window, silently degrading the total to 0 rather than erroring visibly.
-  // expected_cash - opening_float on each real tally IS that day's real
-  // cash-in (computed server-side), so this derives the same number from
-  // the single already-fetched tally list instead -- zero extra requests,
-  // immune to the rate limit. The one real trade-off: a day with cash
-  // logged but no drawer count submitted yet doesn't count until it is,
-  // same as the real end-of-day workflow this feature already models.
-  const periodTallies = tallies.filter((t) => inRange(t.date, range))
-  const cashIn = periodTallies.reduce((s, t) => s + (t.expectedCash - t.openingFloat), 0)
-  const variance = periodTallies.reduce((s, t) => s + (t.countedCash - t.expectedCash), 0)
-  // GAP FIX: discount data now lives directly on the real booking record
-  // (discountStatus/discountAmount from toClientBooking), not a local store.
-  const approvedDiscounts = bookings.filter((b) => b.discountStatus === 'approved' && inRange(b.discountReviewedAt, range))
-  const discountTotal = approvedDiscounts.reduce((s, b) => s + Number(b.discountAmount || 0), 0)
+  const cashIn = cash.cash_in || 0
+  const variance = cash.variance || 0
+  const tallyCount = cash.tally_count || 0
+  const approvedDiscountsCount = b.approved_discounts_count || 0
+  const discountTotal = b.discount_total || 0
 
-  // Client satisfaction
-  const reviews = [...getLocalFeedbacks(), ...defaultFeedbacks]
-  const avgRating = reviews.length ? reviews.reduce((s, r) => s + Number(r.stars || 0), 0) / reviews.length : 0
-  const inquiries = getInquiries().filter((i) => inRange(i.createdAt, range))
-  const answeredRate = inquiries.length ? Math.round((inquiries.filter((i) => i.status === 'answered').length / inquiries.length) * 100) : 100
-
-  // Operations
-  const sopRate = (roleKey) => {
-    const items = SOP_ITEMS[roleKey]
-    const done = sopDays.reduce((s, d) => s + items.filter((it) => sopByDay[d]?.[it.id]).length, 0)
-    return Math.round((done / (items.length * sopDays.length)) * 100)
-  }
-  const lowStock = inventory.filter((i) => getInventoryStatus(i) !== 'In Stock')
-  const awaitingDelivery = inventory.filter((i) => i.purchaseRequest && !i.deliverySlip && i.purchaseRequest.status !== 'Rejected').length
+  // Client satisfaction & operations
+  const avgRating = ops.avg_rating || 0
+  const answeredRate = ops.inquiries_answered_rate ?? 100
+  const sopComplianceByRole = ops.sop_compliance_by_role || {}
+  const sopRate = (roleKey) => sopComplianceByRole[roleKey] ?? 0
+  const lowStockCount = inv.low_stock_count || 0
+  const awaitingDeliveryCount = inv.awaiting_delivery_count || 0
+  const pendingWaivers = summary?.waivers_pending || 0
 
   const rows = [
-    ['Report period', `${PERIODS[period].label} (${range[0] === '0000-01-01' ? 'all' : `${range[0]} to ${range[1]}`})`],
-    ['Total bookings', periodBookings.length],
+    ['Report period', `${PERIODS[period].label} (${period === 'all' ? 'all' : `${range[0]} to ${range[1]}`})`],
+    ['Total bookings', totalBookings],
     ...['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map((s) => [`Bookings — ${s}`, byStatus[s] || 0]),
     ...byService.map((s) => [`Bookings — ${s.label}`, s.count]),
     ['Completion rate (%)', completionRate],
     ['Cancellation rate (%)', cancelRate],
-    ['New customers', newCustomers.length],
+    ['New customers', newCustomersCount],
     ['Cash collected (PHP)', Math.round(cashIn)],
     ['Cash over/short (PHP)', Math.round(variance)],
-    ['Discounts approved', approvedDiscounts.length],
+    ['Discounts approved', approvedDiscountsCount],
     ['Discount value (PHP)', Math.round(discountTotal)],
     ['Average rating', avgRating.toFixed(1)],
     ['Inquiries answered (%)', answeredRate],
     ...Object.entries(SOP_ROLES).map(([k, label]) => [`SOP compliance, last 7 days — ${label} (%)`, sopRate(k)]),
-    ['Items low or out of stock', lowStock.length],
-    ['Purchase requests awaiting delivery', awaitingDelivery],
+    ['Items low or out of stock', lowStockCount],
+    ['Purchase requests awaiting delivery', awaitingDeliveryCount],
     ['Waivers pending review', pendingWaivers],
   ]
 
   // For the printed document
   const biz = businessSettingsStore.get() || {}
-  const periodText = range[0] === '0000-01-01' ? 'all records' : `${range[0]} to ${range[1]}`
+  const periodText = period === 'all' ? 'all records' : `${range[0]} to ${range[1]}`
   const generatedAt = new Date().toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
   const kpis = [
-    { label: 'Total bookings', value: periodBookings.length },
-    { label: 'New customers', value: newCustomers.length },
+    { label: 'Total bookings', value: totalBookings },
+    { label: 'New customers', value: newCustomersCount },
     { label: 'Completion rate', value: `${completionRate}%` },
     { label: 'Cancellation rate', value: `${cancelRate}%`, flag: cancelRate > 15 },
     { label: 'Cash collected', value: peso(cashIn) },
@@ -378,10 +324,11 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
         </div>
       </div>
 
-
+      {!summary ? <p className="reports__empty">Loading report…</p> : (
+      <>
       <div className="reports__tiles">
-        <Tile label="Bookings" value={periodBookings.length} icon={CalendarCheck} color="blue" />
-        <Tile label="New Customers" value={newCustomers.length} icon={UserPlus} color="purple" />
+        <Tile label="Bookings" value={totalBookings} icon={CalendarCheck} color="blue" />
+        <Tile label="New Customers" value={newCustomersCount} icon={UserPlus} color="purple" />
         <Tile label="Cash Collected" value={peso(cashIn)} icon={Banknote} color="green" />
         <Tile label="Average Rating" value={`${avgRating.toFixed(1)}/5`} icon={Star} color="gold" />
         <Tile label="Completion Rate" value={`${completionRate}%`} icon={CircleCheckBig} color="#14919b" />
@@ -391,13 +338,13 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
       </div>
 
       <DashboardCard title={`Bookings ${period === 'all' ? 'per Month' : 'per Day'}`}>
-        {periodBookings.length === 0 ? <p className="reports__empty">No bookings in this period.</p> : <TrendChart data={trend} />}
+        {totalBookings === 0 ? <p className="reports__empty">No bookings in this period.</p> : <TrendChart data={trend} />}
       </DashboardCard>
 
       <div className="reports__grid">
         <DashboardCard title="Bookings by Service">
           {byService.length === 0 ? <p className="reports__empty">No bookings in this period.</p> : byService.map((s) => {
-            const pct = share(s.count, periodBookings.length)
+            const pct = share(s.count, totalBookings)
             return (
               <div key={s.label} className="reports__bar-row" title={`${s.label}: ${s.count} (${pct}%)`}>
                 <span className="reports__bar-label">{s.label}</span>
@@ -411,7 +358,7 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
         <DashboardCard title="Bookings by Status">
           {STATUSES.map(({ key: s, color }) => {
             const n = byStatus[s] || 0
-            const pct = share(n, periodBookings.length)
+            const pct = share(n, totalBookings)
             return (
               <div key={s} className="reports__bar-row" title={`${s}: ${n} (${pct}%)`}>
                 <span className="reports__bar-label"><span className="reports__dot" style={{ background: color }} />{s}</span>
@@ -425,9 +372,9 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
         <DashboardCard title="Money">
           <div className="reports__list">
             <div className="reports__list-row"><span>Cash collected at the counter</span><strong>{peso(cashIn)}</strong></div>
-            <div className="reports__list-row"><span>Drawer counts submitted</span><strong>{periodTallies.length}</strong></div>
+            <div className="reports__list-row"><span>Drawer counts submitted</span><strong>{tallyCount}</strong></div>
             <div className="reports__list-row"><span>Cash over/short</span><strong>{variance > 0 ? '+' : ''}{peso(variance)}</strong></div>
-            <div className="reports__list-row"><span>Discounts approved</span><strong><b className="reports__count">{peso(discountTotal)}</b><span className="reports__sep"> · </span><i className="reports__pct">{approvedDiscounts.length} approved</i></strong></div>
+            <div className="reports__list-row"><span>Discounts approved</span><strong><b className="reports__count">{peso(discountTotal)}</b><span className="reports__sep"> · </span><i className="reports__pct">{approvedDiscountsCount} approved</i></strong></div>
           </div>
         </DashboardCard>
 
@@ -441,12 +388,14 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
             </div>
           ))}
           <div className="reports__list">
-            <div className="reports__list-row"><span><span className="reports__dot" style={{ background: OPS_COLORS.lowStock }} />Items low or out of stock</span><strong>{lowStock.length}</strong></div>
-            <div className="reports__list-row"><span><span className="reports__dot" style={{ background: OPS_COLORS.awaitingDelivery }} />Purchase requests awaiting delivery</span><strong>{awaitingDelivery}</strong></div>
+            <div className="reports__list-row"><span><span className="reports__dot" style={{ background: OPS_COLORS.lowStock }} />Items low or out of stock</span><strong>{lowStockCount}</strong></div>
+            <div className="reports__list-row"><span><span className="reports__dot" style={{ background: OPS_COLORS.awaitingDelivery }} />Purchase requests awaiting delivery</span><strong>{awaitingDeliveryCount}</strong></div>
             <div className="reports__list-row"><span><span className="reports__dot" style={{ background: OPS_COLORS.pendingWaivers }} />Waivers pending review</span><strong>{pendingWaivers}</strong></div>
           </div>
         </DashboardCard>
       </div>
+      </>
+      )}
       </div>
 
       {/* Print-only version: a plain business document with a letterhead,
@@ -465,7 +414,7 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
         <table className="rdoc__table rdoc__meta">
           <tbody>
             <tr><th>Period</th><td>{PERIODS[period].label} ({periodText})</td><th>Generated</th><td>{generatedAt}</td></tr>
-            <tr><th>Prepared by</th><td>{userName || (isOwner ? 'Business Owner' : 'Manager')}</td><th>Total bookings</th><td>{periodBookings.length}</td></tr>
+            <tr><th>Prepared by</th><td>{userName || (isOwner ? 'Business Owner' : 'Manager')}</td><th>Total bookings</th><td>{totalBookings}</td></tr>
           </tbody>
         </table>
 
@@ -486,7 +435,7 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
         </table>
 
         <h2 className="rdoc__h2">2. Bookings</h2>
-        {periodBookings.length > 0 && (
+        {totalBookings > 0 && (
           <div className="rdoc__chart">
             <div className="rdoc__h3" style={{ marginTop: 0 }}>Bookings {period === 'all' ? 'per month' : 'per day'}</div>
             <TrendChart data={trend} />
@@ -501,10 +450,10 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
                 {byService.length === 0
                   ? <tr><td colSpan={3}>No bookings in this period.</td></tr>
                   : byService.map((s) => (
-                    <tr key={s.label}><td><span className="reports__dot" style={{ background: s.color }} />{s.label}</td><td className="num">{s.count}</td><td className="num">{share(s.count, periodBookings.length)}%</td></tr>
+                    <tr key={s.label}><td><span className="reports__dot" style={{ background: s.color }} />{s.label}</td><td className="num">{s.count}</td><td className="num">{share(s.count, totalBookings)}%</td></tr>
                   ))}
               </tbody>
-              <tfoot><tr><td>Total</td><td className="num">{periodBookings.length}</td><td className="num">{periodBookings.length ? '100%' : '0%'}</td></tr></tfoot>
+              <tfoot><tr><td>Total</td><td className="num">{totalBookings}</td><td className="num">{totalBookings ? '100%' : '0%'}</td></tr></tfoot>
             </table>
           </div>
           <div>
@@ -513,10 +462,10 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
               <thead><tr><th>Status</th><th className="num">Bookings</th><th className="num">Share</th></tr></thead>
               <tbody>
                 {STATUSES.map(({ key, color }) => (
-                  <tr key={key}><td><span className="reports__dot" style={{ background: color }} />{key}</td><td className="num">{byStatus[key] || 0}</td><td className="num">{share(byStatus[key] || 0, periodBookings.length)}%</td></tr>
+                  <tr key={key}><td><span className="reports__dot" style={{ background: color }} />{key}</td><td className="num">{byStatus[key] || 0}</td><td className="num">{share(byStatus[key] || 0, totalBookings)}%</td></tr>
                 ))}
               </tbody>
-              <tfoot><tr><td>Total</td><td className="num">{periodBookings.length}</td><td className="num">{periodBookings.length ? '100%' : '0%'}</td></tr></tfoot>
+              <tfoot><tr><td>Total</td><td className="num">{totalBookings}</td><td className="num">{totalBookings ? '100%' : '0%'}</td></tr></tfoot>
             </table>
           </div>
         </div>
@@ -527,9 +476,9 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
             <table className="rdoc__table">
               <tbody>
                 <tr><td>Cash collected at the counter</td><td className="num">{peso(cashIn)}</td></tr>
-                <tr><td>Drawer counts submitted</td><td className="num">{periodTallies.length}</td></tr>
+                <tr><td>Drawer counts submitted</td><td className="num">{tallyCount}</td></tr>
                 <tr><td>Cash over/short</td><td className="num">{variance > 0 ? '+' : ''}{peso(variance)}</td></tr>
-                <tr><td>Discounts approved</td><td className="num">{approvedDiscounts.length} · {peso(discountTotal)}</td></tr>
+                <tr><td>Discounts approved</td><td className="num">{approvedDiscountsCount} · {peso(discountTotal)}</td></tr>
               </tbody>
             </table>
           </div>
@@ -541,8 +490,8 @@ const SummaryReportsPage = ({ bookings = [], inventory = [], token, userName, is
                 {Object.entries(SOP_ROLES).map(([k, label]) => (
                   <tr key={k}><td className="rdoc__indent">{label}</td><td className="num">{sopRate(k)}%</td></tr>
                 ))}
-                <tr><td>Items low or out of stock</td><td className="num">{lowStock.length}</td></tr>
-                <tr><td>Purchase requests awaiting delivery</td><td className="num">{awaitingDelivery}</td></tr>
+                <tr><td>Items low or out of stock</td><td className="num">{lowStockCount}</td></tr>
+                <tr><td>Purchase requests awaiting delivery</td><td className="num">{awaitingDeliveryCount}</td></tr>
                 <tr><td>Waivers pending review</td><td className="num">{pendingWaivers}</td></tr>
               </tbody>
             </table>
