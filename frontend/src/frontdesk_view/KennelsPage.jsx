@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeWriter, BarcodeFormat, EncodeHintType } from '@zxing/library'
-import { ChevronLeft, ChevronRight, Printer, RefreshCw, Warehouse } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Printer, RefreshCw, Warehouse, ArrowRightLeft } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
-import { getKennelList } from '../services/trackingService.js'
+import { getKennelList, reassignKennel } from '../services/trackingService.js'
 
 // Frontdesk's view of every kennel: which pet is in it right now (from the
 // real GET /tracking/kennels list, the same occupancy check-in/check-out
 // change), plus printable kennel QR codes. The QR holds the kennel_id --
 // exactly what the staff Kennel Scanner sends to POST /tracking/scan-kennel.
 //
-// Choosing WHICH kennel a pet goes to isn't possible yet: check-in assigns
-// one on the server and doesn't accept a kennel. That part needs the backend.
+// GAP FIX: check-in itself still always auto-assigns a kennel (unchanged,
+// business decision) -- what's new is "Reassign" below, a separate action
+// here on an already-occupied kennel, backed by POST
+// /tracking/kennels/reassign.
 
 const STATUS_LOOK = {
   occupied: { label: 'Occupied', bg: '#e3f2fd', color: '#1565c0' },
@@ -74,6 +76,10 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
   const [filter, setFilter] = useState('all')
   const [qrFor, setQrFor] = useState(null)
   const [page, setPage] = useState(1)
+  const [reassignFor, setReassignFor] = useState(null)
+  const [reassignTo, setReassignTo] = useState(null)
+  const [reassignError, setReassignError] = useState('')
+  const [reassigning, setReassigning] = useState(false)
 
   const load = () => {
     if (!token) { setKennels(DEMO_KENNELS); return }
@@ -98,6 +104,28 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
   const occupied = sorted.filter((k) => k.status === 'occupied').length
   const available = sorted.filter((k) => k.status === 'available').length
 
+  const candidateKennels = reassignFor
+    ? sorted.filter((k) => k.status === 'available' && k.animal_type === reassignFor.animal_type)
+    : []
+
+  const confirmReassign = () => {
+    if (!reassignFor || !reassignTo) return
+    setReassigning(true)
+    setReassignError('')
+    reassignKennel({ token, from_kennel_id: reassignFor.kennel_id, to_kennel_id: reassignTo.kennel_id })
+      .then((res) => {
+        if (!res?.success) {
+          setReassignError(res?.message || 'Could not move this pet. Please try again.')
+          return
+        }
+        setReassignFor(null)
+        setReassignTo(null)
+        load()
+      })
+      .catch((err) => setReassignError(err?.message || 'Could not move this pet. Please try again.'))
+      .finally(() => setReassigning(false))
+  }
+
   return (
     <>
       <style>{`
@@ -120,8 +148,15 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
         .kennel__pet { font-size: .88rem; color: var(--text); min-height: 2.5em; }
         .kennel__pet strong { display: block; }
         .kennel__pet span { font-size: .76rem; color: var(--text-light); }
+        .kennel__actions-row { display: flex; gap: .4rem; flex-wrap: wrap; }
         .kennel__qr-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--border); background: var(--white); color: var(--teal); border-radius: 8px; padding: .3rem .6rem; font: inherit; font-size: .74rem; font-weight: 700; cursor: pointer; }
         .kennel__qr-btn:hover { border-color: var(--teal); }
+        .kennels__reassign-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; margin: .75rem 0; text-align: left; }
+        .kennels__reassign-row { display: block; width: 100%; text-align: left; padding: .55rem .75rem; border: none; background: none; cursor: pointer; font: inherit; font-size: .85rem; border-bottom: 1px solid var(--border); }
+        .kennels__reassign-row:last-child { border-bottom: none; }
+        .kennels__reassign-row:hover { background: var(--cream); }
+        .kennels__reassign-row--selected { background: #e8f3f3; font-weight: 700; color: var(--teal); }
+        .kennels__reassign-empty { padding: .75rem; color: var(--text-muted); font-size: .85rem; }
         .kennels__empty { text-align: center; color: var(--text-muted); padding: 2rem 1rem; }
         .kennels__error { color: #c62828; font-size: .85rem; margin: 0 0 1rem; }
         .kennels__pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
@@ -186,7 +221,14 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
                         ? (pet ? <><strong>{pet.name}</strong><span>Owner: {pet.ownerName || '—'}</span></> : <span>Occupied (pet not in the list)</span>)
                         : <span>Empty</span>}
                     </div>
-                    <button type="button" className="kennel__qr-btn" onClick={() => setQrFor(k)}><Printer size={13} /> Kennel QR</button>
+                    <div className="kennel__actions-row">
+                      <button type="button" className="kennel__qr-btn" onClick={() => setQrFor(k)}><Printer size={13} /> Kennel QR</button>
+                      {k.status === 'occupied' && (
+                        <button type="button" className="kennel__qr-btn" onClick={() => { setReassignFor(k); setReassignTo(null); setReassignError('') }}>
+                          <ArrowRightLeft size={13} /> Reassign
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )
               })}
@@ -227,6 +269,38 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
             <div className="kennels__modal-actions">
               <button type="button" className="kennels__btn kennels__btn--ghost" onClick={() => setQrFor(null)}>Close</button>
               <button type="button" className="kennels__btn" onClick={() => printKennelQrs([qrFor])}><Printer size={15} /> Print</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {reassignFor && (
+        <div className="kennels__modal" onClick={() => setReassignFor(null)}>
+          <div className="kennels__modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Move from Kennel {reassignFor.kennel_number}</h3>
+            <p>{pets[reassignFor.current_pet_id]?.name || 'This pet'} — pick an available {reassignFor.animal_type === 'cat' ? 'cat' : 'dog'} kennel</p>
+            <div className="kennels__reassign-list">
+              {candidateKennels.length === 0 ? (
+                <div className="kennels__reassign-empty">No other available kennel for this animal type right now.</div>
+              ) : (
+                candidateKennels.map((k) => (
+                  <button
+                    key={k.kennel_id}
+                    type="button"
+                    className={`kennels__reassign-row ${reassignTo?.kennel_id === k.kennel_id ? 'kennels__reassign-row--selected' : ''}`}
+                    onClick={() => setReassignTo(k)}
+                  >
+                    Kennel {k.kennel_number} — {k.room}
+                  </button>
+                ))
+              )}
+            </div>
+            {reassignError && <p className="kennels__error">{reassignError}</p>}
+            <div className="kennels__modal-actions">
+              <button type="button" className="kennels__btn kennels__btn--ghost" onClick={() => setReassignFor(null)}>Cancel</button>
+              <button type="button" className="kennels__btn" disabled={!reassignTo || reassigning} onClick={confirmReassign}>
+                {reassigning ? 'Moving...' : 'Move Pet'}
+              </button>
             </div>
           </div>
         </div>

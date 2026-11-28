@@ -145,3 +145,11 @@ export async function getKennelList({ token, status }) {
     query: status ? { status } : undefined,
   });
 }
+
+export async function reassignKennel({ token, from_kennel_id, to_kennel_id }) {
+  return apiClient('tracking/kennels/reassign', {
+    method: 'POST',
+    token,
+    body: { from_kennel_id, to_kennel_id },
+  });
+}
