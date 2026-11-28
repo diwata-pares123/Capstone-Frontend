@@ -212,7 +212,14 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const [inventoryLoading, setInventoryLoading] = useState(true)
   // Every booking (past + upcoming) for Client Bookings and Staff
   // Assignments. Frontdesk confirms Pending ones first, then assigns staff.
-  const [clientBookings, setClientBookings] = useState(() => demoClientBookings.map((b) => applyBookingProgress(b)))
+  // GAP FIX: this used to always start as demoClientBookings regardless of
+  // whether a real session existed -- confirmed as the exact cause of a
+  // real report: Client Bookings showed only the small 2-page demo set,
+  // a specific booking couldn't be found, then the view "jumped" to the
+  // real, much larger, many-page set once the fetch resolved. null
+  // (loading) when a real session exists; every direct usage below is
+  // guarded with `|| []` so nothing downstream breaks on the loading state.
+  const [clientBookings, setClientBookings] = useState(() => (token ? null : demoClientBookings.map((b) => applyBookingProgress(b))))
   // No staff-assignment endpoint exists yet, so assignments made here are
   // kept in localStorage on top of the real assigned_staff_name (shared with
   // the Manager / Business Owner views). Keyed by booking id.
@@ -236,8 +243,12 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   }
   useEffect(() => { refetchFoodAlerts() }, [token])
   const [petInfoById, setPetInfoById] = useState({})
-  // Full pet records for the Pet Profiles tab (demo pets until the real list loads)
-  const [petList, setPetList] = useState(demoPets)
+  // GAP FIX: this used to always start as demoPets, even for a real logged-in
+  // session -- a real user saw fake demo pets flash on screen for however
+  // long the real fetch below took, then jump to the real list. Only show
+  // demo data in actual no-token demo sign-in mode; null (loading) otherwise,
+  // same convention KennelsPage.jsx already uses correctly.
+  const [petList, setPetList] = useState(token ? null : demoPets)
   // pet_id -> kennel number for pets checked in right now, so the dashboard
   // shows which kennel each checked-in pet is in (real GET /tracking/kennels)
   const [kennelByPetId, setKennelByPetId] = useState({})
@@ -544,11 +555,11 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   // Attendant/Groomer and Manager views follow the same booking flow
   const markProgress = (id, status) => {
     recordBookingProgress(id, status)
-    setClientBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)))
+    setClientBookings((prev) => (prev || []).map((b) => (b.id === id ? { ...b, status } : b)))
     // Check-in starts the live session: prompt the assigned staff to send
     // the owner a live photo/clip right away
     if (status === 'In Progress') {
-      const booking = clientBookings.find((b) => b.id === id) || schedule.find((b) => b.id === id)
+      const booking = (clientBookings || []).find((b) => b.id === id) || schedule.find((b) => b.id === id)
       if (booking) {
         const staff = staffAssignments[id] || booking.staff
         notify({
@@ -630,7 +641,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     setConfirmingId(id)
     // Confirm can come from the Dashboard (today onward) or Client Bookings
     // (any date), so look in both.
-    const booking = schedule.find((b) => b.id === id) || clientBookings.find((b) => b.id === id)
+    const booking = schedule.find((b) => b.id === id) || (clientBookings || []).find((b) => b.id === id)
     if (!token) {
       // No backend session (demo login): confirm locally, the same way
       // check-in and check-out already fall back
@@ -772,8 +783,8 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         // Grouped by how often Frontdesk uses them: the daily client flow
         // first (confirm → assign → collect payment → answer questions)
         { section: 'Daily', label: 'Dashboard', icon: TAB_ICONS.Dashboard, onClick: () => setActiveTab('Dashboard'), badge: openFoodAlerts.length },
-        { section: 'Daily', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: clientBookings.filter((b) => b.status === 'Pending').length },
-        { section: 'Daily', label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments'), badge: clientBookings.filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length },
+        { section: 'Daily', label: 'Client Bookings', icon: <CalendarCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Bookings'), badge: (clientBookings || []).filter((b) => b.status === 'Pending').length },
+        { section: 'Daily', label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments'), badge: (clientBookings || []).filter((b) => b.status === 'Confirmed' && !(staffAssignments[b.id] || b.staff)).length },
         { section: 'Daily', label: 'Waivers', icon: <FileSignature size={20} strokeWidth={2} />, onClick: () => setActiveTab('Waivers'), badge: pendingWaivers },
         { section: 'Daily', label: 'Client Payments', icon: TAB_ICONS.Payments, onClick: () => setActiveTab('Client Payments') },
         { section: 'Daily', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: unansweredInquiries },
@@ -1279,7 +1290,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           {bookingsErrorBanner}
           <FrontdeskTaskAssignmentPage
             token={token}
-            bookings={clientBookings}
+            bookings={clientBookings || []}
             assignments={staffAssignments}
             onAssign={handleAssignStaff}
             focusBookingId={assignFocusId}
@@ -1295,7 +1306,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         <>
           {bookingsErrorBanner}
           <FrontdeskBookingsPage
-            bookings={clientBookings}
+            bookings={clientBookings || []}
             assignments={staffAssignments}
             confirmingId={confirmingId}
             onConfirm={(booking) => setPendingAction({ type: 'confirm', booking })}
@@ -1313,7 +1324,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Kennels' && <KennelsPage token={token} petInfoById={petInfoById} />}
       {activeTab === 'Pet Profiles' && (
-        <ManagerPetProfilesPage pets={petList} token={token} onPetAdded={refetchPets} onViewPet={(pet) => { setSelectedPet(pet); setActiveTab('Pet Profile') }} />
+        <ManagerPetProfilesPage pets={petList || []} token={token} onPetAdded={refetchPets} onViewPet={(pet) => { setSelectedPet(pet); setActiveTab('Pet Profile') }} />
       )}
       {activeTab === 'Pet Profile' && selectedPet && (
         <ManagerPetProfilePage pet={selectedPet} token={token} onBack={() => { setSelectedPet(null); setActiveTab('Pet Profiles') }} onTrackPet={() => setActiveTab('Pet Tracking')} />
@@ -1324,11 +1335,11 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       {activeTab === 'Waivers' && (
         <>
           {bookingsErrorBanner}
-          <WaiversPage userName={userName} role="frontdesk" token={token} bookings={clientBookings} />
+          <WaiversPage userName={userName} role="frontdesk" token={token} bookings={clientBookings || []} />
         </>
       )}
 
-      {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role="frontdesk" token={token} />}
+      {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings || []} userName={userName} role="frontdesk" token={token} />}
 
       {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} focusTarget={focusTarget} />}
 

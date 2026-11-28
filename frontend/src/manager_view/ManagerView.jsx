@@ -215,7 +215,11 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const cashToReview = cashTallies.filter((t) => !t.reviewed && t.countedCash !== t.expectedCash).length
   const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
   useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
-  const [pets, setPets] = useState(demoPets)
+  // GAP FIX: same flash-of-fake-data fix as FrontdeskView's own petList --
+  // this always started as demoPets regardless of whether a real session
+  // existed, so a real logged-in Manager/BO saw fake demo pets for however
+  // long the real fetch took, then jump to the real list.
+  const [pets, setPets] = useState(token ? null : demoPets)
   const [selectedPet, setSelectedPet] = useState(null)
   const [selectedStaff, setSelectedStaff] = useState(null)
   const [schedulePage, setSchedulePage] = useState(1)
@@ -907,7 +911,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Pet Profiles' && !isOwner && (
         <ManagerPetProfilesPage
-          pets={pets}
+          pets={pets || []}
           token={token}
           onPetAdded={refetchPets}
           onViewPet={(pet) => {

@@ -13,7 +13,14 @@ import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 // truth right after a mutation (e.g. reassigning staff) instead of waiting
 // for a remount.
 export const useClientBookings = (token) => {
-  const [bookings, setBookings] = useState(demoClientBookings)
+  // GAP FIX: this used to always start as demoClientBookings, even for a
+  // real logged-in session -- every consumer (Manager/BO's Client Bookings,
+  // Summary Reports, Waivers' join) saw fake demo bookings flash for
+  // however long the real fetch took, then jump to the real list. null
+  // (loading) when a real session exists; the final return below guards it
+  // back to [] so this hook's external contract (always a real array) is
+  // unchanged for every consumer.
+  const [bookings, setBookings] = useState(token ? null : demoClientBookings)
   const [loadError, setLoadError] = useState('')
   const progress = useLocalStore(bookingProgressStore)
 
@@ -52,7 +59,7 @@ export const useClientBookings = (token) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  return [bookings.map((b) => applyBookingProgress(b, progress)), refetch, loadError]
+  return [(bookings || []).map((b) => applyBookingProgress(b, progress)), refetch, loadError]
 }
 
 // Customers whose first-ever booking falls in the given month (YYYY-MM)
