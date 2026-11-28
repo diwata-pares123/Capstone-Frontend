@@ -255,7 +255,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   useEffect(refreshKennels, [token])
   const [selectedPet, setSelectedPet] = useState(null)
   const [staffNameById, setStaffNameById] = useState({})
-  useEffect(() => {
+  const refetchPets = () => {
     if (!token) return
     listAllPets({ token, page_size: 2000 })
       .then((res) => {
@@ -265,9 +265,14 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         }
       })
       .catch(() => {})
+  }
+  useEffect(() => {
+    if (!token) return
+    refetchPets()
     listAccounts({ token })
       .then((res) => { if (res?.success && Array.isArray(res.data)) setStaffNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name]))) })
       .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
   const foodAlerts = rawFoodAlerts.map((a) => ({
     petKey: a.pet_id,
@@ -343,8 +348,19 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   // gives instant feedback, this catches up with server truth afterward so a
   // page reload (or a change made elsewhere, e.g. by another staff member)
   // isn't stuck showing stale data until the component remounts.
+  // GAP FIX: listAllBookings pages through the full real table and returns
+  // success:false if any single page in that loop fails (a transient
+  // network blip or Supabase 5xx partway through) -- this used to just
+  // no-op on that res?.success check, leaving clientBookings on whatever it
+  // already was (the hardcoded demoClientBookings seed on first load) with
+  // no error shown anywhere. Waivers/Staff Assignments read that same
+  // clientBookings state, so the same silent gap showed up there too
+  // (missing client/pet names, missing bookings) -- one error state here
+  // covers all three tabs at once since they all key off this one fetch.
+  const [bookingsLoadError, setBookingsLoadError] = useState('')
   const refetchBookings = () => {
     if (!token) return
+    setBookingsLoadError('')
     // The real endpoint only filters by an exact single date and sorts by
     // appointment_time (not booking_date) with booking_id as tiebreaker — not
     // "soonest upcoming" in any useful sense, and the default page (20) is a
@@ -377,10 +393,18 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
             .filter((b) => b.date >= todayISO)
             .sort((a, b) => (a.date === b.date ? a.time.localeCompare(b.time) : a.date.localeCompare(b.date)))
           setSchedule(mapped)
+        } else {
+          setBookingsLoadError('Could not load the full bookings list — showing the last data loaded, which may be incomplete or out of date.')
         }
       })
-      .catch(() => {})
+      .catch(() => setBookingsLoadError('Could not load the full bookings list — showing the last data loaded, which may be incomplete or out of date.'))
   }
+  const bookingsErrorBanner = bookingsLoadError && (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', fontSize: '0.85rem', fontWeight: 600, background: '#ffebee', color: '#c62828' }}>
+      <span>{bookingsLoadError}</span>
+      <button type="button" onClick={refetchBookings} style={{ border: '1.5px solid #c62828', background: 'none', color: '#c62828', borderRadius: 999, padding: '0.3rem 0.8rem', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'inherit' }}>Retry</button>
+    </div>
+  )
 
   useEffect(() => {
     refetchBookings()
@@ -1251,30 +1275,36 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       )}
 
       {activeTab === 'Staff Assignments' && (
-        <FrontdeskTaskAssignmentPage
-          token={token}
-          bookings={clientBookings}
-          assignments={staffAssignments}
-          onAssign={handleAssignStaff}
-          focusBookingId={assignFocusId}
-          onClearFocus={() => setAssignFocusId(null)}
-          onReviewPending={() => setActiveTab('Client Bookings')}
-        />
+        <>
+          {bookingsErrorBanner}
+          <FrontdeskTaskAssignmentPage
+            token={token}
+            bookings={clientBookings}
+            assignments={staffAssignments}
+            onAssign={handleAssignStaff}
+            focusBookingId={assignFocusId}
+            onClearFocus={() => setAssignFocusId(null)}
+            onReviewPending={() => setActiveTab('Client Bookings')}
+          />
+        </>
       )}
 
       {activeTab === 'Facility Care' && <FacilityCarePage canEdit role={role} userName={userName} token={token} />}
 
       {activeTab === 'Client Bookings' && (
-        <FrontdeskBookingsPage
-          bookings={clientBookings}
-          assignments={staffAssignments}
-          confirmingId={confirmingId}
-          onConfirm={(booking) => setPendingAction({ type: 'confirm', booking })}
-          onAssign={openAssignment}
-          userName={userName}
-          token={token}
-          onBookingChanged={refetchBookings}
-        />
+        <>
+          {bookingsErrorBanner}
+          <FrontdeskBookingsPage
+            bookings={clientBookings}
+            assignments={staffAssignments}
+            confirmingId={confirmingId}
+            onConfirm={(booking) => setPendingAction({ type: 'confirm', booking })}
+            onAssign={openAssignment}
+            userName={userName}
+            token={token}
+            onBookingChanged={refetchBookings}
+          />
+        </>
       )}
 
       {activeTab === 'Client Payments' && <FrontdeskPaymentsPage token={token} userName={userName} />}
@@ -1283,7 +1313,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Kennels' && <KennelsPage token={token} petInfoById={petInfoById} />}
       {activeTab === 'Pet Profiles' && (
-        <ManagerPetProfilesPage pets={petList} onViewPet={(pet) => { setSelectedPet(pet); setActiveTab('Pet Profile') }} />
+        <ManagerPetProfilesPage pets={petList} token={token} onPetAdded={refetchPets} onViewPet={(pet) => { setSelectedPet(pet); setActiveTab('Pet Profile') }} />
       )}
       {activeTab === 'Pet Profile' && selectedPet && (
         <ManagerPetProfilePage pet={selectedPet} token={token} onBack={() => { setSelectedPet(null); setActiveTab('Pet Profiles') }} onTrackPet={() => setActiveTab('Pet Tracking')} />
@@ -1291,7 +1321,12 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       {activeTab === 'Pet Tracking' && selectedPet && (
         <PetTrackingPage token={token} pet={selectedPet} onBack={() => setActiveTab('Pet Profile')} />
       )}
-      {activeTab === 'Waivers' && <WaiversPage userName={userName} role="frontdesk" token={token} bookings={clientBookings} />}
+      {activeTab === 'Waivers' && (
+        <>
+          {bookingsErrorBanner}
+          <WaiversPage userName={userName} role="frontdesk" token={token} bookings={clientBookings} />
+        </>
+      )}
 
       {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role="frontdesk" token={token} />}
 

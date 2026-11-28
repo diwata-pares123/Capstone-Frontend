@@ -7,6 +7,7 @@ import { FileCheck, FileClock, FilePen } from 'lucide-react'
 import { listWaivers, reviewWaiver } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
+import SearchInput from '../components/SearchInput.jsx'
 
 // GAP FIX: this used to read/write a local-only waiverStore. The backend
 // now has the real review workflow (GET /booking/waivers, PATCH
@@ -60,6 +61,7 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
   const [waivers, setWaivers] = useState([])
   const [loadError, setLoadError] = useState('')
   const [filter, setFilter] = useState('pending_review')
+  const [search, setSearch] = useState('')
   const [rejecting, setRejecting] = useState(null)
   const [note, setNote] = useState('')
   const [preview, setPreview] = useState(null)
@@ -95,7 +97,15 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
   }, [waivers, bookings])
 
   const counts = rows.reduce((acc, w) => ({ ...acc, [w.status]: (acc[w.status] || 0) + 1 }), {})
+  const term = search.toLowerCase().trim()
   const visible = (filter === 'all' ? rows : rows.filter((w) => w.status === filter))
+    .filter((w) =>
+      !term ||
+      w.customer.toLowerCase().includes(term) ||
+      w.pet.toLowerCase().includes(term) ||
+      w.reference.toLowerCase().includes(term) ||
+      w.service.toLowerCase().includes(term)
+    )
     .slice()
     .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)))
 
@@ -133,7 +143,8 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
         .waivers__stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); padding: .9rem 1rem; }
         .waivers__stat-value { font-size: 1.5rem; font-weight: 800; color: var(--teal); }
         .waivers__stat-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
-        .waivers__filters { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .waivers__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .waivers__filters { display: flex; gap: .45rem; flex-wrap: wrap; margin: 0; }
         .waivers__filter { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: .35rem .85rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
         .waivers__filter--active { background: var(--teal); border-color: var(--teal); color: #fff; }
         .waivers__file { background: none; border: none; padding: 0; color: var(--teal); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; text-align: left; }
@@ -164,12 +175,19 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
 
       <DashboardCard title="Signed Waivers">
         {loadError && <p className="waivers__error">{loadError}</p>}
-        <div className="waivers__filters">
-          {FILTERS.map((f) => (
-            <button key={f.key} type="button" className={`waivers__filter ${filter === f.key ? 'waivers__filter--active' : ''}`} onClick={() => setFilter(f.key)}>
-              {f.label}{f.key !== 'all' ? ` (${counts[f.key] || 0})` : ''}
-            </button>
-          ))}
+        <div className="waivers__toolbar">
+          <div className="waivers__filters">
+            {FILTERS.map((f) => (
+              <button key={f.key} type="button" className={`waivers__filter ${filter === f.key ? 'waivers__filter--active' : ''}`} onClick={() => setFilter(f.key)}>
+                {f.label}{f.key !== 'all' ? ` (${counts[f.key] || 0})` : ''}
+              </button>
+            ))}
+          </div>
+          <SearchInput
+            placeholder="Search client, pet, or booking"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
         <DashboardTable
           columns={['Booking', 'Client & Pet', 'Waiver File', 'Status', 'Actions']}

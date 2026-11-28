@@ -16,7 +16,7 @@ export async function getPhotoCheckSettings({ token }) {
 // this; PhotoChecksPage only renders the control for role 1.
 export async function updatePhotoCheckSettings({ token, mode }) {
   return apiClient('tracking/live-updates/ai-check/settings', {
-    method: 'PUT',
+    method: 'POST',
     token,
     body: { mode },
   });

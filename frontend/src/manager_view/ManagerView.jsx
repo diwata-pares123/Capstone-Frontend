@@ -159,7 +159,13 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [inventorySection, setInventorySection] = useState('list')
   const [paymentsSection, setPaymentsSection] = useState('history')
-  const [clientBookings, refetchClientBookings] = useClientBookings(token)
+  const [clientBookings, refetchClientBookings, clientBookingsLoadError] = useClientBookings(token)
+  const bookingsErrorBanner = clientBookingsLoadError && (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', fontSize: '0.85rem', fontWeight: 600, background: '#ffebee', color: '#c62828' }}>
+      <span>{clientBookingsLoadError}</span>
+      <button type="button" onClick={refetchClientBookings} style={{ border: '1.5px solid #c62828', background: 'none', color: '#c62828', borderRadius: 999, padding: '0.3rem 0.8rem', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'inherit' }}>Retry</button>
+    </div>
+  )
   const staffAssignments = useLocalStore(staffAssignmentStore)
   // GAP FIX: pulled from the real backend now (GET /pet-care/food-alerts),
   // not the local-only petCareStore.
@@ -302,7 +308,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       .catch(() => {})
   }, [token])
 
-  useEffect(() => {
+  const refetchPets = () => {
     if (!token) return
     listAllPets({ token, page_size: 2000 })
       .then((res) => {
@@ -311,7 +317,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         }
       })
       .catch(() => {})
-  }, [token])
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(refetchPets, [token])
 
   useEffect(() => {
     if (!token) { setStaffLoading(false); return }
@@ -775,7 +783,10 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       )}
 
       {activeTab === 'Client Bookings' && (
-        <FrontdeskBookingsPage bookings={clientBookings} assignments={staffAssignments} readOnly />
+        <>
+          {bookingsErrorBanner}
+          <FrontdeskBookingsPage bookings={clientBookings} assignments={staffAssignments} readOnly />
+        </>
       )}
 
       {activeTab === 'Client Payments' && (
@@ -796,29 +807,37 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {/* Manager assigns staff too (role matrix: Task Assignation) */}
       {activeTab === 'Staff Assignments' && !isOwner && (
-        <FrontdeskTaskAssignmentPage
-          token={token}
-          bookings={clientBookings}
-          assignments={staffAssignments}
-          onAssign={(booking, staffName, staffId) => {
-            staffAssignmentStore.update((prev) => ({ ...prev, [booking.id]: staffName || null }))
-            reassignStaff({ token, booking_id: booking.id, staff_id: staffId || null })
-              .then((res) => {
-                if (!res?.success) { alert(res?.message || 'Could not update this assignment. Please try again.'); return }
-                refetchClientBookings()
-              })
-              .catch((err) => alert(err?.message || 'Could not update this assignment. Please try again.'))
-            // GAP FIX: the real backend already fires its own staff-assigned
-            // notification to the attendant/groomer -- this local one only
-            // ever reached the manager's own browser.
-          }}
-          onReviewPending={() => setActiveTab('Client Bookings')}
-        />
+        <>
+          {bookingsErrorBanner}
+          <FrontdeskTaskAssignmentPage
+            token={token}
+            bookings={clientBookings}
+            assignments={staffAssignments}
+            onAssign={(booking, staffName, staffId) => {
+              staffAssignmentStore.update((prev) => ({ ...prev, [booking.id]: staffName || null }))
+              reassignStaff({ token, booking_id: booking.id, staff_id: staffId || null })
+                .then((res) => {
+                  if (!res?.success) { alert(res?.message || 'Could not update this assignment. Please try again.'); return }
+                  refetchClientBookings()
+                })
+                .catch((err) => alert(err?.message || 'Could not update this assignment. Please try again.'))
+              // GAP FIX: the real backend already fires its own staff-assigned
+              // notification to the attendant/groomer -- this local one only
+              // ever reached the manager's own browser.
+            }}
+            onReviewPending={() => setActiveTab('Client Bookings')}
+          />
+        </>
       )}
 
       {activeTab === 'Summary Reports' && <SummaryReportsPage bookings={clientBookings} inventory={effectiveInventory} token={token} userName={userName} isOwner={isOwner} />}
 
-      {activeTab === 'Waivers' && !isOwner && <WaiversPage userName={userName} role={role} token={token} bookings={clientBookings} />}
+      {activeTab === 'Waivers' && !isOwner && (
+        <>
+          {bookingsErrorBanner}
+          <WaiversPage userName={userName} role={role} token={token} bookings={clientBookings} />
+        </>
+      )}
 
       {activeTab === 'Booking Availability' && !isOwner && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role={role} token={token} />}
 
@@ -889,6 +908,8 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       {activeTab === 'Pet Profiles' && !isOwner && (
         <ManagerPetProfilesPage
           pets={pets}
+          token={token}
+          onPetAdded={refetchPets}
           onViewPet={(pet) => {
             setSelectedPet(pet)
             setActiveTab('Pet Profile')

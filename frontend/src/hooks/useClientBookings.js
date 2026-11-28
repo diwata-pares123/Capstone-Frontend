@@ -14,15 +14,27 @@ import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 // for a remount.
 export const useClientBookings = (token) => {
   const [bookings, setBookings] = useState(demoClientBookings)
+  const [loadError, setLoadError] = useState('')
   const progress = useLocalStore(bookingProgressStore)
 
+  // GAP FIX: this used to just no-op on a failed/partial fetch (any single
+  // page of listAllBookings' loop failing), silently leaving `bookings` on
+  // the demo seed or a stale previous fetch with nothing shown to the user.
+  // Same root cause as FrontdeskView's own separate clientBookings fetch —
+  // fixed there too, this is the second of the two independent copies of
+  // that pattern.
   const refetch = () => {
     if (!token) return
+    setLoadError('')
     listAllBookings({ token })
       .then((res) => {
-        if (res?.success && Array.isArray(res.bookings)) setBookings(res.bookings.map(toClientBooking))
+        if (res?.success && Array.isArray(res.bookings)) {
+          setBookings(res.bookings.map(toClientBooking))
+        } else {
+          setLoadError('Could not load the full bookings list — showing the last data loaded, which may be incomplete or out of date.')
+        }
       })
-      .catch(() => {})
+      .catch(() => setLoadError('Could not load the full bookings list — showing the last data loaded, which may be incomplete or out of date.'))
   }
 
   useEffect(() => {
@@ -40,7 +52,7 @@ export const useClientBookings = (token) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  return [bookings.map((b) => applyBookingProgress(b, progress)), refetch]
+  return [bookings.map((b) => applyBookingProgress(b, progress)), refetch, loadError]
 }
 
 // Customers whose first-ever booking falls in the given month (YYYY-MM)

@@ -7,6 +7,7 @@ import { CustomSelect } from '../components/PetFormFields.jsx'
 import { getServiceInfo } from '../utils/serviceTypes.js'
 import { listAccounts } from '../services/accountsService.js'
 import { Pencil } from 'lucide-react'
+import SearchInput from '../components/SearchInput.jsx'
 
 const dateOffset = (days) => {
   const date = new Date()
@@ -52,6 +53,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
   // string options/values.
   const [staffIdByName, setStaffIdByName] = useState({})
   const [dateFilter, setDateFilter] = useState('All Dates')
+  const [search, setSearch] = useState('')
   const [editingTaskId, setEditingTaskId] = useState(null)
   const [draftStaff, setDraftStaff] = useState('')
   const [focusDraft, setFocusDraft] = useState('')
@@ -85,6 +87,7 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
   const today = dateOffset(0)
   const cutoff7 = dateOffset(-7)
   const cutoff30 = dateOffset(-30)
+  const searchTerm = search.toLowerCase().trim()
   const visibleTasks = bookings
     .filter((task) => ASSIGNABLE_STATUSES.includes(task.status))
     .filter((task) => {
@@ -94,6 +97,12 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
       if (dateFilter === 'Past 30 days') return date < today && date >= cutoff30
       return true
     })
+    .filter((task) =>
+      !searchTerm ||
+      (task.pet || '').toLowerCase().includes(searchTerm) ||
+      (task.customer || '').toLowerCase().includes(searchTerm) ||
+      staffFor(task).toLowerCase().includes(searchTerm)
+    )
     // Most recent appointment first (latest date, then latest time)
     .sort((a, b) => {
       const dateOrder = String(b.date).localeCompare(String(a.date))
@@ -118,7 +127,8 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
         .task-assignment-focus { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
         .task-assignment-focus__text { flex: 1; min-width: 220px; color: var(--text); line-height: 1.5; }
         .task-assignment-focus__text strong { color: var(--teal); }
-        .task-assignment-controls { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+        .task-assignment-controls { display: flex; justify-content: flex-end; align-items: center; gap: .75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .task-assignment-search { width: min(100%, 260px); }
         .task-assignment-filter { width: min(100%, 230px); }
         .task-assignment-select-wrap { width: 220px; max-width: 100%; }
         .task-assignment-assign-wrap { width: 158px; }
@@ -183,6 +193,13 @@ const FrontdeskTaskAssignmentPage = ({ token, bookings, assignments, onAssign, f
           {readOnly ? 'Staff assigned by Frontdesk to confirmed bookings.' : 'Assign staff to confirmed bookings and review assignments from previous days.'}
         </p>
         <div className="task-assignment-controls">
+          <div className="task-assignment-search">
+            <SearchInput
+              placeholder="Search pet, customer, or staff"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
           <div className="task-assignment-filter">
             <CustomSelect
               value={dateFilter}

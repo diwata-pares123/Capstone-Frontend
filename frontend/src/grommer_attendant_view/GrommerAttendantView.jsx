@@ -36,6 +36,7 @@ import { listBookings, listAllBookings } from '../services/bookingService.js'
 import { listAllPets, lookupQrCode } from '../services/qrTrackingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { SERVICE_COLORS } from '../utils/serviceTypes.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
 // Real booking/manage/list returns the backend's lowercase service_type
 // enum — maps to the same display labels ServiceBookingPage.jsx uses, and
@@ -1072,13 +1073,21 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   // Real booking/manage/list, now open to role 3 — for Attendant/Groomer it
   // comes back pre-scoped server-side (RLS) to only their own assigned
   // bookings, no client-side staff-name filtering needed.
-  useEffect(() => {
+  //
+  // GAP FIX: this used to fetch once per [token] and never again -- unlike
+  // ScheduleView.jsx's own separate fetch of the same underlying bookings,
+  // which already refetches on PAWBOT_DATA_CHANGED_EVENT. That mismatch is
+  // exactly why Schedule (own fetch, has a refresh path) and Live Updates
+  // (this fetch, had none) could show two different pictures of the same
+  // booking's status in the same session -- e.g. a checked-in pet's status
+  // catching up in one tab but not the other. Bringing this fetch in line
+  // with every other list in this codebase that already listens for this
+  // event (WaiversPage, SopChecklistPage, useClientBookings, etc).
+  const refetchStaffBookings = useCallback(() => {
     if (!token) return
-    let cancelled = false
     const todayISO = new Date().toISOString().slice(0, 10)
     listBookings({ token, date: todayISO, page_size: 100 })
       .then((res) => {
-        if (cancelled) return
         if (res?.success && Array.isArray(res.bookings)) setApiMyBookings(res.bookings.map(mapStaffBooking))
       })
       .catch(() => {})
@@ -1086,12 +1095,15 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
     // Updates tabs' "Previous days" view
     listAllBookings({ token })
       .then((res) => {
-        if (cancelled) return
         if (res?.success && Array.isArray(res.bookings)) setApiMyAllBookings(res.bookings.map(mapStaffBooking))
       })
       .catch(() => {})
-    return () => { cancelled = true }
   }, [token])
+  useEffect(() => {
+    refetchStaffBookings()
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchStaffBookings)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchStaffBookings)
+  }, [refetchStaffBookings])
 
   // Real Pet Profiles — same staff-wide endpoint Manager's Pet Profiles tab
   // already uses (role 3 already included server-side).

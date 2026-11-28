@@ -3,6 +3,12 @@ import { PetIcon, getPetColor, getPetTypeStyle, formatPetAge } from '../utils/pe
 import { getCustomerPetFeed, listLiveUpdates, localLiveUpdatesStore } from '../services/trackingService.js'
 import BackButton from '../components/BackButton.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
+import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+
+// Same cadence the Payments views already poll at — a photo an attendant
+// sends from their own device otherwise only showed up here after the
+// owner left and reselected the pet or reloaded (no polling existed at all).
+const POLL_INTERVAL_MS = 30000
 
 const CheckIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -56,16 +62,23 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
   const [staffUpdates, setStaffUpdates] = useState([])
   // Also includes updates saved on this device when the server couldn't
   // take them (see trackingService.js), and refreshes when a new one lands.
-  useEffect(() => {
-    if (!pet?.id && !pet?.name) return undefined
-    const load = () => listLiveUpdates({ token, pet_id: pet.id, pet_name: pet.name })
+  const loadStaffUpdates = () => {
+    if (!pet?.id && !pet?.name) return
+    listLiveUpdates({ token, pet_id: pet.id, pet_name: pet.name })
       .then((res) => { if (res?.success && Array.isArray(res.data)) setStaffUpdates(res.data) })
       .catch(() => {})
-    load()
-    return localLiveUpdatesStore.subscribe(load)
-  }, [token, pet?.id, pet?.name])
-
+  }
   useEffect(() => {
+    loadStaffUpdates()
+    return localLiveUpdatesStore.subscribe(loadStaffUpdates)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, pet?.id, pet?.name])
+  // GAP FIX: this page only ever fetched once on mount/pet-change -- every
+  // other tab with live-changing state (Payments views) already polls
+  // every 30s per this project's established convention; this one never did.
+  useVisiblePolling(loadStaffUpdates, POLL_INTERVAL_MS)
+
+  const loadFeed = () => {
     if (!token || !pet?.id) return
     getCustomerPetFeed({ token, pet_id: pet.id })
       .then((res) => {
@@ -77,7 +90,12 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
       .catch(() => {
         // Leave feed empty so the demo stays visible
       })
+  }
+  useEffect(() => {
+    loadFeed()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, pet?.id])
+  useVisiblePolling(loadFeed, POLL_INTERVAL_MS)
 
   const samplePhotos = [
     'https://images.unsplash.com/photo-1583511655857-d19f5f5d2dca?w=600&h=400&fit=crop',
