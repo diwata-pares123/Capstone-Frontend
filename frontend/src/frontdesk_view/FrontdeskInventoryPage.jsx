@@ -7,6 +7,7 @@ import { CustomSelect, wholeNumbersOnlyKeyDown, numbersOnlyPaste } from '../comp
 import Toast from '../components/Toast.jsx'
 import { INVENTORY_CATEGORIES, formatItemCategory, getInventoryStatus, orderInventoryCategories } from '../data/inventoryData.js'
 import { USE_LOCAL_INVENTORY, setPurchaseRequest, clearPurchaseRequest, setDelivery, clearDelivery } from '../services/inventoryService.js'
+import { useFocusHighlight } from '../hooks/useFocusHighlight.js'
 
 // Maps the real backend's purchase_request/delivery_slip shape (snake_case,
 // real ids) to this page's existing local camelCase shape -- same mapping
@@ -52,7 +53,8 @@ const capitalize = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).sli
 const emptyDeliveryForm = { quantityReceived: '', supplier: '', receivedBy: '', dateDelivered: '', status: 'Received', notes: '' }
 const emptyItemForm = { name: '', category: '', stock: '', unit: '', lowStockThreshold: '', barcode: '', expiryDate: '' }
 
-const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdateInventoryItem, userName }) => {
+const FrontdeskInventoryPage = ({ token, inventory, onAddInventoryItem, onUpdateInventoryItem, userName, focusTarget }) => {
+  useFocusHighlight(focusTarget)
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState('All')
   const [page, setPage] = useState(1)

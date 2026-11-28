@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import PaymentProofModal from '../components/PaymentProofModal.jsx'
 import CopyableId from '../components/CopyableId.jsx'
+import { useFocusHighlight } from '../hooks/useFocusHighlight.js'
 
 const PAYMENT_LABELS = { cash: 'Cash', gcash: 'GCash', card: 'Credit/Debit Card' }
 
@@ -25,9 +26,18 @@ const STAGE_STYLE = {
   Cancelled: { bg: '#ffebee', color: '#c62828' },
 }
 
-const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded }) => {
+const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded, focusTarget }) => {
   const [uploadFor, setUploadFor] = useState(null)
   const [filter, setFilter] = useState('All')
+  useFocusHighlight(focusTarget)
+  // GAP FIX: a notification fires exactly when an order's stage changes
+  // (payment approved, ready, etc.) -- if a stage filter from an earlier
+  // visit was still selected, the just-updated order could now be in a
+  // DIFFERENT stage than the filter shows, hiding the very row the
+  // notification is about. Reset to "All" so it's always visible.
+  useEffect(() => {
+    if (focusTarget?.targetId) setFilter('All')
+  }, [focusTarget])
   const proofFor = (order) => paymentProofs.find((p) => p.reference_type === 'order' && p.reference_id === order.id)
   const visibleOrders = filter === 'All' ? orders : orders.filter((order) => orderStage(order, proofFor(order)) === filter)
   let emptyState = null
@@ -281,7 +291,7 @@ const OrdersPage = ({ orders = [], token, paymentProofs = [], onProofUploaded })
             </div>
           ) : (
             visibleOrders.map((order) => (
-              <div key={order.id} className="order-card">
+              <div key={order.id} className="order-card" data-focus-id={order.id}>
                 <div className="order-card__top">
                   <div>
                     <div className="order-card__id">

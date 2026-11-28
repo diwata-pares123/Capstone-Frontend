@@ -27,10 +27,18 @@ export const staffAudience = (role, isGroomer) => {
 // Grooming bookings go to groomers, everything else to attendants
 export const audienceForService = (serviceType) => (String(serviceType || '').toLowerCase().includes('groom') ? 'pet_groomer' : 'pet_attendant')
 
-export const notify = ({ audience, title, body, link }) => {
+// GAP FIX: clicking a notification used to only ever switch tabs
+// (setActiveTab(link)) -- a no-op, with no visible effect at all, whenever
+// the user was already on that tab, even though the notification still got
+// marked read. targetId is the specific record this notification is about
+// (an item id, inquiry id, booking id, etc. -- whatever id the destination
+// page already keys its own rows by). It's optional and purely additive:
+// every existing call site that doesn't pass one behaves exactly as before.
+// See hooks/useFocusHighlight.js for how a page consumes it.
+export const notify = ({ audience, title, body, link, targetId }) => {
   if (!audience) return
   notificationStore.update((all) => [
-    { id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, audience, title, body, link: link || null, createdAt: new Date().toISOString(), read: false },
+    { id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, audience, title, body, link: link || null, targetId: targetId != null ? String(targetId) : null, createdAt: new Date().toISOString(), read: false },
     ...all,
   ].slice(0, 300))
 }

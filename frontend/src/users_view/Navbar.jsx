@@ -52,7 +52,7 @@ const Navbar = ({ brandText, onBrandClick, links: rawLinks, rightLinks, rightAct
     setMobileMenuOpen(false)
     setOpenDropdown(null)
   }
-  const bell = <NotificationBell audiences={notificationAudiences} token={token} onNavigate={(link) => { closeMobileMenu(); if (onNotificationNavigate) onNotificationNavigate(link) }} />
+  const bell = <NotificationBell audiences={notificationAudiences} token={token} onNavigate={(link, targetId) => { closeMobileMenu(); if (onNotificationNavigate) onNotificationNavigate(link, targetId) }} />
   // About Us always sits last -- after Cart/Orders too (flex order below), right before the bell and Sign In
   const links = rawLinks && [...rawLinks.filter((l) => l.label !== 'About Us'), ...rawLinks.filter((l) => l.label === 'About Us')]
 

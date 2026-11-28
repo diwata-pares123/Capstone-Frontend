@@ -14,7 +14,11 @@ const timeAgo = (iso) => {
 }
 
 // Bell + dropdown for one or more notification audiences (see
-// notificationStore.js). onNavigate(link) opens the related page.
+// notificationStore.js). onNavigate(link, targetId) opens the related
+// page and, when targetId is present, tells it which specific row to
+// scroll to and highlight (see hooks/useFocusHighlight.js) -- targetId is
+// undefined/null for notifications that don't carry one yet, in which
+// case a caller should behave exactly as it did before this existed.
 //
 // GAP FIX: this only ever read a local, per-browser store -- a
 // notification generated on one device/browser (confirming a booking,
@@ -46,8 +50,13 @@ const NotificationBell = ({ audiences = [], token, onNavigate }) => {
 
   const local = localAll.filter((n) => audiences.includes(n.audience))
   const mine = [
-    ...remote.map((n) => ({ key: n.notification_id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.created_at, remote: true })),
-    ...local.map((n) => ({ key: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt, remote: false })),
+    // Real backend notifications don't carry a structured target reference
+    // yet (confirmed: e.g. the Photo Checks flagged notification's own
+    // payload is just {title, body, link}) -- targetId is undefined for
+    // these until that's added server-side; onNavigate below already
+    // treats a missing targetId as "just switch tabs", same as today.
+    ...remote.map((n) => ({ key: n.notification_id, title: n.title, body: n.body, link: n.link, targetId: n.target_id, read: n.read, createdAt: n.created_at, remote: true })),
+    ...local.map((n) => ({ key: n.id, title: n.title, body: n.body, link: n.link, targetId: n.targetId, read: n.read, createdAt: n.createdAt, remote: false })),
   ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   const unread = mine.filter((n) => !n.read).length
 
@@ -165,7 +174,10 @@ const NotificationBell = ({ audiences = [], token, onNavigate }) => {
                   setOpen(false)
                   // Older "Frontdesk replied" notifications were saved without a link
                   const link = n.link || (/replied to your question/i.test(n.title || '') ? 'pawbot' : null)
-                  if (link && onNavigate) onNavigate(link)
+                  // GAP FIX: targetId lets onNavigate call out the exact row this
+                  // notification is about (see hooks/useFocusHighlight.js) instead
+                  // of just switching tabs -- a real no-op when already there.
+                  if (link && onNavigate) onNavigate(link, n.targetId || null)
                 }}
               >
                 <div className="notif-bell__title">{!n.read && <span className="notif-bell__dot" />}{n.title}</div>

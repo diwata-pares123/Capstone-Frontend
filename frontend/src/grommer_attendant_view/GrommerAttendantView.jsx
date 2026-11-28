@@ -21,6 +21,7 @@ import GroomerInventoryView from './GroomerInventoryView.jsx'
 import { listGroomingSupplies, toClientGroomingSupply, groomingSuppliesFromInventory } from '../services/groomingSupplyService.js'
 import { getLatestWeighIn, resolveLatestWeight } from '../services/petCareService.js'
 import { staffAudience } from '../utils/notificationStore.js'
+import { buildFocusTarget } from '../hooks/useFocusHighlight.js'
 import { isoDay } from '../utils/localStore.js'
 import { getScannerMode, setScannerMode as saveScannerMode, subscribeToScannerMode } from '../utils/scannerModeStore.js'
 import { useStaffDemoBookings, demoStaffName, bookingsForRole } from '../hooks/useStaffBookings.js'
@@ -1034,6 +1035,11 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const isGroomer = specialization === 'groomer' || role === 'pet_groomer'
 
   const [activeTab, setActiveTab]     = useState('Dashboard')
+  // GAP FIX: a notification click used to only ever switch tabs -- a
+  // no-op when already on the matching tab. Carries which specific row
+  // (if any) the clicked notification was about; see
+  // hooks/useFocusHighlight.js for how a page consumes it.
+  const [focusTarget, setFocusTarget] = useState(null)
   const [scanMode, setScanMode]       = useState(getScannerMode)
   const [apiPetProfiles, setApiPetProfiles] = useState(null)
   const [petProfilesLoading, setPetProfilesLoading] = useState(true)
@@ -1505,7 +1511,11 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       activeNav={activeTab}
       notificationAudiences={[staffAudience(role, isGroomer)]}
       token={token}
-      onNotificationNavigate={(tab) => tabs.includes(tab) && setActiveTab(tab)}
+      onNotificationNavigate={(tab, targetId) => {
+        if (!tabs.includes(tab)) return
+        setActiveTab(tab)
+        setFocusTarget(buildFocusTarget(targetId))
+      }}
       navItems={navItems}
     >
       <style>{`
@@ -2355,7 +2365,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {/* ── Live Updates Tab: photos/videos of currently checked-in pets ── */}
       {activeTab === 'Live Updates' && (
         <div className="ga-section">
-          <LiveUpdatesView appointments={myAllBookings} isGroomer={isGroomer} userName={userName} currentUserId={userId} role={role} token={token} />
+          <LiveUpdatesView appointments={myAllBookings} isGroomer={isGroomer} userName={userName} currentUserId={userId} role={role} token={token} focusTarget={activeTab === 'Live Updates' ? focusTarget : null} />
         </div>
       )}
 

@@ -60,7 +60,12 @@ const DashboardTable = ({ columns, data, renderRow, centered = false, emptyMessa
               </tr>
             ) : (
               data.map((item, idx) => (
-                <tr key={item?.id ?? idx} className="dashboard-table__row">
+                // data-focus-id lets useFocusHighlight() scroll to and
+                // pulse this exact row from a notification click, for
+                // every page that uses this shared table -- no per-page
+                // wiring needed as long as the row's own id matches
+                // whatever targetId that notification's notify() call used.
+                <tr key={item?.id ?? idx} className="dashboard-table__row" data-focus-id={item?.id ?? undefined}>
                   {renderRow(item, idx)}
                 </tr>
               ))

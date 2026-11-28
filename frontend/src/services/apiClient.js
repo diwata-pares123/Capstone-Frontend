@@ -152,7 +152,20 @@ export async function apiClient(endpoint, { token, body, method = 'GET', query =
 }
 
 export const SESSION_EXPIRED_EVENT = 'pawsitive:session-expired';
-export const SESSION_EXPIRED_PATTERN = /invalid or expired token|jwt expired|token expired/i;
+// GAP FIX: didn't match the backend's own literal rejection string for a
+// request that reached it with a missing/empty Authorization header
+// (rbac.guard.ts's "No token provided") -- confirmed by reading that
+// guard's exact message, not assumed. A momentarily empty/stale token at
+// request time then fell through as a raw, unclassified error instead of
+// the silent-retry/"session needs to refresh" treatment every other
+// stale-token message already gets, and wrongly counted toward
+// PinModal's 3-strike lockout on ManagerInventoryPage. This only ever
+// fires for a call that was actually sent with a token (apiClient's own
+// retry branch requires `token` truthy; ManagerInventoryPage's own
+// `if (!token)` guard already short-circuits the no-token-at-all case
+// before any network call or this regex is ever reached) -- broadening
+// it here cannot mask that separate, local-only code path.
+export const SESSION_EXPIRED_PATTERN = /invalid or expired token|jwt expired|token expired|no token provided/i;
 
 // True when a JWT's `exp` time has passed (with a small safety margin).
 // Unreadable tokens count as not expired -- the backend still decides.

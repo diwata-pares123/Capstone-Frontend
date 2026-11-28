@@ -11,6 +11,7 @@ import { sendLiveUpdate, listLiveUpdates, localLiveUpdatesStore } from '../servi
 import { SERVICE_COLORS } from '../utils/serviceTypes.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { notify, userAudience } from '../utils/notificationStore.js'
+import { useFocusHighlight } from '../hooks/useFocusHighlight.js'
 
 const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const formatDate = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -43,7 +44,8 @@ const emptyDraft = (isGroomer) => ({ title: isGroomer ? 'Grooming — After' : '
 // the real endpoint rejects any non-image mime with a 400. There's no real
 // delete endpoint for a sent update, so the old "Remove" action is gone,
 // not faked.
-const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId, role, token }) => {
+const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId, role, token, focusTarget }) => {
+  useFocusHighlight(focusTarget)
   const [openId, setOpenId] = useState(null)
   const [draft, setDraft] = useState(() => emptyDraft(isGroomer))
   const [error, setError] = useState('')
@@ -117,6 +119,7 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
             title: `New photo of ${appt.pet}`,
             body: `${draft.title}${draft.caption.trim() ? ` — ${draft.caption.trim()}` : ''}. See it on ${appt.pet}'s Live Pet Tracking page.`,
             link: 'mypet',
+            targetId: appt.petId,
           })
         }
         logAuditEvent({
@@ -215,7 +218,7 @@ const LiveUpdatesView = ({ appointments = [], isGroomer, userName, currentUserId
               const isOpen = openId === appt.id
               const startedEarlier = String(appt.date).slice(0, 10) < today
               return (
-                <div key={appt.id} className="appt-card">
+                <div key={appt.id} className="appt-card" data-focus-id={appt.id}>
                   <div className="appt-card__head">
                     <span className="appt-card__time">{appt.time}</span>
                     <div className="appt-card__info">

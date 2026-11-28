@@ -5,6 +5,7 @@ import MetricCard from '../dashboard/MetricCard.jsx'
 import { Gauge, MessageCircleQuestion, MessageCircleReply, MessagesSquare } from 'lucide-react'
 import { getInquiries, answerInquiry, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { logAuditEvent } from '../utils/auditLog.js'
+import { useFocusHighlight } from '../hooks/useFocusHighlight.js'
 
 // Questions clients asked PawBot that it couldn't answer by itself. Front
 // Desk replies here; the reply shows up in the client's PawBot chat.
@@ -24,10 +25,11 @@ const STATUS_COLORS = {
 }
 
 // readOnly: Manager / Business Owner check that every inquiry got answered
-const FrontdeskInquiriesPage = ({ userName, readOnly = false }) => {
+const FrontdeskInquiriesPage = ({ userName, readOnly = false, focusTarget }) => {
   const [inquiries, setInquiries] = useState(getInquiries)
   const [filter, setFilter] = useState('unanswered')
   const [drafts, setDrafts] = useState({})
+  useFocusHighlight(focusTarget)
 
   useEffect(() => subscribeToInquiries(() => setInquiries(getInquiries())), [])
 
@@ -124,7 +126,7 @@ const FrontdeskInquiriesPage = ({ userName, readOnly = false }) => {
               const isAnswered = inq.status === 'answered'
               const statusLabel = isAnswered ? 'Answered' : 'Unanswered'
               return (
-                <div key={inq.id} className={`inquiry ${isAnswered ? '' : 'inquiry--open'}`}>
+                <div key={inq.id} className={`inquiry ${isAnswered ? '' : 'inquiry--open'}`} data-focus-id={inq.id}>
                   <div className="inquiry__head">
                     <div>
                       <span className="inquiry__who">{inq.name}</span>

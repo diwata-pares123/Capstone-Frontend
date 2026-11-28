@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Bird, Cat, Dog, PawPrint } from 'lucide-react'
 import { PetIcon, getPetColor, getPetTypeStyle, getPetAge, getPetAgeYears } from '../utils/petIcons.jsx'
 import { registerPet, generateQrCode } from '../services/qrTrackingService.js'
+import { useFocusHighlight } from '../hooks/useFocusHighlight.js'
 import {
   DOG_BREEDS,
   CAT_BREEDS,
@@ -14,7 +15,8 @@ import {
   numbersOnlyPaste,
 } from '../components/PetFormFields.jsx'
 
-const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, onViewPet, onBack }) => {
+const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, onViewPet, onBack, focusTarget }) => {
+  useFocusHighlight(focusTarget)
   const [selectedPet, setSelectedPet] = useState(null)
   const [showPetTypeModal, setShowPetTypeModal] = useState(false)
   const [selectedPetType, setSelectedPetType] = useState(null)
@@ -1372,7 +1374,7 @@ const MyPetPage = ({ token, pets = [], userName = '', userPhone = '', onAddPet, 
 
               <div className="mypet-grid">
                 {displayPets.map((pet) => (
-                  <div key={pet.id} className="pet-card reveal" ref={addToRefs} onClick={() => onViewPet(pet)}>
+                  <div key={pet.id} className="pet-card reveal" ref={addToRefs} data-focus-id={pet.id} onClick={() => onViewPet(pet)}>
                     <div className="pet-card__image" style={pet.image ? { background: '#ffffff' } : getPetTypeStyle(pet.type)}>
                       {pet.image ? (
                         <img src={pet.image} alt={pet.name} />

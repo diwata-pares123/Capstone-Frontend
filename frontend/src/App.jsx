@@ -35,6 +35,7 @@ import PawBotWidget, { PAWBOT_DATA_CHANGED_EVENT } from './components/PawBotWidg
 import ScrollToTop from './components/ScrollToTop.jsx'
 import { userAudience, notify } from './utils/notificationStore.js'
 import { orderStage, orderUpdateMessage } from './utils/orderStage.js'
+import { buildFocusTarget } from './hooks/useFocusHighlight.js'
 import { useVisiblePolling } from './hooks/useVisiblePolling.js'
 import { defaultInventory, INVENTORY_DATA_VERSION } from './data/inventoryData.js'
 import { useLocalStore } from './utils/localStore.js'
@@ -140,6 +141,11 @@ function App() {
   const [resetPasswordToken] = useState(() => (
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('token') : null
   ))
+  // GAP FIX: a notification click used to only ever switch views -- a
+  // no-op when already on the matching view. Carries which specific row
+  // (if any) the clicked notification was about; see
+  // hooks/useFocusHighlight.js for how a page consumes it.
+  const [focusTarget, setFocusTarget] = useState(null)
   const getStoredAuth = () => {
     let source = 'local'
     let isAuth = localStorage.getItem('isAuthenticated') === 'true'
@@ -481,7 +487,7 @@ function App() {
       now[order.id] = snapshot
       if (seen && seen[order.id] && seen[order.id] !== snapshot) {
         const message = orderUpdateMessage(order, stage, proof?.status)
-        if (message) notify({ audience: userAudience(userEmail), ...message, link: 'orders' })
+        if (message) notify({ audience: userAudience(userEmail), ...message, link: 'orders', targetId: order.id })
       }
     })
     try { localStorage.setItem(key, JSON.stringify(now)) } catch { /* storage blocked: no change tracking this session */ }
@@ -1531,10 +1537,13 @@ function App() {
             ? [...new Set([userName, userEmail].filter(Boolean).map(userAudience))]
             : []}
           token={token}
-          onNotificationNavigate={(link) => {
+          onNotificationNavigate={(link, targetId) => {
             // Inquiry replies open the PawBot chat on that conversation
             if (link === 'pawbot') window.dispatchEvent(new CustomEvent('pawsitive:open-pawbot'))
-            else if (link) setView(link)
+            else if (link) {
+              setView(link)
+              setFocusTarget(buildFocusTarget(targetId))
+            }
           }}
           onSelectPet={(pet) => {
             setSelectedPet(pet)
@@ -1666,7 +1675,8 @@ function App() {
               setSelectedPet(pet)
               setView('petprofile')
             }}
-            onBack={() => setView('landing')} 
+            onBack={() => setView('landing')}
+            focusTarget={focusTarget}
           />
         </AuthGuard>
       )}
@@ -1817,6 +1827,7 @@ function App() {
             token={token}
             paymentProofs={apiPaymentProofs}
             onProofUploaded={refetchPaymentProofs}
+            focusTarget={focusTarget}
           />
           )}
         </AuthGuard>

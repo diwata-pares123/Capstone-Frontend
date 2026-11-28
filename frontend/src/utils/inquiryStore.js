@@ -54,7 +54,7 @@ export const addInquiry = ({ name, email, text }) => {
     source: 'PawBot',
   }
   write([entry, ...getInquiries()])
-  notify({ audience: 'frontdesk', title: 'New client inquiry', body: `${entry.name} asked: "${entry.text.slice(0, 80)}"`, link: 'Client Inquiries' })
+  notify({ audience: 'frontdesk', title: 'New client inquiry', body: `${entry.name} asked: "${entry.text.slice(0, 80)}"`, link: 'Client Inquiries', targetId: entry.id })
   return entry
 }
 

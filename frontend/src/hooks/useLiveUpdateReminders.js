@@ -57,6 +57,7 @@ export const useLiveUpdateReminders = ({ liveSessions, audience, token }) => {
             ? `${appt.pet} (${appt.service}) is checked in. Take a quick photo or clip so ${appt.customer} can see how they're doing.`
             : `It's been a while since ${appt.customer} got an update. Snap a photo or short clip of ${appt.pet}.`,
           link: 'Live Updates',
+          targetId: appt.id,
         })
         sent[appt.id] = new Date(now).toISOString()
       })

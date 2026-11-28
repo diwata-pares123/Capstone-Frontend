@@ -25,6 +25,7 @@ import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } fro
 import { listWaivers, reassignStaff } from '../services/bookingService.js'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { notify, audienceForService } from '../utils/notificationStore.js'
+import { buildFocusTarget } from '../hooks/useFocusHighlight.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 import WaiversPage from '../dashboard/WaiversPage.jsx'
 import KennelsPage from './KennelsPage.jsx'
@@ -169,6 +170,15 @@ const PieChart = ({ segments }) => {
 
 const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onUpdateInventoryItem, onUpdateProfile }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
+  // GAP FIX: a notification click used to only ever switch tabs -- a
+  // no-op when already on the matching tab. Carries which specific row
+  // (if any) the clicked notification was about, consumed by
+  // useFocusHighlight on whichever page renders that tab.
+  const [focusTarget, setFocusTarget] = useState(null)
+  const handleNotificationNavigate = (tab, targetId) => {
+    setActiveTab(tab)
+    setFocusTarget(buildFocusTarget(targetId))
+  }
   const [search, setSearch] = useState('')
   const [appointmentPage, setAppointmentPage] = useState(1)
   const [activityPage, setActivityPage] = useState(1)
@@ -522,6 +532,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           title: `${booking.pet} is checked in`,
           body: `${staff ? `${staff}, ` : ''}${booking.pet} (${booking.service}) just arrived. Send ${booking.customer} a live photo or clip from Live Updates.`,
           link: 'Live Updates',
+          targetId: id,
         })
       }
     }
@@ -732,7 +743,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       activeNav={activeNav}
       notificationAudiences={['frontdesk']}
       token={token}
-      onNotificationNavigate={setActiveTab}
+      onNotificationNavigate={handleNotificationNavigate}
       navItems={[
         // Grouped by how often Frontdesk uses them: the daily client flow
         // first (confirm → assign → collect payment → answer questions)
@@ -1211,6 +1222,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
           inventory={effectiveInventory}
           onAddInventoryItem={onAddInventoryItem}
           onUpdateInventoryItem={onUpdateInventoryItem}
+          focusTarget={focusTarget}
           userName={userName}
         />
         )
@@ -1283,7 +1295,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Booking Availability' && <BookingAvailabilityPage bookings={clientBookings} userName={userName} role="frontdesk" token={token} />}
 
-      {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} />}
+      {activeTab === 'Client Inquiries' && <FrontdeskInquiriesPage userName={userName} focusTarget={focusTarget} />}
 
       {activeTab === 'Photo Checks' && <PhotoChecksPage token={token} canEditSettings={false} />}
 
