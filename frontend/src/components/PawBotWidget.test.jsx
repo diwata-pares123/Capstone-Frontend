@@ -39,4 +39,16 @@ describe('PawBotWidget ChatText', () => {
     const { container } = render(<ChatText text={undefined} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  // GAP FIX: a table's intrinsic content width (e.g. a full UUID forcing a
+  // wide column) used to blow straight past the chat widget's own width
+  // with no way to read the cut-off columns short of scrolling the whole
+  // page. The table component override now wraps every table in its own
+  // scroll container.
+  it('wraps a GFM table in its own horizontal-scroll container', () => {
+    const table = ['| Size | Price |', '| --- | --- |', '| Small | ₱330 |'].join('\n');
+    render(<ChatText text={table} />);
+    const wrapper = screen.getByRole('table').closest('.pawbot-table-scroll');
+    expect(wrapper).not.toBeNull();
+  });
 });
