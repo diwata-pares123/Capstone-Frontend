@@ -102,6 +102,84 @@ test.describe('Front Desk: Pet Profiles tab loading state', () => {
   });
 });
 
+// Same fix, same underlying endpoint and demo signal as Front Desk's own
+// Pet Profiles tab above -- ManagerView.jsx's `pets` state had the exact
+// same bug (token ? null : demoPets, consumed as pets.map(...) with no
+// loading flag of its own).
+test.describe('Manager: Pet Profiles tab loading state', () => {
+  test.use({ storageState: path.join(__dirname, '.auth', 'manager.json') });
+
+  test('never shows the local demo pet while the real fetch is in flight', async ({ page }) => {
+    const release = holdOpen(page, (url) => url.toString().includes('/qr-tracking/core/pets/all'));
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('currentView', 'manager'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Pet Profiles' }).click({ timeout: 20000 });
+
+    await expect(page.getByText('Bella')).toHaveCount(0);
+
+    release();
+    await page.waitForTimeout(500);
+    await expect(page.getByText('Bella')).toHaveCount(0);
+  });
+});
+
+// FrontdeskView's clientBookings has the same `|| []`-at-the-consumer
+// shape as petList above -- no dedicated loading message of its own, so
+// this checks only the real claim the fix makes. listAllBookings pages
+// through up to 20 real pages of 500 sequentially (1,477+ real bookings
+// at last count), so this can genuinely take a while -- generous timeout
+// from the start, same lesson learned from the Waivers test below.
+test.describe('Front Desk: Client Bookings tab loading state', () => {
+  test.use({ storageState: path.join(__dirname, '.auth', 'frontDesk.json') });
+
+  test('never shows the local demo booking while the real fetch is in flight', async ({ page }) => {
+    test.setTimeout(60000);
+    const release = holdOpen(page, (url) => url.toString().includes('/booking/manage/list'));
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('currentView', 'frontdesk'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Client Bookings' }).click({ timeout: 20000 });
+
+    // "Irene Kim" is the first booking's customer in the local demo data
+    // (src/data/dashboardData.js) -- must never render for a real,
+    // authenticated account, loading or not.
+    await expect(page.getByText('Irene Kim')).toHaveCount(0);
+
+    release();
+    await page.waitForTimeout(1000);
+    await expect(page.getByText('Irene Kim')).toHaveCount(0);
+  });
+});
+
+// Manager/BO's own Client Bookings tab is powered by the separate
+// useClientBookings hook (src/hooks/useClientBookings.js), the second of
+// two independent copies of this exact bug -- same listAllBookings call,
+// same demo signal, fixed the same way (null while loading, guarded back
+// to [] for every consumer so the hook's own external contract doesn't
+// change).
+test.describe('Manager: Client Bookings tab loading state', () => {
+  test.use({ storageState: path.join(__dirname, '.auth', 'manager.json') });
+
+  test('never shows the local demo booking while the real fetch is in flight', async ({ page }) => {
+    test.setTimeout(60000);
+    const release = holdOpen(page, (url) => url.toString().includes('/booking/manage/list'));
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('currentView', 'manager'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Client Bookings' }).click({ timeout: 20000 });
+
+    await expect(page.getByText('Irene Kim')).toHaveCount(0);
+
+    release();
+    await page.waitForTimeout(1000);
+    await expect(page.getByText('Irene Kim')).toHaveCount(0);
+  });
+});
+
 // WaiversPage.jsx is shared between FrontdeskView and ManagerView -- this
 // exercises it via Front Desk, matching waiverReview.spec.js's own existing
 // navigation path for this exact page.
