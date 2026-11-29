@@ -73,3 +73,61 @@ test.describe('Front Desk: Inventory tab loading state', () => {
     await expect(page.getByText(/loading inventory/i)).toHaveCount(0, { timeout: 10000 });
   });
 });
+
+// GAP FIX, this session: FrontdeskView's petList/clientBookings and
+// WaiversPage's waivers shared the same `apiX || demoX`-flavored bug --
+// demo content rendering before the real fetch resolves. petList's own
+// fix (`petList || []` at its one real consumer) has no dedicated loading
+// message of its own, unlike Inventory/My Bookings above -- so this test
+// checks only the real claim that fix makes (the demo pet never renders),
+// not a loading message that doesn't exist for this one.
+test.describe('Front Desk: Pet Profiles tab loading state', () => {
+  test.use({ storageState: path.join(__dirname, '.auth', 'frontDesk.json') });
+
+  test('never shows the local demo pet while the real fetch is in flight', async ({ page }) => {
+    const release = holdOpen(page, (url) => url.toString().includes('/qr-tracking/core/pets/all'));
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('currentView', 'frontdesk'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Pet Profiles' }).click({ timeout: 20000 });
+
+    // "Bella" is the first pet in the local demo catalog (src/data/petData.js)
+    // -- must never render for a real, authenticated account, loading or not.
+    await expect(page.getByText('Bella')).toHaveCount(0);
+
+    release();
+    await page.waitForTimeout(500);
+    await expect(page.getByText('Bella')).toHaveCount(0);
+  });
+});
+
+// WaiversPage.jsx is shared between FrontdeskView and ManagerView -- this
+// exercises it via Front Desk, matching waiverReview.spec.js's own existing
+// navigation path for this exact page.
+test.describe('Front Desk: Waivers tab loading state', () => {
+  test.use({ storageState: path.join(__dirname, '.auth', 'frontDesk.json') });
+
+  test('shows "Loading waivers…" instead of a misleading "No waivers to show" while the real fetch is in flight', async ({ page }) => {
+    test.setTimeout(60000);
+    const release = holdOpen(page, (url) => url.toString().includes('/booking/waivers'));
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('currentView', 'frontdesk'));
+    await page.reload();
+    await page.getByRole('button', { name: 'Waivers', exact: true }).click({ timeout: 20000 });
+
+    await expect(page.getByText('Loading waivers…')).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText('No waivers to show.')).toHaveCount(0);
+
+    release();
+    // GAP FOUND via this test: the real GET /booking/waivers?pageSize=200
+    // call's response time against this session's own accumulated real
+    // waiver volume varies a lot under concurrent load (a clean, uncontended
+    // direct call measured ~6.3s; under heavier load this run intermittently
+    // took well over 20s) -- generous headroom here is a real, variable
+    // backend cost, not a hang. Same class of fix as kennel-checkout.spec.ts's
+    // own 90000ms bump for a heavy real chain "under sustained full-suite load".
+    await expect(page.getByText('Loading waivers…')).toHaveCount(0, { timeout: 45000 });
+  });
+});
