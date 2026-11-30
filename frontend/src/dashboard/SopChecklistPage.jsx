@@ -109,6 +109,7 @@ const SopChecklistPage = ({ sopRole, userName, role, token }) => {
         .sop-check__bar span { display: block; height: 100%; background: var(--teal); border-radius: 999px; transition: width .3s; }
         .sop-check__pct { font-size: 1.4rem; font-weight: 800; color: var(--teal); min-width: 64px; text-align: right; }
         .sop-check__label { font-size: .85rem; color: var(--text-light); font-weight: 600; white-space: nowrap; }
+        .sop-check__assignment-note { margin: 0 0 1rem; color: var(--text-muted); font-size: .82rem; line-height: 1.5; }
         .sop-check__groups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; align-items: start; }
         .sop-check__item { display: flex; gap: .65rem; align-items: flex-start; padding: .65rem .2rem; border-bottom: 1px solid var(--border); cursor: pointer; }
         .sop-check__item:last-child { border-bottom: none; }
@@ -120,10 +121,14 @@ const SopChecklistPage = ({ sopRole, userName, role, token }) => {
       `}</style>
 
       <div className="sop-check__progress">
-        <span className="sop-check__label">Today's SOP — {SOP_ROLES[sopRole]}</span>
+        <span className="sop-check__label">Today's Required SOP — {SOP_ROLES[sopRole]}</span>
         <div className="sop-check__bar"><span style={{ width: `${percent}%` }} /></div>
         <span className="sop-check__pct">{percent}%</span>
       </div>
+
+      <p className="sop-check__assignment-note">
+        This daily checklist is shared by the {SOP_ROLES[sopRole]} role, and its completion state is shared per task. Unfinished items are visible to the Manager for compliance review.
+      </p>
 
       <div className="sop-check__groups">
         {SHIFTS.map((shift) => (

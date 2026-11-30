@@ -155,6 +155,7 @@ const SopCompliancePage = ({ token }) => {
         .sop-comp__done { color: #2e7d32; font-weight: 600; white-space: nowrap; font-size: .82rem; }
         .sop-comp__missed { color: #c62828; font-weight: 700; white-space: nowrap; font-size: .82rem; }
         .sop-comp__note { color: var(--text-muted); font-size: .82rem; margin: 0 0 .75rem; }
+        .sop-comp__assignment-note { color: var(--text-light); font-size: .82rem; line-height: 1.5; margin: 0 0 .85rem; padding: .7rem .8rem; border-radius: var(--radius-sm); background: #f3f7f6; }
         .sop-comp__item-right { display: flex; align-items: center; gap: .4rem; flex-shrink: 0; }
         .sop-comp__add-btn { display: inline-flex; align-items: center; gap: .3rem; border: none; background: var(--teal); color: #fff; border-radius: 999px; padding: .4rem .8rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
         .sop-comp__icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--border); background: var(--white); color: var(--teal); border-radius: 7px; cursor: pointer; }
@@ -233,6 +234,9 @@ const SopCompliancePage = ({ token }) => {
           title={`${SOP_ROLES[selectedRole]} — ${formatDay(selectedDay)}`}
           headerRight={<button type="button" className="sop-comp__add-btn" onClick={openAddItem}><Plus size={14} /> Add Task</button>}
         >
+          <p className="sop-comp__assignment-note" role="note">
+            These active tasks are required for the {SOP_ROLES[selectedRole]} role. Adding a task here assigns it to that role. Completion is shared per task and day; incomplete items are flagged for compliance review without blocking other work.
+          </p>
           <div className="sop-comp__items">
             {items.length === 0 && <p className="sop-comp__note" style={{ margin: 0 }}>No tasks yet for this role.</p>}
             {items.map((item) => {
