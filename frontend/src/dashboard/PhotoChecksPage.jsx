@@ -138,6 +138,7 @@ const PhotoChecksPage = ({ token, canEditSettings = false }) => {
       <style>{`
         .photo-checks__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
         .photo-checks__settings { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+        .photo-checks__settings-card { margin-bottom: 1.25rem; }
         .photo-checks__settings-help { font-size: 0.85rem; color: var(--text-light); margin: 0.35rem 0 0; }
         .photo-checks__mode-group { display: flex; gap: 0.5rem; flex-wrap: wrap; }
         .photo-checks__mode-btn { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: 0.4rem 0.95rem; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
@@ -173,7 +174,7 @@ const PhotoChecksPage = ({ token, canEditSettings = false }) => {
         <MetricCard label="Unchecked" value={counts.unchecked || 0} iconType="node" iconColor="gray" icon={<Gauge size={22} />} />
       </div>
 
-      <DashboardCard title="AI Photo Check Settings">
+      <DashboardCard title="AI Photo Check Settings" className="photo-checks__settings-card">
         <div className="photo-checks__settings">
           <div>
             {canEditSettings ? (

@@ -15,12 +15,9 @@ import { listAllBookings } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 
-// Same mapping GrommerAttendantView.jsx's Dashboard uses for the real
-// booking/manage/list response — duplicated here rather than shared since
-// this file's local shape differs slightly (type: 'hotel' not 'boarding').
 const API_SERVICE_TYPE_LABEL = { grooming: 'Pet Grooming', boarding: 'Pet Hotel', training: 'Pet Training', vet_consultations: 'Vet Consultation', daycare: 'Pet Daycare' }
 const API_SERVICE_TYPE_KEY = { grooming: 'grooming', boarding: 'hotel', training: 'training', vet_consultations: 'vet', daycare: 'daycare' }
-const API_STATUS_LABEL = { pending: 'Upcoming', checked_in: 'In Progress', 'Under Care': 'In Progress', 'Closed': 'Completed', completed: 'Completed' }
+const API_STATUS_LABEL = { pending: 'Upcoming', checked_in: 'In Progress', 'Under Care': 'In Progress', Closed: 'Completed', completed: 'Completed' }
 const formatApiTime = (time) => {
   const match = /^(\d{1,2}):(\d{2})/.exec(String(time || ''))
   if (!match) return time || ''
@@ -306,7 +303,10 @@ const DayStrip = ({ routine, done, showTicks = false }) => {
 // viewStaffName + readOnly: Frontdesk opening a staff member's profile sees
 // exactly what that person sees on their own Schedule tab, without the
 // Mark done / Send update actions (those stay the staff member's job).
-const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaffName, readOnly = false }) => {
+const ScheduleView = ({
+  isGroomer, userName, token, bookings, bookingsLoading = false, bookingsError = '',
+  onRetryBookings, onOpenLiveUpdates, viewStaffName, readOnly = false,
+}) => {
   const role = isGroomer ? 'pet_groomer' : 'pet_attendant'
   const myAssignee = isGroomer ? 'Pet Groomer' : 'Pet Attendant'
   const [careTasks, setCareTasks] = useState([])
@@ -321,48 +321,53 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
 
   const myCareTasks = careTasks.filter((t) => t.assignee === myAssignee || t.assignee === 'All Staff')
   const staffDemoBookings = useStaffDemoBookings([viewStaffName || userName, demoStaffName(isGroomer)])
+  const [profileBookings, setProfileBookings] = useState([])
+  const [profileBookingsLoading, setProfileBookingsLoading] = useState(Boolean(token && viewStaffName && bookings === undefined))
+  const [profileBookingsError, setProfileBookingsError] = useState('')
 
-  // Real booking/manage/list, scoped server-side (RLS) to this staff
-  // member's own assigned bookings for role 3 — same endpoint/scoping the
-  // Dashboard tab already uses. No date filter: fetched once, grouped by
-  // date client-side for whichever week/day is on screen, rather than
-  // re-fetching per date as the calendar is navigated.
-  const [apiBookings, setApiBookings] = useState(null)
-  const [apiBookingsLoading, setApiBookingsLoading] = useState(true)
-  const refetchApiBookings = () => {
-    if (!token) { setApiBookingsLoading(false); return }
-    setApiBookingsLoading(true)
+  // The Manager/Frontdesk staff profile opens a read-only Schedule outside
+  // the staff dashboard. It still fetches the same assigned booking list;
+  // the staff dashboard itself passes its already-loaded shared list here.
+  const refetchProfileBookings = () => {
+    if (!token || !viewStaffName || bookings !== undefined) return
+    setProfileBookingsLoading(true)
+    setProfileBookingsError('')
     listAllBookings({ token })
-      .then((res) => {
-        if (res?.success && Array.isArray(res.bookings)) {
-          const bookings = viewStaffName
-            ? res.bookings.filter((b) => (b.assigned_staff_name || '') === viewStaffName)
-            : res.bookings
-          setApiBookings(bookings.map((b) => ({
-            id: b.booking_id,
-            time: formatApiTime(b.appointment_time),
-            date: b.booking_date,
-            type: API_SERVICE_TYPE_KEY[b.service_type] || 'hotel',
-            service: API_SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
-            pet: b.pet_name,
-            customer: b.owner_name || 'Customer',
-            // Not yet confirmed by Frontdesk → 'Pending' (filtered out below)
-            status: b.status === 'cancelled'
-              ? 'Cancelled'
-              : API_STATUS_LABEL[b.service_request_status] || (b.status === 'confirmed' ? 'Upcoming' : 'Pending'),
-            addOns: [], // no real equivalent — routine builders below expect this array to exist
-          })))
+      .then((response) => {
+        if (!response?.success || !Array.isArray(response.bookings)) {
+          setProfileBookingsError('Could not load this staff schedule. Please try again.')
+          return
         }
+        const staffBookings = response.bookings
+          .filter((booking) => (booking.assigned_staff_name || '') === viewStaffName)
+          .map((booking) => ({
+            id: booking.booking_id,
+            time: formatApiTime(booking.appointment_time),
+            date: booking.booking_date,
+            type: API_SERVICE_TYPE_KEY[booking.service_type] || 'hotel',
+            service: API_SERVICE_TYPE_LABEL[booking.service_type] || booking.service_type,
+            pet: booking.pet_name,
+            customer: booking.owner_name || 'Customer',
+            status: booking.status === 'cancelled'
+              ? 'Cancelled'
+              : API_STATUS_LABEL[booking.service_request_status] || (booking.status === 'confirmed' ? 'Upcoming' : 'Pending'),
+            addOns: [],
+          }))
+        setProfileBookings(staffBookings)
       })
-      .catch(() => {})
-      .finally(() => setApiBookingsLoading(false))
+      .catch(() => setProfileBookingsError('Could not load this staff schedule. Please try again.'))
+      .finally(() => setProfileBookingsLoading(false))
   }
   useEffect(() => {
-    refetchApiBookings()
-    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchApiBookings)
-    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchApiBookings)
+    if (bookings !== undefined || !viewStaffName) return undefined
+    refetchProfileBookings()
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchProfileBookings)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetchProfileBookings)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, viewStaffName])
+  }, [token, viewStaffName, bookings])
+  const effectiveBookings = bookings === undefined ? profileBookings : bookings
+  const effectiveBookingsLoading = bookings === undefined ? profileBookingsLoading : bookingsLoading
+  const effectiveBookingsError = bookings === undefined ? profileBookingsError : bookingsError
 
   // Real per-step routine completions (see buildRoutine's stepKey above).
   // GAP FIX: this used to be entirely local (doneMap, pure React state,
@@ -372,13 +377,8 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
   const [routineError, setRoutineError] = useState('')
 
   const schedule = useMemo(() => (
-    // Same Frontdesk flow as the Dashboard: only confirmed bookings
-    // assigned to this staff member, with check-in/check-out applied.
-    // GAP FIX: fall through to [] (not the local demo staffDemoBookings)
-    // while an authenticated user's real fetch is still in flight, so
-    // fake appointments don't flash before the real schedule loads.
     bookingsForRole(token
-      ? (apiBookingsLoading ? [] : (apiBookings ? apiBookings.filter((b) => b.status !== 'Pending') : []))
+      ? (effectiveBookingsLoading ? [] : effectiveBookings.filter((b) => b.status !== 'Pending'))
       : staffDemoBookings, isGroomer)
       .slice()
       .sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
@@ -387,7 +387,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
         const routine = buildRoutine(booking, pet)
         return { booking, pet, routine, span: entrySpan(routine), done: computeDone(booking, routine, routineCompletions) }
       })
-  ), [apiBookings, apiBookingsLoading, token, staffDemoBookings, routineCompletions, isGroomer])
+  ), [effectiveBookings, effectiveBookingsLoading, token, staffDemoBookings, routineCompletions, isGroomer])
 
   // Demo/local bookings (numeric ids) skip the real backend entirely,
   // matching how getBelongings already guards on REAL_ID_RE elsewhere in
@@ -422,17 +422,12 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
   })
   // Real finding: this initial guess above runs synchronously at mount,
   // before the real booking fetch resolves -- so it's always computed
-  // against the local demo `bookings` fallback (schedule is apiBookings ||
-  // bookings, and apiBookings is still null then). Once the real bookings
-  // load, `schedule` updates via the useMemo above, but anchorDate never
-  // got re-evaluated against it -- the calendar stayed stuck on whatever
-  // week the stale demo data guessed, even though the chip counts (which
-  // read `schedule` directly) already reflected the real numbers. Re-run
-  // the same "today, else latest booking" guess once, the first time real
-  // bookings actually arrive, so the two stay in sync.
+  // The initial anchor is calculated before real bookings finish loading.
+  // Re-evaluate it once the shared booking list arrives so the calendar
+  // opens on the same week represented by the staff booking views.
   const [hasAutoAnchored, setHasAutoAnchored] = useState(false)
   useEffect(() => {
-    if (!apiBookings || hasAutoAnchored) return
+    if (!token || effectiveBookingsLoading || hasAutoAnchored) return
     setHasAutoAnchored(true)
     const now = new Date()
     const thisWeek = startOfWeek(now)
@@ -452,7 +447,7 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
     const latest = schedule.reduce((max, { booking }) => (booking.date > max ? booking.date : max), schedule[0].booking.date)
     setAnchorDate(parseDate(latest))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiBookings])
+  }, [effectiveBookingsLoading, hasAutoAnchored, schedule, token])
 
   // Covers the full week around whatever's on screen, regardless of
   // day-vs-week view mode, so completions are always ready without needing
@@ -971,7 +966,16 @@ const ScheduleView = ({ isGroomer, userName, token, onOpenLiveUpdates, viewStaff
               </div>
             </div>
           </div>
-          {serviceFilter === 'care' ? (
+          {effectiveBookingsLoading ? (
+            <p className="gs-cal-note">Loading schedule…</p>
+          ) : effectiveBookingsError ? (
+            <p className="gs-cal-note" role="alert">
+              {effectiveBookingsError}{' '}
+              {(onRetryBookings || refetchProfileBookings) && (
+                <button type="button" className="gs-nav-btn" onClick={onRetryBookings || refetchProfileBookings}>Retry</button>
+              )}
+            </p>
+          ) : serviceFilter === 'care' ? (
             careEntries.length === 0 && <p className="gs-cal-note">No facility tasks {isWeek ? 'this week' : 'on this day'}.</p>
           ) : visible.length === 0 ? (
             <p className="gs-cal-note">No scheduled pets match your filter.</p>

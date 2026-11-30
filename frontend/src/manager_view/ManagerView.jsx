@@ -912,8 +912,6 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       {activeTab === 'Pet Profiles' && !isOwner && (
         <ManagerPetProfilesPage
           pets={pets || []}
-          token={token}
-          onPetAdded={refetchPets}
           onViewPet={(pet) => {
             setSelectedPet(pet)
             setActiveTab('Pet Profile')

@@ -48,7 +48,7 @@ const formatShort = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 
 // Read-only, one appointment at a time: everything the client asked for and
 // everything staff should know about the pet, laid out so nothing gets lost.
 // Sending photos/videos to the owner is in the separate Live Updates tab.
-const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
+const AppointmentsView = ({ appointments = [], isGroomer, findPet, token, loading = false, error = '', onRetry }) => {
   const requests = useLocalStore(bookingRequestStore)
   // Re-read grooming refs when staff elsewhere update them -- feeding/weight
   // now fetches fresh from the real backend inside AppointmentDetail itself.
@@ -142,7 +142,18 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token }) => {
       <div ref={topRef} />
       <AppointmentDayFilter bookings={appointments.filter((a) => a.status !== 'Cancelled')} value={day} onChange={(d) => { setDay(d); setSelectedId(null) }} />
 
-      {visible.length === 0 ? (
+      {loading ? (
+        <div className="appts__empty">Loading appointments…</div>
+      ) : error ? (
+        <div className="appts__empty" role="alert">
+          {error}
+          {onRetry && (
+            <button type="button" className="appts__back" onClick={onRetry}>
+              Try again
+            </button>
+          )}
+        </div>
+      ) : visible.length === 0 ? (
         <div className="appts__empty">No appointments assigned to you {dayLabel(day) === 'today' ? 'today' : `on ${dayLabel(day)}`}.</div>
       ) : (
         <div className="appts">

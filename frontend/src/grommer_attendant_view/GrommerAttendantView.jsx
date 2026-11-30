@@ -67,6 +67,7 @@ const mapStaffBooking = (b) => ({
   time: formatApptTime(b.appointment_time),
   service: SERVICE_TYPE_LABEL[b.service_type] || b.service_type,
   type: SERVICE_TYPE_KEY[b.service_type] || b.service_type,
+  addOns: [],
   pet: b.pet_name,
   customer: b.owner_name || 'Customer',
   // Not yet confirmed by Frontdesk → 'Pending' (filtered out of staff lists)
@@ -1059,6 +1060,8 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const [inventoryLoading, setInventoryLoading] = useState(true)
   const [apiMyBookings, setApiMyBookings] = useState(null)
   const [apiMyAllBookings, setApiMyAllBookings] = useState(null)
+  const [apiMyAllBookingsLoading, setApiMyAllBookingsLoading] = useState(Boolean(token))
+  const [apiMyAllBookingsError, setApiMyAllBookingsError] = useState('')
   const [suppliesPage, setSuppliesPage] = useState(1)
   // GAP FIX: pulled from the real backend now (GET /pet-care/:pet_id/
   // weigh-in), not the local-only petCareStore -- backs the read-only
@@ -1084,7 +1087,10 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   // with every other list in this codebase that already listens for this
   // event (WaiversPage, SopChecklistPage, useClientBookings, etc).
   const refetchStaffBookings = useCallback(() => {
-    if (!token) return
+    if (!token) {
+      setApiMyAllBookingsLoading(false)
+      return
+    }
     const todayISO = new Date().toISOString().slice(0, 10)
     listBookings({ token, date: todayISO, page_size: 100 })
       .then((res) => {
@@ -1093,11 +1099,18 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       .catch(() => {})
     // Every date (same server-side scoping) for the Appointments / Live
     // Updates tabs' "Previous days" view
+    setApiMyAllBookingsLoading(true)
+    setApiMyAllBookingsError('')
     listAllBookings({ token })
-      .then((res) => {
-        if (res?.success && Array.isArray(res.bookings)) setApiMyAllBookings(res.bookings.map(mapStaffBooking))
+      .then((response) => {
+        if (response?.success && Array.isArray(response.bookings)) {
+          setApiMyAllBookings(response.bookings.map(mapStaffBooking))
+          return
+        }
+        setApiMyAllBookingsError('Could not load appointments. Please try again.')
       })
-      .catch(() => {})
+      .catch(() => setApiMyAllBookingsError('Could not load appointments. Please try again.'))
+      .finally(() => setApiMyAllBookingsLoading(false))
   }, [token])
   useEffect(() => {
     refetchStaffBookings()
@@ -1226,10 +1239,12 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const todayISOStaff = isoDay(0)
   const myBookings = bookingsForRole(apiMyBookings
     ? apiMyBookings.filter((b) => b.status !== 'Pending')
-    : staffDemoBookings.filter((b) => String(b.date).slice(0, 10) === todayISOStaff), isGroomer)
+    : token ? [] : staffDemoBookings.filter((b) => String(b.date).slice(0, 10) === todayISOStaff), isGroomer)
     .slice().sort(byTime)
   // All dates, for the Appointments / Live Updates tabs (today is their default)
-  const myAllBookings = bookingsForRole(apiMyAllBookings ? apiMyAllBookings.filter((b) => b.status !== 'Pending') : staffDemoBookings, isGroomer)
+  const myAllBookings = bookingsForRole(token
+    ? (apiMyAllBookings || []).filter((b) => b.status !== 'Pending')
+    : staffDemoBookings, isGroomer)
     .slice()
     .sort(byTime)
   // Bell reminders to send a live photo/clip for every pet checked in now
@@ -2115,7 +2130,16 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {/* ── Schedule Tab ── */}
       {activeTab === 'Schedule' && (
         <div className="ga-section">
-          <ScheduleView isGroomer={isGroomer} userName={userName} token={token} onOpenLiveUpdates={() => setActiveTab('Live Updates')} />
+          <ScheduleView
+            isGroomer={isGroomer}
+            userName={userName}
+            token={token}
+            bookings={myAllBookings}
+            bookingsLoading={apiMyAllBookingsLoading}
+            bookingsError={apiMyAllBookingsError}
+            onRetryBookings={refetchStaffBookings}
+            onOpenLiveUpdates={() => setActiveTab('Live Updates')}
+          />
         </div>
       )}
 
@@ -2370,7 +2394,15 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {/* ── Appointments Tab: read-only details & client requests, one at a time ── */}
       {activeTab === 'Appointments' && (
         <div className="ga-section">
-          <AppointmentsView appointments={myAllBookings} isGroomer={isGroomer} findPet={findPetForBooking} token={token} />
+          <AppointmentsView
+            appointments={myAllBookings}
+            isGroomer={isGroomer}
+            findPet={findPetForBooking}
+            token={token}
+            loading={apiMyAllBookingsLoading}
+            error={apiMyAllBookingsError}
+            onRetry={refetchStaffBookings}
+          />
         </div>
       )}
 
