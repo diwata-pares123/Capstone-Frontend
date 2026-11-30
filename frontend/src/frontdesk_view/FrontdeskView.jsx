@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import SidebarLayout from '../dashboard/SidebarLayout.jsx'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
@@ -47,6 +47,8 @@ import { listFoodAlerts, markFoodAlertNotified as markFoodAlertNotifiedApi } fro
 import { projectedDaysLeft, projectedFoodLeft } from '../utils/petCareStore.js'
 import { listAccounts } from '../services/accountsService.js'
 import { SERVICE_COLORS, OTHERS_COLOR } from '../utils/serviceTypes.js'
+import { getAttendanceBulk } from '../services/staffService.js'
+import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 
 // Real booking.status is only ever 'pending' | 'confirmed' | 'cancelled'
 // (the booking's own lifecycle) — physical presence lives on the separate
@@ -266,6 +268,74 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   useEffect(refreshKennels, [token])
   const [selectedPet, setSelectedPet] = useState(null)
   const [staffNameById, setStaffNameById] = useState({})
+  const [staffOnDuty, setStaffOnDuty] = useState([])
+  const [staffAttendanceLoading, setStaffAttendanceLoading] = useState(Boolean(token))
+  const [staffAttendanceError, setStaffAttendanceError] = useState('')
+  const staffAttendanceRequestId = useRef(0)
+  const refetchStaffOnDuty = (showLoading = false) => {
+    if (!token) {
+      setStaffOnDuty([])
+      setStaffAttendanceLoading(false)
+      return
+    }
+    const requestId = ++staffAttendanceRequestId.current
+    if (showLoading) setStaffAttendanceLoading(true)
+    setStaffAttendanceError('')
+    listAccounts({ token })
+      .then(async (res) => {
+        if (requestId !== staffAttendanceRequestId.current) return
+        if (!res?.success || !Array.isArray(res.data)) {
+          throw new Error('Could not load staff accounts.')
+        }
+        setStaffNameById(Object.fromEntries(res.data.map((account) => [account.user_id, account.name])))
+        const staffAccounts = res.data.filter((account) =>
+          account.is_active && [2, 3, 5].includes(account.role_id)
+        )
+        const staffIds = staffAccounts.map((account) => account.user_id)
+        if (staffIds.length === 0) {
+          setStaffOnDuty([])
+          return
+        }
+        const attendanceRes = await getAttendanceBulk({ token, staff_ids: staffIds })
+        if (requestId !== staffAttendanceRequestId.current) return
+        if (!attendanceRes?.success || !attendanceRes.data) {
+          throw new Error('Could not load staff attendance.')
+        }
+        setStaffOnDuty(staffAccounts.flatMap((account) => {
+          const latest = attendanceRes.data[account.user_id]?.[0]
+          if (!latest?.clock_in || latest.clock_out) return []
+          return [{
+            id: account.user_id,
+            name: account.name,
+            role: { 2: 'Frontdesk', 3: 'Attendant/Groomer', 5: 'Manager' }[account.role_id],
+            status: 'Clocked In',
+          }]
+        }))
+      })
+      .catch(() => {
+        if (requestId === staffAttendanceRequestId.current) {
+          setStaffAttendanceError('Could not refresh live staff attendance.')
+        }
+      })
+      .finally(() => {
+        if (requestId === staffAttendanceRequestId.current) setStaffAttendanceLoading(false)
+      })
+  }
+  useEffect(() => {
+    setStaffOnDuty([])
+    setStaffAttendanceError('')
+    refetchStaffOnDuty(true)
+    const handleStaffDataChanged = () => refetchStaffOnDuty()
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, handleStaffDataChanged)
+    return () => {
+      staffAttendanceRequestId.current += 1
+      window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, handleStaffDataChanged)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+  useVisiblePolling(() => {
+    if (activeTab === 'Dashboard') refetchStaffOnDuty()
+  }, 30000)
   const refetchPets = () => {
     if (!token) return
     listAllPets({ token, page_size: 2000 })
@@ -280,9 +350,6 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   useEffect(() => {
     if (!token) return
     refetchPets()
-    listAccounts({ token })
-      .then((res) => { if (res?.success && Array.isArray(res.data)) setStaffNameById(Object.fromEntries(res.data.map((a) => [a.user_id, a.name]))) })
-      .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
   const foodAlerts = rawFoodAlerts.map((a) => ({
@@ -480,6 +547,9 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const checkOuts = schedule.filter((b) => b.status === 'Checked Out').length
   const upcoming  = schedule.filter((b) => b.status === 'Upcoming').length
   const total     = schedule.length
+  const staffOnDutyCount = token && !staffAttendanceLoading && !staffAttendanceError
+    ? staffOnDuty.length
+    : '—'
 
   // Completion rate = share of today's appointments that are completed, so it
   // matches the Completed % in the legend beside it
@@ -816,7 +886,15 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       ]}
     >
       <style>{`
-        .frontdesk-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .frontdesk-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .fd-staff-on-duty { margin-bottom: 1.5rem; }
+        .fd-staff-on-duty__list { max-height: 360px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b7c8c4 transparent; }
+        .fd-staff-on-duty__list::-webkit-scrollbar { width: 8px; height: 8px; }
+        .fd-staff-on-duty__list::-webkit-scrollbar-track { background: transparent; }
+        .fd-staff-on-duty__list::-webkit-scrollbar-thumb { background: #b7c8c4; border-radius: 999px; }
+        .fd-staff-on-duty__list .dashboard-table-wrapper { overflow: visible; }
+        .fd-staff-on-duty__list .dashboard-table__head th { position: sticky; top: 0; z-index: 1; background: var(--white); }
+        .fd-staff-on-duty__status { margin: 0 0 .75rem; color: var(--text-muted); font-size: .8rem; }
         .frontdesk-search-wrap { display: flex; align-items: center; gap: .5rem; background: var(--white); border: 1px solid var(--border); border-radius: 999px; padding: .45rem .9rem; margin-bottom: 1rem; transition: border-color 0.2s, box-shadow 0.2s; }
         .frontdesk-search-wrap:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.1); }
         .frontdesk-search-wrap svg { color: var(--text-muted); flex-shrink: 0; }
@@ -904,6 +982,10 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         @media (max-width: 640px) {
           .fd-pie-row { flex-direction: column; }
           .inv-alert-list.inv-alert-list--grid { grid-template-columns: 1fr; }
+          .fd-staff-on-duty__list { max-height: min(45vh, 280px); }
+          .fd-staff-on-duty .dashboard-table__head th,
+          .fd-staff-on-duty .dashboard-table__body td { padding-left: .4rem; padding-right: .4rem; }
+          .fd-staff-on-duty .dashboard-table__body td { font-size: .78rem; }
         }
       `}</style>
 
@@ -1002,6 +1084,51 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                 </>
               }
             />
+            <MetricCard
+              label="Staff Clocked In Now"
+              value={staffOnDutyCount}
+              iconColor="indigo"
+              icon={
+                <>
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </>
+              }
+            />
+          </div>
+
+          <div className="fd-staff-on-duty">
+            <DashboardCard title={`Staff on Duty (${staffOnDutyCount})`}>
+              {staffAttendanceError && staffOnDuty.length > 0 && (
+                <p className="fd-staff-on-duty__status" role="status">
+                  Attendance refresh failed; showing the last loaded list.
+                </p>
+              )}
+              <div className="fd-staff-on-duty__list" role="region" aria-label="Staff currently on duty" tabIndex={0}>
+                <DashboardTable
+                  columns={['Name', 'Role', 'Status']}
+                  data={staffOnDuty}
+                  emptyMessage={
+                    staffAttendanceLoading
+                      ? 'Loading attendance…'
+                      : staffAttendanceError
+                        ? staffAttendanceError
+                        : token
+                          ? 'No staff currently clocked in.'
+                          : 'Live attendance is unavailable in demo mode.'
+                  }
+                  renderRow={(member) => (
+                    <>
+                      <td>{member.name}</td>
+                      <td>{member.role}</td>
+                      <td><StatusBadge status={member.status} /></td>
+                    </>
+                  )}
+                />
+              </div>
+            </DashboardCard>
           </div>
 
           {/* ── Mini statistics ── */}

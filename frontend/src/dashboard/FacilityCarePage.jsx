@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AirVent, Camera, Check, ChevronLeft, ChevronRight, Clock, Footprints, MapPin, Pencil, Plus, ShieldCheck, SprayCan, Trash2, TriangleAlert, UserRound, Utensils, X,
 } from 'lucide-react'
@@ -214,6 +214,10 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   const [editing, setEditing] = useState(null) // task object, or {} for new
   const [confirmDelete, setConfirmDelete] = useState(null)
   const [pendingDone, setPendingDone] = useState(null) // { task, iso }
+  const [completionError, setCompletionError] = useState('')
+  const [savingCompletions, setSavingCompletions] = useState({})
+  const completionRequestId = useRef(0)
+  const completionMutationCount = useRef(0)
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
   const weekEnd = days[6]
@@ -236,8 +240,13 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   const refetchCompletions = () => {
     const rangeStart = weekStart < today ? weekStart : today
     const rangeEnd = weekEnd > today ? weekEnd : today
+    const requestId = ++completionRequestId.current
     listCareCompletions({ token, from: toISO(rangeStart), to: toISO(rangeEnd) })
-      .then((res) => { if (res?.success) setDoneMap(completionsToMap(res.data)) })
+      .then((res) => {
+        if (res?.success && requestId === completionRequestId.current && completionMutationCount.current === 0) {
+          setDoneMap(completionsToMap(res.data))
+        }
+      })
       .catch(() => {})
   }
 
@@ -274,32 +283,47 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
     .sort((a, b) => a.date - b.date)
   const nextAircon = technicianVisits[0]
 
-  const toggleDone = (task, iso) => {
-    const isDone = !!careDoneEntry(doneMap, task.id, iso)
+  const toggleDone = async (task, iso) => {
+    const key = `${task.id}@${iso}`
+    if (savingCompletions[key]) return
+    const previous = careDoneEntry(doneMap, task.id, iso)
+    const isDone = !!previous
     const next = !isDone
+    setCompletionError('')
+    completionMutationCount.current += 1
+    completionRequestId.current += 1
     // Optimistic — the backend resolves `by` from the authenticated user,
     // so the local display name is only a placeholder until the refetch.
     setDoneMap((prev) => {
       const copy = { ...prev }
-      const key = `${task.id}@${iso}`
       if (next) copy[key] = { by: actor, at: new Date().toISOString() }
       else delete copy[key]
       return copy
     })
-    setCareCompletion({ token, task_id: task.id, date: iso, done: next, by: actor })
-      .then((res) => {
-        // Always refetch, success or not — the backend resolves `by` to a
-        // generic label (confirmed live: "Staff Member"), not the real
-        // staff member's name, so the optimistic update above is only a
-        // placeholder. Without this, a just-clicked row would keep showing
-        // the logged-in user's real name forever while every other row
-        // correctly shows the backend's generic one.
-        refetchCompletions()
-        if (res?.success) {
-          audit(isDone ? 'Unmarked facility task' : 'Completed facility task', `${task.title} — ${task.area} (${iso})`)
-        }
+    setSavingCompletions((prev) => ({ ...prev, [key]: true }))
+    let saved = false
+    try {
+      const res = await setCareCompletion({ token, task_id: task.id, date: iso, done: next, by: actor })
+      if (!res?.success) throw new Error(res?.message || 'Could not update this task. Please try again.')
+      saved = true
+      audit(isDone ? 'Unmarked facility task' : 'Completed facility task', `${task.title} — ${task.area} (${iso})`)
+    } catch (err) {
+      setDoneMap((prev) => {
+        const copy = { ...prev }
+        if (previous) copy[key] = previous
+        else delete copy[key]
+        return copy
       })
-      .catch(() => refetchCompletions())
+      setCompletionError(err?.message || 'Could not update this task. Please try again.')
+    } finally {
+      completionMutationCount.current -= 1
+      setSavingCompletions((prev) => {
+        const copy = { ...prev }
+        delete copy[key]
+        return copy
+      })
+      if (completionMutationCount.current === 0 && !saved) refetchCompletions()
+    }
   }
 
   const handleSave = (task) => {
@@ -410,6 +434,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-done-btn.done { background: #e6f6e8; border-color: #c5e3c9; color: #2e7d32; }
         .fc-done-btn:disabled { opacity: .45; cursor: not-allowed; }
         .fc-done-by { display: block; font-size: .66rem; color: var(--text-muted); text-align: right; margin-top: .2rem; }
+        .fc-completion-error { margin: 0; padding: .7rem .9rem; border-radius: var(--radius-sm); background: #fdecea; color: #b3261e; font-size: .85rem; font-weight: 600; }
 
         /* manage */
         .fc-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
@@ -449,11 +474,15 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
 
         @media (max-width: 760px) {
           .fc-summary { grid-template-columns: 1fr; }
-          .fc-item { grid-template-columns: 1fr auto; }
-          .fc-time { grid-column: 1 / -1; }
+          .fc-item { grid-template-columns: minmax(0, 1fr); gap: .55rem; margin-top: .65rem; padding: .85rem; border: 1px solid var(--border); border-radius: 12px; }
+          .fc-time { grid-column: auto; }
+          .fc-item__actions { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
+          .fc-done-btn { min-height: 40px; padding: .5rem .85rem; }
           .fc-grid2, .fc-types { grid-template-columns: 1fr; }
         }
       `}</style>
+
+      {completionError && <p className="fc-completion-error" role="alert">{completionError}</p>}
 
       <div className="fc-summary">
         <div className="fc-stat">
@@ -538,15 +567,15 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
                         {t.notes && <p className="fc-notes">{t.notes}</p>}
                       </div>
                     </div>
-                    <div>
+                    <div className="fc-item__actions">
                       <button
                         type="button"
                         className={`fc-done-btn ${done ? 'done' : ''}`}
-                        disabled={isFuture}
+                        disabled={isFuture || !!savingCompletions[`${t.id}@${iso}`]}
                         title={isFuture ? 'Can be marked on the day' : undefined}
                         onClick={() => setPendingDone({ task: t, iso })}
                       >
-                        <Check size={13} strokeWidth={3} /> {done ? 'Done' : late ? 'Mark done (late)' : 'Mark done'}
+                        <Check size={13} strokeWidth={3} /> {savingCompletions[`${t.id}@${iso}`] ? 'Saving…' : done ? 'Done' : late ? 'Mark done (late)' : 'Mark done'}
                       </button>
                       {done && (
                         <span className="fc-done-by">

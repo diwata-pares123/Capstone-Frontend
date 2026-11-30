@@ -2133,7 +2133,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {/* ── Facility Care Tab (view + mark done; editing is front desk / manager) ── */}
       {activeTab === 'Facility Care' && (
         <div className="ga-section">
-          <FacilityCarePage role={role} userName={userName} token={token} />
+          <FacilityCarePage role={isGroomer ? 'pet_groomer' : 'pet_attendant'} userName={userName} token={token} />
         </div>
       )}
 
