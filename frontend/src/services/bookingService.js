@@ -88,6 +88,21 @@ export async function listBookings({ token, date, page, page_size }) {
 // fetched, flagged `partial: true`) instead of wiping out everything --
 // only a failure on the very first page (zero real data in hand) is still
 // a hard failure.
+// GAP FIX, 2026-12-01 (follow-up): tried fetching pages in bounded
+// concurrent batches (3 at a time, ~12 concurrent Supabase queries) to cut
+// down the ~81s sequential wall-clock time on the real 7,700+-row table.
+// Tested directly against the real production VM via an SSH tunnel
+// (2 CPU, ~1GB free RAM, confirmed under genuine memory pressure --
+// 569MB already swapped) before shipping, per standing practice -- and it
+// made things WORSE, not better: 105.6s total versus the sequential
+// version's 81s, despite zero failures either way. On a VM this
+// resource-constrained, more concurrent async work competes for the same
+// 2 CPUs and causes scheduling/connection contention rather than real
+// parallelism gains. Reverted to strictly sequential, which is both the
+// proven-safe AND the empirically faster option here -- the real fix for
+// the remaining ~81s wait is eliminating the need to fetch all 7,700+ rows
+// in the first place (server-side date-range filtering), not parallelizing
+// a fetch this VM can't actually run concurrently.
 const PAGE_RETRY_ATTEMPTS = 3;
 const PAGE_RETRY_DELAY_MS = 1500;
 

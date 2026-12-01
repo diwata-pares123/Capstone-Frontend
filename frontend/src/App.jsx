@@ -1056,6 +1056,14 @@ function App() {
   }, [])
 
   const handleLogout = () => {
+    // GAP FIX, 2026-12-01: this app's own storage keys were cleared below, but
+    // a Google-authenticated session lives in Supabase's OWN SDK session
+    // (separate from these keys) and survived logout untouched. The global
+    // onAuthStateChange listener (~line 1030) then asynchronously resurfaced
+    // it on the next page load/refresh, silently reverting the user back to
+    // the old Google-signed-in account a couple seconds later. Explicitly
+    // signing out of Supabase here closes that session for good.
+    if (supabase) supabase.auth.signOut().catch(() => {})
     ;[localStorage, sessionStorage].forEach((s) => {
       s.removeItem('isAuthenticated')
       s.removeItem('role')

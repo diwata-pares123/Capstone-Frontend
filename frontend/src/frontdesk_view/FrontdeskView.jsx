@@ -481,6 +481,10 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
               petQrCodeId: b.pet_qr_code_id || null,
               serviceRequestId: b.service_request_id || null,
               serviceRequestStatus: b.service_request_status || null,
+              // GAP FIX, 2026-12-01: same reason as toClientBooking in
+              // FrontdeskBookingsPage.jsx -- lets the Confirm modal warn
+              // when payment still isn't verified.
+              paymentStatus: b.payment_status || 'unpaid',
             }))
             .filter((b) => b.date >= todayISO)
             .sort((a, b) => (a.date === b.date ? a.time.localeCompare(b.time) : a.date.localeCompare(b.date)))
@@ -521,7 +525,23 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   useEffect(() => {
     if (!token || !inProgressIds) return
     let cancelled = false
-    const ids = inProgressIds.split(',')
+    // GAP FIX, 2026-12-01: `schedule`'s own initial state (above) always
+    // seeds from demo data regardless of whether a real token exists --
+    // `clientBookings` right below it already got fixed for this exact
+    // reason, `schedule` never did. On every real Front Desk session's
+    // first render, before the real listAllBookings fetch overwrites it,
+    // this effect fired on whatever demo bookings happened to be "In
+    // Progress" -- small-integer ids like 2/4/9, sent with a REAL token
+    // straight to a UUID column. Confirmed live on the production VM:
+    // repeating "invalid input syntax for type uuid: '2'" 500s on
+    // GET /api/facility/belongings?booking_ids=2,4,9, recurring every time
+    // a real session loaded the Dashboard. Filtering to real UUID-shaped
+    // ids here is the minimal fix -- it's also exactly correct behavior
+    // even after the real fetch resolves, since a genuine booking_id is
+    // always a UUID.
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const ids = inProgressIds.split(',').filter((id) => UUID_RE.test(id))
+    if (!ids.length) return
     // GAP FIX (backend): this used to fire getBelongings for every
     // in-progress booking at once (batched as a stopgap after it grew to
     // 140+ simultaneous requests) -- now uses the real bulk endpoint, one
@@ -835,7 +855,17 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const actionCopy = {
     confirm: {
       title: 'Confirm Booking',
-      message: pendingAction ? `Confirm ${pendingAction.booking.pet} (${pendingAction.booking.customer})'s ${pendingAction.booking.service} appointment? This sends a confirmation email to the customer and cannot be undone from here.` : '',
+      // GAP FIX, 2026-12-01: confirming has never required payment to be
+      // verified first (by design -- a slot is already held the moment a
+      // booking is made, confirming doesn't change that), and the booking's
+      // own 15-minute payment-proof deadline keeps running after confirm
+      // and will auto-release the slot if proof still never comes in. But
+      // neither of those is visible to whoever's clicking Confirm, so this
+      // warns them explicitly instead of relying on them to have separately
+      // checked the Payments tab first.
+      message: pendingAction
+        ? `Confirm ${pendingAction.booking.pet} (${pendingAction.booking.customer})'s ${pendingAction.booking.service} appointment? This sends a confirmation email to the customer and cannot be undone from here.${pendingAction.booking.paymentStatus !== 'paid' ? ' Payment for this booking has not been verified yet -- check the Payments tab before confirming if you want to be sure the reservation fee actually came through.' : ''}`
+        : '',
       confirmText: 'Confirm',
     },
     checkout: {
@@ -1305,7 +1335,16 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                           : item.status === 'Upcoming' && item.confirmed
                           ? 'Confirmed'
                           : item.status
-                      return <StatusBadge status={statusLabel} colorOverride={STATUS_TAG_COLORS[statusLabel]} />
+                      // GAP FIX, 2026-12-01: same reason as
+                      // FrontdeskBookingsPage.jsx -- plain "Expired" doesn't
+                      // tell staff this is specifically a lapsed payment
+                      // window, the only reason this status ever occurs.
+                      return (
+                        <StatusBadge
+                          status={statusLabel === 'Expired' ? 'Expired — No Payment Proof' : statusLabel}
+                          colorOverride={STATUS_TAG_COLORS[statusLabel]}
+                        />
+                      )
                     })()}
                   </td>
                   <td>

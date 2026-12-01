@@ -79,6 +79,10 @@ export const toClientBooking = (b) => {
     discountDecisionNote: b.discount_decision_note || null,
     totalPrice: b.total_price ?? null,
     discountedTotal: b.discounted_total ?? null,
+    // GAP FIX, 2026-12-01: needed so the Confirm action can warn Front Desk
+    // when payment hasn't actually been verified yet (see FrontdeskView's
+    // actionCopy.confirm).
+    paymentStatus: b.payment_status || 'unpaid',
   }
 }
 
@@ -340,7 +344,17 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
                 </td>
                 <td>{b.pet}</td>
                 <td>{b.customer}</td>
-                <td><StatusBadge status={b.status} colorOverride={badgeColors(b.status)} /></td>
+                <td>
+                  {/* GAP FIX, 2026-12-01: plain "Expired" didn't tell Front
+                      Desk WHY -- they'd see it and have no way to know it's
+                      specifically "payment proof was never uploaded in time"
+                      (the only reason this status exists at all) versus
+                      wondering if it's some other error state. */}
+                  <StatusBadge
+                    status={b.status === 'Expired' ? 'Expired — No Payment Proof' : b.status}
+                    colorOverride={badgeColors(b.status)}
+                  />
+                </td>
                 <td>{staff || <span className="client-bookings__muted">{b.status === 'Pending' ? 'After confirmation' : 'Unassigned'}</span>}</td>
                 {!readOnly && (
                   <td>
