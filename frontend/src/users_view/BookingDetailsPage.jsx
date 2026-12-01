@@ -5,6 +5,7 @@ import { submitReview } from '../services/feedbackService.js'
 import { addLocalFeedback, hasLocalFeedbackFor, notifyFeedbackChanged } from '../utils/feedbackStore.js'
 import CopyableId from '../components/CopyableId.jsx'
 import { submitWaiver } from '../services/bookingService.js'
+import LiveCameraCapture from '../grommer_attendant_view/LiveCameraCapture.jsx'
 
 const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet }) => {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -18,6 +19,15 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
   const [waiverFile, setWaiverFile] = useState(null)
   const [waiverUploading, setWaiverUploading] = useState(false)
   const [waiverMsg, setWaiverMsg] = useState(null) // { ok, text }
+  // GAP FIX, 2026-12-01: gallery-only upload, no in-app camera affordance --
+  // reuses the same existing camera component Live Updates already uses.
+  const [waiverCameraOpen, setWaiverCameraOpen] = useState(false)
+  const handleWaiverPhotoCapture = async (shot) => {
+    const blob = await (await fetch(shot.mediaUrl)).blob()
+    setWaiverFile(new File([blob], `signed-waiver-${Date.now()}.jpg`, { type: shot.mime }))
+    setWaiverMsg(null)
+    setWaiverCameraOpen(false)
+  }
 
   if (!booking) return null
 
@@ -229,6 +239,7 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
         .booking-details__waiver-upload input { font-size: .8rem; max-width: 100%; }
         .booking-details__waiver-btn { border: none; background: var(--teal); color: #fff; border-radius: 999px; padding: .5rem 1rem; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; min-height: 36px; }
         .booking-details__waiver-btn:disabled { opacity: .5; cursor: not-allowed; }
+        .booking-details__waiver-btn--ghost { background: none; border: 1.5px solid var(--teal); color: var(--teal); }
         .booking-details__waiver-msg { font-size: .8rem; font-weight: 600; }
         .booking-details__waiver-msg.is-ok { color: #2e7d32; }
         .booking-details__waiver-msg.is-error { color: #c62828; }
@@ -465,10 +476,16 @@ const BookingDetailsPage = ({ booking, pets, token, userName, onBack, onTrackPet
                   {['Upcoming', 'Pending', 'Confirmed'].includes(normalizedStatus) && !waiverMsg?.ok && (
                     <div className="booking-details__waiver-upload">
                       <input type="file" accept="image/*,.pdf" aria-label="Signed waiver file" onChange={(e) => { setWaiverFile(e.target.files?.[0] || null); setWaiverMsg(null) }} />
+                      <button type="button" className="booking-details__waiver-btn booking-details__waiver-btn--ghost" onClick={() => setWaiverCameraOpen(true)}>
+                        Take Photo
+                      </button>
                       <button type="button" className="booking-details__waiver-btn" disabled={!waiverFile || waiverUploading} onClick={reuploadWaiver}>
                         {waiverUploading ? 'Uploading…' : 'Upload new waiver'}
                       </button>
                     </div>
+                  )}
+                  {waiverCameraOpen && (
+                    <LiveCameraCapture onCapture={handleWaiverPhotoCapture} onClose={() => setWaiverCameraOpen(false)} />
                   )}
                   {waiverMsg && <span className={`booking-details__waiver-msg ${waiverMsg.ok ? 'is-ok' : 'is-error'}`}>{waiverMsg.text}</span>}
                 </div>

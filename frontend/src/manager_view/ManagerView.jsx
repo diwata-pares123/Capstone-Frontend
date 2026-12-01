@@ -24,14 +24,16 @@ import { demoPets } from '../data/petData.js'
 import { bookings, staff, alerts } from '../data/dashboardData.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { getLowStockItems, getOutOfStockItems } from '../data/inventoryData.js'
-import { listBookings, listWaivers, reassignStaff } from '../services/bookingService.js'
+import { listBookings, listAllBookings, listWaivers, reassignStaff } from '../services/bookingService.js'
+import { listAllOrders } from '../services/shopService.js'
+import FrontdeskOrdersPage, { toClientOrder } from '../frontdesk_view/FrontdeskOrdersPage.jsx'
 import { getExecutiveStats } from '../services/dashboardService.js'
 import { listAllPets } from '../services/qrTrackingService.js'
 import { listAccounts } from '../services/accountsService.js'
 import { getAttendanceBulk } from '../services/staffService.js'
 import { getServiceInfo } from '../utils/serviceTypes.js'
 import { PetProfilesNavIcon } from '../utils/petIcons.jsx'
-import FrontdeskBookingsPage from '../frontdesk_view/FrontdeskBookingsPage.jsx'
+import FrontdeskBookingsPage, { toClientBooking, dateFilterToRange } from '../frontdesk_view/FrontdeskBookingsPage.jsx'
 import FrontdeskTaskAssignmentPage from '../frontdesk_view/FrontdeskTaskAssignmentPage.jsx'
 import FrontdeskInquiriesPage from '../frontdesk_view/FrontdeskInquiriesPage.jsx'
 import FrontdeskFeedbackPage from '../frontdesk_view/FrontdeskFeedbackPage.jsx'
@@ -52,7 +54,7 @@ import SummaryReportsPage from '../dashboard/SummaryReportsPage.jsx'
 import { FileBarChart, FileSignature, CalendarClock } from 'lucide-react'
 import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
 import { listFoodAlerts } from '../services/petCareService.js'
-import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck, ShieldCheck } from 'lucide-react'
+import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck, ShieldCheck, Package } from 'lucide-react'
 
 const STAFF_ROLE_LABEL = { 2: 'Frontdesk', 3: 'Attendant/Groomer', 5: 'Manager' }
 
@@ -159,11 +161,80 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [inventorySection, setInventorySection] = useState('list')
   const [paymentsSection, setPaymentsSection] = useState('history')
+  // clientBookings (unfiltered, full history) stays exactly as-is -- it's
+  // shared by Staff Assignments, Waivers, Booking Availability, Owner
+  // Approvals, and the dashboard's own stats/newCustomersInMonth, all of
+  // which genuinely need the full set, not just an "Upcoming" window.
   const [clientBookings, refetchClientBookings, clientBookingsLoadError] = useClientBookings(token)
   const bookingsErrorBanner = clientBookingsLoadError && (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', fontSize: '0.85rem', fontWeight: 600, background: '#ffebee', color: '#c62828' }}>
       <span>{clientBookingsLoadError}</span>
       <button type="button" onClick={refetchClientBookings} style={{ border: '1.5px solid #c62828', background: 'none', color: '#c62828', borderRadius: 999, padding: '0.3rem 0.8rem', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'inherit' }}>Retry</button>
+    </div>
+  )
+
+  // GAP FIX, 2026-12-01: the Client Bookings TAB specifically (unlike its
+  // sibling tabs above) only ever displays what its own date filter asks
+  // for, so it gets its own small, independently-scoped fetch instead of
+  // sharing the broad, always-unfiltered one above -- same reasoning, and
+  // same already-accepted pattern, as FrontdeskView keeping its own
+  // separate fetch rather than reusing useClientBookings. Lazy: only
+  // fetches once this tab is actually opened, since Manager/BO may never
+  // visit it in a given session.
+  const [tabDateFilter, setTabDateFilter] = useState('Upcoming')
+  const [tabClientBookings, setTabClientBookings] = useState(null)
+  const [tabBookingsLoadError, setTabBookingsLoadError] = useState('')
+  const refetchTabClientBookings = () => {
+    if (!token) return
+    setTabBookingsLoadError('')
+    const { fromDate, toDate } = dateFilterToRange(tabDateFilter)
+    listAllBookings({ token, fromDate, toDate })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.bookings)) {
+          setTabClientBookings(res.bookings.map(toClientBooking))
+        } else {
+          setTabBookingsLoadError('Could not load the full bookings list — showing the last data loaded, which may be incomplete or out of date.')
+        }
+      })
+      .catch(() => setTabBookingsLoadError('Could not load the full bookings list — showing the last data loaded, which may be incomplete or out of date.'))
+  }
+  useEffect(() => {
+    if (activeTab === 'Client Bookings') refetchTabClientBookings()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, tabDateFilter, activeTab])
+  // GAP FIX, 2026-12-01: read-only Orders oversight tab -- same new
+  // staff-only endpoint Front Desk's own Orders tab uses, lazy-fetched
+  // only once this tab is actually opened.
+  const [apiOrders, setApiOrders] = useState(null)
+  const [ordersLoadError, setOrdersLoadError] = useState('')
+  const refetchOrders = () => {
+    if (!token) return
+    setOrdersLoadError('')
+    listAllOrders({ token, page_size: 200 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setApiOrders(res.data.map(toClientOrder))
+        } else {
+          setOrdersLoadError('Could not load orders — showing the last data loaded, which may be incomplete or out of date.')
+        }
+      })
+      .catch(() => setOrdersLoadError('Could not load orders — showing the last data loaded, which may be incomplete or out of date.'))
+  }
+  useEffect(() => {
+    if (activeTab === 'Orders') refetchOrders()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, activeTab])
+  const ordersErrorBanner = ordersLoadError && (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', fontSize: '0.85rem', fontWeight: 600, background: '#ffebee', color: '#c62828' }}>
+      <span>{ordersLoadError}</span>
+      <button type="button" onClick={refetchOrders} style={{ border: '1.5px solid #c62828', background: 'none', color: '#c62828', borderRadius: 999, padding: '0.3rem 0.8rem', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'inherit' }}>Retry</button>
+    </div>
+  )
+
+  const tabBookingsErrorBanner = tabBookingsLoadError && (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', fontSize: '0.85rem', fontWeight: 600, background: '#ffebee', color: '#c62828' }}>
+      <span>{tabBookingsLoadError}</span>
+      <button type="button" onClick={refetchTabClientBookings} style={{ border: '1.5px solid #c62828', background: 'none', color: '#c62828', borderRadius: 999, padding: '0.3rem 0.8rem', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'inherit' }}>Retry</button>
     </div>
   )
   const staffAssignments = useLocalStore(staffAssignmentStore)
@@ -406,6 +477,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
     { section: 'Clients & Sales', label: 'Client Inquiries', icon: <MessageCircleQuestion size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Inquiries'), badge: isOwner ? 0 : unansweredInquiries },
     { section: 'Clients & Sales', label: 'Client Feedback', icon: <MessageSquareHeart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Feedback') },
     { section: 'Operations', label: 'Inventory', icon: MANAGER_TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
+    { section: 'Operations', label: 'Orders', icon: <Package size={20} strokeWidth={2} />, onClick: () => setActiveTab('Orders') },
     { section: 'Operations', label: 'Staff Assignments', icon: <ClipboardCheck size={20} strokeWidth={2} />, onClick: () => setActiveTab('Staff Assignments'), badge: unassignedConfirmed, managerOnly: true },
     { section: 'Operations', label: 'Booking Availability', icon: <CalendarClock size={20} strokeWidth={2} />, onClick: () => setActiveTab('Booking Availability'), managerOnly: true },
     { section: 'Operations', label: 'Pet Profiles', icon: MANAGER_TAB_ICONS['Pet Profiles'], onClick: () => { setSelectedPet(null); setActiveTab('Pet Profiles') }, managerOnly: true },
@@ -788,8 +860,21 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Client Bookings' && (
         <>
-          {bookingsErrorBanner}
-          <FrontdeskBookingsPage bookings={clientBookings} assignments={staffAssignments} readOnly />
+          {tabBookingsErrorBanner}
+          <FrontdeskBookingsPage
+            bookings={tabClientBookings || []}
+            assignments={staffAssignments}
+            readOnly
+            dateFilter={tabDateFilter}
+            onDateFilterChange={setTabDateFilter}
+          />
+        </>
+      )}
+
+      {activeTab === 'Orders' && (
+        <>
+          {ordersErrorBanner}
+          <FrontdeskOrdersPage orders={apiOrders || []} token={token} readOnly />
         </>
       )}
 

@@ -51,6 +51,32 @@ const dateOffset = (days) => {
   return toISO(date)
 }
 
+// GAP FIX, 2026-12-01: maps this page's own date filter to a server-side
+// range (listAllBookings' fromDate/toDate), so the fetch itself only pulls
+// the range actually needed instead of the whole table -- this used to be
+// applied client-side only, after an always-unfiltered fetch, which is the
+// real cause of this tab's ~81s load on the real 7,700+-row table. Kept in
+// exact sync with the client-side filter in `filtered` below (same
+// cutoffs), which stays in place too, as a cheap safety net.
+//
+// GAP FIX, 2026-12-01 (follow-up): 'Upcoming' was originally unbounded
+// (today onward, no end), which barely helped -- confirmed live: 93.5s vs
+// 111.4s unfiltered, because this environment's integration tests create
+// real rows 60-400 days out against this same shared Supabase project (no
+// separate test project exists), and unbounded "today onward" still
+// includes all of that. Bounding to a rolling 60-day window cut it to
+// ~1.9s (191 rows) -- real bookings further out than that still show up
+// under 'All Dates', just not in the default view.
+const UPCOMING_WINDOW_DAYS = 60
+export const dateFilterToRange = (filter) => {
+  const today = dateOffset(0)
+  if (filter === 'Today') return { fromDate: today, toDate: today }
+  if (filter === 'Upcoming') return { fromDate: today, toDate: dateOffset(UPCOMING_WINDOW_DAYS) }
+  if (filter === 'Past 7 days') return { fromDate: dateOffset(-7), toDate: dateOffset(-1) }
+  if (filter === 'Past 30 days') return { fromDate: dateOffset(-30), toDate: dateOffset(-1) }
+  return { fromDate: undefined, toDate: undefined } // 'All Dates'
+}
+
 // Shared shape for Client Bookings, Staff Assignments and the Dashboard's
 // confirm flow. Staff is only ever set once a booking is confirmed.
 export const toClientBooking = (b) => {
@@ -143,10 +169,17 @@ const formatDate = (date) => {
 const PER_PAGE = 10
 
 // readOnly: Manager / Business Owner oversight (no confirm/assign/discount actions)
-const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm, onAssign, readOnly = false, userName, token, onBookingChanged }) => {
+// GAP FIX, 2026-12-01: dateFilter is now controlled by the parent (default
+// 'Upcoming', not 'All Dates' -- this tab's main job is reviewing/accepting
+// upcoming requests, including everything still Pending) instead of local
+// state, so changing it can drive a real server-side refetch (see
+// dateFilterToRange above) rather than only filtering an already-fetched,
+// always-unfiltered list. onDateFilterChange is optional so this component
+// still works standalone (e.g. in isolation/demo) without a controlling
+// parent -- it just won't trigger a refetch in that case.
+const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm, onAssign, readOnly = false, userName, token, onBookingChanged, dateFilter = 'Upcoming', onDateFilterChange }) => {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
-  const [dateFilter, setDateFilter] = useState('All Dates')
   const [page, setPage] = useState(1)
   const [discountFor, setDiscountFor] = useState(null)
   const [discountForm, setDiscountForm] = useState({ percent: '10', reason: '' })
@@ -199,12 +232,13 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
     const term = search.trim().toLowerCase()
     const cutoff7 = dateOffset(-7)
     const cutoff30 = dateOffset(-30)
+    const upcomingCutoff = dateOffset(60) // kept in sync with dateFilterToRange's UPCOMING_WINDOW_DAYS
     return bookings
       .filter((b) => {
         const date = (b.date || '').slice(0, 10)
         if (statusFilter !== 'All' && b.status !== statusFilter) return false
         if (dateFilter === 'Today' && date !== today) return false
-        if (dateFilter === 'Upcoming' && date < today) return false
+        if (dateFilter === 'Upcoming' && !(date >= today && date <= upcomingCutoff)) return false
         if (dateFilter === 'Past 7 days' && !(date < today && date >= cutoff7)) return false
         if (dateFilter === 'Past 30 days' && !(date < today && date >= cutoff30)) return false
         if (!term) return true
@@ -315,7 +349,7 @@ const FrontdeskBookingsPage = ({ bookings, assignments, confirmingId, onConfirm,
             <CustomSelect value={statusFilter} options={STATUS_FILTERS} onChange={(v) => { setStatusFilter(v); setPage(1) }} hidePlaceholderOption />
           </div>
           <div className="client-bookings__filter">
-            <CustomSelect value={dateFilter} options={DATE_FILTERS} onChange={(v) => { setDateFilter(v); setPage(1) }} hidePlaceholderOption />
+            <CustomSelect value={dateFilter} options={DATE_FILTERS} onChange={(v) => { onDateFilterChange?.(v); setPage(1) }} hidePlaceholderOption />
           </div>
         </div>
 

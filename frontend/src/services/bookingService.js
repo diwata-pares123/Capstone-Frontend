@@ -48,9 +48,11 @@ export async function reviewWaiver({ token, waiver_id, decision, reject_reason }
   });
 }
 
-export async function listBookings({ token, date, page, page_size }) {
+export async function listBookings({ token, date, from_date, to_date, page, page_size }) {
   const query = {};
   if (date) query.date = date;
+  if (from_date) query.from_date = from_date;
+  if (to_date) query.to_date = to_date;
   if (page) query.page = page;
   if (page_size) query.page_size = page_size;
   return apiClient('booking/manage/list', {
@@ -110,13 +112,17 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function listAllBookings({ token }) {
+// GAP FIX, 2026-12-01: fromDate/toDate (inclusive both ends) let a caller
+// that only needs a bounded range -- e.g. Client Bookings' own date filter
+// -- skip paging through the entire table. Omitted, this is byte-identical
+// to before (every page, same as always).
+export async function listAllBookings({ token, fromDate, toDate }) {
   let page = 1;
   let all = [];
   for (let i = 0; i < 60; i += 1) {
     let res = null;
     for (let attempt = 1; attempt <= PAGE_RETRY_ATTEMPTS; attempt += 1) {
-      res = await listBookings({ token, page, page_size: 150 }).catch(() => null);
+      res = await listBookings({ token, page, page_size: 150, from_date: fromDate, to_date: toDate }).catch(() => null);
       if (res?.success && Array.isArray(res.bookings)) break;
       if (attempt < PAGE_RETRY_ATTEMPTS) await sleep(PAGE_RETRY_DELAY_MS);
     }

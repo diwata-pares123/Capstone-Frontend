@@ -13,13 +13,16 @@ import FrontdeskInventoryPage from './FrontdeskInventoryPage.jsx'
 import FrontdeskTaskAssignmentPage from './FrontdeskTaskAssignmentPage.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import BelongingsModal from './BelongingsModal.jsx'
+import FinalBillModal from './FinalBillModal.jsx'
 import FacilityCarePage from '../dashboard/FacilityCarePage.jsx'
-import FrontdeskBookingsPage, { toClientBooking, demoClientBookings } from './FrontdeskBookingsPage.jsx'
+import FrontdeskBookingsPage, { toClientBooking, demoClientBookings, dateFilterToRange } from './FrontdeskBookingsPage.jsx'
+import FrontdeskOrdersPage, { toClientOrder } from './FrontdeskOrdersPage.jsx'
+import { listAllOrders } from '../services/shopService.js'
 import FrontdeskInquiriesPage from './FrontdeskInquiriesPage.jsx'
 import PhotoChecksPage from '../dashboard/PhotoChecksPage.jsx'
 import FrontdeskFeedbackPage from './FrontdeskFeedbackPage.jsx'
 import SopChecklistPage from '../dashboard/SopChecklistPage.jsx'
-import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock, PawPrint, Warehouse, ShieldCheck } from 'lucide-react'
+import { ClipboardCheck, SprayCan, CalendarCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, FileSignature, CalendarClock, PawPrint, Warehouse, ShieldCheck, Package } from 'lucide-react'
 import { useLocalStore } from '../utils/localStore.js'
 import { staffAssignmentStore, recordBookingProgress, applyBookingProgress } from '../utils/operationsStore.js'
 import { listWaivers, reassignStaff } from '../services/bookingService.js'
@@ -450,21 +453,34 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   // (missing client/pet names, missing bookings) -- one error state here
   // covers all three tabs at once since they all key off this one fetch.
   const [bookingsLoadError, setBookingsLoadError] = useState('')
+  // GAP FIX, 2026-12-01: Client Bookings' own date filter (default now
+  // 'Upcoming', not 'All Dates' -- this tab's main job is reviewing/
+  // accepting upcoming requests, including everything Pending) used to only
+  // apply client-side AFTER a single shared, always-unfiltered fetch that
+  // also fed Today's Schedule below -- confirmed live as the real cause of
+  // this view's ~81s load on the real 7,700+-row table. Split into two
+  // independently-scoped fetches: Schedule only ever needs today onward
+  // (already discarded everything else client-side below, now scoped
+  // server-side too), Client Bookings gets whatever range dateFilter asks
+  // for (see dateFilterToRange in FrontdeskBookingsPage.jsx).
+  const [dateFilter, setDateFilter] = useState('Upcoming')
   const refetchBookings = () => {
     if (!token) return
     setBookingsLoadError('')
-    // The real endpoint only filters by an exact single date and sorts by
-    // appointment_time (not booking_date) with booking_id as tiebreaker — not
-    // "soonest upcoming" in any useful sense, and the default page (20) is a
-    // sliver of a database that currently holds 1,477 bookings (mostly
-    // randomized test data spanning years). Fetching a large page in one call
-    // and sorting/filtering client-side by the real date is the only way to
-    // surface what's actually relevant without adding a date-picker UI.
-    listAllBookings({ token })
+    const todayISO = new Date().toISOString().slice(0, 10)
+    // GAP FIX, 2026-12-01 (follow-up): unbounded "today onward" barely
+    // helped (93.5s vs 111.4s unfiltered, live-confirmed) -- this
+    // environment's integration tests create real rows 60-400 days out
+    // against this same shared Supabase project, so unbounded forward still
+    // swept up all of that. Bounded to the same rolling 60-day window as
+    // Client Bookings' own 'Upcoming' filter (dateFilterToRange) -- cut to
+    // ~1.9s live. A real appointment further out than that still shows up
+    // once it's within 60 days, same as it always eventually would anyway.
+    const scheduleWindowEnd = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
+    listAllBookings({ token, fromDate: todayISO, toDate: scheduleWindowEnd })
       .then((res) => {
         if (res?.success && Array.isArray(res.bookings)) {
-          setClientBookings(res.bookings.map(toClientBooking).map((b) => applyBookingProgress(b)))
-          const todayISO = new Date().toISOString().slice(0, 10)
           const mapped = res.bookings
             .map((b) => ({
               id: b.booking_id,
@@ -490,11 +506,53 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
             .sort((a, b) => (a.date === b.date ? a.time.localeCompare(b.time) : a.date.localeCompare(b.date)))
           setSchedule(mapped)
         } else {
+          setBookingsLoadError("Could not load today's schedule — showing the last data loaded, which may be incomplete or out of date.")
+        }
+      })
+      .catch(() => setBookingsLoadError("Could not load today's schedule — showing the last data loaded, which may be incomplete or out of date."))
+
+    const { fromDate, toDate } = dateFilterToRange(dateFilter)
+    listAllBookings({ token, fromDate, toDate })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.bookings)) {
+          setClientBookings(res.bookings.map(toClientBooking).map((b) => applyBookingProgress(b)))
+        } else {
           setBookingsLoadError('Could not load the full bookings list — showing the last data loaded, which may be incomplete or out of date.')
         }
       })
       .catch(() => setBookingsLoadError('Could not load the full bookings list — showing the last data loaded, which may be incomplete or out of date.'))
   }
+  // GAP FIX, 2026-12-01: new Orders tab -- staff had no screen to view or
+  // fulfill shop orders at all. page_size 200 (not a full pagination loop
+  // like listAllBookings) -- sorted newest-first, so the orders that still
+  // need action surface first; older history beyond that isn't fetched by
+  // default, same reasoning as not fetching 7,700+ bookings unfiltered.
+  const [apiOrders, setApiOrders] = useState(null)
+  const [ordersLoadError, setOrdersLoadError] = useState('')
+  const refetchOrders = () => {
+    if (!token) return
+    setOrdersLoadError('')
+    listAllOrders({ token, page_size: 200 })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setApiOrders(res.data.map(toClientOrder))
+        } else {
+          setOrdersLoadError('Could not load orders — showing the last data loaded, which may be incomplete or out of date.')
+        }
+      })
+      .catch(() => setOrdersLoadError('Could not load orders — showing the last data loaded, which may be incomplete or out of date.'))
+  }
+  useEffect(() => {
+    refetchOrders()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+  const ordersErrorBanner = ordersLoadError && (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', fontSize: '0.85rem', fontWeight: 600, background: '#ffebee', color: '#c62828' }}>
+      <span>{ordersLoadError}</span>
+      <button type="button" onClick={refetchOrders} style={{ border: '1.5px solid #c62828', background: 'none', color: '#c62828', borderRadius: 999, padding: '0.3rem 0.8rem', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'inherit' }}>Retry</button>
+    </div>
+  )
+
   const bookingsErrorBanner = bookingsLoadError && (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', fontSize: '0.85rem', fontWeight: 600, background: '#ffebee', color: '#c62828' }}>
       <span>{bookingsLoadError}</span>
@@ -505,7 +563,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   useEffect(() => {
     refetchBookings()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
+  }, [token, dateFilter])
 
   // GAP FIX: this view keeps its own separate clientBookings/schedule fetch
   // (not the shared useClientBookings hook ManagerView/BO use) -- a
@@ -679,10 +737,18 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
   // No data needs to be persisted from check-in for this step: look up the
   // pet's currently-occupied kennel fresh, then release it.
-  const handleCheckOut = async (id) => {
-    const booking = schedule.find((b) => b.id === id)
-    if (!booking) return
-
+  // GAP FIX, 2026-12-01: compile_bill/pay_bill (billing-service) already
+  // correctly tallies any scanned extras into a real total and closes the
+  // ITIL service request on payment -- confirmed working on the backend,
+  // but had zero Frontend caller anywhere, so extras scanned during a
+  // stay were never actually billed to anyone. Settling the bill now
+  // happens here, right before the kennel actually releases (see
+  // handleCheckOut below) -- this is the exact same kennel-release logic
+  // that used to run immediately on Check Out, now deferred until after
+  // FinalBillModal's payment succeeds.
+  const [billFor, setBillFor] = useState(null)
+  const completeCheckOutAfterPayment = async (booking) => {
+    const id = booking.id
     if (token && booking.petId && booking.serviceRequestStatus === 'checked_in') {
       try {
         const kennelsRes = await getKennelList({ token, status: 'occupied' })
@@ -728,6 +794,22 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       action: 'Checked out booking',
       details: `${booking.pet} (${booking.customer}) — ${booking.service}, ${booking.time}`,
     })
+  }
+
+  const handleCheckOut = async (id) => {
+    const booking = schedule.find((b) => b.id === id)
+    if (!booking) return
+
+    // A real service request exists and is still open -- settle its bill
+    // (even if ₱0, zero scanned extras) before releasing the kennel. Falls
+    // straight through to the existing behavior otherwise (demo data, or a
+    // booking with no service request at all), unchanged.
+    if (token && booking.serviceRequestId && booking.serviceRequestStatus === 'checked_in') {
+      setBillFor(booking)
+      return
+    }
+
+    await completeCheckOutAfterPayment(booking)
   }
 
   // GAP FIX (flagged by backend): this used to apply the optimistic
@@ -910,6 +992,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
         { section: 'Clients & Facility', label: 'Client Feedback', icon: <MessageSquareHeart size={20} strokeWidth={2} />, onClick: () => setActiveTab('Client Feedback') },
         { section: 'Clients & Facility', label: 'Facility Care', icon: <SprayCan size={20} strokeWidth={2} />, onClick: () => setActiveTab('Facility Care') },
         { section: 'Clients & Facility', label: 'Inventory', icon: TAB_ICONS.Inventory, onClick: () => setActiveTab('Inventory') },
+        { section: 'Clients & Facility', label: 'Orders', icon: <Package size={20} strokeWidth={2} />, onClick: () => setActiveTab('Orders'), badge: (apiOrders || []).filter((o) => o.status === 'pending').length },
         { section: 'Team & Records', label: 'Staff', icon: TAB_ICONS.Staff, onClick: () => { setSelectedStaff(null); setActiveTab('Staff') } },
         { section: 'Team & Records', label: 'Audit Trail', icon: TAB_ICONS['Audit Trail'], onClick: () => setActiveTab('Audit Trail') },
         { section: 'Team & Records', label: 'Settings', icon: TAB_ICONS.Settings, onClick: () => setActiveTab('Settings') },
@@ -1494,7 +1577,16 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
             userName={userName}
             token={token}
             onBookingChanged={refetchBookings}
+            dateFilter={dateFilter}
+            onDateFilterChange={setDateFilter}
           />
+        </>
+      )}
+
+      {activeTab === 'Orders' && (
+        <>
+          {ordersErrorBanner}
+          <FrontdeskOrdersPage orders={apiOrders || []} token={token} onOrdersChanged={refetchOrders} />
         </>
       )}
 
@@ -1530,6 +1622,19 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 
       {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
+
+      {billFor && (
+        <FinalBillModal
+          booking={billFor}
+          token={token}
+          onCancel={() => setBillFor(null)}
+          onPaid={() => {
+            const booking = billFor
+            setBillFor(null)
+            completeCheckOutAfterPayment(booking)
+          }}
+        />
+      )}
 
       {belongingsFor && (() => {
         const booking = schedule.find((b) => b.id === belongingsFor.id)

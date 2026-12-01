@@ -60,6 +60,31 @@ export async function getMyOrders({ token, page, page_size } = {}) {
   });
 }
 
+// GAP FIX, 2026-12-01: staff-only (Business Owner/Front Desk/Manager) --
+// every customer's orders, not just the logged-in owner's own. Backend had
+// zero real caller for this before (nor a way for staff to even see the
+// order list at all).
+export async function listAllOrders({ token, page, page_size } = {}) {
+  const query = {};
+  if (page) query.page = page;
+  if (page_size) query.page_size = page_size;
+  return apiClient('shop/orders/all', {
+    method: 'GET',
+    token,
+    query: Object.keys(query).length ? query : undefined,
+  });
+}
+
+// Staff-only. delivery_notes is optional and independent of status -- a
+// status-only call never blanks out a previously-recorded note.
+export async function updateOrderStatus({ token, order_id, status, delivery_notes }) {
+  return apiClient(`shop/orders/${order_id}/status`, {
+    method: 'PATCH',
+    token,
+    body: { status, delivery_notes },
+  });
+}
+
 // confirmed: true — checkout is one of the 4 endpoints requiring explicit
 // confirmation. The FE's own ConfirmModal already gathers that consent
 // before this is called, so there's no separate unconfirmed probe call.

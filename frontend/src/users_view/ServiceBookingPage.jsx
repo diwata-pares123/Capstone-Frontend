@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { Calendar, Cat, CheckCircle2, ClipboardList, Dog, Download, FileText, ImagePlus, Info, MessageSquareText, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
 import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability, getPricingCatalog } from '../services/bookingService.js'
+import LiveCameraCapture from '../grommer_attendant_view/LiveCameraCapture.jsx'
 import PaymentCountdown from '../components/PaymentCountdown.jsx'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
 import { saveBookingRequest } from '../utils/operationsStore.js'
@@ -594,6 +595,19 @@ Date Signed: _______________________
     setSignedWaiverFile(e.target.files?.[0] || null)
   }
 
+  // GAP FIX, 2026-12-01: waiver upload was gallery-only (plain file input,
+  // no in-app camera affordance), despite a real, working camera component
+  // already existing for Live Updates (LiveCameraCapture.jsx) -- reused
+  // here rather than built from scratch. Converts the captured data URL
+  // into a real File so nothing downstream (recordBookingExtras' own
+  // FileReader read of signedWaiverFile) needs to change at all.
+  const [waiverCameraOpen, setWaiverCameraOpen] = useState(false)
+  const handleWaiverPhotoCapture = async (shot) => {
+    const blob = await (await fetch(shot.mediaUrl)).blob()
+    setSignedWaiverFile(new File([blob], `signed-waiver-${Date.now()}.jpg`, { type: shot.mime }))
+    setWaiverCameraOpen(false)
+  }
+
   const handleStyleRefChange = async (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -1139,6 +1153,25 @@ Date Signed: _______________________
         /* A signed waiver is attached: solid green so it's clearly done */
         .waiver-upload-label--done { border-style: solid; border-color: #2e7d32; background: #e6f6e8; color: #2e7d32; }
         .waiver-upload-label--done:hover { border-color: #2e7d32; color: #1b5e20; }
+        .waiver-upload-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+        .waiver-upload-row .waiver-upload-label { flex: 1; min-width: 180px; margin: 0; }
+        .waiver-camera-btn {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          border: 2px solid var(--teal);
+          border-radius: 999px;
+          padding: 0.75rem 1rem;
+          background: var(--white);
+          color: var(--teal);
+          font: inherit;
+          font-size: 0.95rem;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .waiver-camera-btn:hover { background: var(--teal); color: var(--white); }
         .slots-closed { margin: 0 0 0.75rem; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); background: #fff3e0; color: #8a4a00; font-size: 0.88rem; font-weight: 600; }
         .style-ref-hint { margin: 0 0 0.85rem; font-size: 0.9rem; color: var(--text-light); }
         .style-ref-preview { display: flex; align-items: flex-end; gap: 0.85rem; flex-wrap: wrap; }
@@ -1580,17 +1613,25 @@ Date Signed: _______________________
                   <Download size={18} /> Download {config.waiver?.title || 'Temporary Waiver'}
                 </button>
 
-                <label className={`waiver-upload-label ${signedWaiverFile ? 'waiver-upload-label--done' : ''}`}>
-                  {signedWaiverFile ? <><CheckCircle2 size={18} /> Signed Waiver Uploaded · Click to Replace</> : <><Paperclip size={18} /> Upload Signed Waiver</>}
-                  <input
-                    type="file"
-                    className="waiver-upload-input"
-                    accept=".pdf,.png,.jpg,.jpeg"
-                    onChange={handleFileChange}
-                  />
-                </label>
+                <div className="waiver-upload-row">
+                  <label className={`waiver-upload-label ${signedWaiverFile ? 'waiver-upload-label--done' : ''}`}>
+                    {signedWaiverFile ? <><CheckCircle2 size={18} /> Signed Waiver Uploaded · Click to Replace</> : <><Paperclip size={18} /> Upload Signed Waiver</>}
+                    <input
+                      type="file"
+                      className="waiver-upload-input"
+                      accept=".pdf,.png,.jpg,.jpeg"
+                      onChange={handleFileChange}
+                    />
+                  </label>
+                  <button type="button" className="waiver-camera-btn" onClick={() => setWaiverCameraOpen(true)}>
+                    <ImagePlus size={18} /> Take Photo
+                  </button>
+                </div>
                 {signedWaiverFile && (
                   <div className="waiver-file-name">Selected file: {signedWaiverFile.name}</div>
+                )}
+                {waiverCameraOpen && (
+                  <LiveCameraCapture onCapture={handleWaiverPhotoCapture} onClose={() => setWaiverCameraOpen(false)} />
                 )}
               </>
             )}
