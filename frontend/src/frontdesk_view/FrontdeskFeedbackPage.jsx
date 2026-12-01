@@ -4,6 +4,8 @@ import StatusBadge from '../dashboard/StatusBadge.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import { Lightbulb, MessageSquareText, Star, TriangleAlert } from 'lucide-react'
 import { CustomSelect } from '../components/PetFormFields.jsx'
+import SearchInput from '../components/SearchInput.jsx'
+import TablePagination, { paginate } from '../components/TablePagination.jsx'
 import { defaultFeedbacks } from '../hooks/useFeedbacks.js'
 import { getFeedback } from '../services/feedbackService.js'
 import {
@@ -48,6 +50,8 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
   const [localFeedbacks, setLocalFeedbacks] = useState(getLocalFeedbacks)
   const [recommendations, setRecommendations] = useState(getRecommendations)
   const [ratingFilter, setRatingFilter] = useState('All Ratings')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [form, setForm] = useState({ name: '', category: '', text: '' })
 
   useEffect(() => subscribeToFeedback(() => setLocalFeedbacks(getLocalFeedbacks())), [])
@@ -84,6 +88,13 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
     if (ratingFilter === '3 Stars & below') return r.stars <= 3
     return true
   })
+  const searchTerm = search.trim().toLowerCase()
+  const matchingReviews = visibleReviews.filter((r) => !searchTerm
+    || [r.name, r.text].some((value) => value?.toLowerCase().includes(searchTerm)))
+  const matchingRecommendations = recommendations.filter((rec) => !searchTerm
+    || [rec.name, rec.category, rec.text, REC_STATUS[rec.status]?.label].some((value) => value?.toLowerCase().includes(searchTerm)))
+  const reviewPagination = paginate(matchingReviews, page)
+  const recommendationPagination = paginate(matchingRecommendations, page)
 
   const submitRecommendation = (e) => {
     e.preventDefault()
@@ -120,9 +131,10 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
         .client-feedback__tabs { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
         .client-feedback__tab { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: .45rem 1rem; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
         .client-feedback__tab--active { background: var(--teal); border-color: var(--teal); color: #fff; }
-        .client-feedback__controls { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+        .client-feedback__controls { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
         .client-feedback__filter { width: 220px; max-width: 100%; }
         .client-feedback__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .85rem; }
+        .client-feedback__list { max-height: 560px; overflow-y: auto; padding: 0 .25rem .25rem 0; }
         .client-feedback__item { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.1rem; background: var(--white); display: flex; flex-direction: column; gap: .5rem; }
         .client-feedback__item--low { border-left: 4px solid #ef6c00; }
         .client-feedback__item-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
@@ -158,10 +170,10 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
       </div>
 
       <div className="client-feedback__tabs">
-        <button type="button" className={`client-feedback__tab ${activeTab === 'reviews' ? 'client-feedback__tab--active' : ''}`} onClick={() => setActiveTab('reviews')}>
+        <button type="button" className={`client-feedback__tab ${activeTab === 'reviews' ? 'client-feedback__tab--active' : ''}`} onClick={() => { setActiveTab('reviews'); setPage(1) }}>
           Reviews ({reviews.length})
         </button>
-        <button type="button" className={`client-feedback__tab ${activeTab === 'recommendations' ? 'client-feedback__tab--active' : ''}`} onClick={() => setActiveTab('recommendations')}>
+        <button type="button" className={`client-feedback__tab ${activeTab === 'recommendations' ? 'client-feedback__tab--active' : ''}`} onClick={() => { setActiveTab('recommendations'); setPage(1) }}>
           Recommendations ({recommendations.length})
         </button>
       </div>
@@ -169,13 +181,19 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
       {activeTab === 'reviews' && (
         <DashboardCard title="Client Reviews">
           <div className="client-feedback__controls">
+            <SearchInput
+              placeholder="Search reviews"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            />
             <div className="client-feedback__filter">
-              <CustomSelect value={ratingFilter} options={RATING_FILTERS} onChange={setRatingFilter} hidePlaceholderOption />
+              <CustomSelect value={ratingFilter} options={RATING_FILTERS} onChange={(value) => { setRatingFilter(value); setPage(1) }} hidePlaceholderOption />
             </div>
           </div>
-          <div className="client-feedback__grid">
-            {visibleReviews.length === 0 && <div className="client-feedback__empty">No reviews match this filter.</div>}
-            {visibleReviews.map((r, idx) => (
+          <div className="client-feedback__list">
+            <div className="client-feedback__grid">
+            {matchingReviews.length === 0 && <div className="client-feedback__empty">{searchTerm ? 'No reviews match your search.' : 'No reviews match this filter.'}</div>}
+            {reviewPagination.pageItems.map((r, idx) => (
               <div key={r.id || idx} className={`client-feedback__item ${r.stars <= 3 ? 'client-feedback__item--low' : ''}`}>
                 <div className="client-feedback__item-head">
                   <span className="client-feedback__name">{r.name}</span>
@@ -188,7 +206,9 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
                 <p className="client-feedback__text">{r.text || <em>No written comment.</em>}</p>
               </div>
             ))}
+            </div>
           </div>
+          <TablePagination page={reviewPagination.current} totalPages={reviewPagination.totalPages} onChange={setPage} />
         </DashboardCard>
       )}
 
@@ -222,9 +242,17 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
           </form>
           )}
 
-          <div className="client-feedback__grid">
-            {recommendations.length === 0 && <div className="client-feedback__empty">No recommendations yet.</div>}
-            {recommendations.map((rec) => {
+          <div className="client-feedback__controls">
+            <SearchInput
+              placeholder="Search recommendations"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            />
+          </div>
+          <div className="client-feedback__list">
+            <div className="client-feedback__grid">
+            {matchingRecommendations.length === 0 && <div className="client-feedback__empty">{searchTerm ? 'No recommendations match your search.' : 'No recommendations yet.'}</div>}
+            {recommendationPagination.pageItems.map((rec) => {
               const status = REC_STATUS[rec.status] || REC_STATUS.new
               return (
                 <div key={rec.id} className="client-feedback__item">
@@ -248,7 +276,9 @@ const FrontdeskFeedbackPage = ({ token, userName, reviewer = false }) => {
                 </div>
               )
             })}
+            </div>
           </div>
+          <TablePagination page={recommendationPagination.current} totalPages={recommendationPagination.totalPages} onChange={setPage} />
         </DashboardCard>
       )}
     </>

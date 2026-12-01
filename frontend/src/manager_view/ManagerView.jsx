@@ -588,6 +588,9 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
         .manager-schedule-table td:first-child, .manager-schedule-table td:last-child { white-space: nowrap; }
         .manager-staff { margin-top: 1.5rem; flex: 1; display: flex; flex-direction: column; }
         .manager-staff > .dashboard-card { flex: 1; }
+        .manager-staff-list { max-height: 360px; overflow: auto; overscroll-behavior: contain; }
+        .manager-staff-list .dashboard-table-wrapper { overflow: visible; }
+        .manager-staff-list .dashboard-table__head th { position: sticky; top: 0; z-index: 1; background: var(--white); }
         /* Narrow right column: compact cells so Status isn't cut off at the card edge */
         .manager-staff-card .dashboard-table__head th { padding: 0.7rem 0.5rem; }
         .manager-staff-card .dashboard-table__body td { padding: 0.75rem 0.5rem; font-size: 0.85rem; }
@@ -797,18 +800,20 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
               <div className="manager-staff">
                 <DashboardCard title="Staff on Duty" className="manager-staff-card">
-                  <DashboardTable
-                    columns={['Name', 'Role', 'Status']}
-                    data={staffSource}
-                    emptyMessage={token && staffLoading ? 'Loading staff…' : 'No data available'}
-                    renderRow={(item) => (
-                      <>
-                        <td>{item.name}</td>
-                        <td>{item.role}</td>
-                        <td><StatusBadge status={item.status} /></td>
-                      </>
-                    )}
-                  />
+                  <div className="manager-staff-list">
+                    <DashboardTable
+                      columns={['Name', 'Role', 'Status']}
+                      data={staffSource}
+                      emptyMessage={token && staffLoading ? 'Loading staff…' : 'No data available'}
+                      renderRow={(item) => (
+                        <>
+                          <td>{item.name}</td>
+                          <td>{item.role}</td>
+                          <td><StatusBadge status={item.status} /></td>
+                        </>
+                      )}
+                    />
+                  </div>
                 </DashboardCard>
               </div>
             </div>

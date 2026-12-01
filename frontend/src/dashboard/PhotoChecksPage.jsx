@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import DashboardCard from './DashboardCard.jsx'
 import MetricCard from './MetricCard.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import SearchInput from '../components/SearchInput.jsx'
+import TablePagination, { paginate } from '../components/TablePagination.jsx'
 import { ShieldCheck, ShieldAlert, ShieldQuestion, ShieldOff, Gauge } from 'lucide-react'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { getPhotoCheckSettings, updatePhotoCheckSettings, getPhotoChecksQueue, reviewPhotoCheck } from '../services/photoChecksService.js'
@@ -52,6 +54,8 @@ const PhotoChecksPage = ({ token, canEditSettings = false }) => {
 
   const [queue, setQueue] = useState([])
   const [statusFilter, setStatusFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [actionError, setActionError] = useState('')
@@ -92,6 +96,10 @@ const PhotoChecksPage = ({ token, canEditSettings = false }) => {
     acc[key] = (acc[key] || 0) + 1
     return acc
   }, {})
+  const searchTerm = search.trim().toLowerCase()
+  const filteredQueue = queue.filter((row) => !searchTerm
+    || [row.pet_name, row.pet, row.title, row.reason].some((value) => value?.toLowerCase().includes(searchTerm)))
+  const pagination = paginate(filteredQueue, page)
 
   const handleModeChange = async (nextMode) => {
     if (!canEditSettings || savingMode || nextMode === mode) return
@@ -146,10 +154,11 @@ const PhotoChecksPage = ({ token, canEditSettings = false }) => {
         .photo-checks__mode-btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .photo-checks__mode-readonly { font-size: 0.9rem; font-weight: 700; color: var(--teal); }
         .photo-checks__error { color: #c62828; font-size: 0.85rem; margin-bottom: 0.75rem; }
+        .photo-checks__toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
         .photo-checks__tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
         .photo-checks__tab { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: 0.4rem 0.95rem; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
         .photo-checks__tab--active { background: var(--teal); border-color: var(--teal); color: #fff; }
-        .photo-checks__list { display: flex; flex-direction: column; gap: 0.85rem; }
+        .photo-checks__list { display: flex; flex-direction: column; gap: 0.85rem; max-height: 560px; overflow-y: auto; padding-right: 0.25rem; }
         .photo-checks__row { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.1rem; background: var(--white); display: flex; flex-direction: column; gap: 0.5rem; }
         .photo-checks__row--flagged { border-left: 4px solid #c62828; }
         .photo-checks__row-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
@@ -207,17 +216,24 @@ const PhotoChecksPage = ({ token, canEditSettings = false }) => {
       </DashboardCard>
 
       <DashboardCard title="Photo Checks">
-        <div className="photo-checks__tabs">
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              className={`photo-checks__tab ${statusFilter === f.key ? 'photo-checks__tab--active' : ''}`}
-              onClick={() => setStatusFilter(f.key)}
-            >
-              {f.label}
-            </button>
-          ))}
+        <div className="photo-checks__toolbar">
+          <div className="photo-checks__tabs">
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={`photo-checks__tab ${statusFilter === f.key ? 'photo-checks__tab--active' : ''}`}
+                onClick={() => { setStatusFilter(f.key); setPage(1) }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <SearchInput
+            placeholder="Search photo checks"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+          />
         </div>
 
         {actionError && <div className="photo-checks__error">{actionError}</div>}
@@ -225,11 +241,11 @@ const PhotoChecksPage = ({ token, canEditSettings = false }) => {
 
         {!loaded ? (
           <div className="photo-checks__empty">Loading photo checks…</div>
-        ) : queue.length === 0 ? (
-          <div className="photo-checks__empty">No photo checks here.</div>
+        ) : filteredQueue.length === 0 ? (
+          <div className="photo-checks__empty">{searchTerm ? 'No photo checks match your search.' : 'No photo checks here.'}</div>
         ) : (
           <div className="photo-checks__list">
-            {queue.map((row) => {
+            {pagination.pageItems.map((row) => {
               const display = STATUS_DISPLAY[row.status] || STATUS_DISPLAY.unchecked
               const Icon = display.Icon
               return (
@@ -271,6 +287,9 @@ const PhotoChecksPage = ({ token, canEditSettings = false }) => {
               )
             })}
           </div>
+        )}
+        {loaded && filteredQueue.length > 0 && (
+          <TablePagination page={pagination.current} totalPages={pagination.totalPages} onChange={setPage} />
         )}
       </DashboardCard>
 

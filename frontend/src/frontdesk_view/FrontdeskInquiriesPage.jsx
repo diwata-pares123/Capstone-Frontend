@@ -9,6 +9,8 @@ import { logAuditEvent } from '../utils/auditLog.js'
 import { useFocusHighlight } from '../hooks/useFocusHighlight.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
+import SearchInput from '../components/SearchInput.jsx'
+import TablePagination, { paginate } from '../components/TablePagination.jsx'
 
 const POLL_INTERVAL_MS = 30000
 
@@ -52,6 +54,8 @@ const FrontdeskInquiriesPage = ({ userName, token, readOnly = false, focusTarget
   const [rawInquiries, setRawInquiries] = useState([])
   const [nameById, setNameById] = useState({})
   const [filter, setFilter] = useState('unanswered')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [drafts, setDrafts] = useState({})
   const [sendingId, setSendingId] = useState(null)
   useFocusHighlight(focusTarget)
@@ -80,11 +84,14 @@ const FrontdeskInquiriesPage = ({ userName, token, readOnly = false, focusTarget
   const unanswered = inquiries.filter((inq) => inq.status !== 'answered')
   const answered = inquiries.filter((inq) => inq.status === 'answered')
   const responseRate = inquiries.length ? Math.round((answered.length / inquiries.length) * 100) : 100
-  const visible = filter === 'all' ? inquiries : filter === 'answered' ? answered : unanswered
+  const searchTerm = search.trim().toLowerCase()
+  const visible = (filter === 'all' ? inquiries : filter === 'answered' ? answered : unanswered)
+    .filter((inq) => !searchTerm || [inq.name, inq.text, inq.reply].some((value) => value?.toLowerCase().includes(searchTerm)))
   // Oldest unanswered first so nobody waits longest; answered newest first
   const sorted = [...visible].sort((a, b) => (
     filter === 'unanswered' ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt)
   ))
+  const pagination = paginate(sorted, page)
 
   const sendReply = async (inq) => {
     const reply = (drafts[inq.id] || '').trim()
@@ -120,10 +127,11 @@ const FrontdeskInquiriesPage = ({ userName, token, readOnly = false, focusTarget
         .inquiries__banner { display: flex; align-items: center; gap: .6rem; padding: .75rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem; font-size: .9rem; font-weight: 600; }
         .inquiries__banner--ok { background: #e6f6e8; color: #2e7d32; }
         .inquiries__banner--warn { background: #fff4d6; color: #8a5d00; }
+        .inquiries__toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
         .inquiries__tabs { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
         .inquiries__tab { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: .4rem .95rem; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
         .inquiries__tab--active { background: var(--teal); border-color: var(--teal); color: #fff; }
-        .inquiries__list { display: flex; flex-direction: column; gap: .85rem; }
+        .inquiries__list { display: flex; flex-direction: column; gap: .85rem; max-height: 560px; overflow-y: auto; padding-right: .25rem; }
         .inquiry { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.1rem; background: var(--white); }
         .inquiry--open { border-left: 4px solid #e6a817; }
         .inquiry__head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .5rem; flex-wrap: wrap; }
@@ -158,24 +166,31 @@ const FrontdeskInquiriesPage = ({ userName, token, readOnly = false, focusTarget
       )}
 
       <DashboardCard title="Inquiries from PawBot">
-        <div className="inquiries__tabs">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              className={`inquiries__tab ${filter === f.key ? 'inquiries__tab--active' : ''}`}
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label} ({f.key === 'all' ? inquiries.length : f.key === 'answered' ? answered.length : unanswered.length})
-            </button>
-          ))}
+        <div className="inquiries__toolbar">
+          <div className="inquiries__tabs">
+            {FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={`inquiries__tab ${filter === f.key ? 'inquiries__tab--active' : ''}`}
+                onClick={() => { setFilter(f.key); setPage(1) }}
+              >
+                {f.label} ({f.key === 'all' ? inquiries.length : f.key === 'answered' ? answered.length : unanswered.length})
+              </button>
+            ))}
+          </div>
+          <SearchInput
+            placeholder="Search inquiries"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+          />
         </div>
 
         {sorted.length === 0 ? (
-          <div className="inquiries__empty">No inquiries here.</div>
+          <div className="inquiries__empty">{searchTerm ? 'No inquiries match your search.' : 'No inquiries here.'}</div>
         ) : (
           <div className="inquiries__list">
-            {sorted.map((inq) => {
+            {pagination.pageItems.map((inq) => {
               const isAnswered = inq.status === 'answered'
               const statusLabel = isAnswered ? 'Answered' : 'Unanswered'
               return (
@@ -219,6 +234,7 @@ const FrontdeskInquiriesPage = ({ userName, token, readOnly = false, focusTarget
             })}
           </div>
         )}
+        <TablePagination page={pagination.current} totalPages={pagination.totalPages} onChange={setPage} />
       </DashboardCard>
     </>
   )

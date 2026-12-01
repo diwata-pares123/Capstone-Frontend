@@ -1,16 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
-import DashboardTable from '../dashboard/DashboardTable.jsx'
-import StatusBadge from '../dashboard/StatusBadge.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
 import { CircleCheck, CircleX, Clock, Receipt } from 'lucide-react'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { listPayments } from '../services/paymentsService.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
+import PaymentProofTable from '../components/PaymentProofTable.jsx'
 
 const POLL_INTERVAL_MS = 30000
 
-const REFERENCE_LABEL = { order: 'Shop Order', booking: 'Booking' }
 const STATUS_FILTERS = [
   { key: '', label: 'All' },
   { key: 'pending_review', label: 'Pending Review' },
@@ -18,17 +16,12 @@ const STATUS_FILTERS = [
   { key: 'rejected', label: 'Rejected' },
 ]
 
-const formatDate = (iso) => {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
 // Manager/Business Owner's full payment history -- every payment proof
 // across every status, read-only (approving/rejecting is Frontdesk's
 // job, via FrontdeskPaymentsPage.jsx's queue). Reused as-is by both roles
 // since they hit the exact same GET /payments endpoint and see the same data.
 const REFERENCE_FILTERS = [
-  { key: '', label: 'All types' },
+  { key: '', label: 'All Types' },
   { key: 'booking', label: 'Bookings' },
   { key: 'order', label: 'Orders' },
 ]
@@ -165,9 +158,6 @@ const ManagerPaymentsPage = ({ token }) => {
         }
         .mgr-payments-page__filter--active { background: var(--teal); border-color: var(--teal); color: var(--white); }
 
-        .mgr-payments-page__thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; cursor: zoom-in; display: block; transition: opacity 0.15s; }
-        .mgr-payments-page__thumb:hover { opacity: 0.8; }
-
         .mgr-image-lightbox {
           position: fixed;
           inset: 0;
@@ -268,31 +258,11 @@ const ManagerPaymentsPage = ({ token }) => {
         )}
 
         <DashboardCard>
-          <DashboardTable
-            columns={['Screenshot', 'Date', 'Customer', 'Reference', 'Ref #', 'Amount', 'Status']}
-            data={paginatedPayments}
+          <PaymentProofTable
+            payments={paginatedPayments}
             emptyMessage={loaded ? 'No payments found.' : 'Loading payments… this can take up to 30 seconds.'}
-            renderRow={(item) => (
-              <>
-                <td>
-                  {item.screenshot_url ? (
-                    <img
-                      src={item.screenshot_url}
-                      alt="Payment screenshot"
-                      className="mgr-payments-page__thumb"
-                      onClick={() => setZoomedImage(item.screenshot_url)}
-                    />
-                  ) : '—'}
-                </td>
-                <td>{formatDate(item.created_at)}</td>
-                <td>{item.customer_name || '—'}</td>
-                <td>{REFERENCE_LABEL[item.reference_type] || item.reference_type} #{String(item.reference_id).slice(0, 8)}</td>
-                <td>{item.reference_number || '—'}</td>
-                <td>₱{Number(item.amount || 0).toFixed(2)}</td>
-                <td><StatusBadge status={String(item.status || '').replace(/_/g, ' ')} /></td>
-              </>
-            )}
-          />
+            onScreenshotClick={setZoomedImage}
+            />
         </DashboardCard>
 
         {totalPages > 1 && (

@@ -11,6 +11,7 @@ import { listCareTasks, createCareTask, updateCareTask, deleteCareTask as delete
 import { logAuditEvent } from '../utils/auditLog.js'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
+import TablePagination, { paginate } from '../components/TablePagination.jsx'
 
 // Every key in CARE_TYPES needs an entry here — this map is this file's
 // own, separate from GrommerAttendantView.jsx's, and nothing guards
@@ -209,6 +210,8 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
   const [tasks, setTasks] = useState([])
   const [doneMap, setDoneMap] = useState({})
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
+  const [selectedDayIndex, setSelectedDayIndex] = useState(() => (new Date().getDay() + 6) % 7)
+  const [taskPage, setTaskPage] = useState(1)
   const [typeFilter, setTypeFilter] = useState('all')
   const myAssignee = ROLE_ASSIGNEE[role]
   const [editing, setEditing] = useState(null) // task object, or {} for new
@@ -368,6 +371,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
 
   const sortedTasks = visibleTasks.slice().sort((a, b) =>
     Object.keys(CARE_TYPES).indexOf(a.type) - Object.keys(CARE_TYPES).indexOf(b.type) || minutesOf(a.time) - minutesOf(b.time))
+  const taskPagination = paginate(sortedTasks, taskPage)
 
   return (
     <div className="fc-root">
@@ -389,6 +393,9 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-weeknav { gap: .65rem; }
         .fc-week-stepper { display: inline-flex; align-items: center; gap: .5rem; }
         .fc-weeknav h3 { margin: 0; min-width: 150px; text-align: center; font-size: 1.05rem; color: var(--teal); }
+        .fc-day-nav { display: flex; gap: .45rem; overflow-x: auto; padding: 0 0 .4rem; }
+        .fc-day-nav-btn { flex: 0 0 auto; border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 10px; padding: .5rem .75rem; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+        .fc-day-nav-btn.active { border-color: var(--teal); background: var(--teal); color: var(--white); }
         .fc-week-tag { font-size: .74rem; font-weight: 700; padding: .25rem .65rem; border-radius: 999px; background: #eef2f2; color: var(--text-light); }
         .fc-week-tag--now { background: var(--teal); color: var(--white); }
         .fc-back-btn { border: 0; background: none; color: var(--teal); font: inherit; font-size: .8rem; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
@@ -440,7 +447,8 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
         .fc-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
         .fc-table th { text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); padding: .5rem; border-bottom: 2px solid var(--border); white-space: nowrap; }
         .fc-table td { padding: .65rem .5rem; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-        .fc-table-wrap { overflow-x: auto; }
+        .fc-table-wrap { max-height: 500px; overflow: auto; }
+        .fc-table thead th { position: sticky; top: 0; z-index: 1; background: var(--white); }
         .fc-type-pill { display: inline-flex; align-items: center; gap: .3rem; font-size: .7rem; font-weight: 700; padding: .2rem .55rem; border-radius: 999px; white-space: nowrap; }
         .fc-row-actions { display: flex; gap: .35rem; justify-content: flex-end; align-items: center; white-space: nowrap; }
         .fc-confirm { font-size: .74rem; color: #c62828; font-weight: 600; }
@@ -530,7 +538,20 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
       </div>
 
       <div className="fc-panel">
-        {days.map((d) => {
+        <div className="fc-day-nav" aria-label="Select a day">
+          {days.map((day, index) => (
+            <button
+              key={toISO(day)}
+              type="button"
+              className={`fc-day-nav-btn ${selectedDayIndex === index ? 'active' : ''}`}
+              aria-pressed={selectedDayIndex === index}
+              onClick={() => setSelectedDayIndex(index)}
+            >
+              {day.toLocaleDateString('en-US', { weekday: 'short' })} · {day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            </button>
+          ))}
+        </div>
+        {[days[selectedDayIndex]].map((d) => {
           const iso = toISO(d)
           const isToday = iso === todayISO
           const isFuture = iso > todayISO
@@ -605,7 +626,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
                 <tr><th>Type</th><th>Task</th><th>Area</th><th>Schedule</th><th>Time</th><th>Assigned to</th><th /></tr>
               </thead>
               <tbody>
-                {sortedTasks.map((t) => {
+                {taskPagination.pageItems.map((t) => {
                   const type = CARE_TYPES[t.type]
                   const Icon = TYPE_ICONS[t.type]
                   return (
@@ -638,6 +659,7 @@ const FacilityCarePage = ({ canEdit = false, role, userName, token }) => {
               </tbody>
             </table>
           </div>
+          <TablePagination page={taskPagination.current} totalPages={taskPagination.totalPages} onChange={setTaskPage} />
         </div>
       )}
 

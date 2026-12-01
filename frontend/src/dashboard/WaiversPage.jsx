@@ -8,6 +8,7 @@ import { listWaivers, reviewWaiver } from '../services/bookingService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 import SearchInput from '../components/SearchInput.jsx'
+import TablePagination, { paginate } from '../components/TablePagination.jsx'
 
 // GAP FIX: this used to read/write a local-only waiverStore. The backend
 // now has the real review workflow (GET /booking/waivers, PATCH
@@ -67,6 +68,7 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
   const [loadError, setLoadError] = useState('')
   const [filter, setFilter] = useState('pending_review')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [rejecting, setRejecting] = useState(null)
   const [note, setNote] = useState('')
   const [preview, setPreview] = useState(null)
@@ -118,6 +120,7 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
     )
     .slice()
     .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)))
+  const pagination = paginate(visible, page)
 
   const decide = async (waiver, decision, reason = '') => {
     setDecidingId(waiver.id)
@@ -155,6 +158,8 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
         .waivers__stat-label { font-size: .78rem; color: var(--text-light); font-weight: 600; }
         .waivers__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
         .waivers__filters { display: flex; gap: .45rem; flex-wrap: wrap; margin: 0; }
+        .waivers__table-wrap .dashboard-table-wrapper { max-height: 500px; overflow: auto; }
+        .waivers__table-wrap .dashboard-table__head th { position: sticky; top: 0; z-index: 1; background: var(--white); }
         .waivers__filter { border: 1.5px solid var(--border); background: var(--white); color: var(--text); border-radius: 999px; padding: .35rem .85rem; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
         .waivers__filter--active { background: var(--teal); border-color: var(--teal); color: #fff; }
         .waivers__file { background: none; border: none; padding: 0; color: var(--teal); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; text-align: left; }
@@ -188,7 +193,7 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
         <div className="waivers__toolbar">
           <div className="waivers__filters">
             {FILTERS.map((f) => (
-              <button key={f.key} type="button" className={`waivers__filter ${filter === f.key ? 'waivers__filter--active' : ''}`} onClick={() => setFilter(f.key)}>
+              <button key={f.key} type="button" className={`waivers__filter ${filter === f.key ? 'waivers__filter--active' : ''}`} onClick={() => { setFilter(f.key); setPage(1) }}>
                 {f.label}{f.key !== 'all' ? ` (${counts[f.key] || 0})` : ''}
               </button>
             ))}
@@ -196,39 +201,42 @@ const WaiversPage = ({ userName, role, token, bookings = [] }) => {
           <SearchInput
             placeholder="Search client, pet, or booking"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
         </div>
-        <DashboardTable
-          columns={['Booking', 'Client & Pet', 'Waiver File', 'Status', 'Actions']}
-          data={visible}
-          emptyMessage={waivers === null ? 'Loading waivers…' : 'No waivers to show.'}
-          renderRow={(w) => (
-            <>
-              <td>{w.reference}<span className="waivers__sub">{w.service} · {formatDate(w.date)}</span></td>
-              <td>{w.customer}<span className="waivers__sub">{w.pet}</span></td>
-              <td>
-                <button type="button" className="waivers__file" disabled={!w.fileUrl} onClick={() => setPreview(w)} title={w.fileUrl ? 'Open file' : 'No scan attached'}>
-                  Signed Waiver
-                </button>
-                <span className="waivers__sub">Signed {formatWhen(w.uploadedAt)}</span>
-              </td>
-              <td>
-                <StatusBadge status={STATUS[w.status]?.label || w.status} colorOverride={STATUS[w.status]?.style} />
-                {w.reviewedBy && <span className="waivers__sub">by {w.reviewedBy} · {formatWhen(w.reviewedAt)}</span>}
-                {w.note && <span className="waivers__sub">"{w.note}"</span>}
-              </td>
-              <td>
-                {w.status === 'pending_review' ? (
-                  <div className="waivers__actions">
-                    <button type="button" className="waivers__btn waivers__btn--ok" disabled={decidingId === w.id} onClick={() => decide(w, 'verified')}>Verify</button>
-                    <button type="button" className="waivers__btn waivers__btn--no" disabled={decidingId === w.id} onClick={() => { setRejecting(w); setNote('') }}>Reject</button>
-                  </div>
-                ) : <span className="waivers__sub">—</span>}
-              </td>
-            </>
-          )}
-        />
+        <div className="waivers__table-wrap">
+          <DashboardTable
+            columns={['Booking', 'Client & Pet', 'Waiver File', 'Status', 'Actions']}
+            data={pagination.pageItems}
+            emptyMessage={waivers === null ? 'Loading waivers…' : 'No waivers to show.'}
+            renderRow={(w) => (
+              <>
+                <td>{w.reference}<span className="waivers__sub">{w.service} · {formatDate(w.date)}</span></td>
+                <td>{w.customer}<span className="waivers__sub">{w.pet}</span></td>
+                <td>
+                  <button type="button" className="waivers__file" disabled={!w.fileUrl} onClick={() => setPreview(w)} title={w.fileUrl ? 'Open file' : 'No scan attached'}>
+                    Signed Waiver
+                  </button>
+                  <span className="waivers__sub">Signed {formatWhen(w.uploadedAt)}</span>
+                </td>
+                <td>
+                  <StatusBadge status={STATUS[w.status]?.label || w.status} colorOverride={STATUS[w.status]?.style} />
+                  {w.reviewedBy && <span className="waivers__sub">by {w.reviewedBy} · {formatWhen(w.reviewedAt)}</span>}
+                  {w.note && <span className="waivers__sub">"{w.note}"</span>}
+                </td>
+                <td>
+                  {w.status === 'pending_review' ? (
+                    <div className="waivers__actions">
+                      <button type="button" className="waivers__btn waivers__btn--ok" disabled={decidingId === w.id} onClick={() => decide(w, 'verified')}>Verify</button>
+                      <button type="button" className="waivers__btn waivers__btn--no" disabled={decidingId === w.id} onClick={() => { setRejecting(w); setNote('') }}>Reject</button>
+                    </div>
+                  ) : <span className="waivers__sub">—</span>}
+                </td>
+              </>
+            )}
+          />
+        </div>
+        <TablePagination page={pagination.current} totalPages={pagination.totalPages} onChange={setPage} />
       </DashboardCard>
 
       {rejecting && (

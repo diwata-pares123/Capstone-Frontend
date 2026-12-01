@@ -3,6 +3,7 @@ import { QRCodeWriter, BarcodeFormat, EncodeHintType } from '@zxing/library'
 import { ChevronLeft, ChevronRight, Printer, RefreshCw, Warehouse, ArrowRightLeft } from 'lucide-react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import MetricCard from '../dashboard/MetricCard.jsx'
+import SearchInput from '../components/SearchInput.jsx'
 import { getKennelList, reassignKennel } from '../services/trackingService.js'
 
 // Frontdesk's view of every kennel: which pet is in it right now (from the
@@ -74,6 +75,8 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
   const [kennels, setKennels] = useState(token ? null : DEMO_KENNELS)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
   const [qrFor, setQrFor] = useState(null)
   const [page, setPage] = useState(1)
   const [reassignFor, setReassignFor] = useState(null)
@@ -84,19 +87,28 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
   const load = () => {
     if (!token) { setKennels(DEMO_KENNELS); return }
     setError('')
+    setRefreshing(true)
     getKennelList({ token })
       .then((res) => {
-        if (res?.success && Array.isArray(res.data)) setKennels(res.data)
+        if (Array.isArray(res?.data)) setKennels(res.data)
         else setError(res?.message || 'Could not load kennels.')
       })
       .catch((err) => setError(err?.message || 'Could not load kennels.'))
+      .finally(() => setRefreshing(false))
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [token])
 
   const pets = token ? petInfoById : DEMO_PETS
   const sorted = useMemo(() => (kennels || []).slice().sort((a, b) => (a.kennel_number || 0) - (b.kennel_number || 0)), [kennels])
-  const visible = filter === 'all' ? sorted : sorted.filter((k) => k.status === filter)
+  const searchTerm = search.trim().toLowerCase()
+  const visible = (filter === 'all' ? sorted : sorted.filter((k) => k.status === filter))
+    .filter((k) => {
+      if (!searchTerm) return true
+      const pet = k.current_pet_id ? pets[k.current_pet_id] : null
+      return [k.kennel_number, k.room, k.animal_type, k.status, pet?.name, pet?.ownerName]
+        .some((value) => String(value || '').toLowerCase().includes(searchTerm))
+    })
   const itemsPerPage = 8
   const totalPages = Math.max(1, Math.ceil(visible.length / itemsPerPage))
   const clampedPage = Math.min(page, totalPages)
@@ -194,7 +206,14 @@ const KennelsPage = ({ token, petInfoById = {} }) => {
             ))}
           </div>
           <div className="kennels__actions">
-            <button type="button" className="kennels__btn kennels__btn--ghost" onClick={load}><RefreshCw size={15} /> Refresh</button>
+            <SearchInput
+              placeholder="Search kennels or pets"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            />
+            <button type="button" className="kennels__btn kennels__btn--ghost" onClick={load} disabled={refreshing}>
+              <RefreshCw size={15} /> {refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
             <button type="button" className="kennels__btn" disabled={!sorted.length} onClick={() => printKennelQrs(sorted)}><Printer size={15} /> Print all QR codes</button>
           </div>
         </div>

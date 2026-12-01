@@ -70,18 +70,17 @@ const ManagerAccountsPage = ({ token, currentUserEmail }) => {
   }, [token])
   useVisiblePolling(refetchAccounts, POLL_INTERVAL_MS)
 
-  // role_id 1 (Business Owner) is excluded from this list entirely, same as
-  // before -- so the filter tabs only ever offer roles that can actually
-  // appear here (Frontdesk, Attendant/Groomer, User, Manager).
+  // Business Owner and Pet Owner accounts don't belong in the staff account
+  // management list.
   const roleTabs = useMemo(
-    () => [...new Set(accounts.filter((acc) => acc.role_id !== 1).map((acc) => formatRole(acc)))].sort(),
+      () => [...new Set(accounts.filter((acc) => acc.role_id !== 1 && acc.role_id !== 4).map((acc) => formatRole(acc)))].sort(),
     [accounts]
   )
 
   const filteredAccounts = useMemo(() => {
     const term = search.toLowerCase().trim()
     return accounts.filter((acc) =>
-      acc.role_id !== 1 &&
+      acc.role_id !== 1 && acc.role_id !== 4 &&
       (activeRole === 'All' || formatRole(acc) === activeRole) &&
       (acc.name.toLowerCase().includes(term) || acc.email.toLowerCase().includes(term) || formatRole(acc).toLowerCase().includes(term))
     )

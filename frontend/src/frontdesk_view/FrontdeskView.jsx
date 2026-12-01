@@ -52,6 +52,7 @@ import { listAccounts } from '../services/accountsService.js'
 import { SERVICE_COLORS, OTHERS_COLOR } from '../utils/serviceTypes.js'
 import { getAttendanceBulk } from '../services/staffService.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+import TablePagination, { paginate } from '../components/TablePagination.jsx'
 
 // Real booking.status is only ever 'pending' | 'confirmed' | 'cancelled'
 // (the booking's own lifecycle) — physical presence lives on the separate
@@ -187,6 +188,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
   const [search, setSearch] = useState('')
   const [appointmentPage, setAppointmentPage] = useState(1)
   const [activityPage, setActivityPage] = useState(1)
+  const [foodAlertPage, setFoodAlertPage] = useState(1)
   const [confirmingId, setConfirmingId] = useState(null)
   // Confirm/Check-Out fire real, hard-to-reverse backend actions (confirm
   // sends a real email and creates a real ITIL service request; check-out
@@ -261,7 +263,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     if (!token) return
     getKennelList({ token, status: 'occupied' })
       .then((res) => {
-        if (res?.success && Array.isArray(res.data)) {
+        if (Array.isArray(res?.data)) {
           setKennelByPetId(Object.fromEntries(res.data.filter((k) => k.current_pet_id).map((k) => [k.current_pet_id, k.kennel_number])))
         }
       })
@@ -368,6 +370,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
     customerNotifiedAt: a.customer_notified_at,
   }))
   const openFoodAlerts = foodAlerts.filter((a) => !a.customerNotifiedAt)
+  const foodAlertPagination = paginate(foodAlerts, foodAlertPage, 5)
   // GAP FIX: pulled from the real backend now (GET /booking/waivers), not
   // the local-only waiverStore -- same switch as WaiversPage.jsx itself.
   const [pendingWaivers, setPendingWaivers] = useState(0)
@@ -1109,7 +1112,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
             <div style={{ marginBottom: '1.5rem' }}>
               <DashboardCard title={`Pet Food Running Low${openFoodAlerts.length ? ` (${openFoodAlerts.length} to call)` : ''}`}>
                 <div className="fd-food-alerts">
-                  {foodAlerts.map((alert) => {
+                  {foodAlertPagination.pageItems.map((alert) => {
                     const days = projectedDaysLeft(alert)
                     return (
                       <div key={alert.petKey} className={`fd-food-alert ${alert.customerNotifiedAt ? 'fd-food-alert--done' : ''}`}>
@@ -1147,6 +1150,11 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
                     )
                   })}
                 </div>
+                <TablePagination
+                  page={foodAlertPagination.current}
+                  totalPages={foodAlertPagination.totalPages}
+                  onChange={setFoodAlertPage}
+                />
               </DashboardCard>
             </div>
           )}
