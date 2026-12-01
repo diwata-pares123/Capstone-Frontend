@@ -2,8 +2,12 @@ import { useState, useMemo } from 'react'
 import DashboardCard from '../dashboard/DashboardCard.jsx'
 import DashboardTable from '../dashboard/DashboardTable.jsx'
 import StatusBadge from '../dashboard/StatusBadge.jsx'
+import SearchInput from '../components/SearchInput.jsx'
+import TablePagination from '../components/TablePagination.jsx'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { updateOrderStatus } from '../services/shopService.js'
+
+const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 
 // GAP FIX, 2026-12-01: PATCH shop/orders/:order_id/status existed on the
 // backend (role-gated to Business Owner/Front Desk) with zero real
@@ -27,6 +31,11 @@ export const toClientOrder = (o) => ({
 
 const STATUS_OPTIONS = ['pending', 'confirmed', 'ready', 'completed', 'cancelled']
 const STATUS_FILTERS = ['All', ...STATUS_OPTIONS]
+// Values stay lowercase (what the backend expects/returns) -- only the
+// displayed label is capitalized, same split CustomSelect's {value, label}
+// shape already supports.
+const STATUS_OPTION_ITEMS = STATUS_OPTIONS.map((s) => ({ value: s, label: capitalize(s) }))
+const STATUS_FILTER_ITEMS = STATUS_FILTERS.map((s) => ({ value: s, label: s === 'All' ? s : capitalize(s) }))
 const PER_PAGE = 10
 
 const formatDate = (date) => {
@@ -84,7 +93,6 @@ const FrontdeskOrdersPage = ({ orders, token, readOnly = false, onOrdersChanged 
     <DashboardCard title="Orders">
       <style>{`
         .fo-toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
-        .fo-search { flex: 1; min-width: 180px; border: 1.5px solid var(--border); border-radius: 8px; padding: 0.55rem 0.8rem; font: inherit; font-size: 0.88rem; }
         .fo-items { font-size: 0.85rem; color: var(--text-light); }
         .fo-notes { font-size: 0.82rem; color: var(--text-light); max-width: 220px; }
         .fo-edit-row { display: flex; flex-direction: column; gap: 0.4rem; min-width: 220px; }
@@ -94,18 +102,15 @@ const FrontdeskOrdersPage = ({ orders, token, readOnly = false, onOrdersChanged 
         .fo-btn.ghost { background: none; color: var(--teal); }
         .fo-btn:disabled { opacity: 0.5; cursor: not-allowed; }
         .fo-error { color: #c62828; font-size: 0.78rem; font-weight: 600; }
-        .fo-pagination { display: flex; justify-content: center; gap: 0.5rem; margin-top: 1rem; }
       `}</style>
 
       <div className="fo-toolbar">
-        <input
-          className="fo-search"
-          type="text"
+        <SearchInput
           placeholder="Search customer or delivery note"
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1) }}
         />
-        <CustomSelect value={statusFilter} options={STATUS_FILTERS} onChange={(v) => { setStatusFilter(v); setPage(1) }} hidePlaceholderOption />
+        <CustomSelect value={statusFilter} options={STATUS_FILTER_ITEMS} onChange={(v) => { setStatusFilter(v); setPage(1) }} hidePlaceholderOption />
       </div>
 
       <DashboardTable
@@ -123,7 +128,7 @@ const FrontdeskOrdersPage = ({ orders, token, readOnly = false, onOrdersChanged 
               <td style={{ textTransform: 'capitalize' }}>{order.deliveryMethod}</td>
               <td>
                 {isEditing ? (
-                  <CustomSelect value={editing.status} options={STATUS_OPTIONS} onChange={(v) => setEditing((prev) => ({ ...prev, status: v }))} hidePlaceholderOption />
+                  <CustomSelect value={editing.status} options={STATUS_OPTION_ITEMS} onChange={(v) => setEditing((prev) => ({ ...prev, status: v }))} hidePlaceholderOption />
                 ) : (
                   <StatusBadge status={order.status} />
                 )}
@@ -160,13 +165,7 @@ const FrontdeskOrdersPage = ({ orders, token, readOnly = false, onOrdersChanged 
         }}
       />
 
-      {totalPages > 1 && (
-        <div className="fo-pagination">
-          <button type="button" className="fo-btn ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
-          <span>Page {page} of {totalPages}</span>
-          <button type="button" className="fo-btn ghost" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
-        </div>
-      )}
+      <TablePagination page={page} totalPages={totalPages} onChange={setPage} />
     </DashboardCard>
   )
 }
