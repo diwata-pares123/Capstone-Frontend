@@ -68,19 +68,54 @@ export async function listBookings({ token, date, page, page_size }) {
 // the first 500 of 3,000+ real bookings, with nothing missing from the UI's
 // own perspective to signal it. Real pagination instead, same end shape
 // (one flat array) callers already expect -- zero UI change either way.
+//
+// GAP FIX, 2026-12-01: the real table has since grown past 7,376 rows (16
+// pages at page_size 500) and the same failure mode resurfaced one layer
+// in -- getBookingList's own resolveNames fires 4 lookup types x
+// ceil(page_size/150) parallel chunks EACH (fetchChunked's own
+// CHUNK_SIZE=150), so page_size=500 means 16 concurrent Supabase queries
+// per page, 16 pages in a row. Confirmed live: pages took anywhere from
+// 7s to 24s each, and page 6 of 16 eventually hit a genuine 500
+// (SERVICE_ERROR, retryable) after 27.8s -- and this loop discarded every
+// already-fetched page the instant that one page failed, which is exactly
+// why Client Bookings/Waivers/Staff Assignments showed zero data on
+// refresh. Two changes: (1) page_size dropped to 150 (matching
+// CHUNK_SIZE exactly, so each lookup type needs only 1 chunk -- a 4x cut
+// in concurrent queries per page, at the cost of more, much lighter,
+// pages overall); (2) a failed page gets a couple of retries before being
+// treated as fatal, and once at least one page has already succeeded, a
+// later page's final failure degrades to a partial result (whatever was
+// fetched, flagged `partial: true`) instead of wiping out everything --
+// only a failure on the very first page (zero real data in hand) is still
+// a hard failure.
+const PAGE_RETRY_ATTEMPTS = 3;
+const PAGE_RETRY_DELAY_MS = 1500;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function listAllBookings({ token }) {
   let page = 1;
   let all = [];
-  let success = true;
-  for (let i = 0; i < 20; i += 1) {
-    const res = await listBookings({ token, page, page_size: 500 });
-    if (!res?.success || !Array.isArray(res.bookings)) { success = res?.success ?? false; break; }
+  for (let i = 0; i < 60; i += 1) {
+    let res = null;
+    for (let attempt = 1; attempt <= PAGE_RETRY_ATTEMPTS; attempt += 1) {
+      res = await listBookings({ token, page, page_size: 150 }).catch(() => null);
+      if (res?.success && Array.isArray(res.bookings)) break;
+      if (attempt < PAGE_RETRY_ATTEMPTS) await sleep(PAGE_RETRY_DELAY_MS);
+    }
+    if (!res?.success || !Array.isArray(res.bookings)) {
+      // A page failed even after retries. If earlier pages already
+      // succeeded, surface what we have rather than throwing it all away.
+      return { success: all.length > 0, bookings: all, partial: all.length > 0 };
+    }
     all = all.concat(res.bookings);
     const totalPages = res.pagination?.total_pages || 1;
     if (page >= totalPages) break;
     page += 1;
   }
-  return { success, bookings: all };
+  return { success: true, bookings: all };
 }
 
 // The logged-in Pet Owner's own bookings. Unlike booking/manage/list, this
