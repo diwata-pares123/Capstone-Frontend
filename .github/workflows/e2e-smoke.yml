@@ -253,13 +253,3 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           DEPLOYMENT_URL: ${{ needs.deploy-for-testing.outputs.deployment_url }}
-
-          if [ "$http_code" != "201" ] && [ "$http_code" != "202" ]; then
-            echo "::error::Promote failed with status $http_code"
-            exit 1
-          fi
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          DEPLOYMENT_URL: ${{ needs.deploy-for-testing.outputs.deployment_url }}
