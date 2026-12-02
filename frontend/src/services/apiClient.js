@@ -4,7 +4,9 @@
  * The backend never exposes microservice ports directly.
  */
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const BASE_URL = import.meta.env.MODE === 'production'
+  ? '/api'
+  : import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 export const AUTH_REFRESH_REQUIRED_EVENT = 'pawsitive:auth-refresh-required';
 // Fired after apiClient's own silent refresh+retry succeeds, so App.jsx can
 // sync its React token/refreshToken state from storage -- otherwise every

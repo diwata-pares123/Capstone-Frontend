@@ -156,6 +156,12 @@ export default async function globalSetup() {
         continue;
       }
       console.warn(`[e2e setup] ${key} credentials did not log in -- specs needing it will be skipped.`);
+      if (key === 'petOwner') {
+        console.warn('[e2e setup] Falling back to a disposable Pet Owner because the configured account could not log in.');
+        const petOwner = await signUpPetOwner();
+        await saveStorageStateFor(browser, petOwner, outFile);
+        continue;
+      }
     } else if (key === 'petOwner') {
       console.warn('[e2e setup] PET_OWNER_TEST_EMAIL/PASSWORD not set -- falling back to a disposable fresh signup. Set them in .env.test to consolidate all Pet Owner test data onto one account.');
       const petOwner = await signUpPetOwner();
