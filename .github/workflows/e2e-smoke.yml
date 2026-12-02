@@ -133,6 +133,8 @@ jobs:
           FRONT_DESK_TEST_PASSWORD: ${{ secrets.FRONT_DESK_TEST_PASSWORD }}
           ATTENDANT_TEST_EMAIL: ${{ secrets.ATTENDANT_TEST_EMAIL }}
           ATTENDANT_TEST_PASSWORD: ${{ secrets.ATTENDANT_TEST_PASSWORD }}
+          ATTENDANT2_TEST_EMAIL: ${{ secrets.ATTENDANT2_TEST_EMAIL }}
+          ATTENDANT2_TEST_PASSWORD: ${{ secrets.ATTENDANT2_TEST_PASSWORD }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 
   # GAP FIX: this repo had zero lint/format/audit tooling or CI step at all
