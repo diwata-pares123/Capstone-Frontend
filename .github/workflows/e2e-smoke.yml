@@ -209,19 +209,29 @@ jobs:
           host="${DEPLOYMENT_URL#https://}"
           host="${host#http://}"
 
-          tested_id=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" \
-            "https://api.vercel.com/v13/deployments/${host}?teamId=${VERCEL_ORG_ID}" | jq -r '.id // empty')
+          tested_id=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/${host}?teamId=${VERCEL_ORG_ID}" | jq -r '.id // empty')
           if [ -z "$tested_id" ]; then
             echo "::error::Could not resolve the tested deployment's ID for host: $host"
             exit 1
           fi
           echo "Tested deployment: $tested_id ($host)"
 
-          create_response=$(curl -s -X POST \
-            -H "Authorization: Bearer $VERCEL_TOKEN" \
-            -H "Content-Type: application/json" \
-            "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}" \
-            -d "{\"name\":\"capstone-frontend-prod\",\"project\":\"${VERCEL_PROJECT_ID}\",\"deploymentId\":\"${tested_id}\",\"target\":\"production\"}")
+          # GAP FIX: the previous version of this call used backslash
+          # line-continuations across the -H/-H/url/-d arguments. Vercel's
+          # API came back with a 400 whose message showed literal header
+          # text ("Content-Type: application/json\r\nContent-") as the
+          # START of the request BODY -- meaning curl itself was
+          # mis-assembling its own arguments across those continuation
+          # lines, not a YAML/CRLF issue (the committed blob was directly
+          # checked for CR bytes and has none). Building the JSON payload
+          # into its own variable first, echoing it for visibility, and
+          # making the curl call a single unbroken line removes the whole
+          # class of multi-line-argument fragility regardless of the exact
+          # mechanism that caused it.
+          payload="{\"name\":\"capstone-frontend-prod\",\"project\":\"${VERCEL_PROJECT_ID}\",\"deploymentId\":\"${tested_id}\",\"target\":\"production\"}"
+          echo "Request body: $payload"
+
+          create_response=$(curl -s -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}" -d "$payload")
           new_id=$(echo "$create_response" | jq -r '.id // empty')
           if [ -z "$new_id" ]; then
             echo "::error::Failed to create the production redeployment"
@@ -232,8 +242,7 @@ jobs:
 
           for i in $(seq 1 60); do
             sleep 5
-            status_json=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" \
-              "https://api.vercel.com/v13/deployments/${new_id}?teamId=${VERCEL_ORG_ID}")
+            status_json=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/${new_id}?teamId=${VERCEL_ORG_ID}")
             state=$(echo "$status_json" | jq -r '.readyState // empty')
             echo "Poll $i/60: readyState=$state"
             if [ "$state" = "READY" ]; then
