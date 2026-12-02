@@ -175,15 +175,21 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - run: npm install -g vercel@latest
-      # DIAGNOSTIC (temporary): isolates whether VERCEL_TOKEN itself resolves
-      # to a valid user before `pull`/`promote` run at all. Vercel's own
-      # community reports a freshly-issued personal access token can fail
-      # with this exact "User not found" error immediately after creation,
-      # suggesting a propagation delay rather than a wrong/misscoped token --
-      # see https://community.vercel.com/t/personal-access-tokens-fail-with-user-not-found-immediately-after-creation/48345.
-      # `|| true` so a failure here doesn't mask whether the real promote
-      # step below fails identically, differently, or now succeeds.
-      - run: vercel whoami --token=$VERCEL_TOKEN || true
+      # DIAGNOSTIC (temporary): first real run confirmed `vercel whoami` fails
+      # with the identical "User not found" error as `promote` -- while
+      # `vercel pull` below, using the exact same token, succeeds and
+      # downloads real project data. That rules out a bad/wrong-account
+      # token (pull proves the token genuinely works) and points at identity
+      # resolution specifically: `pull` resolves its context via the
+      # VERCEL_ORG_ID/VERCEL_PROJECT_ID env vars below, while bare `whoami`/
+      # `promote` have no project to anchor to and apparently fail trying to
+      # resolve a personal/default account instead. Vercel's own docs
+      # (https://vercel.com/docs/cli/global-options) describe --scope as the
+      # way to run a command "against a specific team without switching your
+      # current team" -- testing whether that's the missing piece here,
+      # isolated on this throwaway diagnostic line before touching the real
+      # promote step below.
+      - run: vercel whoami --token=$VERCEL_TOKEN --scope=$VERCEL_ORG_ID || true
       # GAP FIX (found live, first real smoke pass): this job used to never run
       # `vercel pull`, so no .vercel/project.json existed to tell the CLI which
       # scope to use -- it fell back to the personal account instead of the
