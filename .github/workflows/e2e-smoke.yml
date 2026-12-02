@@ -192,5 +192,22 @@ jobs:
       # than the env-var-based auto-link deploy-for-testing already relies on
       # -- so promote now links the same way instead of forcing a scope by hand.
       - run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+      # GAP FIX: "Error: User not found. (404)" fired instantly (~0.2s,
+      # before any real network round-trip -- confirmed by comparing
+      # timestamps against `pull`'s own actual network calls above) on
+      # EVERY attempt, with a Member token, a freshly-issued Owner token,
+      # with and without --scope -- ruling out stale ids, token scope, and
+      # token permission level as the cause. The one thing never tried:
+      # `deployment_url` carries the full "https://..." URL (that's what
+      # `vercel deploy` prints), but `vercel promote`'s examples only ever
+      # show a bare host -- the leading scheme is stripped here in case
+      # the CLI mis-parses a URL-with-scheme as a user/team switch instead
+      # of a deployment reference, which would explain an instant, local,
+      # generic 404 with no real API round-trip.
       - name: Promote the exact tested deployment to Production
-        run: vercel promote ${{ needs.deploy-for-testing.outputs.deployment_url }} --token=$VERCEL_TOKEN --yes
+        run: |
+          host="${DEPLOYMENT_URL#https://}"
+          host="${host#http://}"
+          vercel promote "$host" --token=$VERCEL_TOKEN --yes
+        env:
+          DEPLOYMENT_URL: ${{ needs.deploy-for-testing.outputs.deployment_url }}
