@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import jsQR from 'jsqr'
+import { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } from '@zxing/library'
 import { PetIcon, PetProfilesNavIcon, getPetColor, getPetTypeStyle, getPetAge, formatPetWeight } from '../utils/petIcons.jsx'
 import { QrCode, CalendarClock, Package, SprayCan, ListChecks, Camera, ClipboardList, Activity } from 'lucide-react'
 import AppointmentsView from './AppointmentsView.jsx'
@@ -28,6 +29,7 @@ import { useLiveUpdateReminders } from '../hooks/useLiveUpdateReminders.js'
 import { bookings } from '../data/dashboardData.js'
 import { demoPets } from '../data/petData.js'
 import { ATTENDANT_SUPPLY_CATEGORIES, formatStock, getInventoryStatus } from '../data/inventoryData.js'
+import { scanBarcode } from '../services/posService.js'
 import { scanKennel, logActivity } from '../services/trackingService.js'
 import { getCatalog } from '../services/inventoryService.js'
 import { listBookings, listAllBookings } from '../services/bookingService.js'
@@ -158,7 +160,7 @@ const TAB_ICONS = {
   ),
 }
 
-const SCANNER_TITLE = { pet: 'Pet QR Scanner', kennel: 'Kennel Scanner' }
+const SCANNER_TITLE = { pet: 'Pet QR Scanner', kennel: 'Kennel Scanner', product: 'Product Barcode Scanner' }
 
 /* ─── Real camera QR Scanner component ─── */
 const QRScannerView = ({ onScanSuccess, subject = 'pet', autoStart = false }) => {
@@ -323,6 +325,158 @@ const QRScannerView = ({ onScanSuccess, subject = 'pet', autoStart = false }) =>
       )}
       {status === 'found' && (
         <p className="scanner-hint scanner-hint--active">QR detected — verifying…</p>
+      )}
+      {status === 'error' && (
+        <>
+          <p className="scanner-hint scanner-hint--error">Camera unavailable</p>
+          <p className="scanner-sub scanner-sub--error">{errorMsg}</p>
+        </>
+      )}
+
+      <div className="scanner-actions">
+        {(status === 'idle' || status === 'error') && (
+          <button className="scanner-btn" onClick={startCamera}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M23 7l-7 5 7 5V7z" /><rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+            </svg>
+            Open Camera
+          </button>
+        )}
+        {status === 'requesting' && (
+          <button className="scanner-btn" disabled>
+            <span className="scanner-btn-spinner" />Waiting for permission…
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ─── Real camera Barcode Scanner component ─── */
+const BarcodeScannerView = ({ onScanSuccess, autoStart = false }) => {
+  const videoRef = useRef(null)
+  const readerRef = useRef(null)
+  const [status, setStatus] = useState('idle')
+  const [errorMsg, setErrorMsg] = useState('')
+
+  const stopCamera = useCallback(() => {
+    if (readerRef.current) {
+      readerRef.current.reset()
+      readerRef.current = null
+    }
+  }, [])
+
+  const startCamera = useCallback(async () => {
+    setStatus('requesting')
+    setErrorMsg('')
+    try {
+      const hints = new Map()
+      const formats = [
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_39,
+        BarcodeFormat.EAN_13,
+        BarcodeFormat.EAN_8,
+        BarcodeFormat.UPC_A,
+        BarcodeFormat.UPC_E,
+      ]
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, formats)
+      const reader = new BrowserMultiFormatReader(hints)
+      readerRef.current = reader
+      
+      const devices = await reader.listVideoInputDevices()
+      if (!devices || devices.length === 0) {
+        throw new Error('No video devices found.')
+      }
+      // Pick back camera if possible
+      const deviceId = devices.length > 1 
+        ? devices.find(d => d.label.toLowerCase().includes('back'))?.deviceId || devices.at(-1).deviceId
+        : devices[0].deviceId
+      
+      setStatus('active')
+      await reader.decodeFromVideoDevice(deviceId, videoRef.current, (result, err) => {
+        if (result) {
+          setStatus('found')
+          if (onScanSuccess) onScanSuccess(result.getText())
+          stopCamera()
+        }
+      })
+    } catch (err) {
+      const denied = err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.message.includes('Permission')
+      setErrorMsg(
+        denied
+          ? 'Camera permission denied. Please allow camera access in your browser settings and try again.'
+          : `Camera error: ${err.message}`
+      )
+      setStatus('error')
+    }
+  }, [onScanSuccess, stopCamera])
+
+  useEffect(() => {
+    return () => stopCamera()
+  }, [stopCamera])
+
+  // startCamera fully handles its own errors internally (sets errorMsg via
+  // its own try/catch), so it's intentionally not awaited here.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (autoStart) void startCamera() }, [])
+
+  const isActive = status === 'active'
+
+  return (
+    <div className="scanner-view">
+      <div className="scanner-viewport-wrap" style={{ aspectRatio: '16/9', maxWidth: '480px' }}>
+        <video ref={videoRef} className="scanner-video" muted playsInline
+          style={{ display: isActive ? 'block' : 'none' }} />
+        
+        {isActive && (
+          <div className="scanner-overlay">
+            <div className="scanner-laser" />
+          </div>
+        )}
+
+        {!isActive && status !== 'found' && (
+          <div className="scanner-placeholder">
+            <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
+              strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--teal)', opacity: .5 }}>
+              <rect x="3" y="7" width="18" height="10" rx="2" />
+              <path d="M7 12h.01M11 12h.01M17 12h.01" />
+            </svg>
+          </div>
+        )}
+
+        {status === 'found' && (
+          <div className="scanner-success-overlay">
+            <div className="scanner-success-icon">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 6L9 17l-5-5" />
+              </svg>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {status === 'idle' && (
+        <>
+          <p className="scanner-hint">Ready to scan?</p>
+          <p className="scanner-sub">Point camera at a product&apos;s barcode</p>
+        </>
+      )}
+      {status === 'requesting' && (
+        <>
+          <p className="scanner-hint">Requesting camera…</p>
+          <p className="scanner-sub">Please allow camera access when prompted</p>
+        </>
+      )}
+      {isActive && (
+        <>
+          <p className="scanner-hint scanner-hint--active">Scanning Barcode…</p>
+          <p className="scanner-sub">Hold the product barcode steady in frame</p>
+        </>
+      )}
+      {status === 'found' && (
+        <p className="scanner-hint scanner-hint--active">Barcode detected — verifying…</p>
       )}
       {status === 'error' && (
         <>
@@ -893,7 +1047,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const [petProfilesLoading, setPetProfilesLoading] = useState(true)
   const [scannedPet, setScannedPet]   = useState(null)   // pet data after successful scan
   const [scanError, setScanError]     = useState('')      // failure message for the result panel
-  const [successMessage, setSuccessMessage] = useState('') // success message for kennel scans
+  const [successMessage, setSuccessMessage] = useState('') // success message for non-pet scans (product/kennel)
   const [showFullProfile, setShowFullProfile] = useState(false)
   const [scannerKey, setScannerKey]   = useState(0)       // bumped to force a fresh camera on "Scan Again"
   const [activeKennel, setActiveKennel] = useState(null)
@@ -1199,6 +1353,60 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
     })
   }
 
+  const handleProductScanSuccess = async (rawData) => {
+    setScanError('')
+    setSuccessMessage('')
+
+    if (token) {
+      if (!activeKennel?.service_request_id) {
+        setScanError('Scan a kennel first to link this product to the correct service request.')
+        return
+      }
+      try {
+        const response = await scanBarcode({
+          token,
+          barcode: rawData,
+          service_request_id: activeKennel.service_request_id,
+          quantity_used: 1,
+        })
+        if (response?.success) {
+          setScannedPet(null)
+          setSuccessMessage(`Deducted 1 of ${response.item_name} (remaining: ${response.remaining_stock})`)
+          logAuditEvent({
+            role,
+            actor: userName,
+            module: 'Scanner',
+            action: 'Scanned product barcode',
+            details: `Deducted 1 of ${response.item_name} (remaining: ${response.remaining_stock})`,
+          })
+          return
+        }
+      } catch (err) {
+        setScanError(err.message || 'Failed to scan product.')
+        return
+      }
+    }
+
+    // Local fallback
+    const foundProduct = inventory.find(p => p.id === rawData)
+    if (!foundProduct) {
+      setScanError(`Product Barcode "${rawData}" was not found in the system.`)
+      return
+    }
+    if (onAdjustInventoryStock) {
+      onAdjustInventoryStock(foundProduct.id, -1)
+    }
+    setScannedPet(null)
+    setSuccessMessage(`Deducted ${formatStock(1, foundProduct.unit)} of ${foundProduct.name}`)
+    logAuditEvent({
+      role,
+      actor: userName,
+      module: 'Scanner',
+      action: 'Scanned product barcode',
+      details: `Deducted ${formatStock(1, foundProduct.unit)} of ${foundProduct.name}`,
+    })
+  }
+
   const handleKennelScanSuccess = async (rawData) => {
     setScanError('')
     setSuccessMessage('')
@@ -1414,6 +1622,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         /* ── Scanner View ── */
         .scanner-view { display: flex; flex-direction: column; align-items: center; padding: .85rem .75rem 1.25rem; gap: .75rem; width: 100%; box-sizing: border-box; }
         .scanner-viewport-wrap { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1/1; background: #0a0a0a; border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-md); flex-shrink: 0; }
+        .scanner-viewport-wrap--barcode { max-width: 380px; aspect-ratio: 16/9; }
         .scanner-video { width: 100%; height: 100%; object-fit: cover; display: block; }
         .scanner-placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #f0ede8; }
         .scanner-overlay { position: absolute; inset: 0; pointer-events: none; }
@@ -1481,6 +1690,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
         @media (max-width: 480px) {
           .scanner-viewport-wrap { max-width: 240px; }
+          .scanner-viewport-wrap--barcode { max-width: 320px; }
           .ga-scanner-card { max-width: 420px; }
           .ga-scanner-toggle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; border-radius: 18px; }
           .ga-scanner-toggle-btn { min-width: 0; padding: .55rem .35rem; gap: .25rem; text-align: center; font-size: .72rem; line-height: 1.25; overflow-wrap: anywhere; }
@@ -1967,6 +2177,15 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
               </button>
               <button
                 type="button"
+                className={`ga-scanner-toggle-btn ${scanMode === 'product' ? 'active' : ''}`}
+                aria-pressed={scanMode === 'product'}
+                onClick={() => { setScanMode('product'); saveScannerMode('product'); handleScanReset(); }}
+              >
+                <Package size={16} strokeWidth={2} />
+                Barcode Scanner - Product Inventory
+              </button>
+              <button
+                type="button"
                 className={`ga-scanner-toggle-btn ${scanMode === 'kennel' ? 'active' : ''}`}
                 aria-pressed={scanMode === 'kennel'}
                 onClick={() => { setScanMode('kennel'); saveScannerMode('kennel'); handleScanReset(); }}
@@ -1981,13 +2200,21 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
           {/* Camera + scan UI — hidden once a result (success or failure) is in */}
           {!scanError && !scannedPet && !successMessage && (
-            <DashboardCard title={SCANNER_TITLE[scanMode] || 'Pet QR Scanner'} className="ga-scanner-card">
-              <QRScannerView
-                key={scannerKey}
-                autoStart={scannerKey > 0}
-                onScanSuccess={scanMode === 'kennel' ? handleKennelScanSuccess : handleScanSuccess}
-                subject={scanMode === 'kennel' ? 'kennel' : 'pet'}
-              />
+            <DashboardCard title={SCANNER_TITLE[scanMode] || "Product Barcode Scanner"} className="ga-scanner-card">
+              {scanMode === 'product' ? (
+                <BarcodeScannerView
+                  key={scannerKey}
+                  autoStart={scannerKey > 0}
+                  onScanSuccess={handleProductScanSuccess}
+                />
+              ) : (
+                <QRScannerView
+                  key={scannerKey}
+                  autoStart={scannerKey > 0}
+                  onScanSuccess={scanMode === 'kennel' ? handleKennelScanSuccess : handleScanSuccess}
+                  subject={scanMode === 'kennel' ? 'kennel' : 'pet'}
+                />
+              )}
             </DashboardCard>
           )}
 
@@ -2007,7 +2234,11 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                   )}
                 </div>
                 <p className={`ga-scan-result-title ${scanError ? 'error' : 'success'}`}>
-                  {scanError ? 'QR Detection Failed!' : 'QR Detected Successfully!'}
+                  {(() => {
+                    const subject = scanMode === 'product' ? 'Barcode' : 'QR'
+                    const outcome = scanError ? 'Detection Failed!' : 'Detected Successfully!'
+                    return `${subject} ${outcome}`
+                  })()}
                 </p>
 
                 {(() => {
