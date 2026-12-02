@@ -169,60 +169,55 @@ jobs:
   promote:
     needs: [deploy-for-testing, smoke]
     runs-on: ubuntu-latest
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - run: npm install -g vercel@latest
-      # DIAGNOSTIC (temporary): first real run confirmed `vercel whoami` fails
-      # with the identical "User not found" error as `promote` -- while
-      # `vercel pull` below, using the exact same token, succeeds and
-      # downloads real project data. That rules out a bad/wrong-account
-      # token (pull proves the token genuinely works) and points at identity
-      # resolution specifically: `pull` resolves its context via the
-      # VERCEL_ORG_ID/VERCEL_PROJECT_ID env vars below, while bare `whoami`/
-      # `promote` have no project to anchor to and apparently fail trying to
-      # resolve a personal/default account instead. Vercel's own docs
-      # (https://vercel.com/docs/cli/global-options) describe --scope as the
-      # way to run a command "against a specific team without switching your
-      # current team" -- testing whether that's the missing piece here,
-      # isolated on this throwaway diagnostic line before touching the real
-      # promote step below.
-      - run: vercel whoami --token=$VERCEL_TOKEN --scope=$VERCEL_ORG_ID || true
-      # GAP FIX (found live, first real smoke pass): this job used to never run
-      # `vercel pull`, so no .vercel/project.json existed to tell the CLI which
-      # scope to use -- it fell back to the personal account instead of the
-      # team the deployment actually lives under, and failed with "Can't find
-      # the deployment ... under the context diwata-pares123". An explicit
-      # `--scope $VERCEL_ORG_ID` on the promote call fixed that at the time.
-      # GAP FIX (found live, second real smoke pass, different error): that
-      # explicit --scope flag later started failing with "Not able to load
-      # user because of unexpected error: User not found. (404)" on a
-      # replaced token -- even though the SAME token with NO --scope at all
-      # (deploy-for-testing's plain `vercel pull --token=$VERCEL_TOKEN`, which
-      # auto-resolves scope from the VERCEL_ORG_ID/VERCEL_PROJECT_ID env vars
-      # below) worked fine seconds earlier in the same run. The explicit
-      # --scope argument exercises a different resolution path in the CLI
-      # than the env-var-based auto-link deploy-for-testing already relies on
-      # -- so promote now links the same way instead of forcing a scope by hand.
-      - run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
-      # GAP FIX: "Error: User not found. (404)" fired instantly (~0.2s,
-      # before any real network round-trip -- confirmed by comparing
-      # timestamps against `pull`'s own actual network calls above) on
-      # EVERY attempt, with a Member token, a freshly-issued Owner token,
-      # with and without --scope -- ruling out stale ids, token scope, and
-      # token permission level as the cause. The one thing never tried:
-      # `deployment_url` carries the full "https://..." URL (that's what
-      # `vercel deploy` prints), but `vercel promote`'s examples only ever
-      # show a bare host -- the leading scheme is stripped here in case
-      # the CLI mis-parses a URL-with-scheme as a user/team switch instead
-      # of a deployment reference, which would explain an instant, local,
-      # generic 404 with no real API round-trip.
-      - name: Promote the exact tested deployment to Production
+      # GAP FIX (found live, after extensive debugging -- see git history on
+      # this job for the full trail): `vercel promote`/`vercel whoami` both
+      # fail with an identical "User not found. (404)" on Vercel CLI 68.2.0,
+      # with or without --scope, with a Member token AND a freshly-issued
+      # Owner token. `vercel pull`, using the exact same token, succeeds and
+      # downloads real project data -- proving the token/account/permissions
+      # are all genuinely fine. This isolates the bug to the CLI's own
+      # identity-resolution code path specifically (shared by whoami and
+      # promote, not used by pull), not anything in this project's Vercel
+      # setup. Fix: skip the Vercel CLI for this job entirely and call
+      # Vercel's REST API directly -- a plain bearer-token HTTP call never
+      # touches the CLI's broken code path. The promote endpoint is
+      # documented as "Promotes a deployment to production without a
+      # rebuild" (https://vercel.com/docs/rest-api/reference/endpoints/projects),
+      # preserving the exact guarantee this job exists for: nothing rebuilds
+      # between test and promote, so what ships is byte-for-byte what smoke
+      # tested -- the same guarantee a dashboard-click promote can't make if
+      # it triggers a rebuild instead of an instant alias-flip.
+      - name: Promote the exact tested deployment to Production (REST API)
         run: |
           host="${DEPLOYMENT_URL#https://}"
           host="${host#http://}"
-          vercel promote "$host" --token=$VERCEL_TOKEN --yes
+
+          deployment_json=$(curl -sf -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v13/deployments/${host}?teamId=${VERCEL_ORG_ID}")
+          deployment_id=$(echo "$deployment_json" | jq -r '.id // empty')
+
+          if [ -z "$deployment_id" ]; then
+            echo "::error::Could not resolve a deployment ID for host: $host"
+            echo "Raw response: $deployment_json"
+            exit 1
+          fi
+          echo "Resolved deployment $host -> $deployment_id"
+
+          http_code=$(curl -sf -o /tmp/promote_response.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            -H "Content-Type: application/json" \
+            "https://api.vercel.com/v10/projects/${VERCEL_PROJECT_ID}/promote/${deployment_id}?teamId=${VERCEL_ORG_ID}") || http_code="curl_failed"
+
+          echo "Promote response ($http_code):"
+          cat /tmp/promote_response.json 2>/dev/null || true
+
+          if [ "$http_code" != "201" ] && [ "$http_code" != "202" ]; then
+            echo "::error::Promote failed with status $http_code"
+            exit 1
+          fi
         env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           DEPLOYMENT_URL: ${{ needs.deploy-for-testing.outputs.deployment_url }}
