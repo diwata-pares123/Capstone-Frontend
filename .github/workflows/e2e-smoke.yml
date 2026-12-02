@@ -206,6 +206,33 @@ jobs:
       # any of this) is completely unaffected either way.
       - name: Rebuild the tested commit as Production and wait for it to go live
         run: |
+          # GAP FIX (actual root cause, found via the verbose retry below):
+          # curl's own wire output showed a BLANK LINE right after the
+          # Authorization header, before Content-Type/Content-Length even
+          # appeared -- in HTTP, a blank line ends the headers, so
+          # everything curl wrote afterward (Content-Type, Content-Length,
+          # then the real JSON) was received as the BODY, not headers.
+          # That produces exactly the "Content-Type: application/json\r\n
+          # Content-" text every earlier attempt saw as the start of the
+          # "body" Vercel tried to parse. The only thing that inserts an
+          # extra header-ending blank line mid-request like that is the
+          # header VALUE itself containing a literal newline -- i.e.
+          # $VERCEL_TOKEN has a trailing \r or \n baked into the secret's
+          # stored value (an extremely common artifact of copying a token
+          # from a terminal/password manager). This also retroactively
+          # explains the CLI's "User not found" 404s from earlier in this
+          # investigation: `vercel whoami`/`vercel promote` very likely
+          # build the same Authorization header internally and hit the
+          # identical corruption, regardless of which token (Member or
+          # Owner) was pasted in -- a trailing newline survives a token
+          # rotation if whoever copies the new one does it the same way.
+          # Stripping \r\n from all three secrets right here, in the
+          # script itself, fixes it regardless of what's actually stored,
+          # without needing anyone to re-paste secrets perfectly.
+          VERCEL_TOKEN="$(printf '%s' "$VERCEL_TOKEN" | tr -d '\r\n')"
+          VERCEL_ORG_ID="$(printf '%s' "$VERCEL_ORG_ID" | tr -d '\r\n')"
+          VERCEL_PROJECT_ID="$(printf '%s' "$VERCEL_PROJECT_ID" | tr -d '\r\n')"
+
           host="${DEPLOYMENT_URL#https://}"
           host="${host#http://}"
 
@@ -216,46 +243,16 @@ jobs:
           fi
           echo "Tested deployment: $tested_id ($host)"
 
-          # GAP FIX x3 -- each isolates exactly one variable from the last:
-          # (1) suspected backslash line-continuations mis-assembling
-          # curl's arguments (Vercel's 400 showed literal header text --
-          # "Content-Type: application/json\r\nContent-" -- as the START
-          # of the request BODY). Rewriting as one unbroken line with the
-          # JSON in its own echoed variable made ZERO difference --
-          # identical byte-for-byte error despite the echoed payload being
-          # confirmed, objectively valid JSON. Ruled out a quoting mistake
-          # entirely: curl was corrupting the request after constructing
-          # it. The literal "\r\n" in the error is the exact byte sequence
-          # that separates HTTP *headers*, not something that belongs in a
-          # body -- a known signature of curl's HTTP/2 framing breaking
-          # against certain APIs.
-          # (2) Changed --data-binary @file AND --http1.1 at the same time
-          # -- got a DIFFERENT error ("Unexpected end of JSON input...
-          # near ''", i.e. Vercel received an empty-ish body this time).
-          # Two variables changed at once, so which one actually caused
-          # that couldn't be isolated -- and the file-based approach is
-          # the less standard, more suspect of the two.
-          # (3) (here) Back to the plain inline -d "$payload" variable
-          # (the one piece confirmed reproducible, not suspect on its
-          # own), with ONLY --http1.1 added on top of it -- the one
-          # combination not yet tried in isolation.
           payload="{\"name\":\"capstone-frontend-prod\",\"project\":\"${VERCEL_PROJECT_ID}\",\"deploymentId\":\"${tested_id}\",\"target\":\"production\"}"
           echo "Request body: $payload"
 
-          create_response=$(curl -s --http1.1 -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}" -d "$payload")
+          create_response=$(curl -s -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}" -d "$payload")
           new_id=$(echo "$create_response" | jq -r '.id // empty')
           if [ -z "$new_id" ]; then
             echo "::error::Failed to create the production redeployment"
             echo "$create_response"
-            # GAP FIX: the first verbose-retry attempt here tried to
-            # redact the token by matching its literal value with sed --
-            # broke with "unterminated 's' command" because the token
-            # contains a character that collided with the sed delimiter.
-            # Matching the static "Authorization:" header LINE pattern
-            # instead (never the dynamic secret value) can't collide with
-            # anything the token itself contains.
             echo "--- verbose retry for diagnostics (token redacted) ---"
-            curl -v --http1.1 -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}" -d "$payload" 2>&1 | sed -E 's/^(> Authorization:).*/\1 [redacted]/' | tail -60
+            curl -v -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}" -d "$payload" 2>&1 | sed -E 's/^(> Authorization:).*/\1 [redacted]/' | tail -60
             exit 1
           fi
           echo "New production deployment: $new_id -- building..."
