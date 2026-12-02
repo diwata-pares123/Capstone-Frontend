@@ -216,26 +216,41 @@ jobs:
           fi
           echo "Tested deployment: $tested_id ($host)"
 
-          # GAP FIX: the previous version of this call used backslash
-          # line-continuations across the -H/-H/url/-d arguments. Vercel's
-          # API came back with a 400 whose message showed literal header
-          # text ("Content-Type: application/json\r\nContent-") as the
-          # START of the request BODY -- meaning curl itself was
-          # mis-assembling its own arguments across those continuation
-          # lines, not a YAML/CRLF issue (the committed blob was directly
-          # checked for CR bytes and has none). Building the JSON payload
-          # into its own variable first, echoing it for visibility, and
-          # making the curl call a single unbroken line removes the whole
-          # class of multi-line-argument fragility regardless of the exact
-          # mechanism that caused it.
-          payload="{\"name\":\"capstone-frontend-prod\",\"project\":\"${VERCEL_PROJECT_ID}\",\"deploymentId\":\"${tested_id}\",\"target\":\"production\"}"
-          echo "Request body: $payload"
+          # GAP FIX x2: first suspected backslash line-continuations
+          # mis-assembling curl's own arguments (Vercel's 400 showed
+          # literal header text -- "Content-Type: application/json\r\n
+          # Content-" -- as the START of the request BODY). Rewriting the
+          # whole call as one unbroken line, with the JSON built into its
+          # own variable and echoed for visibility first, made ZERO
+          # difference -- identical byte-for-byte error, even though the
+          # echoed payload is confirmed, objectively valid JSON. That rules
+          # out a quoting/continuation mistake on our end entirely: curl
+          # itself is corrupting the request between constructing it and
+          # putting it on the wire. The literal "\r\n" in the error is the
+          # exact byte sequence that separates HTTP *headers*, not
+          # something that belongs in a body -- a known signature of
+          # curl's HTTP/2 framing getting corrupted against certain APIs.
+          # Two changes to rule that out for good: write the JSON to an
+          # actual file and send it with --data-binary @file (zero shell/
+          # argument-string involvement at all, the most bulletproof way
+          # to eliminate any argument-level corruption), and force
+          # --http1.1 so curl can't pick HTTP/2 framing for this request.
+          # If this STILL fails, the `curl -v` retry below captures full
+          # wire-level request/response detail (token redacted) so the
+          # NEXT attempt has real evidence instead of another guess.
+          payload_file=$(mktemp)
+          printf '%s' "{\"name\":\"capstone-frontend-prod\",\"project\":\"${VERCEL_PROJECT_ID}\",\"deploymentId\":\"${tested_id}\",\"target\":\"production\"}" > "$payload_file"
+          echo "Request body:"
+          cat "$payload_file"
+          echo ""
 
-          create_response=$(curl -s -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}" -d "$payload")
+          create_response=$(curl -s --http1.1 -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" --data-binary "@${payload_file}" "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}")
           new_id=$(echo "$create_response" | jq -r '.id // empty')
           if [ -z "$new_id" ]; then
             echo "::error::Failed to create the production redeployment"
             echo "$create_response"
+            echo "--- verbose retry for diagnostics (token redacted) ---"
+            curl -v --http1.1 -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" --data-binary "@${payload_file}" "https://api.vercel.com/v13/deployments?teamId=${VERCEL_ORG_ID}" 2>&1 | sed "s/Bearer $VERCEL_TOKEN/Bearer ***/" | tail -60
             exit 1
           fi
           echo "New production deployment: $new_id -- building..."
