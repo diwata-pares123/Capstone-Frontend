@@ -1419,13 +1419,17 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       if (response?.success) {
         setActiveKennel(response)
         setScannedPet(null)
-        setSuccessMessage(`Kennel ${rawData} scanned successfully.`)
+        setSuccessMessage(
+          response.pet?.name
+            ? `Kennel occupied by ${response.pet.name} (owner: ${response.pet.owner_name || 'Unknown'}).`
+            : `Kennel ${rawData} scanned successfully.`
+        )
         logAuditEvent({
           role,
           actor: userName,
           module: 'Scanner',
           action: 'Scanned kennel QR code',
-          details: `Kennel ${rawData}` + (response.pet_id ? ` — ${response.pet_id}` : ''),
+          details: `Kennel ${rawData}` + (response.pet?.pet_id ? ` — ${response.pet.name || response.pet.pet_id}` : ''),
         })
       } else {
         setScanError(response?.message || 'Failed to scan kennel.')
@@ -1457,8 +1461,8 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       const payload = {
         token,
         service_request_id: activeKennel.service_request_id || '',
-        pet_id: activeKennel.pet_id || '',
-        kennel_id: activeKennel.kennel_id || activeKennel.id || '',
+        pet_id: activeKennel.pet?.pet_id || '',
+        kennel_id: activeKennel.kennel_id || '',
         activity_type: activityType.trim(),
         notes: activityNotes.trim(),
       }
@@ -2285,13 +2289,22 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
           {/* Active kennel + activity log */}
           {activeKennel && (
-            <DashboardCard title={`Kennel ${activeKennel.kennel_id || activeKennel.id || ''}`}>
+            <DashboardCard title={`Kennel ${activeKennel.kennel_id || ''}`}>
               <form onSubmit={handleLogActivity} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
-                <p style={{ margin: 0, color: 'var(--text-light, #666)', fontSize: '0.9rem' }}>
-                  {activeKennel.pet_name || activeKennel.pet_id
-                    ? `Pet: ${activeKennel.pet_name || activeKennel.pet_id}`
-                    : 'No pet currently assigned to this kennel.'}
-                </p>
+                {activeKennel.pet ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', padding: '0.75rem', background: 'var(--surface-alt, #f7f7f7)', borderRadius: '8px' }}>
+                    <p style={{ margin: 0, fontWeight: 600 }}>{activeKennel.pet.name}</p>
+                    <p style={{ margin: 0, color: 'var(--text-light, #666)', fontSize: '0.85rem' }}>Owner: {activeKennel.pet.owner_name || 'Unknown'}</p>
+                    {activeKennel.booking_id && (
+                      <p style={{ margin: 0, color: 'var(--text-light, #666)', fontSize: '0.85rem' }}>Booking: {activeKennel.booking_id}</p>
+                    )}
+                    <p style={{ margin: 0, color: 'var(--text-light, #666)', fontSize: '0.85rem' }}>Status: {activeKennel.current_status || 'unknown'}</p>
+                  </div>
+                ) : (
+                  <p style={{ margin: 0, color: 'var(--text-light, #666)', fontSize: '0.9rem' }}>
+                    No pet currently assigned to this kennel.
+                  </p>
+                )}
                 <input
                   type="text"
                   placeholder="Activity type (e.g. Walk, Feeding, Medication)"
