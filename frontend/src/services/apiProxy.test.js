@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-const handler = require('../../api/[...path].js').default;
+const handler = require('../../api/proxy.js').default;
 
 describe('Vercel API proxy', () => {
   afterEach(() => {
@@ -9,7 +9,7 @@ describe('Vercel API proxy', () => {
 
   test('forwards same-origin requests without browser origin headers', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(new Response('{"success":true}', { status: 200 }));
-    const request = new Request('https://preview.example/api/auth/login?source=test', {
+    const request = new Request('https://preview.example/api/proxy?__proxy_path=auth%2Flogin&source=test', {
       method: 'POST',
       headers: {
         authorization: 'Bearer test-token',
@@ -42,6 +42,16 @@ describe('Vercel API proxy', () => {
     const response = await handler(request);
 
     expect(response.status).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test('rejects invalid proxy paths before forwarding', async () => {
+    const fetch = jest.spyOn(global, 'fetch');
+    const request = new Request('https://preview.example/api/proxy?__proxy_path=..%2Fauth%2Flogin');
+
+    const response = await handler(request);
+
+    expect(response.status).toBe(400);
     expect(fetch).not.toHaveBeenCalled();
   });
 });
