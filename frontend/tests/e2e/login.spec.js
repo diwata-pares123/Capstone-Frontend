@@ -30,6 +30,17 @@ test.describe('Login flow', () => {
 
     await page.getByPlaceholder('Enter your email').fill(email);
     await page.getByPlaceholder('Enter your password').fill(password);
+    const loginTraffic = [];
+    page.on('response', (response) => {
+      if (response.request().method() === 'POST' && response.url().includes('/auth/login')) {
+        loginTraffic.push(`response ${response.status()}`);
+      }
+    });
+    page.on('requestfailed', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/auth/login')) {
+        loginTraffic.push(`request failed: ${request.failure()?.errorText || 'unknown error'}`);
+      }
+    });
     await page.getByRole('button', { name: /sign in/i }).click();
 
     // GAP FIX (found live, first real run against a deployed URL): this
@@ -40,7 +51,12 @@ test.describe('Login flow', () => {
     // 0.6s against https://api.pawsitivemakaticity.com), so the extra
     // margin here is for real network/CORS/DOM overhead a local run
     // never had to account for, not a slow backend.
-    await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated')), { timeout: 15000 }).toBe('true');
+    try {
+      await expect.poll(async () => page.evaluate(() => localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated')), { timeout: 15000 }).toBe('true');
+    } catch (error) {
+      const visibleErrors = await page.locator('.login-page__field-error, .login-page__form-error-summary').allTextContents();
+      throw new Error(`${error.message}\nLogin API traffic: ${loginTraffic.join(', ') || 'no login request observed'}\nVisible login errors: ${visibleErrors.join(' | ') || 'none'}`);
+    }
     const storedRole = await page.evaluate(() => localStorage.getItem('role') || sessionStorage.getItem('role'));
     expect(storedRole).toBe('pet_owner');
 
