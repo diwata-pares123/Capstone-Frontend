@@ -465,10 +465,10 @@ export default function PawBotWidget({ userName, userEmail, token, role, onRequi
             <button
               type="button"
               className="pawbot-attach"
-              disabled={sending}
+              disabled={sending || isGuest}
               onClick={() => fileInputRef.current?.click()}
-              aria-label="Upload a pet profile document or photo"
-              title="Upload a pet profile document or photo"
+              aria-label={isGuest ? 'Sign in to upload a pet profile document or photo' : 'Upload a pet profile document or photo'}
+              title={isGuest ? 'Sign in to upload a pet profile document or photo' : 'Upload a pet profile document or photo'}
             >
               📎
             </button>
