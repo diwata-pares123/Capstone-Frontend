@@ -1,6 +1,6 @@
 import { createLocalStore } from './localStore.js'
 
-const VALID_SCANNER_MODES = ['pet', 'product', 'kennel']
+const VALID_SCANNER_MODES = ['pet', 'kennel']
 const scannerModeStore = createLocalStore('pawsitive_staff_scanner_mode', 'pet')
 
 const normalizeScannerMode = (mode) => (

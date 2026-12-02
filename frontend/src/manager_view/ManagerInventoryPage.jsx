@@ -11,6 +11,8 @@ import { USE_LOCAL_INVENTORY, registerProduct, restockItem, getLowStockAlerts, d
 import { login } from '../services/authService.js'
 import { SESSION_EXPIRED_PATTERN } from '../services/apiClient.js'
 import { demoAccounts } from '../utils/accounts.js'
+import { Printer } from 'lucide-react'
+import { generateUpcA, isValidUpcA, printUpcLabel, printUpcLabels, upcASvg } from '../utils/upcBarcode.js'
 
 // UPC-A / GTIN-12 — the standard 12-digit retail barcode format, and what
 // every barcode in this catalog (src/data/inventoryData.js) already uses.
@@ -50,6 +52,8 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
   const [editingItem, setEditingItem] = useState(null)
   const [editStock, setEditStock] = useState('')
   const [editError, setEditError] = useState('')
+  const [editBarcode, setEditBarcode] = useState('')
+  const [editBarcodeError, setEditBarcodeError] = useState('')
 
   const [form, setForm] = useState({
     name: '',
@@ -157,6 +161,21 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     return Boolean(response?.success)
   }
 
+  const closeEdit = () => {
+    setIsEditOpen(false)
+    setEditingItem(null)
+    setEditStock('')
+    setEditError('')
+    setEditBarcode('')
+    setEditBarcodeError('')
+  }
+
+  const saveBarcodeLocally = () => {
+    if (onUpdateItem) onUpdateItem(pendingAction.local.id, { barcode: pendingAction.local.barcode })
+    completeAction()
+    closeEdit()
+  }
+
   const handlePasswordConfirm = async (password) => {
     if (!pendingAction) return
     setAuthSubmitting(true)
@@ -184,7 +203,23 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       } else if (pendingAction.type === 'deactivate' || pendingAction.type === 'reactivate') {
         if (onUpdateItem) onUpdateItem(pendingAction.local.id, { is_active: pendingAction.local.is_active })
         completeAction()
+      } else if (pendingAction.type === 'barcode') {
+        saveBarcodeLocally()
       }
+      setAuthSubmitting(false)
+      return
+    }
+
+    // A barcode change is only saved in the browser (demo accounts, whose
+    // inventory lives there too). The server's update endpoint has no barcode
+    // field yet, so the Edit form never offers this to a server session.
+    if (pendingAction.type === 'barcode') {
+      if (!(await verifyPasswordLocally(password))) {
+        setAuthError('Incorrect password. Please try again.')
+        setAuthSubmitting(false)
+        return
+      }
+      saveBarcodeLocally()
       setAuthSubmitting(false)
       return
     }
@@ -261,6 +296,24 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       barcode: '',
     })
     setFieldErrors({})
+  }
+
+  // "No barcode? Generate one" — fills the Barcode ID with a new in-store
+  // UPC-A that no other catalog item uses.
+  const handleGenerateBarcode = () => {
+    try {
+      const barcode = generateUpcA(inventory.map((i) => i.barcode))
+      setForm((prev) => ({ ...prev, barcode }))
+      setFieldErrors((prev) => ({ ...prev, barcode: '' }))
+    } catch (err) {
+      setFieldErrors((prev) => ({ ...prev, barcode: err.message }))
+    }
+  }
+
+  const handlePrintBarcode = () => {
+    if (!printUpcLabel(form.barcode, form.name.trim())) {
+      setToast({ type: 'error', message: 'Allow pop-ups for this site to print the barcode label.' })
+    }
   }
 
   const handleOpenAdd = () => {
@@ -351,14 +404,47 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     setEditingItem(item)
     setEditStock(item.stock)
     setEditError('')
+    setEditBarcode(item.barcode || '')
+    setEditBarcodeError('')
     setIsEditOpen(true)
   }
 
-  const handleCloseEdit = () => {
-    setIsEditOpen(false)
-    setEditingItem(null)
-    setEditStock('')
-    setEditError('')
+  const handleCloseEdit = closeEdit
+
+  // Generate on Edit, for an existing item that has no barcode (or needs a new one).
+  const handleGenerateEditBarcode = () => {
+    try {
+      setEditBarcode(generateUpcA(inventory.map((i) => i.barcode)))
+      setEditBarcodeError('')
+    } catch (err) {
+      setEditBarcodeError(err.message)
+    }
+  }
+
+  const handlePrintEditBarcode = () => {
+    if (!printUpcLabel(editBarcode, editingItem?.name || '')) {
+      setToast({ type: 'error', message: 'Allow pop-ups for this site to print the barcode label.' })
+    }
+  }
+
+  // Print all: one sheet with every active item's barcode, like the kennel QR sheet.
+  const handlePrintAllBarcodes = () => {
+    const active = inventory.filter(isItemActive).filter((i) => i.barcode)
+    const printable = active.filter((i) => isValidUpcA(i.barcode))
+    const result = printUpcLabels(
+      printable
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((i) => ({ barcode: i.barcode, name: i.name, sub: formatItemCategory(i) })),
+    )
+    if (result === 'blocked') {
+      setToast({ type: 'error', message: 'Allow pop-ups for this site to print the barcodes.' })
+    } else if (result === 'empty') {
+      setToast({ type: 'error', message: 'No items have a printable barcode yet. Open Edit on an item to generate one.' })
+    } else if (printable.length < active.length) {
+      const skipped = active.length - printable.length
+      setToast({ message: `Printing ${printable.length} barcodes. ${skipped} skipped because they aren't a standard 12-digit UPC.` })
+    }
   }
 
   const handleSaveEdit = async (e) => {
@@ -372,12 +458,30 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     }
 
     const delta = newStock - editingItem.stock
+    const barcodeChanged = editBarcode !== (editingItem.barcode || '')
+
+    if (barcodeChanged) {
+      // Only demo accounts get here: Generate is turned off for server sessions.
+      if (token) {
+        setEditBarcodeError("Barcode changes can't be saved to the server yet.")
+        return
+      }
+      if (delta !== 0) {
+        setEditError("Demo accounts can't save stock changes. Put the stock back to save just the barcode.")
+        return
+      }
+      setPendingAction({
+        type: 'barcode',
+        local: { id: editingItem.id, barcode: editBarcode },
+        successMessage: `${editingItem.name} barcode saved as ${editBarcode}.`,
+      })
+      setAuthError('')
+      setIsPinOpen(true)
+      return
+    }
 
     if (delta === 0) {
-      setIsEditOpen(false)
-      setEditingItem(null)
-      setEditStock('')
-      setEditError('')
+      closeEdit()
       return
     }
 
@@ -451,6 +555,18 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         .inventory-field input:focus, .inventory-field select:focus { border-color: var(--gold); }
         .inventory-field input:disabled { background: #f5f5f5; color: var(--text-muted); cursor: not-allowed; }
         .inventory-field__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+        .inventory-barcode-row { display: flex; gap: 0.5rem; align-items: stretch; }
+        .inventory-barcode-row input { flex: 1; min-width: 0; }
+        .inventory-barcode-generate { flex-shrink: 0; padding: 0 1rem; border-radius: var(--radius-sm); border: 1.5px solid var(--teal); background: transparent; color: var(--teal); font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: background 0.2s, color 0.2s; }
+        .inventory-barcode-generate:hover:not(:disabled) { background: var(--teal); color: var(--white); }
+        .inventory-barcode-generate:disabled { opacity: 0.45; cursor: not-allowed; }
+        .inventory-print-all-btn { display: inline-flex; align-items: center; gap: 0.4rem; border: 1.5px solid var(--teal); background: var(--teal); color: #fff; border-radius: 10px; padding: 0.5rem 0.9rem; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .inventory-print-all-btn:hover { opacity: 0.92; }
+        .inventory-field__hint { font-size: 0.78rem; color: var(--text-muted); }
+        .inventory-barcode-preview { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 0.75rem; border: 1px dashed var(--border); border-radius: var(--radius-sm); background: #fff; }
+        .inventory-barcode-preview__svg svg { display: block; max-width: 100%; height: auto; }
+        .inventory-barcode-print { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--border); background: var(--white); color: var(--teal); border-radius: 8px; padding: 0.3rem 0.7rem; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+        .inventory-barcode-print:hover { border-color: var(--teal); }
         .inventory-modal__actions { display: flex; gap: 0.75rem; justify-content: flex-end; padding-top: 0.5rem; }
         .inventory-modal__btn { padding: 0.75rem 1.5rem; border-radius: 999px; font-size: 0.95rem; font-weight: 700; cursor: pointer; border: none; font-family: inherit; transition: opacity 0.2s, transform 0.15s; }
         .inventory-modal__btn:hover { opacity: 0.92; transform: translateY(-1px); }
@@ -562,6 +678,9 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
             />
             Show inactive items
           </label>
+          <button type="button" className="inventory-print-all-btn" onClick={handlePrintAllBarcodes}>
+            <Printer size={15} /> Print all barcodes
+          </button>
           <button className="inventory-add-btn" onClick={handleOpenAdd}>
             + Add Supply
           </button>
@@ -686,6 +805,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
               </div>
               <div className={`inventory-field ${fieldErrors.barcode ? 'has-error' : ''}`}>
                 <label htmlFor="inv-barcode">Barcode ID<span className="inventory-required">*</span></label>
+                <div className="inventory-barcode-row">
                 <input
                   id="inv-barcode"
                   type="text"
@@ -699,7 +819,22 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                   }}
                   placeholder={`${BARCODE_LENGTH}-digit barcode, e.g. 840123400011`}
                 />
+                <button type="button" className="inventory-barcode-generate" onClick={handleGenerateBarcode}>
+                  {form.barcode ? 'Regenerate' : 'Generate'}
+                </button>
+                </div>
+                {!form.barcode && !fieldErrors.barcode && (
+                  <span className="inventory-field__hint">No barcode on the product? Click Generate to create one.</span>
+                )}
                 <FieldError message={fieldErrors.barcode} />
+                {isValidUpcA(form.barcode) && (
+                  <div className="inventory-barcode-preview">
+                    <div className="inventory-barcode-preview__svg" dangerouslySetInnerHTML={{ __html: upcASvg(form.barcode) }} />
+                    <button type="button" className="inventory-barcode-print" onClick={handlePrintBarcode}>
+                      <Printer size={14} /> Print label
+                    </button>
+                  </div>
+                )}
               </div>
               <div className={`inventory-field ${fieldErrors.category ? 'has-error' : ''}`}>
                 <label>Category<span className="inventory-required">*</span></label>
@@ -794,6 +929,40 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                   <label htmlFor="edit-unit">Unit</label>
                   <input id="edit-unit" type="text" value={capitalize(editingItem.unit)} disabled />
                 </div>
+              </div>
+              <div className={`inventory-field ${editBarcodeError ? 'has-error' : ''}`}>
+                <label htmlFor="edit-barcode">Barcode ID</label>
+                <div className="inventory-barcode-row">
+                  <input id="edit-barcode" type="text" value={editBarcode} placeholder="No barcode yet" disabled />
+                  <button
+                    type="button"
+                    className="inventory-barcode-generate"
+                    onClick={handleGenerateEditBarcode}
+                    disabled={Boolean(token)}
+                    title={token ? "Barcode changes can't be saved to the server yet." : undefined}
+                  >
+                    {editBarcode ? 'Regenerate' : 'Generate'}
+                  </button>
+                </div>
+                {token ? (
+                  <span className="inventory-field__hint">Barcode changes can&apos;t be saved to the server yet, but you can print the current one.</span>
+                ) : editBarcode !== (editingItem.barcode || '') ? (
+                  <span className="inventory-field__hint">New barcode. Click Save to keep it.</span>
+                ) : !editBarcode && (
+                  <span className="inventory-field__hint">This item has no barcode. Click Generate to create one.</span>
+                )}
+                <FieldError message={editBarcodeError} />
+                {editBarcode && !isValidUpcA(editBarcode) && (
+                  <span className="inventory-field__hint">This barcode isn&apos;t a standard 12-digit UPC, so it can&apos;t be printed here.</span>
+                )}
+                {isValidUpcA(editBarcode) && (
+                  <div className="inventory-barcode-preview">
+                    <div className="inventory-barcode-preview__svg" dangerouslySetInnerHTML={{ __html: upcASvg(editBarcode) }} />
+                    <button type="button" className="inventory-barcode-print" onClick={handlePrintEditBarcode}>
+                      <Printer size={14} /> Print label
+                    </button>
+                  </div>
+                )}
               </div>
               <div className={`inventory-field ${editError ? 'has-error' : ''}`}>
                 <label htmlFor="edit-stock">Stock Quantity</label>

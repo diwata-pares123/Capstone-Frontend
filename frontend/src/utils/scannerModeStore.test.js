@@ -16,4 +16,10 @@ describe('scannerModeStore', () => {
 
     expect(getScannerMode()).toBe('pet')
   })
+
+  it('falls back to the pet scanner when the removed product barcode mode was saved', () => {
+    localStorage.setItem('pawsitive_staff_scanner_mode', JSON.stringify('product'))
+
+    expect(getScannerMode()).toBe('pet')
+  })
 })
