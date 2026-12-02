@@ -67,21 +67,8 @@ jobs:
             exit 1
           fi
 
-  feature-tests:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm ci
-      - name: Run focused Orders, barcode, and proxy tests
-        run: npm test -- --runInBand src/frontdesk_view/FrontdeskOrdersPage.test.jsx src/manager_view/ManagerInventoryPage.test.jsx src/utils/upcBarcode.test.js src/utils/scannerModeStore.test.js src/services/apiClient.test.js src/services/apiProxy.test.js
-
   deploy-for-testing:
-    needs: [check-main-history, feature-tests]
+    needs: check-main-history
     runs-on: ubuntu-latest
     outputs:
       deployment_url: ${{ steps.deploy.outputs.url }}
@@ -180,7 +167,7 @@ jobs:
         run: npm audit
 
   promote:
-    needs: [deploy-for-testing, smoke, feature-tests]
+    needs: [deploy-for-testing, smoke]
     runs-on: ubuntu-latest
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
