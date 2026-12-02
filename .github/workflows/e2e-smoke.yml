@@ -175,12 +175,22 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - run: npm install -g vercel@latest
+      # GAP FIX (found live, first real smoke pass): this job used to never run
+      # `vercel pull`, so no .vercel/project.json existed to tell the CLI which
+      # scope to use -- it fell back to the personal account instead of the
+      # team the deployment actually lives under, and failed with "Can't find
+      # the deployment ... under the context diwata-pares123". An explicit
+      # `--scope $VERCEL_ORG_ID` on the promote call fixed that at the time.
+      # GAP FIX (found live, second real smoke pass, different error): that
+      # explicit --scope flag later started failing with "Not able to load
+      # user because of unexpected error: User not found. (404)" on a
+      # replaced token -- even though the SAME token with NO --scope at all
+      # (deploy-for-testing's plain `vercel pull --token=$VERCEL_TOKEN`, which
+      # auto-resolves scope from the VERCEL_ORG_ID/VERCEL_PROJECT_ID env vars
+      # below) worked fine seconds earlier in the same run. The explicit
+      # --scope argument exercises a different resolution path in the CLI
+      # than the env-var-based auto-link deploy-for-testing already relies on
+      # -- so promote now links the same way instead of forcing a scope by hand.
+      - run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
       - name: Promote the exact tested deployment to Production
-        # GAP FIX (found live, first real smoke pass): unlike deploy-for-testing,
-        # this job never runs `vercel pull`, so no .vercel/project.json exists to
-        # tell the CLI which scope to use -- it fell back to the personal account
-        # ("diwata-pares123") instead of the team the deployment actually lives
-        # under, and failed with "Can't find the deployment ... under the context
-        # diwata-pares123". Confirmed live via `vercel inspect --scope
-        # $VERCEL_ORG_ID` that the team scope resolves it correctly.
-        run: vercel promote ${{ needs.deploy-for-testing.outputs.deployment_url }} --scope $VERCEL_ORG_ID --token=$VERCEL_TOKEN --yes
+        run: vercel promote ${{ needs.deploy-for-testing.outputs.deployment_url }} --token=$VERCEL_TOKEN --yes
