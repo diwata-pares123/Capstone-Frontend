@@ -1048,6 +1048,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const [scannedPet, setScannedPet]   = useState(null)   // pet data after successful scan
   const [scanError, setScanError]     = useState('')      // failure message for the result panel
   const [successMessage, setSuccessMessage] = useState('') // success message for non-pet scans (product/kennel)
+  const [kennelInfo, setKennelInfo] = useState('')         // routine "this kennel isn't occupied" state -- not an error
   const [showFullProfile, setShowFullProfile] = useState(false)
   const [scannerKey, setScannerKey]   = useState(0)       // bumped to force a fresh camera on "Scan Again"
   const [activeKennel, setActiveKennel] = useState(null)
@@ -1268,6 +1269,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const handleScanSuccess = async (rawData) => {
     setScanError('')
     setSuccessMessage('')
+    setKennelInfo('')
 
     // Real pet QR codes (generated via tracking/generate) encode just the raw
     // qr_string, not the legacy "Pet ID: ... | Name: ..." text below -- try
@@ -1356,6 +1358,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const handleProductScanSuccess = async (rawData) => {
     setScanError('')
     setSuccessMessage('')
+    setKennelInfo('')
 
     if (token) {
       if (!activeKennel?.service_request_id) {
@@ -1410,6 +1413,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
   const handleKennelScanSuccess = async (rawData) => {
     setScanError('')
     setSuccessMessage('')
+    setKennelInfo('')
     if (!token) {
       setScanError('Kennel scan requires a logged-in staff session.')
       return
@@ -1431,6 +1435,10 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
           action: 'Scanned kennel QR code',
           details: `Kennel ${rawData}` + (response.pet?.pet_id ? ` — ${response.pet.name || response.pet.pet_id}` : ''),
         })
+      } else if (response?.reason === 'not_occupied') {
+        // A vacant kennel is routine, not a failure -- shown as information,
+        // not an error state.
+        setKennelInfo(response.message || 'This kennel is not occupied — no pet or booking is tied to it right now.')
       } else {
         setScanError(response?.message || 'Failed to scan kennel.')
       }
@@ -1443,6 +1451,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
     setScannedPet(null)
     setScanError('')
     setSuccessMessage('')
+    setKennelInfo('')
     setShowFullProfile(false)
     setActiveKennel(null)
     setScannerKey(k => k + 1)
@@ -1672,10 +1681,12 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
         .ga-scan-result-icon { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; animation: ring-pulse 1s ease-out .2s both; }
         .ga-scan-result-icon.success { background: linear-gradient(135deg, #2e7d32, #43a047); box-shadow: 0 0 0 8px rgba(46,125,50,.15); }
         .ga-scan-result-icon.error { background: linear-gradient(135deg, #c62828, #e53935); box-shadow: 0 0 0 8px rgba(198,40,40,.15); }
+        .ga-scan-result-icon.info { background: linear-gradient(135deg, #546e7a, #78909c); box-shadow: 0 0 0 8px rgba(84,110,122,.15); }
         @keyframes ring-pulse { 0% { box-shadow: 0 0 0 0 rgba(0,0,0,.25); } 70% { box-shadow: 0 0 0 16px rgba(0,0,0,0); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }
         .ga-scan-result-title { font-size: 1.25rem; font-weight: 800; margin: 0; letter-spacing: -.3px; }
         .ga-scan-result-title.success { color: #2e7d32; }
         .ga-scan-result-title.error { color: #c62828; }
+        .ga-scan-result-title.info { color: #546e7a; }
         .ga-scan-result-msg { font-size: .9rem; color: var(--text-muted); margin: 0; max-width: 380px; }
         .ga-scan-result-pet { display: flex; align-items: center; gap: 1rem; background: var(--cream); border-radius: var(--radius-md); padding: 1rem 1.25rem; width: 100%; max-width: 380px; text-align: left; }
         .ga-scan-result-pet-avatar { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; background: rgba(11,60,63,.1); }
@@ -2202,8 +2213,8 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
 
           <hr className="ga-scanner-divider" />
 
-          {/* Camera + scan UI — hidden once a result (success or failure) is in */}
-          {!scanError && !scannedPet && !successMessage && (
+          {/* Camera + scan UI — hidden once a result (success, failure, or info) is in */}
+          {!scanError && !scannedPet && !successMessage && !kennelInfo && (
             <DashboardCard title={SCANNER_TITLE[scanMode] || "Product Barcode Scanner"} className="ga-scanner-card">
               {scanMode === 'product' ? (
                 <BarcodeScannerView
@@ -2223,13 +2234,17 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
           )}
 
           {/* Unified scan result — one message, one Scan Again button */}
-          {(scanError || scannedPet || successMessage) && (
+          {(scanError || scannedPet || successMessage || kennelInfo) && (
             <DashboardCard className="ga-scanner-card">
               <div className="ga-scan-result">
-                <div className={`ga-scan-result-icon ${scanError ? 'error' : 'success'}`}>
+                <div className={`ga-scan-result-icon ${scanError ? 'error' : kennelInfo ? 'info' : 'success'}`}>
                   {scanError ? (
                     <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  ) : kennelInfo ? (
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" />
                     </svg>
                   ) : (
                     <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2237,8 +2252,9 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                     </svg>
                   )}
                 </div>
-                <p className={`ga-scan-result-title ${scanError ? 'error' : 'success'}`}>
+                <p className={`ga-scan-result-title ${scanError ? 'error' : kennelInfo ? 'info' : 'success'}`}>
                   {(() => {
+                    if (kennelInfo) return 'Kennel Not Occupied'
                     const subject = scanMode === 'product' ? 'Barcode' : 'QR'
                     const outcome = scanError ? 'Detection Failed!' : 'Detected Successfully!'
                     return `${subject} ${outcome}`
@@ -2248,6 +2264,9 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                 {(() => {
                   if (scanError) {
                     return <p className="ga-scan-result-msg">{scanError}</p>
+                  }
+                  if (kennelInfo) {
+                    return <p className="ga-scan-result-msg">{kennelInfo}</p>
                   }
                   if (scannedPet) {
                     return (

@@ -316,12 +316,12 @@ function App() {
   // two: demo data now only ever shows for a genuinely unauthenticated/
   // offline session, never as a transient stand-in for a real one.
   const [myBookingsLoading, setMyBookingsLoading] = useState(true)
-  const refetchMyBookings = () => {
+  const refetchMyBookings = ({ silent = false } = {}) => {
     // GET /booking/my-bookings is Pet-Owner-only (403 for every staff role,
     // confirmed live) -- skip the call entirely for staff instead of firing
     // a guaranteed-to-fail request on every load.
     if (!token || !isAuthenticated || role !== 'pet_owner') { setMyBookingsLoading(false); return }
-    setMyBookingsLoading(true)
+    if (!silent) setMyBookingsLoading(true)
     // GAP FIX: this sorts newest-booking_date-first server-side, with no
     // date filter -- at 100 rows, an owner with more history (e.g. the
     // shared test account's 200+ real bookings) can have a just-made
@@ -469,8 +469,16 @@ function App() {
   // approved, ready, completed, cancelled, proof rejected) shows up in their
   // notification bell. The last stage seen is remembered per account, so the
   // first load after signing in doesn't re-announce old orders.
+  // GAP FIX: My Bookings was the one apiX of this trio NOT in this poll --
+  // confirmed live, a booking's service_request_status (set the instant an
+  // attendant scans the kennel QR) never reached an already-open My
+  // Bookings/Booking Details page until the owner logged out/in or ran a
+  // PawBot chat action, so Booking Details kept showing "Upcoming" while
+  // the real-world kennel scan already said "checked_in". Same silent-poll
+  // treatment as refetchMyOrders right above.
   useVisiblePolling(() => {
     if (!token || !isAuthenticated || role !== 'pet_owner') return
+    refetchMyBookings({ silent: true })
     refetchMyOrders({ silent: true })
     refetchPaymentProofs()
   }, 60000)
