@@ -1447,13 +1447,19 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
     }
   }
 
+  // GAP FIX: this used to also clear activeKennel, which made the
+  // kennel-then-product linking flow unreachable -- every mode-toggle button
+  // calls this on click, so switching into Product mode always wiped the
+  // very kennel context handleProductScanSuccess requires, before a barcode
+  // was ever scanned. activeKennel is now session-scoped: it only changes
+  // via a new successful kennel scan (overwrites it) or the explicit
+  // "Clear Kennel" button below.
   const handleScanReset = () => {
     setScannedPet(null)
     setScanError('')
     setSuccessMessage('')
     setKennelInfo('')
     setShowFullProfile(false)
-    setActiveKennel(null)
     setScannerKey(k => k + 1)
   }
 

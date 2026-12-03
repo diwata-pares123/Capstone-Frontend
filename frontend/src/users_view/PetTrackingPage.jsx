@@ -24,12 +24,6 @@ const PhotoIcon = () => (
   </svg>
 )
 
-const VideoIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polygon points="5 3 19 12 5 21 5 3" />
-  </svg>
-)
-
 const CloseIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <line x1="18" y1="6" x2="6" y2="18" />
@@ -37,7 +31,7 @@ const CloseIcon = () => (
   </svg>
 )
 
-const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBack }) => {
+const PetTrackingPage = ({ token, pet: basePet, liveStatus, onBack }) => {
   if (!basePet) return null
 
   // liveStatus carries the same { locationStatus, lastUpdated } the pet
@@ -52,7 +46,6 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
   const hasTrackingActivity = Boolean(pet?.locationStatus)
 
   const [selectedMedia, setSelectedMedia] = useState(null)
-  const [feed, setFeed] = useState([])
   // Real photos Pawsitive staff sent from their Live Updates tab. GAP FIX:
   // this used to read a local-only store (trackingUpdateStore) -- a photo
   // sent on the attendant's device was invisible here unless this owner
@@ -78,35 +71,28 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
   // every 30s per this project's established convention; this one never did.
   useVisiblePolling(loadStaffUpdates, POLL_INTERVAL_MS)
 
+  // Real per-stay activity history -- GAP FIX: this used to pair the real
+  // feed with a second, fully hardcoded "activity this week" card (fixed
+  // PAW-40x service IDs, fictional staff, stock photos) that rendered
+  // regardless of what the backend returned. GET /tracking/feed/:pet_id now
+  // returns one entry per real checked-in stay (service_request), each with
+  // its own logged activities -- see qr-tracking.service.ts's
+  // getActivityFeed. Built below into the same day-by-day visual shape the
+  // mock used, just from genuine data.
+  const [stays, setStays] = useState([])
   const loadFeed = () => {
     if (!token || !pet?.id) return
     getCustomerPetFeed({ token, pet_id: pet.id })
       .then((res) => {
-        if (res?.success) {
-          const items = Array.isArray(res.activity_feed) ? res.activity_feed : []
-          setFeed(items)
-        }
+        if (res?.success) setStays(Array.isArray(res.stays) ? res.stays : [])
       })
-      .catch(() => {
-        // Leave feed empty so the demo stays visible
-      })
+      .catch(() => {})
   }
   useEffect(() => {
     loadFeed()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, pet?.id])
   useVisiblePolling(loadFeed, POLL_INTERVAL_MS)
-
-  const samplePhotos = [
-    'https://images.unsplash.com/photo-1583511655857-d19f5f5d2dca?w=600&h=400&fit=crop',
-    'https://images.unsplash.com/photo-1601758124510-5a0b8f8a1264?w=600&h=400&fit=crop',
-    'https://images.unsplash.com/photo-1517423440428-a00a8e4eeabe?w=600&h=400&fit=crop',
-    'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=600&h=400&fit=crop',
-  ]
-
-  const sampleVideos = [
-    'https://sample-videos.com/video321/mp4/720/big_buck_bunny_720p_1mb.mp4',
-  ]
 
   const today = new Date()
   const addDays = (date, n) => {
@@ -120,268 +106,73 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
   const fmtFull = (d) => `${monthsFull[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
   const fmtSlash = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${d.getFullYear()}`
 
-  // "9:30 AM" -> minutes since midnight
-  const toMinutes = (time) => {
-    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(time || '')
-    if (!m) return 0
-    const h = (Number(m[1]) % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0)
-    return h * 60 + Number(m[2])
-  }
   const fmtTime = (d) => {
     const h = d.getHours()
     return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
   }
+  const humanize = (s) => (s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
-  // When the live status was posted, from strings like "10 mins ago",
-  // "1 hour ago" or "just now". Anything unparseable counts as "now".
-  const liveUpdatedAt = (() => {
-    const ago = /(\d+)\s*(min|hour|hr)/i.exec(pet.lastUpdated || '')
-    if (!ago) return today
-    const mins = Number(ago[1]) * (/^min/i.test(ago[2]) ? 1 : 60)
-    const d = new Date(today.getTime() - mins * 60000)
-    // Keep the live update on today's card even if it's from before midnight
-    return d.toDateString() === today.toDateString() ? d : new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0)
-  })()
-  const liveMinutes = liveUpdatedAt.getHours() * 60 + liveUpdatedAt.getMinutes()
-  const nowMinutes = today.getHours() * 60 + today.getMinutes()
-
-  // Day state comes from the calendar, not from how many demo activities
-  // happen to be ticked — so the stay always lines up with the actual date
-  // and today's card ends with the same status shown under Live Tracking.
-  const applyRealDates = (stayData, startOffsetDays) => {
-    const startDate = addDays(today, -startOffsetDays)
-    const totalDays = stayData.days.length
-    const todayIdx = Math.min(startOffsetDays, totalDays - 1)
-    const stateFor = (idx) => (idx < todayIdx ? 'past' : idx === todayIdx ? 'today' : 'upcoming')
-    const days = stayData.days.map((d, idx) => ({ ...d, date: fmtShort(addDays(startDate, idx)), state: stateFor(idx) }))
-    const currentDay = todayIdx + 1
-    const dayDetails = {}
-    Object.keys(stayData.dayDetails).forEach((key) => {
-      const idx = Number(key) - 1
-      const date = addDays(startDate, idx)
-      const state = stateFor(idx)
-      const oldTitle = stayData.dayDetails[key].title
-      const suffix = oldTitle.split('·')[1]?.trim() || `Day ${key} of ${totalDays}`
-      let activities = stayData.dayDetails[key].activities.map((a) => ({
-        ...a,
-        completed: state === 'past' || (state === 'today' && toMinutes(a.time) <= nowMinutes),
-      }))
-      if (state === 'today' && hasTrackingActivity) {
-        const liveEntry = {
-          time: fmtTime(liveUpdatedAt),
-          title: pet.locationStatus,
-          note: `Live update · ${pet.lastUpdated || 'just now'}`,
-          completed: true,
-          live: true,
-        }
-        activities = [...activities, liveEntry].sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
-        // Nothing scheduled after the live update can already be done
-        activities = activities.map((a) => (a.live || toMinutes(a.time) <= liveMinutes ? a : { ...a, completed: false }))
-      }
-      dayDetails[key] = { ...stayData.dayDetails[key], title: `${fmtFull(date)} · ${suffix}`, activities }
-    })
-    const statusSuffix = stayData.currentDayText.split('—')[1]?.trim() || ''
-    return {
-      ...stayData,
-      date: fmtSlash(startDate),
-      days,
-      currentDay,
-      currentDayText: `Day ${currentDay} of ${totalDays}${statusSuffix ? ` — ${statusSuffix}` : ''}`,
-      dayDetails,
-    }
+  // Calendar-day bucketing, in the viewer's local time -- a stay's "Day 1" is
+  // always the real calendar day check-in happened on, "Day 2" the next, and
+  // so on through check-out (or today, for a stay still in progress). Unlike
+  // the old mock, no future days are fabricated: a day only exists here if
+  // it has actually happened, and every listed activity is a real logged
+  // event (so there's no "pending" state to track -- it either happened or
+  // it isn't listed yet).
+  const dateOnly = (value) => {
+    const d = new Date(value)
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate())
   }
+  const daysBetween = (a, b) => Math.round((dateOnly(b) - dateOnly(a)) / 86400000)
 
-  const rawStays = [
-    {
-      serviceId: 'PAW-401',
-      date: '04-08-2026',
-      kennel: '4',
-      attendant: 'Maria S.',
-      status: '5-night boarding stay',
-      currentDay: 3,
-      currentDayText: 'Day 3 of 5 — under care',
-      accent: '#4caf7f',
-      days: [
-        { day: 1, label: 'Day 1', date: 'Apr 08', status: 'CHECK-IN', state: 'past' },
-        { day: 2, label: 'Day 2', date: 'Apr 09', status: 'UNDER CARE', state: 'past' },
-        { day: 3, label: 'Day 3', date: 'Apr 10', status: 'UNDER CARE', state: 'today' },
-        { day: 4, label: 'Day 4', date: 'Apr 11', status: 'UNDER CARE', state: 'upcoming' },
-        { day: 5, label: 'Day 5', date: 'Apr 12', status: 'CHECK-OUT', state: 'upcoming' },
-      ],
-      dayDetails: {
-        1: {
-          title: 'April 08, 2026 · Day 1 of 5',
-          arrived: 'Arrived 9:30 AM',
-          activities: [
-            { time: '9:30 AM', title: 'Arrived at Pawsitive', note: 'Kennel #4 assigned, health check passed', completed: true, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '10:15 AM', title: 'Settling in', note: 'Bedding and toys set up in kennel', completed: true, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '12:00 PM', title: 'First meal', note: '1/2 cup kibble, ate well', completed: true, media: sampleVideos[0], mediaType: 'video' },
-            { time: '3:30 PM', title: 'Playtime intro', note: 'Met the afternoon play group', completed: true, media: samplePhotos[2], mediaType: 'photo' },
-            { time: '6:30 PM', title: 'Dinner and bedtime', note: 'Settled in for the night', completed: true, media: samplePhotos[3], mediaType: 'photo' },
-          ],
-        },
-        2: {
-          title: 'April 09, 2026 · Day 2 of 5',
-          arrived: 'Arrived 8:00 AM',
-          activities: [
-            { time: '8:00 AM', title: 'Morning walk', note: 'Walked around the garden', completed: true, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '10:00 AM', title: 'Grooming session', note: 'Brush and nail trim', completed: true, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '12:30 PM', title: 'Lunch', note: 'Fed regular portion', completed: true, media: sampleVideos[0], mediaType: 'video' },
-            { time: '4:00 PM', title: 'Group play', note: 'Played with 3 other dogs', completed: true, media: samplePhotos[2], mediaType: 'photo' },
-          ],
-        },
-        3: {
-          title: 'April 10, 2026 · Day 3 of 5',
-          arrived: 'Arrived 8:30 AM',
-          activities: [
-            { time: '8:30 AM', title: 'Morning check-in', note: 'Alert and energetic', completed: true, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '11:00 AM', title: 'Training session', note: 'Worked on sit and stay commands', completed: true, media: sampleVideos[0], mediaType: 'video' },
-            { time: '1:00 PM', title: 'Lunch and rest', note: 'Ate well, napped in kennel', completed: false, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '3:30 PM', title: 'Outdoor play', note: 'Enjoyed the sunny play yard', completed: false, media: samplePhotos[2], mediaType: 'photo' },
-            { time: '6:00 PM', title: 'Dinner', note: 'Finished meal quickly', completed: false, media: samplePhotos[3], mediaType: 'photo' },
-          ],
-        },
-        4: {
-          title: 'April 11, 2026 · Day 4 of 5',
-          arrived: 'Arrived 9:00 AM',
-          activities: [
-            { time: '9:00 AM', title: 'Morning walk', note: 'Walked with attendant Maria', completed: false, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '11:30 AM', title: 'Bath time', note: 'Warm bath and blow dry', completed: false, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '2:00 PM', title: 'Rest period', note: 'Relaxed in kennel', completed: false, media: samplePhotos[2], mediaType: 'photo' },
-            { time: '5:00 PM', title: 'Playtime', note: 'Played fetch indoors', completed: false, media: sampleVideos[0], mediaType: 'video' },
-          ],
-        },
-        5: {
-          title: 'April 12, 2026 · Day 5 of 5',
-          arrived: 'Checkout 10:00 AM',
-          activities: [
-            { time: '8:00 AM', title: 'Final breakfast', note: 'Ate full meal', completed: false, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '9:00 AM', title: 'Packing up', note: 'Belongings gathered for pickup', completed: false, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '10:00 AM', title: 'Checkout', note: 'Picked up by owner', completed: false, media: samplePhotos[2], mediaType: 'photo' },
-          ],
-        },
-      },
-    },
-    {
-      serviceId: 'PAW-402',
-      date: '05-15-2026',
-      kennel: '2',
-      attendant: 'John D.',
-      status: '3-night daycare stay',
-      currentDay: 2,
-      currentDayText: 'Day 2 of 3 — under care',
-      accent: '#5c9fd5',
-      days: [
-        { day: 1, label: 'Day 1', date: 'May 15', status: 'CHECK-IN', state: 'past' },
-        { day: 2, label: 'Day 2', date: 'May 16', status: 'UNDER CARE', state: 'today' },
-        { day: 3, label: 'Day 3', date: 'May 17', status: 'CHECK-OUT', state: 'upcoming' },
-      ],
-      dayDetails: {
-        1: {
-          title: 'May 15, 2026 · Day 1 of 3',
-          arrived: 'Arrived 8:00 AM',
-          activities: [
-            { time: '8:00 AM', title: 'Check-in', note: 'Kennel #2 assigned', completed: true, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '10:00 AM', title: 'Playtime', note: 'Group play in yard', completed: true, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '12:00 PM', title: 'Lunch', note: 'Ate full meal', completed: true, media: sampleVideos[0], mediaType: 'video' },
-            { time: '4:00 PM', title: 'Walk', note: 'Afternoon walk with John', completed: true, media: samplePhotos[2], mediaType: 'photo' },
-          ],
-        },
-        2: {
-          title: 'May 16, 2026 · Day 2 of 3',
-          arrived: 'Arrived 7:30 AM',
-          activities: [
-            { time: '7:30 AM', title: 'Morning walk', note: 'Walked around the block', completed: true, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '9:00 AM', title: 'Training', note: 'Basic obedience practice', completed: true, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '12:00 PM', title: 'Lunch', note: 'Regular portion', completed: false, media: sampleVideos[0], mediaType: 'video' },
-            { time: '3:00 PM', title: 'Grooming', note: 'Brush and nail trim', completed: false, media: samplePhotos[2], mediaType: 'photo' },
-          ],
-        },
-        3: {
-          title: 'May 17, 2026 · Day 3 of 3',
-          arrived: 'Checkout 6:00 PM',
-          activities: [
-            { time: '8:00 AM', title: 'Morning walk', note: 'Walked around the block', completed: false, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '10:00 AM', title: 'Playtime', note: 'Group play in yard', completed: false, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '5:00 PM', title: 'Packing up', note: 'Belongings gathered for pickup', completed: false, media: samplePhotos[2], mediaType: 'photo' },
-            { time: '6:00 PM', title: 'Checkout', note: 'Picked up by owner', completed: false, media: sampleVideos[0], mediaType: 'video' },
-          ],
-        },
-      },
-    },
-    {
-      serviceId: 'PAW-403',
-      date: '06-20-2026',
-      kennel: '7',
-      attendant: 'Sarah L.',
-      status: 'Grooming visit',
-      currentDay: 1,
-      currentDayText: 'Day 1 of 1 — grooming',
-      accent: '#d4a373',
-      days: [
-        { day: 1, label: 'Day 1', date: 'Jun 20', status: 'VISIT', state: 'today' },
-      ],
-      dayDetails: {
-        1: {
-          title: 'June 20, 2026 · Day 1 of 1',
-          arrived: 'Arrived 10:00 AM',
-          activities: [
-            { time: '10:00 AM', title: 'Check-in', note: 'Arrived for grooming appointment', completed: true, media: samplePhotos[0], mediaType: 'photo' },
-            { time: '10:30 AM', title: 'Bath', note: 'Warm bath and shampoo', completed: true, media: samplePhotos[1], mediaType: 'photo' },
-            { time: '11:30 AM', title: 'Grooming', note: 'Full groom and nail trim', completed: true, media: sampleVideos[0], mediaType: 'video' },
-            { time: '1:00 PM', title: 'Pickup', note: 'Picked up by owner', completed: false, media: samplePhotos[2], mediaType: 'photo' },
-          ],
-        },
-      },
-    },
-  ]
+  const [selectedStayIndex, setSelectedStayIndex] = useState(0)
+  const stay = stays[Math.min(selectedStayIndex, Math.max(stays.length - 1, 0))] || null
 
-  const stayOffsets = [2, 1, 0]
-  const isCompleted = bookingStatus === 'Completed'
-
-  const markStayCompleted = (stayData) => {
-    const totalDays = stayData.days.length
-    const days = stayData.days.map((d) => ({ ...d, state: 'past' }))
-    const dayDetails = {}
-    Object.keys(stayData.dayDetails).forEach((key) => {
-      dayDetails[key] = {
-        ...stayData.dayDetails[key],
-        activities: stayData.dayDetails[key].activities.map((a) => ({ ...a, completed: true })),
+  const stayDays = stay ? (() => {
+    const start = dateOnly(stay.check_in_timestamp)
+    const end = stay.check_out_timestamp ? dateOnly(stay.check_out_timestamp) : dateOnly(today)
+    const totalDays = Math.max(1, daysBetween(start, end) + 1)
+    const todayIdx = daysBetween(start, today)
+    const byDay = new Map()
+    for (const activity of stay.activities) {
+      const idx = daysBetween(start, activity.timestamp)
+      if (!byDay.has(idx)) byDay.set(idx, [])
+      byDay.get(idx).push(activity)
+    }
+    return Array.from({ length: totalDays }, (_, idx) => {
+      const isCheckIn = idx === 0
+      const isCheckOut = Boolean(stay.check_out_timestamp) && idx === totalDays - 1
+      const subtitleParts = []
+      if (isCheckIn) subtitleParts.push(`Checked in ${fmtTime(new Date(stay.check_in_timestamp))}`)
+      if (isCheckOut) subtitleParts.push(`Checked out ${fmtTime(new Date(stay.check_out_timestamp))}`)
+      return {
+        day: idx + 1,
+        date: addDays(start, idx),
+        state: idx === todayIdx ? 'today' : idx < todayIdx ? 'past' : 'upcoming',
+        statusLabel: isCheckOut ? 'CHECK-OUT' : isCheckIn ? 'CHECK-IN' : 'UNDER CARE',
+        subtitle: subtitleParts.join(' · '),
+        activities: (byDay.get(idx) || [])
+          .slice()
+          .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)),
       }
     })
-    return {
-      ...stayData,
-      days,
-      dayDetails,
-      currentDay: totalDays,
-      currentDayText: `All ${totalDays} day${totalDays > 1 ? 's' : ''} completed`,
-    }
+  })() : []
+
+  const [selectedDay, setSelectedDay] = useState(null)
+  useEffect(() => {
+    if (!stayDays.length) { setSelectedDay(null); return }
+    const defaultDay = stayDays.find((d) => d.state === 'today') || stayDays[stayDays.length - 1]
+    setSelectedDay(defaultDay.day)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stay?.service_request_id, stayDays.length])
+
+  const handleStayChange = (serviceRequestId) => {
+    const index = stays.findIndex((s) => s.service_request_id === serviceRequestId)
+    if (index >= 0) setSelectedStayIndex(index)
   }
 
-  const stays = rawStays
-    .map((s, idx) => applyRealDates(s, stayOffsets[idx] ?? 0))
-    .map((s) => (isCompleted ? markStayCompleted(s) : s))
-
-  // Open on the stay that matches what Live Tracking says the pet is doing
-  const liveStayIndex = (() => {
-    const s = pet.locationStatus || ''
-    if (/groom/i.test(s)) return 2
-    if (/daycare/i.test(s)) return 1
-    return 0
-  })()
-
-  const [selectedStayIndex, setSelectedStayIndex] = useState(liveStayIndex)
-  const stay = stays[selectedStayIndex]
-  const [selectedDay, setSelectedDay] = useState(stay.currentDay)
-
-  const handleStayChange = (index) => {
-    setSelectedStayIndex(index)
-    setSelectedDay(stays[index].currentDay)
-  }
-
-  const current = stay.dayDetails[selectedDay]
-  const completedCount = current.activities.filter((a) => a.completed).length
-  const totalCount = current.activities.length
+  const current = stayDays.find((d) => d.day === selectedDay) || stayDays[stayDays.length - 1] || null
+  const totalCount = current ? current.activities.length : 0
 
   return (
     <>
@@ -1064,30 +855,48 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
             </div>
           )}
 
-          {hasTrackingActivity && (
+          {hasTrackingActivity && stays.length === 0 && (
+            <div className="tracking-stay-card">
+              <div className="tracking-stay__header">
+                <h2 className="tracking-stay__title">No checked-in stays yet</h2>
+              </div>
+              <p style={{ color: 'var(--text-light)', fontSize: '0.95rem' }}>
+                {pet.name} hasn't been checked in for a tracked stay or visit yet. This page fills in with real
+                activity once an attendant checks {pet.name} in.
+              </p>
+            </div>
+          )}
+
+          {hasTrackingActivity && stay && current && (
           <div className="tracking-stay-card">
             <div className="tracking-stay__header">
-              <h2 className="tracking-stay__title">{pet.name}'s activity this week</h2>
+              <h2 className="tracking-stay__title">{pet.name}'s stay history</h2>
               <div className="tracking-stay__controls">
                 <div className="tracking-stay__control">
-                  <span className="tracking-stay__label">Service ID:</span>
+                  <span className="tracking-stay__label">Stay:</span>
                   <CustomSelect
                     className="tracking-stay__select"
-                    ariaLabel="Service ID"
-                    value={stay.serviceId}
-                    options={stays.map((s) => s.serviceId)}
-                    onChange={(serviceId) => handleStayChange(stays.findIndex((s) => s.serviceId === serviceId))}
+                    ariaLabel="Stay"
+                    value={stay.service_request_id}
+                    options={stays.map((s) => ({
+                      value: s.service_request_id,
+                      label: `${humanize(s.service_type) || 'Visit'} · ${fmtShort(new Date(s.check_in_timestamp))}`,
+                    }))}
+                    onChange={handleStayChange}
                     hidePlaceholderOption
                   />
                 </div>
-                <div className="tracking-stay__date">Date: {stay.date}</div>
-                <div className="tracking-stay__status">{stay.currentDayText}</div>
+                <div className="tracking-stay__date">Date: {fmtSlash(new Date(stay.check_in_timestamp))}</div>
+                <div className="tracking-stay__status">
+                  {stay.kennel_number != null ? `Kennel #${stay.kennel_number} · ` : ''}
+                  {humanize(stay.status)}
+                </div>
               </div>
             </div>
 
             <div className="tracking-timeline">
               <div className="tracking-timeline__line" />
-              {stay.days.map((day) => (
+              {stayDays.map((day) => (
                 <div
                   key={day.day}
                   className={`tracking-timeline__day ${selectedDay === day.day ? 'tracking-timeline__day--selected' : ''} ${day.state === 'past' ? 'tracking-timeline__day--past' : ''} ${day.state === 'today' ? 'tracking-timeline__day--today' : ''} ${day.state === 'upcoming' ? 'tracking-timeline__day--upcoming' : ''}`}
@@ -1095,10 +904,10 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
                 >
                   <div className="tracking-timeline__dot" />
                   <div className={`tracking-timeline__label ${day.state === 'upcoming' && selectedDay !== day.day ? 'tracking-timeline__label--muted' : ''}`}>
-                    {day.label}
+                    Day {day.day}
                   </div>
-                  <div className="tracking-timeline__date">{day.date}</div>
-                  <div className="tracking-timeline__status">{day.status}</div>
+                  <div className="tracking-timeline__date">{fmtShort(day.date)}</div>
+                  <div className="tracking-timeline__status">{day.statusLabel}</div>
                   {day.state === 'today' && <div className="tracking-timeline__today">Today</div>}
                 </div>
               ))}
@@ -1107,48 +916,39 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
             <div className="tracking-day-card">
               <div className="tracking-day-card__header">
                 <div>
-                  <div className="tracking-day-card__title">{current.title}</div>
+                  <div className="tracking-day-card__title">{fmtFull(current.date)} · Day {current.day} of {stayDays.length}</div>
                   <div className="tracking-day-card__progress">
-                    <div className="tracking-day-card__progress-bar">
-                      <div
-                        className="tracking-day-card__progress-fill"
-                        style={{ width: `${(completedCount / totalCount) * 100}%` }}
-                      />
-                    </div>
                     <div className="tracking-day-card__progress-text">
-                      {completedCount}/{totalCount} done
+                      {totalCount} {totalCount === 1 ? 'activity' : 'activities'} logged
                     </div>
                   </div>
                 </div>
-                <div className="tracking-day-card__arrived">{current.arrived}</div>
+                {current.subtitle && <div className="tracking-day-card__arrived">{current.subtitle}</div>}
               </div>
               <div className="tracking-activities">
-                {current.activities.map((activity, idx) => (
-                  <div key={idx} className={`tracking-activity ${activity.completed ? 'tracking-activity--completed' : ''}`}>
-                    <div
-                      className={`tracking-activity__status ${
-                        activity.completed ? 'tracking-activity__status--completed' : 'tracking-activity__status--pending'
-                      }`}
-                      title={activity.completed ? 'Completed' : 'Pending'}
-                    >
-                      {activity.completed && <CheckIcon />}
+                {totalCount === 0 && (
+                  <p style={{ color: 'var(--text-light)', fontSize: '0.9rem' }}>
+                    No activities logged for this day yet.
+                  </p>
+                )}
+                {current.activities.map((activity) => (
+                  <div key={activity.log_id} className="tracking-activity tracking-activity--completed">
+                    <div className="tracking-activity__status tracking-activity__status--completed" title="Logged">
+                      <CheckIcon />
                     </div>
                     <div className="tracking-activity__main">
-                      <div className="tracking-activity__time">{activity.time}</div>
+                      <div className="tracking-activity__time">{fmtTime(new Date(activity.timestamp))}</div>
                       <div className="tracking-activity__text">
-                        <div className={`tracking-activity__title ${activity.completed && !activity.live ? 'tracking-activity__title--completed' : ''}`}>
-                          {activity.live && <span className="tracking-activity__live">Live</span>}
-                          {activity.title}
+                        <div className="tracking-activity__title tracking-activity__title--completed">
+                          {humanize(activity.activity_type)}
                         </div>
-                        <div className="tracking-activity__note">{activity.note}</div>
-                        {activity.media && (
-                        <button
-                          className="tracking-activity__media-btn"
-                          onClick={() => setSelectedMedia(activity)}
-                        >
-                          {activity.mediaType === 'video' ? <VideoIcon /> : <PhotoIcon />}
-                          <span>View {activity.mediaType === 'video' ? 'video' : 'photo'}</span>
-                        </button>
+                        <div className="tracking-activity__note">
+                          {activity.notes || `Logged by ${activity.logged_by_name}`}
+                        </div>
+                        {activity.notes && (
+                          <div className="tracking-activity__note" style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                            — {activity.logged_by_name}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -1187,33 +987,6 @@ const PetTrackingPage = ({ token, pet: basePet, liveStatus, bookingStatus, onBac
             </div>
           )}
 
-          {feed.length > 0 && (
-            <div className="tracking-stay-card" style={{ marginTop: '2rem' }}>
-              <div className="tracking-stay__header">
-                <h2 className="tracking-stay__title">Activity log</h2>
-              </div>
-              <div className="tracking-activities">
-                {feed.map((item, idx) => (
-                  <div key={idx} className="tracking-activity">
-                    <div className="tracking-activity__status tracking-activity__status--completed">
-                      <CheckIcon />
-                    </div>
-                    <div className="tracking-activity__main">
-                      <div className="tracking-activity__time">
-                        {item.created_at
-                          ? new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                          : '--'}
-                      </div>
-                      <div className="tracking-activity__text">
-                        <div className="tracking-activity__title">{item.activity_type || 'Update'}</div>
-                        <div className="tracking-activity__note">{item.notes || ''}</div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
