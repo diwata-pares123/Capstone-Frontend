@@ -524,8 +524,32 @@ function App() {
   useEffect(() => {
     const onAuthStorageChange = (e) => {
       if (authStorage !== 'local') return
-      if (e.key === 'access_token' && e.newValue !== token) window.location.reload()
-      else if (e.key === 'currentUserEmail' && e.newValue !== userEmail) window.location.reload()
+      // GAP FIX: apiClient.js's own silentRefresh (used by every API call
+      // across the whole app, not just this tab's) writes the renewed
+      // access_token straight to storage -- which fires this SAME native
+      // 'storage' event in every OTHER open tab, indistinguishable by key
+      // alone from a genuine different login. This used to reload
+      // unconditionally, wiping every other tab's in-memory state --
+      // including PawBotWidget's chat history -- for what's actually just
+      // the same session quietly renewing itself. e.oldValue === token is
+      // the signal: it means storage already held exactly what this tab
+      // itself was using before the write, so the write can only be this
+      // tab's own session being refreshed elsewhere, not a different one
+      // replacing it -- same case apiClient's own
+      // API_CLIENT_TOKEN_REFRESHED_EVENT already handles with a quiet
+      // setToken for the tab that triggered the refresh; this is that
+      // same handling for every tab that DIDN'T trigger it. A real login
+      // after this tab's own session had already gone stale/logged-out
+      // (oldValue won't match) still reloads, same as before -- and a
+      // logout (newValue empty) always reloads regardless, since that's a
+      // genuine security-relevant state change, not a renewal.
+      if (e.key === 'access_token') {
+        if (e.newValue === token) return
+        if (e.newValue && e.oldValue === token) { setToken(e.newValue); return }
+        window.location.reload()
+      } else if (e.key === 'currentUserEmail' && e.newValue !== userEmail) {
+        window.location.reload()
+      }
     }
     window.addEventListener('storage', onAuthStorageChange)
     return () => window.removeEventListener('storage', onAuthStorageChange)
