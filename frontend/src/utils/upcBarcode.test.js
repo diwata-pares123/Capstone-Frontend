@@ -1,4 +1,4 @@
-import { generateUpcA, isValidUpcA, printUpcLabels, upcCheckDigit, upcASvg } from './upcBarcode.js'
+import { generateUpcA, isValidUpcA, printUpcLabels, upcCheckDigit, upcASvg, isPrintableBarcode, barcodeSvg } from './upcBarcode.js'
 
 describe('upcBarcode', () => {
   it('computes the standard UPC-A check digit', () => {
@@ -39,27 +39,48 @@ describe('upcBarcode', () => {
     const originalOpen = window.open
     afterEach(() => { window.open = originalOpen })
 
-    it('prints one card per valid barcode and skips the rest', () => {
+    it('prints one card per printable barcode (any format) and skips the rest', () => {
       const doc = { write: jest.fn(), close: jest.fn() }
       window.open = jest.fn(() => ({ document: doc }))
 
       const result = printUpcLabels([
         { barcode: '036000291452', name: 'Bowl <Booster>', sub: 'Food' },
-        { barcode: '840123400011', name: 'Bad check digit' },
+        // The catalog's real seed format -- not UPC-A, still printable as Code 128.
+        { barcode: 'PPH-F3H3EG', name: 'Real seed item' },
+        { barcode: '', name: 'No barcode at all' },
       ])
 
       expect(result).toBe('ok')
       const html = doc.write.mock.calls[0][0]
-      expect(html.match(/class="card"/g)).toHaveLength(1)
+      expect(html.match(/class="card"/g)).toHaveLength(2)
       expect(html).toContain('Bowl &lt;Booster&gt;')
-      expect(html).not.toContain('Bad check digit')
+      expect(html).toContain('Real seed item')
+      expect(html).not.toContain('No barcode at all')
     })
 
     it('reports empty and blocked pop-ups', () => {
       window.open = jest.fn(() => null)
-      expect(printUpcLabels([{ barcode: '123' }])).toBe('empty')
+      expect(printUpcLabels([{ barcode: '' }])).toBe('empty')
       expect(window.open).not.toHaveBeenCalled()
       expect(printUpcLabels([{ barcode: '036000291452' }])).toBe('blocked')
+    })
+  })
+
+  describe('Code 128 (barcodeSvg / isPrintableBarcode)', () => {
+    it('accepts any printable-ASCII barcode_id, not just UPC-A', () => {
+      expect(isPrintableBarcode('PPH-F3H3EG')).toBe(true)
+      expect(isPrintableBarcode('036000291452')).toBe(true)
+      expect(isPrintableBarcode('')).toBe(false)
+      expect(isPrintableBarcode(null)).toBe(false)
+      expect(isPrintableBarcode('a'.repeat(49))).toBe(false)
+    })
+
+    it('draws bars and the label text for a real seed barcode', () => {
+      const svg = barcodeSvg('PPH-F3H3EG')
+      expect(svg).toContain('<svg')
+      expect(svg).toContain('PPH-F3H3EG')
+      expect(svg.match(/<rect x=/g).length).toBeGreaterThan(0)
+      expect(barcodeSvg('')).toBe('')
     })
   })
 })

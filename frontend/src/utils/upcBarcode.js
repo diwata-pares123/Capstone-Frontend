@@ -42,11 +42,8 @@ const upcModules = (code) =>
   code.slice(6).split('').map((d) => R_CODES[d]).join('') +
   '101'
 
-// SVG markup for the barcode (a string, so a print window can use it too).
-export const upcASvg = (code, { moduleWidth = 2, barHeight = 70 } = {}) => {
-  if (!isValidUpcA(code)) return ''
-  const modules = upcModules(code)
-  const quiet = 9
+// Renders a run-length-encoded module string ('1'/'0') as SVG bars + label.
+const drawBarsSvg = (modules, code, { moduleWidth = 2, barHeight = 70, quiet = 9 } = {}) => {
   const width = (modules.length + quiet * 2) * moduleWidth
   const textSize = 14
   const height = barHeight + textSize + 6
@@ -66,19 +63,106 @@ export const upcASvg = (code, { moduleWidth = 2, barHeight = 70 } = {}) => {
     '</svg>'
 }
 
+// SVG markup for the barcode (a string, so a print window can use it too).
+export const upcASvg = (code, opts = {}) => {
+  if (!isValidUpcA(code)) return ''
+  return drawBarsSvg(upcModules(code), code, { ...opts, quiet: 9 })
+}
+
+// --- Code 128 (Subset B) ---
+// Most items already carry a real barcode_id that isn't a GS1 UPC-A (the
+// catalog's own seed scheme is "PPH-XXXXXX", alphanumeric). Code 128 is the
+// standard symbology for exactly this case -- arbitrary internal SKUs -- and
+// it's already one of the formats the attendant-view scanner decodes
+// (BarcodeFormat.CODE_128 in GrommerAttendantView.jsx). So this is what
+// "Print all barcodes" / "Print label" actually draws for any item's
+// barcode_id, whatever format it's in; isValidUpcA/generateUpcA above stay
+// only for the "Generate" button's brand-new-item case.
+//
+// Pattern table below is copied verbatim from this project's own
+// @zxing/library dependency (Code128Reader.CODE_PATTERNS) -- the same table
+// the live scanner decodes against -- so encode and decode share one source
+// of truth. Verified with a round-trip encode -> zxing-decode test.
+const CODE_PATTERNS = [
+  [2, 1, 2, 2, 2, 2], [2, 2, 2, 1, 2, 2], [2, 2, 2, 2, 2, 1], [1, 2, 1, 2, 2, 3],
+  [1, 2, 1, 3, 2, 2], [1, 3, 1, 2, 2, 2], [1, 2, 2, 2, 1, 3], [1, 2, 2, 3, 1, 2],
+  [1, 3, 2, 2, 1, 2], [2, 2, 1, 2, 1, 3], [2, 2, 1, 3, 1, 2], [2, 3, 1, 2, 1, 2],
+  [1, 1, 2, 2, 3, 2], [1, 2, 2, 1, 3, 2], [1, 2, 2, 2, 3, 1], [1, 1, 3, 2, 2, 2],
+  [1, 2, 3, 1, 2, 2], [1, 2, 3, 2, 2, 1], [2, 2, 3, 2, 1, 1], [2, 2, 1, 1, 3, 2],
+  [2, 2, 1, 2, 3, 1], [2, 1, 3, 2, 1, 2], [2, 2, 3, 1, 1, 2], [3, 1, 2, 1, 3, 1],
+  [3, 1, 1, 2, 2, 2], [3, 2, 1, 1, 2, 2], [3, 2, 1, 2, 2, 1], [3, 1, 2, 2, 1, 2],
+  [3, 2, 2, 1, 1, 2], [3, 2, 2, 2, 1, 1], [2, 1, 2, 1, 2, 3], [2, 1, 2, 3, 2, 1],
+  [2, 3, 2, 1, 2, 1], [1, 1, 1, 3, 2, 3], [1, 3, 1, 1, 2, 3], [1, 3, 1, 3, 2, 1],
+  [1, 1, 2, 3, 1, 3], [1, 3, 2, 1, 1, 3], [1, 3, 2, 3, 1, 1], [2, 1, 1, 3, 1, 3],
+  [2, 3, 1, 1, 1, 3], [2, 3, 1, 3, 1, 1], [1, 1, 2, 1, 3, 3], [1, 1, 2, 3, 3, 1],
+  [1, 3, 2, 1, 3, 1], [1, 1, 3, 1, 2, 3], [1, 1, 3, 3, 2, 1], [1, 3, 3, 1, 2, 1],
+  [3, 1, 3, 1, 2, 1], [2, 1, 1, 3, 3, 1], [2, 3, 1, 1, 3, 1], [2, 1, 3, 1, 1, 3],
+  [2, 1, 3, 3, 1, 1], [2, 1, 3, 1, 3, 1], [3, 1, 1, 1, 2, 3], [3, 1, 1, 3, 2, 1],
+  [3, 3, 1, 1, 2, 1], [3, 1, 2, 1, 1, 3], [3, 1, 2, 3, 1, 1], [3, 3, 2, 1, 1, 1],
+  [3, 1, 4, 1, 1, 1], [2, 2, 1, 4, 1, 1], [4, 3, 1, 1, 1, 1], [1, 1, 1, 2, 2, 4],
+  [1, 1, 1, 4, 2, 2], [1, 2, 1, 1, 2, 4], [1, 2, 1, 4, 2, 1], [1, 4, 1, 1, 2, 2],
+  [1, 4, 1, 2, 2, 1], [1, 1, 2, 2, 1, 4], [1, 1, 2, 4, 1, 2], [1, 2, 2, 1, 1, 4],
+  [1, 2, 2, 4, 1, 1], [1, 4, 2, 1, 1, 2], [1, 4, 2, 2, 1, 1], [2, 4, 1, 2, 1, 1],
+  [2, 2, 1, 1, 1, 4], [4, 1, 3, 1, 1, 1], [2, 4, 1, 1, 1, 2], [1, 3, 4, 1, 1, 1],
+  [1, 1, 1, 2, 4, 2], [1, 2, 1, 1, 4, 2], [1, 2, 1, 2, 4, 1], [1, 1, 4, 2, 1, 2],
+  [1, 2, 4, 1, 1, 2], [1, 2, 4, 2, 1, 1], [4, 1, 1, 2, 1, 2], [4, 2, 1, 1, 1, 2],
+  [4, 2, 1, 2, 1, 1], [2, 1, 2, 1, 4, 1], [2, 1, 4, 1, 2, 1], [4, 1, 2, 1, 2, 1],
+  [1, 1, 1, 1, 4, 3], [1, 1, 1, 3, 4, 1], [1, 3, 1, 1, 4, 1], [1, 1, 4, 1, 1, 3],
+  [1, 1, 4, 3, 1, 1], [4, 1, 1, 1, 1, 3], [4, 1, 1, 3, 1, 1], [1, 1, 3, 1, 4, 1],
+  [1, 1, 4, 1, 3, 1], [3, 1, 1, 1, 4, 1], [4, 1, 1, 1, 3, 1], [2, 1, 1, 4, 1, 2],
+  [2, 1, 1, 2, 1, 4], [2, 1, 1, 2, 3, 2], [2, 3, 3, 1, 1, 1, 2],
+]
+const CODE128_START_B = 104
+const CODE128_STOP = 106
+
+// Printable range for Code 128 Subset B (no FNC/subset switching needed --
+// every barcode_id in this system is plain ASCII letters/digits/punctuation).
+export const isPrintableBarcode = (code) =>
+  typeof code === 'string' && code.length > 0 && code.length <= 48 &&
+  Array.prototype.every.call(code, (ch) => {
+    const c = ch.codePointAt(0)
+    return c >= 32 && c <= 126
+  })
+
+const code128Modules = (code) => {
+  const codes = [CODE128_START_B]
+  for (const ch of code) codes.push(ch.codePointAt(0) - 32)
+  let checksum = codes[0]
+  for (let i = 1; i < codes.length; i += 1) checksum += codes[i] * i
+  codes.push(checksum % 103, CODE128_STOP)
+
+  let modules = ''
+  let isBar = true
+  for (const c of codes) {
+    for (const w of CODE_PATTERNS[c]) {
+      modules += (isBar ? '1' : '0').repeat(w)
+      isBar = !isBar
+    }
+  }
+  return modules
+}
+
+// SVG markup for any item's barcode_id, in whatever format it's actually in.
+export const barcodeSvg = (code, opts = {}) => {
+  if (!isPrintableBarcode(code)) return ''
+  return drawBarsSvg(code128Modules(code), code, { ...opts, quiet: 10 })
+}
+
 const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
 
 // Opens a print window with a sheet of barcode labels, laid out like the
 // kennel QR sheet (3 dashed cards per row). `labels` is [{ barcode, name, sub }].
-// Labels without a valid UPC-A are left out.
+// Each barcode prints as Code 128 (see barcodeSvg) -- whatever format it's
+// actually in. Labels with no barcode, or one outside printable ASCII, are
+// left out.
 // Returns 'blocked' if pop-ups are blocked, 'empty' if nothing could be printed, else 'ok'.
 export const printUpcLabels = (labels, title = 'Inventory barcodes') => {
   const cards = labels
-    .filter((label) => isValidUpcA(label.barcode))
+    .filter((label) => isPrintableBarcode(label.barcode))
     .map((label) => `
     <div class="card">
-      <div class="code">${upcASvg(label.barcode)}</div>
+      <div class="code">${barcodeSvg(label.barcode)}</div>
       ${label.name ? `<div class="name">${escapeHtml(label.name)}</div>` : ''}
       ${label.sub ? `<div class="sub">${escapeHtml(label.sub)}</div>` : ''}
     </div>`)

@@ -12,7 +12,7 @@ import { login } from '../services/authService.js'
 import { SESSION_EXPIRED_PATTERN } from '../services/apiClient.js'
 import { demoAccounts } from '../utils/accounts.js'
 import { Printer } from 'lucide-react'
-import { generateUpcA, isValidUpcA, printUpcLabel, printUpcLabels, upcASvg } from '../utils/upcBarcode.js'
+import { generateUpcA, isValidUpcA, isPrintableBarcode, barcodeSvg, printUpcLabel, printUpcLabels, upcASvg } from '../utils/upcBarcode.js'
 
 // UPC-A / GTIN-12 — the standard 12-digit retail barcode format, and what
 // every barcode in this catalog (src/data/inventoryData.js) already uses.
@@ -430,7 +430,7 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
   // Print all: one sheet with every active item's barcode, like the kennel QR sheet.
   const handlePrintAllBarcodes = () => {
     const active = inventory.filter(isItemActive).filter((i) => i.barcode)
-    const printable = active.filter((i) => isValidUpcA(i.barcode))
+    const printable = active.filter((i) => isPrintableBarcode(i.barcode))
     const result = printUpcLabels(
       printable
         .slice()
@@ -440,10 +440,10 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     if (result === 'blocked') {
       setToast({ type: 'error', message: 'Allow pop-ups for this site to print the barcodes.' })
     } else if (result === 'empty') {
-      setToast({ type: 'error', message: 'No items have a printable barcode yet. Open Edit on an item to generate one.' })
+      setToast({ type: 'error', message: 'No items have a barcode yet. Open Edit on an item to generate one.' })
     } else if (printable.length < active.length) {
       const skipped = active.length - printable.length
-      setToast({ message: `Printing ${printable.length} barcodes. ${skipped} skipped because they aren't a standard 12-digit UPC.` })
+      setToast({ message: `Printing ${printable.length} barcodes. ${skipped} skipped because their barcode is too long or has unsupported characters.` })
     }
   }
 
@@ -952,12 +952,12 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                   <span className="inventory-field__hint">This item has no barcode. Click Generate to create one.</span>
                 )}
                 <FieldError message={editBarcodeError} />
-                {editBarcode && !isValidUpcA(editBarcode) && (
-                  <span className="inventory-field__hint">This barcode isn&apos;t a standard 12-digit UPC, so it can&apos;t be printed here.</span>
+                {editBarcode && !isPrintableBarcode(editBarcode) && (
+                  <span className="inventory-field__hint">This barcode is too long or has unsupported characters, so it can&apos;t be printed here.</span>
                 )}
-                {isValidUpcA(editBarcode) && (
+                {isPrintableBarcode(editBarcode) && (
                   <div className="inventory-barcode-preview">
-                    <div className="inventory-barcode-preview__svg" dangerouslySetInnerHTML={{ __html: upcASvg(editBarcode) }} />
+                    <div className="inventory-barcode-preview__svg" dangerouslySetInnerHTML={{ __html: barcodeSvg(editBarcode) }} />
                     <button type="button" className="inventory-barcode-print" onClick={handlePrintEditBarcode}>
                       <Printer size={14} /> Print label
                     </button>
