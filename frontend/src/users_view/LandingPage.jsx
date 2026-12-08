@@ -73,7 +73,11 @@ const AnimatedNumber = ({ value, decimals = 0 }) => {
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [value])
-  return decimals > 0 ? Number(shown).toFixed(decimals) : Math.round(shown)
+  if (decimals === 0) return Math.round(shown)
+  // A whole-number rating (5) shows as "5", not "5.0" -- only a real
+  // fractional value (4.7) keeps its decimal.
+  const rounded = Number(shown.toFixed(decimals))
+  return Number.isInteger(rounded) ? rounded : rounded.toFixed(decimals)
 }
 
 const LandingPage = ({ isAuthenticated, onRequireAuth, onRequireSignUp, onGoToServices, onGoToAbout, onGoToService, onBookVisit, onGoToGallery, scrollTarget }) => {
