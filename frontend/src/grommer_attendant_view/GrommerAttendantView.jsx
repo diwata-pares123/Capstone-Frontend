@@ -70,6 +70,11 @@ const mapStaffBooking = (b) => ({
   addOns: [],
   pet: b.pet_name,
   customer: b.owner_name || 'Customer',
+  // GAP FIX: style reference notes/photo used to only ever come from
+  // groomingStore.js (localStorage) -- booking/manage/list now returns
+  // these directly, enriched server-side, same passthrough as waiver_status.
+  styleReferenceNotes: b.style_reference_notes || null,
+  styleReferenceImageUrl: b.style_reference_image_url || null,
   // Not yet confirmed by Frontdesk → 'Pending' (filtered out of staff lists)
   status: b.status === 'cancelled'
     ? 'Cancelled'
@@ -929,7 +934,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
               {isGroomer ? (
                 <>
                   <h4 className="pet-modal-section-title">GROOMING NOTES</h4>
-                  <GroomingNotesPanel pet={selectedPet} userName={userName} role={role} />
+                  <GroomingNotesPanel pet={selectedPet} userName={userName} role={role} token={token} />
                 </>
               ) : (
                 <FeedingGuidePanel pet={selectedPet} userName={userName} role={role} token={token} />
@@ -1028,7 +1033,7 @@ const PetProfilesView = ({ pets, isGroomer, userName, role, token }) => {
 }
 
 /* ─── Main component ─── */
-const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, userCountry, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateInventoryItem, onUpdateProfile }) => {
+const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, userCountry, memberSince, role, specialization, onLogout, inventory, onAdjustInventoryStock, onUpdateInventoryItem, onUpdateProfile }) => {
   // Real accounts only ever carry the combined 'grommer_attendant' role
   // string — specialization (from the real login response) is what
   // actually distinguishes them. role === 'pet_groomer' is kept as a
@@ -1995,6 +2000,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
                     upcoming={groomingScheduleFor(detailsBooking)}
                     userName={userName}
                     role={role}
+                    token={token}
                   />
                 </div>
               )}
@@ -2479,7 +2485,7 @@ const GrommerAttendantView = ({ token, userId, userName, userEmail, userPhone, u
       {/* ── Settings Tab ── */}
       {activeTab === 'Settings' && (
         <div className="ga-section">
-          <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />
+          <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} memberSince={memberSince} role={role} onUpdateProfile={onUpdateProfile} />
         </div>
       )}
     </SidebarLayout>

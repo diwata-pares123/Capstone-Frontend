@@ -52,7 +52,8 @@ import WaiversPage from '../dashboard/WaiversPage.jsx'
 import BookingAvailabilityPage from '../dashboard/BookingAvailabilityPage.jsx'
 import SummaryReportsPage from '../dashboard/SummaryReportsPage.jsx'
 import { FileBarChart, FileSignature, CalendarClock } from 'lucide-react'
-import { getInquiries, subscribeToInquiries } from '../utils/inquiryStore.js'
+import { listInquiries } from '../services/inquiryService.js'
+import { PAWBOT_DATA_CHANGED_EVENT } from '../components/PawBotWidget.jsx'
 import { listFoodAlerts } from '../services/petCareService.js'
 import { CalendarCheck, ClipboardCheck, MessageCircleQuestion, MessageSquareHeart, ListChecks, Megaphone, BadgeCheck, ShieldCheck, Package } from 'lucide-react'
 
@@ -156,7 +157,7 @@ const mapSlips = (item) => ({
 
 // isOwner: Business Owner reuses every Manager tab, with its own dashboard
 // (ownerDashboard) and the Approvals tab for promos and discounts.
-const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem, onUpdateProfile, isOwner = false, ownerDashboard = null }) => {
+const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, memberSince, role, onLogout, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem, onUpdateProfile, isOwner = false, ownerDashboard = null }) => {
   const [activeAlerts] = useState(alerts)
   const [activeTab, setActiveTab] = useState('Dashboard')
   const [inventorySection, setInventorySection] = useState('list')
@@ -284,8 +285,23 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
       .catch(() => {})
   }, [token, activeTab === 'Client Payments'])
   const cashToReview = cashTallies.filter((t) => !t.reviewed && t.countedCash !== t.expectedCash).length
-  const [unansweredInquiries, setUnansweredInquiries] = useState(() => getInquiries().filter((i) => i.status !== 'answered').length)
-  useEffect(() => subscribeToInquiries(() => setUnansweredInquiries(getInquiries().filter((i) => i.status !== 'answered').length)), [])
+  // GAP FIX: this badge used to read the local-only inquiryStore -- the
+  // tab's own content already renders FrontdeskInquiriesPage (real,
+  // backend-fed), but this count sat on the old local store and could
+  // disagree with what that tab actually shows. Same real endpoint +
+  // refresh event FrontdeskView's own badge already uses.
+  const [unansweredInquiries, setUnansweredInquiries] = useState(0)
+  useEffect(() => {
+    if (!token) return undefined
+    const refetch = () => {
+      listInquiries({ token, status: 'unanswered' })
+        .then((res) => { if (res?.success && Array.isArray(res.data)) setUnansweredInquiries(res.data.length) })
+        .catch(() => {})
+    }
+    refetch()
+    window.addEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+    return () => window.removeEventListener(PAWBOT_DATA_CHANGED_EVENT, refetch)
+  }, [token])
   // GAP FIX: same flash-of-fake-data fix as FrontdeskView's own petList --
   // this always started as demoPets regardless of whether a real session
   // existed, so a real logged-in Manager/BO saw fake demo pets for however
@@ -1035,7 +1051,7 @@ const ManagerView = ({ token, userName, userEmail, userPhone, userCountry, role,
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear token={token} />}
 
-      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} showBusinessTab={isOwner} />}
+      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} memberSince={memberSince} role={role} onUpdateProfile={onUpdateProfile} showBusinessTab={isOwner} />}
     </SidebarLayout>
   )
 }

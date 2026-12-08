@@ -60,6 +60,21 @@ export async function googleSync({ access_token }) {
   });
 }
 
+// GAP FIX: Settings' display name/phone edits used to flip local React
+// state only, on every role view -- this is the real backend call behind
+// it. Self-service (updates only the caller's own row), so every role uses
+// the same function.
+export async function updateProfile({ token, name, phone }) {
+  const body = {};
+  if (name !== undefined) body.name = name;
+  if (phone !== undefined) body.phone = phone;
+  return apiClient('auth/me', {
+    method: 'PATCH',
+    token,
+    body,
+  });
+}
+
 // GAP FIX: Settings page's Marketing emails toggle used to flip local
 // React state only -- these are the real backend calls behind it.
 export async function getMarketingPreference({ token }) {
@@ -74,6 +89,20 @@ export async function updateMarketingPreference({ token, marketing_opt_in }) {
     method: 'PATCH',
     token,
     body: { marketing_opt_in },
+  });
+}
+
+// GAP FIX: canSendMarketingEmail existed backend-side with no UI calling
+// it -- this is the real send call. test_email is optional: when present,
+// the backend sends one preview to just that address instead of the real
+// opted-in Pet Owner fan-out.
+export async function sendMarketingEmail({ token, subject, html, test_email }) {
+  const body = { subject, html };
+  if (test_email) body.test_email = test_email;
+  return apiClient('auth/marketing/send', {
+    method: 'POST',
+    token,
+    body,
   });
 }
 

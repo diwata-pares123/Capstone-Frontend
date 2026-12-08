@@ -48,13 +48,13 @@ import { defaultPets } from './data/defaultPets.js'
 import { getAddOnLabels } from './data/addOnCatalog.js'
 import { normalizeStatus } from './utils/bookingStatus.js'
 import { supabase } from './services/supabaseClient.js'
-import { googleSync, refreshAccessToken } from './services/authService.js'
+import { googleSync, refreshAccessToken, updateProfile as updateProfileApi } from './services/authService.js'
 import { AUTH_REFRESH_REQUIRED_EVENT, API_CLIENT_TOKEN_REFRESHED_EVENT, SESSION_EXPIRED_EVENT, isTokenExpired } from './services/apiClient.js'
 import { listMyPets, deactivatePet, updatePet } from './services/qrTrackingService.js'
 import { getPetAgeYears } from './utils/petIcons.jsx'
 import { mapOwnerApiPets } from './utils/petProfileMapper.js'
 import { cancelBooking, getMyBookings } from './services/bookingService.js'
-import { getMyOrders, getCart, addToCart as addToCartApi, updateCartItem as updateCartItemApi, removeCartItem as removeCartItemApi } from './services/shopService.js'
+import { getMyOrders, getCart, addToCart as addToCartApi, updateCartItem as updateCartItemApi, removeCartItem as removeCartItemApi, getWishlist, addToWishlist as addToWishlistApi, removeFromWishlist as removeFromWishlistApi } from './services/shopService.js'
 import { getMyPaymentProofs } from './services/paymentsService.js'
 
 // Real booking/my-bookings returns the backend's lowercase service_type
@@ -114,6 +114,18 @@ const withDefaultPets = (savedPets) => {
   return [...patched, ...missing]
 }
 
+// GAP FIX: every role's Settings screen showed a hardcoded placeholder
+// date here ('1 January 2026' / '21 June 2026') -- never a real value.
+// Returns undefined (not '') for a missing/invalid input so each
+// consumer's own default prop value still applies, same as how a
+// genuinely-undefined prop behaves.
+const formatMemberSince = (iso) => {
+  if (!iso) return undefined
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return undefined
+  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
 const getJwtExpiryMs = (token) => {
   const encodedPayload = token?.split('.')[1]
   if (!encodedPayload) return null
@@ -162,6 +174,7 @@ function App() {
       userPhone: storage.getItem('userPhone') || '',
       userCountry: storage.getItem('userCountry') || 'Philippines',
       userEmail: storage.getItem('currentUserEmail') || '',
+      userCreatedAt: storage.getItem('userCreatedAt') || '',
       token: storage.getItem('access_token') || '',
       refreshToken: storage.getItem('refresh_token') || '',
       authProvider: storage.getItem('auth_provider') || '',
@@ -179,6 +192,7 @@ function App() {
   const [userPhone, setUserPhone] = useState(initialAuth.userPhone)
   const [userCountry, setUserCountry] = useState(initialAuth.userCountry)
   const [userEmail, setUserEmail] = useState(initialAuth.userEmail)
+  const [userCreatedAt, setUserCreatedAt] = useState(initialAuth.userCreatedAt)
   const [token, setToken] = useState(initialAuth.token)
   const [refreshToken, setRefreshToken] = useState(initialAuth.refreshToken)
   const [authProvider, setAuthProvider] = useState(initialAuth.authProvider)
@@ -877,13 +891,43 @@ function App() {
     }
   }
 
+  // GAP FIX: this used to be local React state only, with no backend call
+  // at all -- a real wishlist_id/item_id row exists server-side
+  // (shop/wishlist, @Roles(4)), this just wires it the same way the cart
+  // above does: hydrate once on login, then optimistic local update + a
+  // fire-and-forget real call on every toggle.
+  useEffect(() => {
+    if (!token || !isAuthenticated || role !== 'pet_owner') return
+    getWishlist({ token }).then((res) => {
+      if (!res?.success || !Array.isArray(res.data)) return
+      const localIds = res.data
+        .map((entry) => LOCAL_ID_BY_REAL_ITEM_ID[entry.product?.item_id])
+        .filter((id) => id != null)
+      if (localIds.length) setWishlist((prev) => new Set([...prev, ...localIds]))
+    }).catch(() => {})
+  }, [token, isAuthenticated])
+
   const toggleWishlist = (productId) => {
+    let adding = false
     setWishlist(prev => {
       const next = new Set(prev)
-      if (next.has(productId)) next.delete(productId)
-      else next.add(productId)
+      if (next.has(productId)) {
+        next.delete(productId)
+      } else {
+        next.add(productId)
+        adding = true
+      }
       return next
     })
+
+    const realItemId = REAL_ITEM_ID_BY_LOCAL_ID[productId]
+    if (token && realItemId) {
+      if (adding) {
+        addToWishlistApi({ token, item_id: realItemId }).catch(() => {})
+      } else {
+        removeFromWishlistApi({ token, item_id: realItemId }).catch(() => {})
+      }
+    }
   }
 
   const handleAddInventoryItem = (item) => {
@@ -939,6 +983,7 @@ function App() {
       s.removeItem('userPhone')
       s.removeItem('userCountry')
       s.removeItem('currentUserEmail')
+      s.removeItem('userCreatedAt')
       s.removeItem('access_token')
       s.removeItem('refresh_token')
       s.removeItem('auth_provider')
@@ -953,6 +998,7 @@ function App() {
     setUserCountry('Philippines')
     setUserPhone(account.phone || '')
     setUserEmail(account.email || '')
+    setUserCreatedAt(account.created_at || '')
     setToken(account.token || '')
     setRefreshToken(account.refreshToken || '')
     setAuthProvider(account.authProvider || '')
@@ -964,6 +1010,7 @@ function App() {
     storage.setItem('userName', account.name || '')
     storage.setItem('userPhone', account.phone || '')
     storage.setItem('currentUserEmail', account.email || '')
+    if (account.created_at) storage.setItem('userCreatedAt', account.created_at)
     storage.setItem('access_token', account.token || '')
     if (account.refreshToken) storage.setItem('refresh_token', account.refreshToken)
     if (account.authProvider) storage.setItem('auth_provider', account.authProvider)
@@ -1039,11 +1086,13 @@ function App() {
               role: mapGoogleRole(user.role_id),
               name: user.name || '',
               email: user.email || '',
+              phone: user.phone || '',
               token: response.data.access_token,
               refreshToken: session.refresh_token || '',
               authProvider: 'supabase',
               userId: user.user_id || '',
               specialization: user.specialization || null,
+              created_at: user.created_at || '',
             },
             true
           )
@@ -1103,6 +1152,7 @@ function App() {
       s.removeItem('userPhone')
       s.removeItem('userCountry')
       s.removeItem('currentUserEmail')
+      s.removeItem('userCreatedAt')
       s.removeItem('access_token')
       s.removeItem('refresh_token')
       s.removeItem('auth_provider')
@@ -1114,6 +1164,7 @@ function App() {
     setUserName('')
     setUserPhone('')
     setUserEmail('')
+    setUserCreatedAt('')
     setToken('')
     setRefreshToken('')
     setAuthProvider('')
@@ -1259,6 +1310,12 @@ function App() {
     if (name !== undefined) setUserName(name)
     if (phone !== undefined) setUserPhone(phone)
     if (country !== undefined) setUserCountry(country)
+    // GAP FIX: this used to only flip local state -- country has no
+    // backend column to persist to (local-only, by design), but name/phone
+    // now write through to the real account row via PATCH /auth/me.
+    if (token && (name !== undefined || phone !== undefined)) {
+      updateProfileApi({ token, name, phone }).catch(() => {})
+    }
   }
 
   useEffect(() => {
@@ -1944,7 +2001,7 @@ function App() {
       )}
       {view === 'bussowner' && (
         <AuthGuard isAuthenticated={isAuthenticated} onRequireAuth={goToLogin} onRequireSignUp={() => setView('signup')}>
-          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventoryWithGuests} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} onUpdateInventoryItem={handleUpdateInventoryItem} />
+          <BussOwnerView token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} memberSince={formatMemberSince(userCreatedAt)} role={role} onLogout={handleLogout} onSettings={() => setView('settings')} onUpdateProfile={handleUpdateProfile} inventory={inventoryWithGuests} onAddInventoryItem={handleAddInventoryItem} onAdjustInventoryStock={handleAdjustInventoryStock} onUpdateInventoryItem={handleUpdateInventoryItem} />
         </AuthGuard>
       )}
       {view === 'frontdesk' && (
@@ -1955,6 +2012,7 @@ function App() {
             userEmail={userEmail}
             userPhone={userPhone}
             userCountry={userCountry}
+            memberSince={formatMemberSince(userCreatedAt)}
             role={role}
             onLogout={handleLogout}
             onSettings={() => setView('settings')}
@@ -1974,6 +2032,7 @@ function App() {
             userEmail={userEmail}
             userPhone={userPhone}
             userCountry={userCountry}
+            memberSince={formatMemberSince(userCreatedAt)}
             role={role}
             specialization={specialization}
             onLogout={handleLogout}
@@ -1993,6 +2052,7 @@ function App() {
             userEmail={userEmail}
             userPhone={userPhone}
             userCountry={userCountry}
+            memberSince={formatMemberSince(userCreatedAt)}
             role={role}
             onLogout={handleLogout}
             onSettings={() => setView('settings')}
@@ -2018,6 +2078,7 @@ function App() {
               userName={userName}
               userPhone={userPhone}
               userEmail={userEmail}
+              memberSince={formatMemberSince(userCreatedAt)}
               onUpdateProfile={handleUpdateProfile}
               onLogout={handleLogout}
               onBack={() => setView('landing')}

@@ -24,6 +24,17 @@ export async function submitWaiver({ token, booking_id, pet_id, waiver_content, 
   });
 }
 
+// GAP FIX: ServiceBookingPage.jsx's style-reference photo/notes used to go
+// straight to localStorage (groomingStore.js) and never reach the groomer --
+// this is the real backend call behind it, same upload pattern as submitWaiver.
+export async function submitStyleReference({ token, booking_id, pet_id, notes, image_base64, mime_type }) {
+  return apiClient('booking/style-reference', {
+    method: 'POST',
+    token,
+    body: { booking_id, pet_id, notes, image_base64, mime_type },
+  });
+}
+
 // Staff-only (Frontdesk/Manager/Business Owner) review queue. scan_url on
 // each record is a signed URL, valid 10 minutes.
 export async function listWaivers({ token, status, page, pageSize }) {

@@ -68,11 +68,13 @@ const LoginPage = ({ accounts = [], onSwitchToSignUp, onSwitchToLanding, onLogin
             role: mapRoleId(user.role_id),
             name: user.name || '',
             email: user.email || '',
+            phone: user.phone || '',
             token: response.data.access_token,
             refreshToken: response.data.refresh_token || '',
             authProvider: 'password',
             userId: user.user_id || '',
             specialization: user.specialization || null,
+            created_at: user.created_at || '',
           },
           rememberMe
         )

@@ -69,6 +69,18 @@ export async function restockItem({ token, item_id, quantity_added, confirm_pass
   });
 }
 
+// GAP FIX: barcode edits on an existing item never actually saved to the
+// server -- there was no FE wrapper for PATCH /inventory/:item_id at all.
+// confirm_password is required server-side, same as registerProduct/
+// restockItem above.
+export async function updateProduct({ token, item_id, confirm_password, ...fields }) {
+  return apiClient(`inventory/${item_id}`, {
+    method: 'PATCH',
+    token,
+    body: { confirm_password, ...fields },
+  });
+}
+
 // Backend gap found while fixing test-suite hygiene: there was no way to
 // retire a discontinued product at all. Soft-delete via is_active=false --
 // same shape as account/pet deactivation elsewhere in this app. Hides the

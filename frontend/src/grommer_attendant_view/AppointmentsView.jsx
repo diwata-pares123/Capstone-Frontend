@@ -78,10 +78,19 @@ const AppointmentsView = ({ appointments = [], isGroomer, findPet, token, loadin
     window.scrollTo(0, 0)
   }, [selectedId, isNarrow])
 
+  // GAP FIX: this used its own independent groomingStore.js (localStorage)
+  // lookup for the style reference, same anti-pattern GroomingNotesPanel.jsx
+  // had -- a real session now reads it straight off the booking object
+  // itself (enriched server-side via booking/manage/list's resolveNames),
+  // same token-gated fallback as that fix.
   const notesFor = (appt) => {
     const pet = findPet(appt)
     const request = findBookingRequest(requests, appt)
-    const reference = appt.type === 'grooming' ? findGroomingReference({ bookingId: appt.id, petName: appt.pet, date: appt.date }) : null
+    const reference = appt.type !== 'grooming' ? null : token
+      ? (appt.styleReferenceNotes || appt.styleReferenceImageUrl
+        ? { notes: appt.styleReferenceNotes, image: appt.styleReferenceImageUrl }
+        : null)
+      : findGroomingReference({ bookingId: appt.id, petName: appt.pet, date: appt.date })
     const warnings = pet ? healthFieldsFor(isGroomer).filter((f) => f.warn && hasValue(pet[f.key])) : []
     return { pet, request, reference, warnings }
   }

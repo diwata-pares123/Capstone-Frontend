@@ -51,10 +51,12 @@ export async function getPaymentsQueue({ token, page, page_size }) {
   });
 }
 
-// Manager/BO only -- full history across every status (403 for Frontdesk).
-// Same GAP FIX as getPaymentsQueue above -- the real backend reads this as
-// `pageSize` (camelCase, confirmed in payments.controller.ts's getAll), not
-// `page_size`.
+// Business Owner, Front Desk, and Manager (confirmed live against
+// payments.controller.ts:134-135's @Roles(1, 2, 5) -- Front Desk IS
+// allowed here; this comment previously said the opposite). Full history
+// across every status. Same GAP FIX as getPaymentsQueue above -- the real
+// backend reads this as `pageSize` (camelCase, confirmed in
+// payments.controller.ts's getAll), not `page_size`.
 export async function listPayments({ token, status, page, page_size }) {
   const query = {};
   if (status) query.status = status;

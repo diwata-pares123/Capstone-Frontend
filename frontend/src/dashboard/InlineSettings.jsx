@@ -6,6 +6,7 @@ import { demoAccounts, updateLocalPassword } from '../utils/accounts.js'
 import { changePassword } from '../services/authService.js'
 import Toast from '../components/Toast.jsx'
 import BusinessSettings from './BusinessSettings.jsx'
+import MarketingEmailSettings from './MarketingEmailSettings.jsx'
 
 // InlineSettings is conditionally rendered by each dashboard's own tab switcher
 // (e.g. `{activeTab === 'Settings' && <InlineSettings ... />}`), so navigating to
@@ -164,6 +165,7 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
   const tabs = [
     { key: 'userInfo', label: 'User Information' },
     ...(showBusinessTab ? [{ key: 'business', label: 'Business' }] : []),
+    ...(showBusinessTab ? [{ key: 'marketing', label: 'Marketing Email' }] : []),
     { key: 'password', label: 'Change Password' },
   ]
 
@@ -424,6 +426,8 @@ const InlineSettings = ({ showBusinessTab = false, token, userName = '', userEma
           )}
 
           {activeTab === 'business' && <BusinessSettings onSaved={showToast} />}
+
+          {activeTab === 'marketing' && <MarketingEmailSettings token={token} onSaved={showToast} />}
 
         </main>
       </div>

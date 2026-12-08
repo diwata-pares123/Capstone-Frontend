@@ -7,7 +7,7 @@ import PinModal from '../components/PinModal.jsx'
 import Toast from '../components/Toast.jsx'
 import { CustomSelect, FieldError } from '../components/PetFormFields.jsx'
 import { INVENTORY_CATEGORIES, formatItemCategory, getInventoryStatus, orderInventoryCategories } from '../data/inventoryData.js'
-import { USE_LOCAL_INVENTORY, registerProduct, restockItem, getLowStockAlerts, deactivateProduct, reactivateProduct } from '../services/inventoryService.js'
+import { USE_LOCAL_INVENTORY, registerProduct, restockItem, updateProduct, getLowStockAlerts, deactivateProduct, reactivateProduct } from '../services/inventoryService.js'
 import { login } from '../services/authService.js'
 import { SESSION_EXPIRED_PATTERN } from '../services/apiClient.js'
 import { demoAccounts } from '../utils/accounts.js'
@@ -210,10 +210,10 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
       return
     }
 
-    // A barcode change is only saved in the browser (demo accounts, whose
-    // inventory lives there too). The server's update endpoint has no barcode
-    // field yet, so the Edit form never offers this to a server session.
-    if (pendingAction.type === 'barcode') {
+    // A no-token (demo) account's inventory lives entirely in the browser,
+    // so a barcode change there is saved locally instead of via the real
+    // PATCH /inventory/:item_id below.
+    if (pendingAction.type === 'barcode' && !token) {
       if (!(await verifyPasswordLocally(password))) {
         setAuthError('Incorrect password. Please try again.')
         setAuthSubmitting(false)
@@ -267,6 +267,15 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
         if (response?.success) {
           if (onRefresh) onRefresh()
           completeAction()
+        } else {
+          setAuthError(response?.message || 'Could not confirm. Please try again.')
+        }
+      } else if (pendingAction.type === 'barcode') {
+        const response = await updateProduct({ token, confirm_password: password, ...pendingAction.payload })
+        if (response?.success) {
+          if (onRefresh) onRefresh()
+          completeAction()
+          closeEdit()
         } else {
           setAuthError(response?.message || 'Could not confirm. Please try again.')
         }
@@ -461,17 +470,15 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
     const barcodeChanged = editBarcode !== (editingItem.barcode || '')
 
     if (barcodeChanged) {
-      // Only demo accounts get here: Generate is turned off for server sessions.
-      if (token) {
-        setEditBarcodeError("Barcode changes can't be saved to the server yet.")
-        return
-      }
       if (delta !== 0) {
-        setEditError("Demo accounts can't save stock changes. Put the stock back to save just the barcode.")
+        setEditError(token
+          ? 'Stock changes are saved separately from barcode changes. Put the stock back to save just the barcode.'
+          : "Demo accounts can't save stock changes. Put the stock back to save just the barcode.")
         return
       }
       setPendingAction({
         type: 'barcode',
+        payload: { item_id: editingItem.id, barcode: editBarcode },
         local: { id: editingItem.id, barcode: editBarcode },
         successMessage: `${editingItem.name} barcode saved as ${editBarcode}.`,
       })
@@ -938,15 +945,11 @@ const ManagerInventoryPage = ({ token, userEmail, inventory, onAddItem, onAdjust
                     type="button"
                     className="inventory-barcode-generate"
                     onClick={handleGenerateEditBarcode}
-                    disabled={Boolean(token)}
-                    title={token ? "Barcode changes can't be saved to the server yet." : undefined}
                   >
                     {editBarcode ? 'Regenerate' : 'Generate'}
                   </button>
                 </div>
-                {token ? (
-                  <span className="inventory-field__hint">Barcode changes can&apos;t be saved to the server yet, but you can print the current one.</span>
-                ) : editBarcode !== (editingItem.barcode || '') ? (
+                {editBarcode !== (editingItem.barcode || '') ? (
                   <span className="inventory-field__hint">New barcode. Click Save to keep it.</span>
                 ) : !editBarcode && (
                   <span className="inventory-field__hint">This item has no barcode. Click Generate to create one.</span>

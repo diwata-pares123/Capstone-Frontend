@@ -46,6 +46,21 @@ export async function listFoodAlerts({ token }) {
   return apiClient('pet-care/food-alerts', { method: 'GET', token });
 }
 
+// GAP FIX: GroomingNotesPanel.jsx's groomer recommendations used to live
+// entirely in groomingStore.js (localStorage) -- these are the real backend
+// calls behind it. Staff-only (Pet Owner gets 403 server-side).
+export async function addGroomingRecommendation({ token, pet_id, text, next_visit }) {
+  return apiClient(`pet-care/${pet_id}/grooming-recommendations`, {
+    method: 'POST',
+    token,
+    body: { text, next_visit },
+  });
+}
+
+export async function listGroomingRecommendations({ token, pet_id }) {
+  return apiClient(`pet-care/${pet_id}/grooming-recommendations`, { method: 'GET', token });
+}
+
 // Picks the more authoritative weight: a real staff weigh-in (a deliberate,
 // dedicated action) over the pet profile's own weight field, if one
 // exists. Simplified from the old local-store version's "compare

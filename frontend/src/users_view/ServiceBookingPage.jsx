@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Calendar, Cat, CheckCircle2, ClipboardList, Dog, Download, FileText, ImagePlus, Info, MessageSquareText, Paperclip, PawPrint, Sparkles, Wallet } from 'lucide-react'
 import BackButton from '../components/BackButton.jsx'
-import { submitBooking as submitBookingApi, submitWaiver, getBookingAvailability, getPricingCatalog } from '../services/bookingService.js'
+import { submitBooking as submitBookingApi, submitWaiver, submitStyleReference, getBookingAvailability, getPricingCatalog } from '../services/bookingService.js'
 import LiveCameraCapture from '../grommer_attendant_view/LiveCameraCapture.jsx'
 import PaymentCountdown from '../components/PaymentCountdown.jsx'
 import { imageFileToDataUrl, saveGroomingReference } from '../utils/groomingStore.js'
@@ -620,8 +620,34 @@ Date Signed: _______________________
     }
   }
 
-  const saveStyleReference = (bookingId) => {
+  // GAP FIX: this used to always write to groomingStore.js (localStorage),
+  // so the groomer never actually saw a style reference a Pet Owner
+  // uploaded. Real session + real booking now goes to the backend instead
+  // (same upload pattern as the waiver scan above); demo accounts (no
+  // token) keep the local-only fallback since there's no real booking row
+  // to attach it to.
+  const saveStyleReference = async (bookingId) => {
     if (config.type !== 'grooming' || (!styleRefImage && !styleRefNotes.trim())) return
+    if (token && bookingId) {
+      try {
+        const [header, base64] = styleRefImage ? styleRefImage.split(',') : [null, undefined]
+        const mime_type = header?.match(/data:(.*?);base64/)?.[1]
+        const res = await submitStyleReference({
+          token,
+          booking_id: bookingId,
+          pet_id: selectedPet.id,
+          notes: styleRefNotes.trim() || undefined,
+          image_base64: base64,
+          mime_type,
+        })
+        if (!res?.success) {
+          setStyleRefError(res?.message || 'Your booking was saved, but the style reference could not be saved.')
+        }
+      } catch (err) {
+        setStyleRefError(err?.message || 'Your booking was saved, but the style reference could not be saved.')
+      }
+      return
+    }
     saveGroomingReference({ bookingId, petName: selectedPet.name, date: dateKey, image: styleRefImage, notes: styleRefNotes })
   }
 
@@ -700,7 +726,7 @@ Date Signed: _______________________
         if (response?.success && response.booking_id) {
           setUnpricedAddons((response.unpriced_addons || []).map((key) => allOptions.get(key)?.label || key))
           setPaymentDeadline(response.payment_deadline || null)
-          saveStyleReference(response.booking_id)
+          await saveStyleReference(response.booking_id)
           await recordBookingExtras(response.booking_id)
           if (onBookingSubmitted) onBookingSubmitted()
         } else {
@@ -720,7 +746,7 @@ Date Signed: _______________________
         return
       }
     } else {
-      saveStyleReference(null)
+      await saveStyleReference(null)
       await recordBookingExtras(null)
     }
 

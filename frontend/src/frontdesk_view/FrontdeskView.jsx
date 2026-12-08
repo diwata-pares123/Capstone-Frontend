@@ -174,7 +174,7 @@ const PieChart = ({ segments }) => {
   )
 }
 
-const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, inventory, onAddInventoryItem, onUpdateInventoryItem, onUpdateProfile }) => {
+const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, memberSince, role, onLogout, inventory, onAddInventoryItem, onUpdateInventoryItem, onUpdateProfile }) => {
   const [activeTab, setActiveTab] = useState('Dashboard')
   // GAP FIX: a notification click used to only ever switch tabs -- a
   // no-op when already on the matching tab. Carries which specific row
@@ -1629,7 +1629,7 @@ const FrontdeskView = ({ token, userName, userEmail, userPhone, userCountry, rol
 
       {activeTab === 'Audit Trail' && <AuditTrailPage canClear={false} />}
 
-      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} role={role} onUpdateProfile={onUpdateProfile} />}
+      {activeTab === 'Settings' && <InlineSettings token={token} userName={userName} userEmail={userEmail} userPhone={userPhone} userCountry={userCountry} memberSince={memberSince} role={role} onUpdateProfile={onUpdateProfile} />}
 
       {billFor && (
         <FinalBillModal

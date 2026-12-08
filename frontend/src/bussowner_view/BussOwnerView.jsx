@@ -49,7 +49,7 @@ const PeriodDropdown = ({ value, options, onChange }) => {
   )
 }
 
-const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, role, onLogout, onUpdateProfile, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem }) => {
+const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, memberSince, role, onLogout, onUpdateProfile, inventory, onAddInventoryItem, onAdjustInventoryStock, onUpdateInventoryItem }) => {
   // Every other tab comes from ManagerView (isOwner); this file only builds
   // the Business Owner's revenue dashboard.
   const activeTab = 'Dashboard'
@@ -532,6 +532,7 @@ const BussOwnerView = ({ token, userName, userEmail, userPhone, userCountry, rol
       userEmail={userEmail}
       userPhone={userPhone}
       userCountry={userCountry}
+      memberSince={memberSince}
       role={role}
       onLogout={onLogout}
       onUpdateProfile={onUpdateProfile}

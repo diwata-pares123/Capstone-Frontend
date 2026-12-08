@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import {
-  findGroomingReference, getGroomingRecommendations, addGroomingRecommendation, subscribeToGrooming, petKeyFor,
+  findGroomingReference, getGroomingRecommendations, addGroomingRecommendation as addLocalGroomingRecommendation, subscribeToGrooming, petKeyFor,
 } from '../utils/groomingStore.js'
+import { addGroomingRecommendation, listGroomingRecommendations } from '../services/petCareService.js'
 import { logAuditEvent } from '../utils/auditLog.js'
 import { CustomSelect } from '../components/PetFormFields.jsx'
 import { SERVICE_COLORS } from '../utils/serviceTypes.js'
@@ -21,27 +22,63 @@ const CONDITION_FIELDS = [
   { key: 'triggers', label: 'Triggers' },
 ]
 
+// GAP FIX: recommendations + the style reference photo/notes used to come
+// entirely from groomingStore.js (localStorage) -- a real session now reads
+// and writes the real backend (pet-care/:pet_id/grooming-recommendations;
+// the style reference comes pre-enriched on the booking object itself from
+// booking/manage/list). No token (demo accounts) keeps the original
+// local-only behavior, same fallback pattern used throughout this codebase.
 // Groomer-facing notes for one pet: health/behavior conditions to watch
 // for, the client's style reference photo (for a specific booking), the
 // pet's upcoming grooming schedule, and recommendations left by groomers.
-const GroomingNotesPanel = ({ pet, booking, upcoming = [], userName, role }) => {
+const GroomingNotesPanel = ({ pet, booking, upcoming = [], userName, role, token }) => {
   const petKey = petKeyFor(pet?.id, pet?.name || booking?.pet)
-  const [recommendations, setRecommendations] = useState(() => getGroomingRecommendations(petKey))
-  const [reference, setReference] = useState(() => (booking ? findGroomingReference({ bookingId: booking.id, petName: booking.pet, date: booking.date }) : null))
+  const [recommendations, setRecommendations] = useState(() => (token ? [] : getGroomingRecommendations(petKey)))
   const [draft, setDraft] = useState('')
   const [nextVisit, setNextVisit] = useState('')
   const [zoomed, setZoomed] = useState(false)
 
-  useEffect(() => subscribeToGrooming(() => {
-    setRecommendations(getGroomingRecommendations(petKey))
-    if (booking) setReference(findGroomingReference({ bookingId: booking.id, petName: booking.pet, date: booking.date }))
-  }), [petKey, booking])
+  const reference = token
+    ? (booking?.styleReferenceNotes || booking?.styleReferenceImageUrl
+      ? { notes: booking.styleReferenceNotes, image: booking.styleReferenceImageUrl }
+      : null)
+    : (booking ? findGroomingReference({ bookingId: booking.id, petName: booking.pet, date: booking.date }) : null)
+
+  const refreshRecommendations = () => {
+    if (token && pet?.id) {
+      listGroomingRecommendations({ token, pet_id: pet.id }).then((res) => {
+        if (res?.success) {
+          setRecommendations((res.data || []).map((r) => ({
+            id: r.recommendation_id,
+            text: r.text,
+            nextVisit: r.next_visit,
+            groomer: r.groomer_name,
+            createdAt: r.created_at,
+          })))
+        }
+      }).catch(() => {})
+    } else {
+      setRecommendations(getGroomingRecommendations(petKey))
+    }
+  }
+
+  useEffect(() => {
+    refreshRecommendations()
+    if (token) return undefined
+    return subscribeToGrooming(() => setRecommendations(getGroomingRecommendations(petKey)))
+  }, [petKey, token, pet?.id])
 
   const conditions = pet ? CONDITION_FIELDS.filter((f) => hasValue(pet[f.key])) : []
 
-  const submit = () => {
+  const submit = async () => {
     if (!draft.trim()) return
-    addGroomingRecommendation(petKey, { text: draft, nextVisit, groomer: userName })
+    if (token && pet?.id) {
+      const res = await addGroomingRecommendation({ token, pet_id: pet.id, text: draft, next_visit: nextVisit || undefined }).catch(() => null)
+      if (!res?.success) return
+      refreshRecommendations()
+    } else {
+      addLocalGroomingRecommendation(petKey, { text: draft, nextVisit, groomer: userName })
+    }
     logAuditEvent({
       role,
       actor: userName,

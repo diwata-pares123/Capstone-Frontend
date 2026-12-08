@@ -49,6 +49,28 @@ export async function removeCartItem({ token, cart_item_id }) {
   });
 }
 
+export async function getWishlist({ token }) {
+  return apiClient('shop/wishlist', {
+    method: 'GET',
+    token,
+  });
+}
+
+export async function addToWishlist({ token, item_id }) {
+  return apiClient('shop/wishlist', {
+    method: 'POST',
+    token,
+    body: { item_id },
+  });
+}
+
+export async function removeFromWishlist({ token, item_id }) {
+  return apiClient(`shop/wishlist/${item_id}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
 export async function getMyOrders({ token, page, page_size } = {}) {
   const query = {};
   if (page) query.page = page;

@@ -5,7 +5,7 @@ import { COUNTRIES } from '../utils/countries.js'
 import { CustomSelect, useAutoClearErrors } from '../components/PetFormFields.jsx'
 import Toast from '../components/Toast.jsx'
 
-const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', onUpdateProfile, onLogout, onBack }) => {
+const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', memberSince = '1 January 2026', onUpdateProfile, onLogout, onBack }) => {
   const [activeTab, setActiveTab] = useState('userInfo')
   const [toast, setToast] = useState(null)
   const showToast = (message, type = 'success') => setToast({ message, type })
@@ -49,7 +49,7 @@ const SettingsPage = ({ token, userName = '', userPhone = '', userEmail = '', on
     phone: userPhone,
     role: 'Customer',
     email: userEmail || 'user@gmail.com',
-    memberSince: '21 June 2026',
+    memberSince,
     status: 'Active',
     country: 'Philippines',
   })
