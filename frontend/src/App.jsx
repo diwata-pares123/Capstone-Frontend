@@ -1225,6 +1225,19 @@ function App() {
   const refreshSessionRef = useRef(refreshSession)
   refreshSessionRef.current = refreshSession
   useEffect(() => {
+    if (!isAuthenticated) return undefined
+    // GAP FIX: a real (password/Google) login always sets token, userName
+    // and userEmail together via handleLoginSuccess -- they can never be
+    // legitimately split. A restored session missing any of them (token
+    // cleared while isAuthenticated lingered, or identity fields blanked
+    // out) used to fall straight through to rendering the dashboard with
+    // holes in it instead of being caught by the expiry check below, which
+    // only ever ran once a token existed. Demo/offline logins (authProvider
+    // '') never carry a token by design and stay exempt.
+    if ((authProvider && !token) || (!userName && !userEmail)) {
+      expireSessionRef.current()
+      return undefined
+    }
     if (!token) return undefined
     let handling = false
     const renewOrExpire = async () => {
@@ -1240,7 +1253,7 @@ function App() {
     check()
     const id = setInterval(check, 60000)
     return () => { window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired); clearInterval(id) }
-  }, [token, refreshToken])
+  }, [isAuthenticated, authProvider, token, refreshToken, userName, userEmail])
 
   const handleUpdateProfile = ({ name, phone, country } = {}) => {
     if (name !== undefined) setUserName(name)
