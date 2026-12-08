@@ -348,9 +348,22 @@ export default function PawBotWidget({ userName, userEmail, token, role, onRequi
 
   const handlePaymentProofModalClose = () => setPaymentProofPrompt(null)
 
-  const handleFilePicked = async (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
+  // Shared by the 📎 file picker and a pasted image alike -- one real
+  // upload path, not two parallel ones. GAP FIX: this follow-up message
+  // used to be the bare literal "create this pet from the extraction",
+  // with no extraction_id anywhere in it -- the agent layer's own
+  // create_pet_from_extraction_tool already accepts an explicit
+  // extraction_id argument and its docstring already tells the model to
+  // pass one "if a prior tool result/message in this exact conversation
+  // genuinely already named one" (confirmed in Capstone-AI's
+  // app/graph/graph.py), but nothing in the real flow ever named one, so
+  // the model always called it bare and the backend fell back to
+  // "most recent upload for this token" (app/extraction/store.py). That
+  // fallback is only correct because this call chain follows the upload
+  // immediately with no other upload able to land in between -- naming
+  // the real id here, now that there's a real one in hand, removes that
+  // assumption entirely rather than just relying on it.
+  const processUploadedFile = async (file) => {
     if (!file || sending) return
     setMessages((prev) => [...prev, { sender: 'user', text: `📎 ${file.name}` }])
     setSending(true)
@@ -365,7 +378,10 @@ export default function PawBotWidget({ userName, userEmail, token, role, onRequi
       // with a normal chat message to drive the review+confirm turn --
       // streamed the same way sendToChat does, for the same live progress
       // label instead of a second, silent code path.
-      const result = await streamChatMessage({ token, role, thread_id: threadIdRef.current, message: 'create this pet from the extraction' }, (progressMessage) => {
+      const message = extractRes.extraction_id
+        ? `create this pet from the extraction (extraction_id: ${extractRes.extraction_id})`
+        : 'create this pet from the extraction'
+      const result = await streamChatMessage({ token, role, thread_id: threadIdRef.current, message }, (progressMessage) => {
         stopThinkingFallback()
         setThinkingLabel(progressMessage)
       })
@@ -376,6 +392,29 @@ export default function PawBotWidget({ userName, userEmail, token, role, onRequi
       stopThinkingFallback()
       setSending(false)
     }
+  }
+
+  const handleFilePicked = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    processUploadedFile(file)
+  }
+
+  // GAP FIX: pasting an image into the plain <textarea> was a silent
+  // no-op -- browsers don't render clipboard image bytes as text, so
+  // Ctrl+V with an image on the clipboard did nothing visible (or, if the
+  // clipboard also carried stray filename/alt text, that landed as a
+  // nonsense message instead). Found via real manual QA on this
+  // component. Routes the pasted File through the exact same upload path
+  // as the 📎 button -- not a second, parallel flow.
+  const handlePaste = (e) => {
+    const items = Array.from(e.clipboardData?.items || [])
+    const imageItem = items.find((item) => item.type?.startsWith('image/'))
+    if (!imageItem) return
+    const file = imageItem.getAsFile()
+    if (!file) return
+    e.preventDefault()
+    processUploadedFile(file)
   }
 
   return (
@@ -480,6 +519,7 @@ export default function PawBotWidget({ userName, userEmail, token, role, onRequi
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
               disabled={sending}
             />
             <button className="pawbot-send" onClick={handleSend} disabled={sending} aria-label="Send message">
